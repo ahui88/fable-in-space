@@ -21,8 +21,12 @@ export const TUNING = {
     /** How much steering you have mid-air (0 = none, same as ground = full). */
     airAcceleration: 3,
 
-    /** Initial upward speed of a jump, m/s. ~5.5 gives a ~1.5 m jump. */
-    jumpSpeed: 6.0,
+    /**
+     * Initial upward speed of a jump, m/s. Jump height = jumpSpeed² / (2 × gravity):
+     * 6.0 → 1.0 m (felt too small), 7.2 → ~1.45 m. Games use heights well above real
+     * human jumps (~0.5 m) because it *feels* right with a third-person camera.
+     */
+    jumpSpeed: 7.2,
 
     /** How fast the hero's body turns to face the movement direction (radians/sec-ish). */
     turnSpeed: 12,
