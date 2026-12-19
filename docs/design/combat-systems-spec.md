@@ -18,6 +18,7 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 | 2026-12-18 | Progression: Fable-style use-based XP pools (Strength / Skill / Will) |
 | 2026-12-18 | Death: lasting scars (knocked out, wake up safe, permanent mark or consequence) |
 | 2026-12-18 | Movement playtest: speeds and camera good; jump raised to ~1.45 m (`jumpSpeed` 7.2, gravity 18) |
+| 2026-12-18 | Approved #3–#5 spec. Dodge = **tap Shift** (hold = sprint). Heavy = **hold LMB**. Aim movement = **60% strafe**. Mid-air blade = **one light slash**, with richer air moves as future upgrade-tree unlocks |
 
 ## Movement (M0, shipped)
 
@@ -35,7 +36,7 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 
 ---
 
-## Combat input & aim mode (#3) · *draft 2026-12-18, awaiting approval*
+## Combat input & aim mode (#3) · **approved 2026-12-18**
 
 **Player fantasy:** switch from brawler to gunslinger in an instant. Blade by default, blaster the moment you raise your aim.
 
@@ -64,7 +65,20 @@ Crosshair: small dot in Ready; in Aim it grows to a ring and turns red over an e
 - **Input buffer 0.15 s:** an attack pressed slightly early (during recovery or landing) fires as soon as it can.
 - Entering Aim cancels sprint. Aim works mid-air (you can shoot while jumping).
 - Releasing RMB mid-burst stops firing immediately.
-- **Dodge:** needed by #4 and the enemies but not yet in an issue. See Q1 below.
+- **Dodge:** tap Shift (spec below, issue #12).
+
+### Dodge roll (#12)
+
+| Value | Number | Notes |
+|---|---|---|
+| Input | Tap Shift (released within 0.2 s) | Holding Shift longer = sprint |
+| Direction | Movement input, or backward if none | Relative to the camera |
+| Distance / duration | 4 m over 0.35 s | *to tune* |
+| Invulnerability (i-frames) | 0.05–0.30 s into the roll | Hits pass through you |
+| Cooldown | 0.5 s after the roll ends | Prevents roll spam |
+| Cancels | Blade recovery, blaster firing | Not attack windups |
+
+Works on the ground only in M1. An air dash is an upgrade-tree candidate.
 
 ### Done when
 - Holding RMB blends the camera in under 0.15 s, and LMB fires the blaster only while aiming.
@@ -73,7 +87,7 @@ Crosshair: small dot in Ready; in Aim it grows to a ring and turns red over an e
 
 ---
 
-## Energy blade (#4) · *draft 2026-12-18, awaiting approval*
+## Energy blade (#4) · **approved 2026-12-18**
 
 **Player fantasy:** a fast, weighty energy-blade dance where every swing feels like it was meant to land.
 
@@ -105,7 +119,7 @@ Crosshair: small dot in Ready; in Aim it grows to a ring and turns red over an e
 - Dodge cancels recovery (not windup). Taking a hit interrupts windup.
 - No sprinting during an attack; movement input only steers the lunge.
 - Walls: the lunge stops at walls (the character controller handles it).
-- Mid-air: see Q4.
+- **Mid-air (approved):** one light slash (hit 1 only), no combo and no lunge. Air moves such as a downward plunge or an air combo are **upgrade-tree unlocks** for later (Strength tree, M2).
 - Crates and physics objects take knockback impulse but no damage.
 
 ### Done when
@@ -115,7 +129,7 @@ Crosshair: small dot in Ready; in Aim it grows to a ring and turns red over an e
 
 ---
 
-## Blaster (#5) · *draft 2026-12-18, awaiting approval*
+## Blaster (#5) · **approved 2026-12-18**
 
 **Player fantasy:** snappy, precise shots that reward good aim, with heat as the reason you can't just hold the trigger forever.
 
@@ -150,12 +164,14 @@ That's about 8 shots (~1.3 s) before overheating. A thin heat arc wraps the cros
 
 ---
 
-## Open questions for Anthony (pipeline step 2)
+## Upgrade-tree candidates (for M2 trees)
 
-1. **Dodge input:** tap Shift = dodge, hold Shift = sprint *(recommended: no new key, and Ctrl+W would close the browser tab)*, or C, or a mouse side button.
-2. **Heavy attack input:** hold LMB to charge *(recommended)*, or a separate key (F or middle mouse).
-3. **Aim movement:** slowed strafe at 60% *(recommended: aiming feels deliberate)*, or full speed.
-4. **Mid-air blade:** allow one light slash in the air *(recommended)*, a downward plunge attack, or no air attacks.
+Collected as ideas come up; the M2 progression spec decides which make it.
+
+| Tree | Idea | Source |
+|---|---|---|
+| Strength | Air combo / downward plunge attack | Anthony, 2026-12-18 |
+| Skill | Air dash (dodge in mid-air) | Spec #12 |
 
 ---
 
