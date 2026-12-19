@@ -54,6 +54,10 @@ src/
   ui/hud.ts            Crosshair, controls help, debug readout
 ```
 
+## The studio
+
+This is a solo project run like a small studio. **Anthony is Creative Director and Executive Producer.** Claude works as six specialist roles defined in `.claude/agents/`: Producer, Lead Game Designer, Gameplay Engineer, Technical Artist, Narrative Designer, and QA & Playtest Lead. Each role owns a doc in `docs/`. See [`CLAUDE.md`](CLAUDE.md) for the full guide and the feature pipeline (spec → approve → build → QA → playtest → retro).
+
 ## How we work
 
 Each task (GitHub issue) is tagged with a learning mode:

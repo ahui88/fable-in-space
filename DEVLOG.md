@@ -4,6 +4,22 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-18 — Studio setup + M1 planning
+
+**Built**
+- Jump raised from ~1.0 m to ~1.45 m after playtest; speeds and camera confirmed good.
+- Repo on GitHub with auto-deploy to https://ahui88.github.io/fable-in-space/.
+- M1 broken into 11 GitHub issues (#1–#11), each tagged with a learning mode and a discipline area.
+- Studio structure: six Claude specialist roles in `.claude/agents/`, a `CLAUDE.md` guide with the feature pipeline, and a living doc per discipline in `docs/`.
+- Smoke test moved into the repo as `scripts/smoke-test.py`.
+
+**Decided**
+- Controls: LMB blade, hold RMB to aim + LMB to fire. First power: Gravity Well, on cooldowns. First enemies: Rusher bot + Hover drone.
+
+**Next:** issue #1 (fixed-tick loop). Pipeline step 1 is a spec from the Lead Game Designer for the combat issues.
+
+---
+
 ## 2026-12-18 — Milestone 0: setup + test range
 
 **Built**
