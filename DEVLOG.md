@@ -1,0 +1,32 @@
+# Dev log
+
+Newest entries at the top. A few lines per session: what got built, what you learned, what's next.
+
+---
+
+## 2026-12-18 — Milestone 0: setup + test range
+
+**Built**
+- Project scaffold: Vite + TypeScript + Babylon.js 9 + Havok physics.
+- Capsule hero driven by Havok's character controller: walk, sprint, jump, climbs stairs (≤0.45 m steps) and ramps, pushes crates.
+- Over-the-shoulder chase camera with mouse look and wall collision (it slides in front of walls instead of clipping through them).
+- Input "action" layer, so gamepad support later is a drop-in.
+- Gray-box test range on an alien moon: stairs, ramp, bridge, tall wall, cover, pushable crates, beacons, starfield + ringed planet.
+- `src/config/tuning.ts` holds every feel number.
+- Tree-shaken Babylon imports (bundle 7.4 MB → 1.5 MB).
+- GitHub Pages deploy workflow; single-file build for easy sharing.
+
+**Learned (concepts)**
+- *Gray-boxing:* test how it plays with plain shapes before making art.
+- *Physics body vs. visual:* the hero is an invisible capsule; the meshes just follow it. Swapping in a real character model later won't touch movement code.
+- *Character controller:* a special physics body that handles slopes and stairs and doesn't tip over like a normal rigid body.
+- *Actions, not keys:* game code asks "is the player jumping?", not "is Space pressed?".
+
+**Known gaps / deferred**
+- Fixed-tick simulation (GDD principle #5) is deferred to M1; physics currently steps with a clamped frame time. It matters once combat timing needs to be exact.
+- Hero visual is a placeholder capsule; real model + animations come in M2.
+
+**Next: Milestone 1, hero & combat gray box**
+Blade combo, free-aim blaster, one psionic power, two dumb enemy types, health, hit feedback.
+
+**Try it yourself (Code it, ~15 min):** open `src/config/tuning.ts` and tune `walkSpeed`, `jumpSpeed`, `gravity` and `camera.distance` until movement feels right to you. Note your favorite values here.

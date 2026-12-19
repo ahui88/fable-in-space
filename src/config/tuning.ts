@@ -1,0 +1,60 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// TUNING — every "feel" number in one place.
+//
+// This is deliberately data, not logic. Change a value, save, and the dev
+// server hot-reloads so you can feel the difference immediately. Later these
+// move into JSON files so balance can be tuned without touching code.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const TUNING = {
+  hero: {
+    /** Capsule size in meters (roughly a human). */
+    height: 1.8,
+    radius: 0.35,
+
+    /** Movement speeds in meters per second. */
+    walkSpeed: 5.0,
+    sprintSpeed: 9.0,
+
+    /** How quickly the hero reaches target speed on the ground (higher = snappier). */
+    groundAcceleration: 14,
+    /** How much steering you have mid-air (0 = none, same as ground = full). */
+    airAcceleration: 3,
+
+    /** Initial upward speed of a jump, m/s. ~5.5 gives a ~1.5 m jump. */
+    jumpSpeed: 6.0,
+
+    /** How fast the hero's body turns to face the movement direction (radians/sec-ish). */
+    turnSpeed: 12,
+
+    /** Tallest ledge the hero walks up without jumping (stairs). */
+    maxStepHeight: 0.45,
+  },
+
+  world: {
+    /** Gravity in m/s². Earth is 9.81 — lower feels floaty and "low-gravity planet". */
+    gravity: 18,
+    /** Respawn if the hero falls below this height. */
+    killPlaneY: -30,
+  },
+
+  camera: {
+    /** Distance behind the hero. */
+    distance: 5.2,
+    /** Over-the-shoulder offset to the right (meters). Leaves the center clear for aiming. */
+    shoulderOffset: 0.85,
+    /** Height of the point the camera orbits around, above the hero's feet. */
+    pivotHeight: 1.55,
+    /** Mouse sensitivity (radians per pixel of mouse movement). */
+    mouseSensitivity: 0.0022,
+    /** Pitch limits in radians (negative = look up). */
+    minPitch: -0.9,
+    maxPitch: 1.1,
+    /** Camera follow smoothing (higher = tighter). */
+    followSharpness: 18,
+    /** Field of view in radians (~0.9 ≈ 52°). */
+    fov: 0.95,
+    /** Extra FOV while sprinting, for a sense of speed. */
+    sprintFovBoost: 0.08,
+  },
+} as const;

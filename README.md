@@ -1,0 +1,63 @@
+# Fable in Space *(working title)*
+
+A cheeky, satirical third-person action RPG in space, inspired by Fable.
+Built with **Babylon.js** + **Havok physics** + **TypeScript**, running in the browser.
+
+The full design lives in the **Game Design Document** in the "Game Building" Claude Project.
+
+## Run it locally
+
+You need [Node.js](https://nodejs.org) 20 or newer.
+
+```bash
+npm install      # first time only
+npm run dev      # starts the game at http://localhost:5173 with hot reload
+```
+
+Open the URL, click the game window, and play.
+
+| Key | Action |
+|---|---|
+| WASD / arrows | Move (relative to the camera) |
+| Mouse | Look (click the game first; Esc releases the mouse) |
+| Shift | Sprint (while moving forward) |
+| Space | Jump |
+| ` (backtick) | Toggle debug readout |
+
+## Other commands
+
+| Command | What it does |
+|---|---|
+| `npm run build` | Production build into `dist/` (what GitHub Pages serves) |
+| `npm run build:single` | One self-contained `dist-single/index.html` you can send to anyone |
+| `npm run preview` | Serve the production build locally |
+| `npm run typecheck` | Check the TypeScript for errors without building |
+
+## Sharing with friends
+
+Every push to `main` deploys automatically to GitHub Pages
+(one-time setup: repo **Settings → Pages → Source: GitHub Actions**).
+Your link will be `https://<your-username>.github.io/<repo-name>/`.
+
+## Project layout
+
+```
+src/
+  main.ts              Entry point: creates the scene and runs the game loop
+  config/tuning.ts     ★ Every "feel" number (speeds, jump, camera). Start tweaking here.
+  core/babylon.ts      The one place Babylon.js is imported from (keeps the bundle small)
+  core/input.ts        Keys → actions ("jump", "sprint"); gamepad slots in here later
+  core/physics.ts      Boots the Havok physics engine
+  hero/hero.ts         Player character: physics capsule + placeholder visual
+  camera/chaseCamera.ts  Over-the-shoulder third-person camera with wall collision
+  world/testLevel.ts   Gray-box test range (stairs, ramp, wall, crates)
+  ui/hud.ts            Crosshair, controls help, debug readout
+```
+
+## How we work
+
+Each task (GitHub issue) is tagged with a learning mode:
+**Code it** (Anthony writes it, Claude coaches) · **Walk me through it** (Claude builds and explains) · **Skip** (Claude builds it quietly).
+After each session, add a few lines to [`DEVLOG.md`](DEVLOG.md).
+
+Asset sources and licenses are tracked in [`CREDITS.md`](CREDITS.md).

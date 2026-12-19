@@ -1,0 +1,43 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// BABYLON — the one place we import Babylon.js from.
+//
+// Importing from "@babylonjs/core" directly pulls in the *entire* engine
+// (~7 MB). Importing individual modules lets the bundler drop everything we
+// don't use. Some features also need a "side-effect" import to register
+// themselves with the scene; those are listed at the bottom.
+//
+// If you need a new Babylon class: add it here, then import it from "../core/babylon".
+// ─────────────────────────────────────────────────────────────────────────────
+
+export { Engine } from "@babylonjs/core/Engines/engine";
+export { Scene } from "@babylonjs/core/scene";
+export { Vector3, Quaternion } from "@babylonjs/core/Maths/math.vector";
+export { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
+export { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+export type { Mesh } from "@babylonjs/core/Meshes/mesh";
+export { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+export { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
+export { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
+export { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
+export { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
+export { GlowLayer } from "@babylonjs/core/Layers/glowLayer";
+export { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+export { Texture } from "@babylonjs/core/Materials/Textures/texture";
+export { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+
+// Physics (Havok via Babylon's "physics v2" API)
+export { HavokPlugin } from "@babylonjs/core/Physics/v2/Plugins/havokPlugin";
+export { PhysicsAggregate } from "@babylonjs/core/Physics/v2/physicsAggregate";
+export { PhysicsShapeType } from "@babylonjs/core/Physics/v2/IPhysicsEnginePlugin";
+export {
+  PhysicsCharacterController,
+  CharacterSupportedState,
+  type CharacterSurfaceInfo,
+} from "@babylonjs/core/Physics/v2/characterController";
+export { PhysicsRaycastResult } from "@babylonjs/core/Physics/physicsRaycastResult";
+export type { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
+
+// ── Side-effect imports (register features with the Scene) ──
+import "@babylonjs/core/Physics/joinedPhysicsEngineComponent"; // scene.enablePhysics + physics observables
+import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent"; // shadows
+import "@babylonjs/core/Layers/effectLayerSceneComponent"; // glow layer
