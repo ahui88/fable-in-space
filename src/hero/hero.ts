@@ -44,6 +44,8 @@ export class Hero {
   private spawn: Vector3;
   private gravity: Vector3;
   private wantsJump = false;
+  /** Seconds left during which ground contact is ignored right after a jump. */
+  private jumpGroundIgnore = 0;
   private smoothedMove = new Vector3();
 
   constructor(scene: Scene, spawn: Vector3, shadows: ShadowGenerator) {
@@ -132,7 +134,9 @@ export class Hero {
 
     // 1. Is there ground under us?
     const support: CharacterSurfaceInfo = this.controller.checkSupport(dt, DOWN);
-    const onGround = support.supportedState === CharacterSupportedState.SUPPORTED;
+    this.jumpGroundIgnore = Math.max(0, this.jumpGroundIgnore - dt);
+    const onGround =
+      support.supportedState === CharacterSupportedState.SUPPORTED && this.jumpGroundIgnore <= 0;
     this.state = onGround ? "grounded" : "airborne";
 
     // 2. Turn WASD into a world-space direction relative to the camera.
@@ -157,6 +161,7 @@ export class Hero {
     if (onGround && this.wantsJump) {
       // Jump: keep horizontal motion, set an upward launch speed.
       next = new Vector3(this.smoothedMove.x, h.jumpSpeed, this.smoothedMove.z);
+      this.jumpGroundIgnore = h.jumpGroundIgnoreTime;
     } else if (onGround) {
       // Let the solver bend our motion along slopes and stairs.
       next = this.controller.calculateMovement(

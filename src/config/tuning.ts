@@ -28,6 +28,13 @@ export const TUNING = {
      */
     jumpSpeed: 7.2,
 
+    /**
+     * After jumping, ignore "touching the ground" for this long (seconds).
+     * The physics controller counts anything within ~10 cm as ground contact,
+     * which otherwise cancels the jump on the very next small step.
+     */
+    jumpGroundIgnoreTime: 0.15,
+
     /** How fast the hero's body turns to face the movement direction (radians/sec-ish). */
     turnSpeed: 12,
 

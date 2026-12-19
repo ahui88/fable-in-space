@@ -79,6 +79,7 @@ export function buildTestLevel(scene: Scene): Level {
     mat: StandardMaterial = blockMat,
     rotX = 0,
     rotY = 0,
+    solid = true,
   ): Mesh => {
     const m = MeshBuilder.CreateBox(name, { width: size.w, height: size.h, depth: size.d }, scene);
     m.position = pos;
@@ -87,15 +88,43 @@ export function buildTestLevel(scene: Scene): Level {
     m.material = mat;
     m.receiveShadows = true;
     shadows.addShadowCaster(m);
-    makeStatic(m, scene);
+    if (solid) makeStatic(m, scene);
     return m;
   };
 
-  // Stairs up to a platform (tests step height)
+  // Stairs up to a platform. The steps you see have no collision; instead an
+  // invisible ramp lies along their edges. Shipped games do this a lot: it makes
+  // stairs feel smooth to walk on (no bumping up each step).
   const stepH = 0.3;
   const steps = 12; // 12 × 0.3 m = 3.6 m tall
   for (let i = 0; i < steps; i++) {
-    block(`stair${i}`, { w: 4, h: stepH * (i + 1), d: 0.8 }, new Vector3(12, (stepH * (i + 1)) / 2, 4 + i * 0.8));
+    block(
+      `stair${i}`,
+      { w: 4, h: stepH * (i + 1), d: 0.8 },
+      new Vector3(12, (stepH * (i + 1)) / 2, 4 + i * 0.8),
+      blockMat,
+      0,
+      0,
+      false,
+    );
+  }
+  {
+    // Ramp surface runs from the floor in front of the first step up to the platform's edge.
+    const startZ = 4 - 0.4 - 0.8; // one step-depth in front of the first stair
+    const endZ = 4 + (steps - 1) * 0.8 + 0.4; // the platform's near edge
+    const run = endZ - startZ;
+    const rise = stepH * steps;
+    const angle = Math.atan2(rise, run);
+    const thick = 0.2;
+    const stairRamp = MeshBuilder.CreateBox("stairRamp", { width: 4, height: thick, depth: Math.hypot(run, rise) }, scene);
+    stairRamp.rotation.x = -angle;
+    stairRamp.position = new Vector3(
+      12,
+      rise / 2 - (thick / 2) * Math.cos(angle),
+      (startZ + endZ) / 2 + (thick / 2) * Math.sin(angle),
+    );
+    stairRamp.isVisible = false;
+    makeStatic(stairRamp, scene);
   }
   const platformTop = stepH * steps;
   const platformZ = 17.2; // starts right where the top stair ends
