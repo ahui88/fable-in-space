@@ -25,20 +25,22 @@ Specialist calls start fresh and cost extra usage. Use them at the **gates** (sp
 
 1. **Spec**: the Lead Game Designer (or the owning role) writes or updates the spec section.
 2. **Approve**: Anthony signs off. Present open questions with options and a recommendation.
-3. **Build**: the Gameplay Engineer builds it, or Anthony does on `mode: code-it` issues.
+3. **Build**: first ask Anthony which learning mode he wants for this task (see below), then build it that way.
 4. **QA pass**: the QA & Playtest Lead tests against "Done when".
 5. **Playtest**: Anthony plays the live link and gives feel feedback.
 6. **Retro**: the Producer adds a DEVLOG entry and closes the issue.
 
 Small changes (a tuning tweak, a typo, a one-line fix) can skip straight from request to build.
 
-## Learning modes (issue labels)
+## Learning modes: Anthony chooses at the start of every task
 
-- `mode: code-it`: Anthony writes it. Provide a skeleton, tests or a checklist, and hints. Do **not** write the solution unless he asks to switch modes.
-- `mode: walk-me-through`: Claude builds it and explains the key concepts in plain English.
-- `mode: skip`: Claude builds it quietly.
+**No task has a mode in advance.** Before starting the build step of any issue, ask Anthony which mode he wants (as a question with these three options), then add the matching label to the issue:
 
-Anthony can switch any task's mode at any time.
+- **Watch** (`mode: walk-me-through`): Claude builds it while Anthony watches, explaining the key concepts in plain English.
+- **Code with guidance** (`mode: code-it`): Anthony writes it. Provide a skeleton, tests or a checklist, and hints. Do **not** write the solution unless he asks to switch.
+- **Just build it** (`mode: skip`): Claude builds it quietly.
+
+Anthony can switch modes mid-task. Small changes that skip the pipeline don't need the question.
 
 ## Where things are
 

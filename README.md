@@ -60,8 +60,8 @@ This is a solo project run like a small studio. **Anthony is Creative Director a
 
 ## How we work
 
-Each task (GitHub issue) is tagged with a learning mode:
-**Code it** (Anthony writes it, Claude coaches) · **Walk me through it** (Claude builds and explains) · **Skip** (Claude builds it quietly).
+At the start of each task (GitHub issue), Anthony picks how it gets built:
+**Watch** (Claude builds and explains) · **Code with guidance** (Anthony writes it, Claude coaches) · **Just build it** (Claude builds it quietly).
 After each session, add a few lines to [`DEVLOG.md`](DEVLOG.md).
 
 Asset sources and licenses are tracked in [`CREDITS.md`](CREDITS.md).
