@@ -47,6 +47,9 @@ export class Hero {
   /** Seconds left during which ground contact is ignored right after a jump. */
   private jumpGroundIgnore = 0;
   private smoothedMove = new Vector3();
+  /** Feet position after the previous tick and after the latest tick (used for smoothing, Step 4). */
+  private prevFeet = new Vector3();
+  private currFeet = new Vector3();
 
   constructor(scene: Scene, spawn: Vector3, shadows: ShadowGenerator) {
     const h = TUNING.hero;
@@ -203,10 +206,31 @@ export class Hero {
     this.syncVisual();
   }
 
+  /**
+   * ✏️ Step 4 (optional bonus) — smooth the visual between ticks.
+   *
+   * Gameplay moves in 1/60 s ticks, but a 144 Hz screen draws ~2.4 frames per
+   * tick. Without smoothing, the hero visibly "steps" on fast screens.
+   *
+   * @param alpha 0..1, how far we are between the previous tick and the latest
+   *              one (returned by FixedTickLoop.advance).
+   *
+   * TODO: place this.root.position partway between this.prevFeet and
+   *       this.currFeet, according to alpha. (Babylon's Vector3 has a helper
+   *       for exactly this; see the hints in the guide.)
+   *
+   * Until you do this, the hero is drawn at the latest tick (works fine at 60 Hz).
+   */
+  renderInterpolated(alpha: number): void {
+    void alpha; // (delete this line once you use alpha)
+  }
+
   respawn(): void {
     this.controller.setPosition(this.spawn.clone());
     this.controller.setVelocity(Vector3.Zero());
     this.smoothedMove.setAll(0);
+    this.syncVisual();
+    this.prevFeet.copyFrom(this.currFeet); // don't smooth across a teleport
   }
 
   /** Put the visual meshes where the physics capsule is. */
@@ -214,7 +238,9 @@ export class Hero {
     const center = this.controller.getPosition();
     // The controller keeps a thin "skin" gap above surfaces; lower the visual by that much so feet touch the floor.
     const skin = this.controller.keepDistance * 2;
-    this.root.position.set(center.x, center.y - TUNING.hero.height / 2 - skin, center.z);
+    this.prevFeet.copyFrom(this.currFeet);
+    this.currFeet.set(center.x, center.y - TUNING.hero.height / 2 - skin, center.z);
+    this.root.position.copyFrom(this.currFeet);
     this.body.rotationQuaternion = Quaternion.RotationAxis(UP, this.facingYaw);
   }
 }

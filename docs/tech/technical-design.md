@@ -25,9 +25,9 @@
 | `src/ui/hud.ts` | HTML overlay HUD |
 | `src/config/tuning.ts` | All feel numbers |
 
-## Frame order (current)
+## Frame order (with the fixed-tick loop, issue #1)
 
-Havok step → `onAfterPhysicsObservable`: input → camera look → hero step → camera follow → render → HUD → `input.endFrame()`.
+Each rendered frame (`onBeforeRenderObservable`): input → camera look → `FixedTickLoop.advance(frameSeconds)` runs 0–5 ticks, each tick = Havok step (`scene._advancePhysicsEngineStep`, automatic stepping disabled via `scene.physicsEnabled = false`) then `Hero.physicsStep(1/60)` → `Hero.renderInterpolated(alpha)` → camera follow → render → HUD → `input.endFrame()`.
 
 ## Architecture principles
 
@@ -41,8 +41,12 @@ See `CLAUDE.md` and GDD §5. Not built yet: fixed tick (M1 #1), Deed event bus, 
 | 2026-12-18 | Deep imports via `src/core/babylon.ts` | Bundle 7.4 MB → 1.5 MB |
 | 2026-12-18 | Physics steps with clamped frame time (≤ 1/20 s) for now | Fixed tick deferred to M1 #1 |
 | 2026-12-18 | Drag-to-look fallback when pointer lock is refused | Embedded previews can block pointer lock |
+| 2026-12-19 | Ignore ground contact for 0.15 s after a jump (`jumpGroundIgnoreTime`) | Controller treats ≤ ~10 cm as ground; at 60 Hz it cancelled jumps on the next step |
+| 2026-12-19 | Stairs use an invisible ramp collider; visible steps have no collision | Controller step-up fails at small timesteps; ramps also feel smoother (standard practice) |
+| 2026-12-19 | Gameplay on a 60 Hz fixed tick, max 5 ticks/frame; physics stepped manually | Exact, frame-rate-independent timing for combat (#1) |
 
 ## Known technical debt
 
-- Fixed-tick simulation not yet in place (M1 #1).
+- Fixed-tick loop: being written by Anthony on branch `issue-1-fixed-tick` (#1).
+- Controller step-up (`maxStepHeight`) is unreliable at 60 Hz; use ramp colliders for stairs and avoid small ledges in level design until solved.
 - Single-file build is ~7.6 MB (Havok wasm inlined as base64); fine for now.

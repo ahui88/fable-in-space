@@ -3,18 +3,21 @@
 // together, and runs the game loop.
 //
 // Each frame, in order:
-//   1. Havok steps the physics world (crates, etc.)
-//   2. Read input; turn the camera     → ChaseCamera.handleInput
-//   3. Move the hero                   → Hero.physicsStep
+//   1. Read input; turn the camera     → ChaseCamera.handleInput
+//   2. Run 0, 1 or more fixed ticks    → FixedTickLoop.advance (issue #1)
+//        each tick: Havok physics step, then Hero.physicsStep
+//   3. Smooth the hero's visual        → Hero.renderInterpolated (optional)
 //   4. Move the camera to follow       → ChaseCamera.follow
 //   5. Draw                            → Babylon renders the scene
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Engine, Scene } from "./core/babylon";
 import { ChaseCamera } from "./camera/chaseCamera";
+import { FixedTickLoop } from "./core/gameLoop";
 import { Input } from "./core/input";
 import { enablePhysics } from "./core/physics";
 import { Hero } from "./hero/hero";
+import { TUNING } from "./config/tuning";
 import { Hud } from "./ui/hud";
 import { buildTestLevel } from "./world/testLevel";
 
@@ -33,22 +36,56 @@ async function start(): Promise<void> {
   const cam = new ChaseCamera(scene);
   scene.activeCamera = cam.camera;
 
-  // Cap the timestep so a hitch (e.g. switching tabs) can't fling the hero through a wall.
-  const frameDt = () => Math.min(engine.getDeltaTime() / 1000, 1 / 20);
+  // ── Fixed-tick loop (issue #1) ───────────────────────────────────────────
+  // Babylon normally steps physics once per rendered frame, by however long
+  // that frame took. We switch that off and step physics ourselves, inside
+  // your FixedTickLoop, in identical 1/60 s ticks.
+  scene.physicsEnabled = false;
 
-  // Everything gameplay-related runs right after Havok finishes its physics step,
-  // so the hero and camera always see up-to-date collision data.
-  scene.onAfterPhysicsObservable.add(() => {
-    const dt = frameDt();
+  let ticksThisSecond = 0;
+  let ticksPerSecond = 0;
+  setInterval(() => {
+    ticksPerSecond = ticksThisSecond;
+    ticksThisSecond = 0;
+  }, 1000);
+
+  const loop = new FixedTickLoop({
+    tickRate: TUNING.loop.tickRate,
+    maxTicksPerFrame: TUNING.loop.maxTicksPerFrame,
+    onTick: (dt) => {
+      // Everything that is *gameplay* happens here, in fixed-size steps.
+      scene._advancePhysicsEngineStep(dt * 1000); // Havok moves crates etc. (wants milliseconds)
+      hero.physicsStep(dt, input, cam.yaw); // the hero moves by exactly one tick
+      ticksThisSecond++;
+    },
+  });
+
+  // Once per rendered frame (however often the screen refreshes):
+  scene.onBeforeRenderObservable.add(() => {
+    const frameSeconds = engine.getDeltaTime() / 1000;
+
+    // Input and camera look are per-frame, so the mouse always feels instant.
     cam.handleInput(input);
     hero.handleInput(input);
     if (input.wasPressed("toggleDebug")) hud.toggleDebug();
-    hero.physicsStep(dt, input, cam.yaw);
-    cam.follow(hero.position, dt, hero.isSprinting && hero.speed > 6);
+
+    // Run however many gameplay ticks this frame's time pays for.
+    const alpha = loop.advance(frameSeconds);
+
+    // Step 4 (optional): draw the hero smoothly between ticks.
+    hero.renderInterpolated(alpha);
+
+    cam.follow(hero.position, Math.min(frameSeconds, 1 / 20), hero.isSprinting && hero.speed > 6);
   });
 
   scene.onAfterRenderObservable.add(() => {
-    hud.updateDebug({ fps: engine.getFps(), speed: hero.speed, state: hero.state, pos: hero.position });
+    hud.updateDebug({
+      fps: engine.getFps(),
+      tps: ticksPerSecond,
+      speed: hero.speed,
+      state: hero.state,
+      pos: hero.position,
+    });
     input.endFrame();
   });
 
@@ -60,7 +97,7 @@ async function start(): Promise<void> {
   window.addEventListener("resize", () => engine.resize());
 
   // Handy for poking at things from the browser console: `game.hero`, `game.scene`, ...
-  (window as unknown as { game: unknown }).game = { engine, scene, hero, cam, input };
+  (window as unknown as { game: unknown }).game = { engine, scene, hero, cam, input, loop };
 
   hud.setReady();
   engine.runRenderLoop(() => scene.render());
