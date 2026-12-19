@@ -7,6 +7,13 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const TUNING = {
+  loop: {
+    /** Gameplay ticks per second. Every timing (combos, dodges, cooldowns) is measured in these. */
+    tickRate: 60,
+    /** Spiral-of-death guard: never run more than this many ticks in one frame. */
+    maxTicksPerFrame: 5,
+  },
+
   hero: {
     /** Capsule size in meters (roughly a human). */
     height: 1.8,

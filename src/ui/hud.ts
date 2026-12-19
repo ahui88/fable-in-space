@@ -46,10 +46,10 @@ export class Hud {
     this.debugEl.style.display = this.debugVisible ? "block" : "none";
   }
 
-  updateDebug(info: { fps: number; speed: number; state: string; pos: { x: number; y: number; z: number } }): void {
+  updateDebug(info: { fps: number; tps: number; speed: number; state: string; pos: { x: number; y: number; z: number } }): void {
     if (!this.debugVisible) return;
     this.debugEl.textContent =
-      `${info.fps.toFixed(0)} fps\n` +
+      `${info.fps.toFixed(0)} fps · ${info.tps} ticks/s\n` +
       `speed ${info.speed.toFixed(1)} m/s\n` +
       `${info.state}\n` +
       `x ${info.pos.x.toFixed(1)}  y ${info.pos.y.toFixed(1)}  z ${info.pos.z.toFixed(1)}`;
