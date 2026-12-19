@@ -40,6 +40,10 @@ Small changes (a tuning tweak, a typo, a one-line fix) can skip straight from re
 - **Code with guidance** (`mode: code-it`): Anthony writes it. Provide a skeleton, tests or a checklist, and hints. Do **not** write the solution unless he asks to switch.
 - **Just build it** (`mode: skip`): Claude builds it quietly.
 
+Every mode question also shows:
+- **Difficulty** of coding it himself, rated for Anthony's background (strong in SQL, R, Excel and analytics; new to TypeScript and game development): ★☆☆ easy · ★★☆ medium · ★★★ hard, plus the main new concepts involved.
+- **Estimated time** for each mode: Watch (Anthony's time to follow along and playtest), Code with guidance (his hands-on time, including learning), Just build it (his time to playtest).
+
 Anthony can switch modes mid-task. Small changes that skip the pipeline don't need the question.
 
 ## Where things are
