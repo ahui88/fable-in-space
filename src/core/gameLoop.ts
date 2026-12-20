@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// FIXED-TICK GAME LOOP  ·  Issue #1  ·  ✏️ YOUR CODE GOES HERE
+// FIXED-TICK GAME LOOP  ·  Issue #1
 //
 // The problem: browsers draw frames at uneven intervals (16 ms, then 21 ms,
 // then 9 ms…), and at different rates on different screens (60 Hz, 144 Hz).
@@ -16,8 +16,7 @@
 //   • Withdraw as many whole ticks as the balance allows; carry the remainder
 //     over to the next frame.
 //
-// Read docs/learning/issue-01-fixed-tick.md first. It walks you through this
-// step by step, with hints. Run `npm test` to check your work.
+// Background: docs/learning/issue-01-fixed-tick.md. Tests: `npm test`.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface FixedTickLoopOptions {
@@ -60,26 +59,30 @@ export class FixedTickLoop {
    *          to smooth what's drawn on screen between ticks.
    */
   advance(frameSeconds: number): number {
-    // TODO 1 — Ignore bad input. If frameSeconds is not a positive, finite
-    //          number (negative, 0, NaN, Infinity), don't tick at all; just
-    //          return the current alpha.
+    // 1. Ignore bad input: a frame time must be a finite number above zero.
+    if (!Number.isFinite(frameSeconds) || frameSeconds <= 0) {
+      return this.accumulator / this.tickSeconds;
+    }
 
-    // TODO 2 — Deposit: add this frame's time to the accumulator.
+    // 2. Deposit: add this frame's time to the balance.
+    this.accumulator += frameSeconds;
 
-    // TODO 3 — Withdraw: while the accumulator holds at least one full tick,
-    //          AND you haven't hit maxTicksPerFrame yet this frame:
-    //            • call this.onTick(this.tickSeconds)
-    //            • subtract one tick from the accumulator
-    //            • add 1 to this.tickCount
+    // 3. Withdraw: run whole ticks while the balance covers one, up to the cap.
+    let ticksThisFrame = 0;
+    while (this.accumulator >= this.tickSeconds && ticksThisFrame < this.maxTicksPerFrame) {
+      this.onTick(this.tickSeconds);
+      this.accumulator -= this.tickSeconds;
+      this.tickCount += 1;
+      ticksThisFrame += 1;
+    }
 
-    // TODO 4 — Spiral-of-death guard: if you stopped because of the cap and
-    //          there's still at least a full tick left over, throw the excess
-    //          away so the balance is less than one tick.
+    // 4. Spiral-of-death guard: still a full tick left means we hit the cap,
+    //    so drop the backlog instead of trying to catch up.
+    if (this.accumulator >= this.tickSeconds) {
+      this.accumulator = 0;
+    }
 
-    // TODO 5 — Return alpha: the leftover balance as a fraction of one tick.
-
-    // (Placeholder so the empty skeleton type-checks. Delete this line once your TODOs use these.)
-    void [frameSeconds, this.maxTicksPerFrame, this.onTick, this.accumulator];
-    return 0;
+    // 5. Alpha: the leftover balance as a fraction of one tick.
+    return this.accumulator / this.tickSeconds;
   }
 }

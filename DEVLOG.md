@@ -4,6 +4,24 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-20 — Issue #1: fixed-tick game loop
+
+**Built**
+- Gameplay now runs in identical 1/60 s ticks, whatever the frame rate (`src/core/gameLoop.ts`). Anthony wrote the input check and the deposit step; Claude wrote the rest with explanations (switched from Code with guidance to Watch).
+- All 11 loop tests pass. Anthony playtested it locally: good.
+- Development moved from Claude on the web to VS Code, and the Game Design Document moved into `docs/`.
+
+**Learned (concepts)**
+- *Accumulator:* treat time like a bank balance. Frames deposit, ticks withdraw, and the remainder carries over.
+- *Spiral of death:* after a freeze, drop the backlog instead of catching up.
+- *`this`:* values stored on the object last between frames; local values don't.
+
+**Deferred:** smoothing the hero between ticks (`renderInterpolated` in `src/hero/hero.ts`), mainly useful on screens faster than 60 Hz.
+
+**Next:** issue #2 (coyote time + jump buffering).
+
+---
+
 ## 2026-12-18 — Studio setup + M1 planning
 
 **Built**

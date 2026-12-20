@@ -17,6 +17,7 @@
 |---|---|
 | `src/main.ts` | Boot, wiring, game loop order |
 | `src/core/babylon.ts` | The only Babylon import point (tree-shaking: 7.4 MB → 1.5 MB) |
+| `src/core/gameLoop.ts` | Fixed 60 Hz tick loop (accumulator pattern) |
 | `src/core/input.ts` | Keys → actions; pointer lock with drag-look fallback |
 | `src/core/physics.ts` | Havok boot (wasm inlined in single-file build) |
 | `src/hero/hero.ts` | `PhysicsCharacterController` capsule + placeholder visual |
@@ -31,7 +32,7 @@ Each rendered frame (`onBeforeRenderObservable`): input → camera look → `Fix
 
 ## Architecture principles
 
-See `CLAUDE.md` and GDD §5. Not built yet: fixed tick (M1 #1), Deed event bus, save system, zone loading.
+See `CLAUDE.md` and GDD §5. Not built yet: Deed event bus, save system, zone loading.
 
 ## Decisions log
 
@@ -47,6 +48,5 @@ See `CLAUDE.md` and GDD §5. Not built yet: fixed tick (M1 #1), Deed event bus, 
 
 ## Known technical debt
 
-- Fixed-tick loop: starter code is in `main`; Anthony still has to write `advance()` in `src/core/gameLoop.ts` (#1). Until then the hero does not move.
 - Controller step-up (`maxStepHeight`) is unreliable at 60 Hz; use ramp colliders for stairs and avoid small ledges in level design until solved.
 - Single-file build is ~7.6 MB (Havok wasm inlined as base64); fine for now.
