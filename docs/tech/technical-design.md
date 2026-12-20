@@ -47,6 +47,6 @@ See `CLAUDE.md` and GDD §5. Not built yet: fixed tick (M1 #1), Deed event bus, 
 
 ## Known technical debt
 
-- Fixed-tick loop: being written by Anthony on branch `issue-1-fixed-tick` (#1).
+- Fixed-tick loop: starter code is in `main`; Anthony still has to write `advance()` in `src/core/gameLoop.ts` (#1). Until then the hero does not move.
 - Controller step-up (`maxStepHeight`) is unreliable at 60 Hz; use ramp colliders for stairs and avoid small ledges in level design until solved.
 - Single-file build is ~7.6 MB (Havok wasm inlined as base64); fine for now.

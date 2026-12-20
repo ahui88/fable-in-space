@@ -48,7 +48,7 @@ Anthony can switch modes mid-task. Small changes that skip the pipeline don't ne
 
 ## Where things are
 
-- **Game Design Document**: in the "Game Building" Claude Project (`claude/game-design-document.md`). The single overview: vision, pillars, decisions, roadmap. Discipline docs in `docs/` hold the detail.
+- **Game Design Document**: `docs/game-design-document.md`. The single overview: vision, pillars, decisions, roadmap. Discipline docs in `docs/` hold the detail.
 - `docs/design/`, `docs/tech/`, `docs/art/`, `docs/narrative/`, `docs/qa/`: each discipline's living doc.
 - `src/config/tuning.ts`: every feel number.
 - `DEVLOG.md`: session log. `CREDITS.md`: asset licenses.

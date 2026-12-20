@@ -3,7 +3,7 @@
 A cheeky, satirical third-person action RPG in space, inspired by Fable.
 Built with **Babylon.js** + **Havok physics** + **TypeScript**, running in the browser.
 
-The full design lives in the **Game Design Document** in the "Game Building" Claude Project.
+The full design lives in the [**Game Design Document**](docs/game-design-document.md).
 
 ## Run it locally
 

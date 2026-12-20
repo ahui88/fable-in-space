@@ -177,9 +177,9 @@ Collected as ideas come up; the M2 progression spec decides which make it.
 
 ## Sections to write before building (M1)
 
-- [x] Combat input & aim mode (#3): drafted, awaiting approval
-- [x] Energy blade (#4): drafted, awaiting approval
-- [x] Blaster (#5): drafted, awaiting approval
+- [x] Combat input & aim mode (#3): approved 2026-12-18
+- [x] Energy blade (#4): approved 2026-12-18
+- [x] Blaster (#5): approved 2026-12-18
 - [ ] Health & damage model (#6)
 - [ ] Gravity Well: pull radius and strength, duration, pop damage, cooldown (#7)
 - [ ] Rusher bot and Hover drone behavior and stats (#8, #9)
