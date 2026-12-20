@@ -4,6 +4,20 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-20 — Issue #2: coyote time + jump buffering
+
+**Built** (mode: Watch)
+- Jumps still work 0.1 s after leaving a ledge, and a jump pressed up to 0.1 s before landing fires on landing. Both are tunable in `src/config/tuning.ts`; 0 turns them off.
+- The logic lives in `src/hero/jumpAssist.ts` with 8 tests. Anthony playtested it: happy with the feel.
+
+**Learned (concepts)**
+- *Coyote time and jump buffer:* two small countdown timers that forgive slightly late or early presses.
+- *Keep rules separate from physics:* a small piece with no engine code is easy to read and test.
+
+**Next:** issue #3 (combat input + aim mode); the spec is already approved.
+
+---
+
 ## 2026-12-20 — Issue #1: fixed-tick game loop
 
 **Built**

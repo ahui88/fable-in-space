@@ -24,6 +24,7 @@ import {
 } from "../core/babylon";
 import { TUNING } from "../config/tuning";
 import type { Input } from "../core/input";
+import { JumpAssist } from "./jumpAssist";
 
 const UP = new Vector3(0, 1, 0);
 const DOWN = new Vector3(0, -1, 0);
@@ -44,6 +45,8 @@ export class Hero {
   private spawn: Vector3;
   private gravity: Vector3;
   private wantsJump = false;
+  /** Coyote time + jump buffering: decides when a jump actually fires. */
+  private jumpAssist = new JumpAssist(TUNING.hero);
   /** Seconds left during which ground contact is ignored right after a jump. */
   private jumpGroundIgnore = 0;
   private smoothedMove = new Vector3();
@@ -161,7 +164,8 @@ export class Hero {
     const current = this.controller.getVelocity();
     let next: Vector3;
 
-    if (onGround && this.wantsJump) {
+    const jumpNow = this.jumpAssist.tick(dt, onGround, this.wantsJump);
+    if (jumpNow) {
       // Jump: keep horizontal motion, set an upward launch speed.
       next = new Vector3(this.smoothedMove.x, h.jumpSpeed, this.smoothedMove.z);
       this.jumpGroundIgnore = h.jumpGroundIgnoreTime;
@@ -229,6 +233,7 @@ export class Hero {
     this.controller.setPosition(this.spawn.clone());
     this.controller.setVelocity(Vector3.Zero());
     this.smoothedMove.setAll(0);
+    this.jumpAssist.reset();
     this.syncVisual();
     this.prevFeet.copyFrom(this.currFeet); // don't smooth across a teleport
   }

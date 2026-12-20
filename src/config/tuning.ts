@@ -42,6 +42,12 @@ export const TUNING = {
      */
     jumpGroundIgnoreTime: 0.15,
 
+    /** Coyote time: seconds after running off a ledge during which you can still jump (0 = off). */
+    coyoteTime: 0.1,
+
+    /** Jump buffer: a jump pressed up to this many seconds before landing fires on landing (0 = off). */
+    jumpBufferTime: 0.1,
+
     /** How fast the hero's body turns to face the movement direction (radians/sec-ish). */
     turnSpeed: 12,
 

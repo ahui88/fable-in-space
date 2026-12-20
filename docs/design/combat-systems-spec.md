@@ -19,6 +19,7 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 | 2026-12-18 | Death: lasting scars (knocked out, wake up safe, permanent mark or consequence) |
 | 2026-12-18 | Movement playtest: speeds and camera good; jump raised to ~1.45 m (`jumpSpeed` 7.2, gravity 18) |
 | 2026-12-18 | Approved #3–#5 spec. Dodge = **tap Shift** (hold = sprint). Heavy = **hold LMB**. Aim movement = **60% strafe**. Mid-air blade = **one light slash**, with richer air moves as future upgrade-tree unlocks |
+| 2026-12-20 | Jump feel approved after playtest: coyote time 0.1 s, jump buffer 0.1 s (#2) |
 
 ## Movement (M0, shipped)
 
@@ -30,8 +31,9 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 | Gravity | 18 m/s² | Snappier than Earth's 9.81 |
 | Step height | 0.45 m | Stairs walkable |
 | Max walkable slope | 50° | |
+| Coyote time | 0.1 s | Jump still works just after leaving a ledge; never a double jump |
+| Jump buffer | 0.1 s | A jump pressed just before landing fires on landing |
 
-**Next (M1 #2):** coyote time and jump buffering, ~0.1 s each, *to tune*.
 **Later (M2):** "human" feel through animation: anticipation, apex hang, landing squash.
 
 ---

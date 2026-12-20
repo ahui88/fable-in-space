@@ -21,6 +21,7 @@
 | `src/core/input.ts` | Keys → actions; pointer lock with drag-look fallback |
 | `src/core/physics.ts` | Havok boot (wasm inlined in single-file build) |
 | `src/hero/hero.ts` | `PhysicsCharacterController` capsule + placeholder visual |
+| `src/hero/jumpAssist.ts` | Coyote time + jump buffer timers (no Babylon, unit-tested) |
 | `src/camera/chaseCamera.ts` | Over-the-shoulder camera, raycast wall collision |
 | `src/world/testLevel.ts` | Gray-box test range |
 | `src/ui/hud.ts` | HTML overlay HUD |
