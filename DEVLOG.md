@@ -4,6 +4,23 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-22 — Issue #3: combat input + aim mode
+
+**Built** (mode: Watch)
+- Two stances: Ready (left click = blade, keep holding = heavy) and Aim (hold right click; left click fires). Q is the first power. A temporary label names each action until the real ones exist.
+- Aim camera: closer, zoomed, slower mouse. The hero strafes at 3 m/s and faces the crosshair.
+- Fixed: clicks that start or resume the game never attack, clicks work when the browser refuses mouse capture, and the hero no longer blocks the view next to walls.
+
+**Learned (concepts)**
+- *State machine:* the hero is always in exactly one stance, and each stance has its own rules.
+- *Intent vs. action:* one piece decides what you meant; the weapons will decide what happens.
+- *Blend with one number:* everything about the aim camera follows a single 0-1 value, so it can turn back halfway.
+- *Frames vs. ticks:* a press waits for the next gameplay tick, so fast screens never lose one.
+
+**Next:** Anthony's playtest of #3, then #4 (energy blade).
+
+---
+
 ## 2026-12-22 — Review before combat
 
 **Built**

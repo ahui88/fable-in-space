@@ -22,6 +22,9 @@ Open the URL, click the game window, and play.
 | Mouse | Look (click the game first; Esc releases the mouse) |
 | Shift | Sprint (while moving forward) |
 | Space | Jump |
+| Left mouse | Blade; keep holding for a heavy. While aiming: fire |
+| Right mouse (hold) | Aim |
+| Q | First power |
 | ` (backtick) | Toggle debug readout |
 
 ## Other commands

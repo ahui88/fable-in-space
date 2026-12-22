@@ -51,8 +51,21 @@ export const TUNING = {
     /** How fast the hero's body turns to face the movement direction (radians/sec-ish). */
     turnSpeed: 12,
 
+    /** Movement speed while aiming, m/s (60% of walking). No sprinting while aiming. */
+    aimMoveSpeed: 3.0,
+    /** How fast the body turns to face the crosshair while aiming (snappier than turnSpeed). */
+    aimTurnSpeed: 30,
+
     /** Tallest ledge the hero walks up without jumping (stairs). */
     maxStepHeight: 0.45,
+  },
+
+  combat: {
+    /**
+     * Seconds the attack button must stay down after a swing starts to ask for a heavy.
+     * Matches hit 1's windup + active time (0.10 + 0.08), so the heavy flows out of the swing.
+     */
+    heavyHoldTime: 0.18,
   },
 
   world: {
@@ -80,5 +93,16 @@ export const TUNING = {
     fov: 0.95,
     /** Extra FOV while sprinting, for a sense of speed. */
     sprintFovBoost: 0.08,
+
+    /** Aim stance: closer, tighter and zoomed in (~1.3x), with a slower mouse for finer aim. */
+    aim: {
+      distance: 2.6,
+      shoulderOffset: 0.65,
+      fov: 0.75,
+      sensitivityMultiplier: 0.7,
+      /** Seconds to blend into and out of the aim camera. */
+      blendInTime: 0.12,
+      blendOutTime: 0.15,
+    },
   },
 } as const;

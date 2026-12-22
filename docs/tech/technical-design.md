@@ -18,7 +18,9 @@
 | `src/main.ts` | Boot, wiring, game loop order |
 | `src/core/babylon.ts` | The only Babylon import point (tree-shaking: 7.4 MB → 1.5 MB) |
 | `src/core/gameLoop.ts` | Fixed 60 Hz tick loop (accumulator pattern) |
-| `src/core/input.ts` | Keys → actions; pointer lock with drag-look fallback |
+| `src/core/input.ts` | Keys and mouse buttons → actions; mouse capture with a move-to-look fallback |
+| `src/core/math.ts` | Small shared math helpers |
+| `src/hero/combatInput.ts` | Ready/Aim stance rules: buttons → combat intentions |
 | `src/core/physics.ts` | Havok boot (wasm inlined in single-file build) |
 | `src/hero/hero.ts` | `PhysicsCharacterController` capsule + placeholder visual |
 | `src/hero/jumpAssist.ts` | Coyote time + jump buffer timers (no Babylon, unit-tested) |
@@ -48,6 +50,10 @@ See `CLAUDE.md` and GDD §5. Not built yet: Deed event bus, save system, zone lo
 | 2026-12-19 | Gameplay on a 60 Hz fixed tick, max 5 ticks/frame; physics stepped manually | Exact, frame-rate-independent timing for combat (#1) |
 | 2026-12-22 | Hero drawn between the last two ticks (`renderInterpolated`) | Uneven motion on screens faster than 60 Hz |
 | 2026-12-22 | Unit tests run before every deploy | A push with failing tests used to go live |
+| 2026-12-22 | Gameplay reads presses per tick (`wasPressedThisTick`), menus per frame (`wasPressed`) | Fast screens draw frames with no tick; a press there would be lost (#3) |
+| 2026-12-22 | Stance rules live in `src/hero/combatInput.ts`, with no engine code; the hero reports them through `onCombatIntent` | Blade, blaster and powers react to what the player meant, not to buttons (#3) |
+| 2026-12-22 | One camera with a single 0-1 `aimBlend`, not two cameras | Everything moves together and can reverse mid-way (#3) |
+| 2026-12-22 | Babylon's `preventDefaultOnPointerDown/Up` turned off | It cancelled our mouse clicks whenever the mouse wasn't captured (#3) |
 
 ## Known technical debt
 

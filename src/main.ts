@@ -27,6 +27,10 @@ async function start(): Promise<void> {
 
   const engine = new Engine(canvas, true, { stencil: true, preserveDrawingBuffer: true }, true);
   const scene = new Scene(engine);
+  // We read the mouse ourselves (core/input.ts). By default Babylon cancels the browser's
+  // mouse events whenever the mouse isn't captured, and our clicks would never arrive.
+  scene.preventDefaultOnPointerDown = false;
+  scene.preventDefaultOnPointerUp = false;
 
   await enablePhysics(scene);
 
@@ -49,6 +53,15 @@ async function start(): Promise<void> {
     ticksThisSecond = 0;
   }, 1000);
 
+  // Placeholder until the blade (#4), blaster (#5) and Gravity Well (#7) exist:
+  // show on screen what the game understood.
+  hero.onCombatIntent = (intent) => {
+    if (intent.power1) hud.showAction("GRAVITY WELL");
+    else if (intent.heavyAttack) hud.showAction("HEAVY");
+    else if (intent.lightAttack) hud.showAction("LIGHT");
+    else if (intent.firing) hud.showAction("FIRING");
+  };
+
   const loop = new FixedTickLoop({
     tickRate: TUNING.loop.tickRate,
     maxTicksPerFrame: TUNING.loop.maxTicksPerFrame,
@@ -56,6 +69,7 @@ async function start(): Promise<void> {
       // Everything that is *gameplay* happens here, in fixed-size steps.
       scene._advancePhysicsEngineStep(dt * 1000); // Havok moves crates etc. (wants milliseconds)
       hero.physicsStep(dt, input, cam.yaw); // the hero moves by exactly one tick
+      input.endTick(); // presses have now been used
       ticksThisSecond++;
     },
   });
@@ -65,8 +79,7 @@ async function start(): Promise<void> {
     const frameSeconds = engine.getDeltaTime() / 1000;
 
     // Input and camera look are per-frame, so the mouse always feels instant.
-    cam.handleInput(input);
-    hero.handleInput(input);
+    cam.handleInput(input, Math.min(frameSeconds, 1 / 20));
     if (input.wasPressed("toggleDebug")) hud.toggleDebug();
 
     // Run however many gameplay ticks this frame's time pays for.
@@ -75,7 +88,8 @@ async function start(): Promise<void> {
     // Draw the hero smoothly between ticks.
     hero.renderInterpolated(alpha);
 
-    cam.follow(hero.position, Math.min(frameSeconds, 1 / 20), hero.isSprinting && hero.speed > 6);
+    cam.follow(hero.position, Math.min(frameSeconds, 1 / 20), hero.isSprinting && hero.speed > 6, hero.isAiming);
+    hud.setAiming(hero.isAiming);
   });
 
   scene.onAfterRenderObservable.add(() => {
@@ -83,14 +97,14 @@ async function start(): Promise<void> {
       fps: engine.getFps(),
       tps: ticksPerSecond,
       speed: hero.speed,
-      state: hero.state,
+      state: `${hero.state} · ${hero.isAiming ? "aim" : "ready"}`,
       pos: hero.position,
     });
     input.endFrame();
   });
 
   const refreshPrompt = () =>
-    hud.setPointerLocked(input.isPointerLocked || (input.dragLookMode && input.started));
+    hud.setPointerLocked(input.hasMouse);
   document.addEventListener("pointerlockchange", refreshPrompt);
   document.addEventListener("pointerlockerror", () => setTimeout(refreshPrompt, 0));
   canvas.addEventListener("click", () => setTimeout(refreshPrompt, 150));

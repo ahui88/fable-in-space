@@ -24,6 +24,7 @@ import {
 } from "../core/babylon";
 import { TUNING } from "../config/tuning";
 import type { Input } from "../core/input";
+import { CombatInput, type CombatIntent } from "./combatInput";
 import { JumpAssist } from "./jumpAssist";
 
 const UP = new Vector3(0, 1, 0);
@@ -36,6 +37,8 @@ export class Hero {
   readonly root: TransformNode;
   state: HeroState = "airborne";
   isSprinting = false;
+  /** Called on every tick with what the player wants to do in combat (blade, blaster, power). */
+  onCombatIntent: (intent: CombatIntent) => void = () => {};
   /** Horizontal speed in m/s (for the HUD and, later, animation blending). */
   speed = 0;
 
@@ -46,7 +49,9 @@ export class Hero {
   private prevYaw = 0;
   private spawn: Vector3;
   private gravity: Vector3;
-  private wantsJump = false;
+  /** Turns buttons into combat intentions, depending on the stance. */
+  private combatInput = new CombatInput(TUNING.combat);
+  private aiming = false;
   /** Coyote time + jump buffering: decides when a jump actually fires. */
   private jumpAssist = new JumpAssist(TUNING.hero);
   /** Seconds left during which ground contact is ignored right after a jump. */
@@ -127,10 +132,9 @@ export class Hero {
     return this.root.position;
   }
 
-  /** Read the player's intent. Called every frame before physics. */
-  handleInput(input: Input): void {
-    if (input.wasPressed("jump")) this.wantsJump = true;
-    this.isSprinting = input.isHeld("sprint");
+  /** True while the blaster is raised. */
+  get isAiming(): boolean {
+    return this.aiming;
   }
 
   /**
@@ -140,6 +144,16 @@ export class Hero {
   physicsStep(dt: number, input: Input, cameraYaw: number): void {
     if (dt <= 0) return;
     const h = TUNING.hero;
+
+    // 0. What does the player want? The stance comes first: it changes how we move.
+    const intent = this.combatInput.tick(dt, {
+      attackPressed: input.wasPressedThisTick("attack"),
+      attackHeld: input.isHeld("attack"),
+      aimHeld: input.isHeld("aim"),
+      power1Pressed: input.wasPressedThisTick("power1"),
+    });
+    this.aiming = intent.stance === "aim";
+    this.isSprinting = input.isHeld("sprint") && !this.aiming; // aiming cancels sprint
 
     // 1. Is there ground under us?
     const support: CharacterSurfaceInfo = this.controller.checkSupport(dt, DOWN);
@@ -155,7 +169,9 @@ export class Hero {
     const moveDir = forward.scale(axis.y).addInPlace(right.scale(axis.x));
     const moving = moveDir.lengthSquared() > 0.0001;
 
-    const targetSpeed = this.isSprinting && axis.y > 0 ? h.sprintSpeed : h.walkSpeed;
+    let targetSpeed: number = h.walkSpeed;
+    if (this.aiming) targetSpeed = h.aimMoveSpeed;
+    else if (this.isSprinting && axis.y > 0) targetSpeed = h.sprintSpeed;
     const desired = moveDir.scale(targetSpeed);
 
     // 3. Ease toward the desired velocity (snappy on the ground, floaty in the air).
@@ -167,7 +183,7 @@ export class Hero {
     const current = this.controller.getVelocity();
     let next: Vector3;
 
-    const jumpNow = this.jumpAssist.tick(dt, onGround, this.wantsJump);
+    const jumpNow = this.jumpAssist.tick(dt, onGround, input.wasPressedThisTick("jump"));
     if (jumpNow) {
       // Jump: keep horizontal motion, set an upward launch speed.
       next = new Vector3(this.smoothedMove.x, h.jumpSpeed, this.smoothedMove.z);
@@ -195,14 +211,15 @@ export class Hero {
       next = new Vector3(this.smoothedMove.x, current.y, this.smoothedMove.z);
       next.addInPlace(this.gravity.scale(dt));
     }
-    this.wantsJump = false;
-
     this.controller.setVelocity(next);
     this.controller.integrate(dt, support, this.gravity);
 
-    // 4. Face the direction of travel, turning smoothly.
+    // 4. Turn smoothly: toward the crosshair while aiming (so moving sideways is
+    //    a strafe), otherwise toward the direction of travel.
     this.prevYaw = this.facingYaw;
-    if (moving) {
+    if (this.aiming) {
+      this.facingYaw = lerpAngle(this.facingYaw, cameraYaw, 1 - Math.exp(-h.aimTurnSpeed * dt));
+    } else if (moving) {
       const targetYaw = Math.atan2(moveDir.x, moveDir.z);
       this.facingYaw = lerpAngle(this.facingYaw, targetYaw, 1 - Math.exp(-h.turnSpeed * dt));
     }
@@ -212,6 +229,7 @@ export class Hero {
     if (this.controller.getPosition().y < TUNING.world.killPlaneY) this.respawn();
 
     this.syncVisual();
+    this.onCombatIntent(intent);
   }
 
   /**
@@ -235,6 +253,7 @@ export class Hero {
     this.controller.setVelocity(Vector3.Zero());
     this.smoothedMove.setAll(0);
     this.jumpAssist.reset();
+    this.combatInput.reset();
     this.syncVisual();
     this.prevFeet.copyFrom(this.currFeet); // don't smooth across a teleport
   }
