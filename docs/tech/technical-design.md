@@ -18,11 +18,12 @@
 | `src/main.ts` | Boot, wiring, game loop order |
 | `src/core/babylon.ts` | The only Babylon import point (tree-shaking: 7.4 MB → 1.5 MB) |
 | `src/core/gameLoop.ts` | Fixed 60 Hz tick loop (accumulator pattern) |
-| `src/core/input.ts` | Keys → actions; pointer lock with drag-look fallback |
+| `src/core/input.ts` | Keys and mouse buttons → actions; pointer lock with drag-look fallback |
 | `src/core/physics.ts` | Havok boot (wasm inlined in single-file build) |
 | `src/hero/hero.ts` | `PhysicsCharacterController` capsule + placeholder visual |
 | `src/hero/jumpAssist.ts` | Coyote time + jump buffer timers (no Babylon, unit-tested) |
-| `src/camera/chaseCamera.ts` | Over-the-shoulder camera, raycast wall collision |
+| `src/camera/chaseCamera.ts` | Over-the-shoulder camera, aim zoom, raycast wall collision |
+| `src/combat/combatControls.ts` | Ready/Aim stances; decides which attack a click means (no Babylon, unit-tested) |
 | `src/world/testLevel.ts` | Gray-box test range |
 | `src/ui/hud.ts` | HTML overlay HUD |
 | `src/config/tuning.ts` | All feel numbers |

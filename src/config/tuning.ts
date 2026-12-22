@@ -22,6 +22,8 @@ export const TUNING = {
     /** Movement speeds in meters per second. */
     walkSpeed: 5.0,
     sprintSpeed: 9.0,
+    /** Speed in any direction while aiming (60% of walking). */
+    aimSpeed: 3.0,
 
     /** How quickly the hero reaches target speed on the ground (higher = snappier). */
     groundAcceleration: 14,
@@ -50,6 +52,8 @@ export const TUNING = {
 
     /** How fast the hero's body turns to face the movement direction (radians/sec-ish). */
     turnSpeed: 12,
+    /** Same, but for turning to face the crosshair while aiming (snappier). */
+    aimTurnSpeed: 25,
 
     /** Tallest ledge the hero walks up without jumping (stairs). */
     maxStepHeight: 0.45,
@@ -80,5 +84,22 @@ export const TUNING = {
     fov: 0.95,
     /** Extra FOV while sprinting, for a sense of speed. */
     sprintFovBoost: 0.08,
+
+    /** The camera while aiming. It blends between the values above and these. */
+    aim: {
+      distance: 2.6,
+      shoulderOffset: 0.65,
+      fov: 0.75,
+      /** Mouse speed multiplier, for finer aim. */
+      sensitivityScale: 0.7,
+      /** Seconds to zoom in and back out. */
+      blendInTime: 0.12,
+      blendOutTime: 0.15,
+    },
+  },
+
+  combat: {
+    /** Hold the attack button at least this long (seconds) for a heavy blade attack. */
+    heavyChargeTime: 0.35,
   },
 } as const;

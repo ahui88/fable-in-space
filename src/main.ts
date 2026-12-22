@@ -13,6 +13,7 @@
 
 import { Engine, Scene } from "./core/babylon";
 import { ChaseCamera } from "./camera/chaseCamera";
+import { CombatControls, type Attack } from "./combat/combatControls";
 import { FixedTickLoop } from "./core/gameLoop";
 import { Input } from "./core/input";
 import { enablePhysics } from "./core/physics";
@@ -21,12 +22,22 @@ import { TUNING } from "./config/tuning";
 import { Hud } from "./ui/hud";
 import { buildTestLevel } from "./world/testLevel";
 
+/** Placeholder on-screen names until the real attacks exist (#4, #5). */
+const ATTACK_LABELS: Record<Attack, string> = {
+  bladeLight: "Blade: light",
+  bladeHeavy: "Blade: HEAVY",
+  blaster: "Blaster: fire",
+};
+
 async function start(): Promise<void> {
   const canvas = document.getElementById("game") as HTMLCanvasElement;
   const hud = new Hud(document.getElementById("hud") as HTMLElement);
 
   const engine = new Engine(canvas, true, { stencil: true, preserveDrawingBuffer: true }, true);
   const scene = new Scene(engine);
+  // We handle all input ourselves (core/input.ts). Babylon's own mouse handling is on by
+  // default and cancels the browser's mouse-button events, so clicks would never reach us.
+  scene.detachControl();
 
   await enablePhysics(scene);
 
@@ -34,6 +45,7 @@ async function start(): Promise<void> {
   const level = buildTestLevel(scene);
   const hero = new Hero(scene, level.spawnPoint, level.shadows);
   const cam = new ChaseCamera(scene);
+  const combat = new CombatControls(TUNING.combat);
   scene.activeCamera = cam.camera;
 
   // ── Fixed-tick loop (issue #1) ───────────────────────────────────────────
@@ -56,6 +68,11 @@ async function start(): Promise<void> {
       // Everything that is *gameplay* happens here, in fixed-size steps.
       scene._advancePhysicsEngineStep(dt * 1000); // Havok moves crates etc. (wants milliseconds)
       hero.physicsStep(dt, input, cam.yaw); // the hero moves by exactly one tick
+
+      const intent = combat.tick(dt); // which attack did the player ask for?
+      if (combat.heavyReady) hud.showAction("Blade: heavy ready, let go!");
+      if (intent.attack) hud.showAction(ATTACK_LABELS[intent.attack]);
+      if (intent.power1) hud.showAction("Power: Gravity Well");
       ticksThisSecond++;
     },
   });
@@ -66,7 +83,10 @@ async function start(): Promise<void> {
 
     // Input and camera look are per-frame, so the mouse always feels instant.
     cam.handleInput(input);
-    hero.handleInput(input);
+    combat.handleInput(input);
+    const aiming = combat.stance === "aim";
+    hero.handleInput(input, aiming);
+    hud.setAiming(aiming);
     if (input.wasPressed("toggleDebug")) hud.toggleDebug();
 
     // Run however many gameplay ticks this frame's time pays for.
@@ -75,7 +95,7 @@ async function start(): Promise<void> {
     // Step 4 (optional): draw the hero smoothly between ticks.
     hero.renderInterpolated(alpha);
 
-    cam.follow(hero.position, Math.min(frameSeconds, 1 / 20), hero.isSprinting && hero.speed > 6);
+    cam.follow(hero.position, Math.min(frameSeconds, 1 / 20), hero.isSprinting && hero.speed > 6, aiming);
   });
 
   scene.onAfterRenderObservable.add(() => {
@@ -97,7 +117,7 @@ async function start(): Promise<void> {
   window.addEventListener("resize", () => engine.resize());
 
   // Handy for poking at things from the browser console: `game.hero`, `game.scene`, ...
-  (window as unknown as { game: unknown }).game = { engine, scene, hero, cam, input, loop };
+  (window as unknown as { game: unknown }).game = { engine, scene, hero, cam, input, loop, combat, hud };
 
   hud.setReady();
   engine.runRenderLoop(() => scene.render());

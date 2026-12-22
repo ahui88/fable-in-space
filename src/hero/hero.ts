@@ -36,6 +36,8 @@ export class Hero {
   readonly root: TransformNode;
   state: HeroState = "airborne";
   isSprinting = false;
+  /** While aiming, the hero strafes slowly and always faces the crosshair. */
+  isAiming = false;
   /** Horizontal speed in m/s (for the HUD and, later, animation blending). */
   speed = 0;
 
@@ -125,9 +127,10 @@ export class Hero {
   }
 
   /** Read the player's intent. Called every frame before physics. */
-  handleInput(input: Input): void {
+  handleInput(input: Input, aiming: boolean): void {
     if (input.wasPressed("jump")) this.wantsJump = true;
-    this.isSprinting = input.isHeld("sprint");
+    this.isAiming = aiming;
+    this.isSprinting = input.isHeld("sprint") && !aiming; // aiming cancels sprint
   }
 
   /**
@@ -152,7 +155,9 @@ export class Hero {
     const moveDir = forward.scale(axis.y).addInPlace(right.scale(axis.x));
     const moving = moveDir.lengthSquared() > 0.0001;
 
-    const targetSpeed = this.isSprinting && axis.y > 0 ? h.sprintSpeed : h.walkSpeed;
+    let targetSpeed: number = h.walkSpeed;
+    if (this.isAiming) targetSpeed = h.aimSpeed;
+    else if (this.isSprinting && axis.y > 0) targetSpeed = h.sprintSpeed;
     const desired = moveDir.scale(targetSpeed);
 
     // 3. Ease toward the desired velocity (snappy on the ground, floaty in the air).
@@ -197,8 +202,10 @@ export class Hero {
     this.controller.setVelocity(next);
     this.controller.integrate(dt, support, this.gravity);
 
-    // 4. Face the direction of travel, turning smoothly.
-    if (moving) {
+    // 4. Face the crosshair while aiming, otherwise the direction of travel. Turn smoothly.
+    if (this.isAiming) {
+      this.facingYaw = lerpAngle(this.facingYaw, cameraYaw, 1 - Math.exp(-h.aimTurnSpeed * dt));
+    } else if (moving) {
       const targetYaw = Math.atan2(moveDir.x, moveDir.z);
       this.facingYaw = lerpAngle(this.facingYaw, targetYaw, 1 - Math.exp(-h.turnSpeed * dt));
     }

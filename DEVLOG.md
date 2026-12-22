@@ -4,6 +4,22 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-22 — Issue #3: combat input + aim mode (IN PROGRESS, awaiting playtest)
+
+**Status:** built on branch `issue-3-aim-mode`, not merged to `main`. Anthony has not signed off on the feel yet.
+
+**Built** (mode: Watch)
+- Hold right click to aim: camera zooms over the shoulder, crosshair becomes a ring, hero strafes at 3 m/s facing the crosshair, sprint is cancelled.
+- Left click: tap = light blade, hold 0.35 s and release = heavy, while aiming = blaster. Q = Gravity Well. For now each one only shows a text label.
+- Stance and attack logic is in `src/combat/combatControls.ts` with 8 tests. All numbers are in `src/config/tuning.ts`.
+- Babylon's own mouse handling is switched off (`scene.detachControl()` in `main.ts`), because it stopped mouse-button events from reaching the game.
+
+**Left for later:** the 0.15 s attack buffer comes with the blade (#4); the crosshair turning red over enemies needs enemies (#8).
+
+**Next:** Anthony playtests zoom, aim speed and heavy timing. If happy: merge to `main`, close #3, then start #4 (energy blade; spec approved). Ask for the learning mode first.
+
+---
+
 ## 2026-12-20 — Issue #2: coyote time + jump buffering
 
 **Built** (mode: Watch)

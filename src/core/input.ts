@@ -2,8 +2,8 @@
 // INPUT — the "action" layer.
 //
 // Game code never asks "is W pressed?". It asks "is the player moving
-// forward?" or "did they press jump this frame?". Keys map to actions here,
-// in one table. That's what makes gamepad support (or rebinding keys) a
+// forward?" or "did they press jump this frame?". Keys and mouse buttons map
+// to actions here, in two small tables. That's what makes gamepad support (or rebinding keys) a
 // drop-in change later: add another source that sets the same actions.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -14,6 +14,9 @@ export type Action =
   | "moveRight"
   | "sprint"
   | "jump"
+  | "attack"
+  | "aim"
+  | "power1"
   | "toggleDebug";
 
 /** Default keyboard bindings. `KeyW` etc. are physical key positions, so AZERTY keyboards work too. */
@@ -29,7 +32,14 @@ const KEY_BINDINGS: Record<string, Action> = {
   ShiftLeft: "sprint",
   ShiftRight: "sprint",
   Space: "jump",
+  KeyQ: "power1",
   Backquote: "toggleDebug",
+};
+
+/** Mouse buttons: 0 = left, 1 = middle, 2 = right. */
+const MOUSE_BINDINGS: Record<number, Action> = {
+  0: "attack",
+  2: "aim",
 };
 
 export class Input {
@@ -43,6 +53,8 @@ export class Input {
   dragLookMode = false;
   /** True once the player has clicked into the game at least once. */
   started = false;
+  /** True on a frame where every button was let go because the game lost focus (Esc, switching windows). */
+  interrupted = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -51,8 +63,7 @@ export class Input {
       const action = KEY_BINDINGS[e.code];
       if (!action) return;
       e.preventDefault();
-      if (!this.held.has(action)) this.pressedThisFrame.add(action);
-      this.held.add(action);
+      this.press(action);
     });
 
     window.addEventListener("keyup", (e) => {
@@ -61,7 +72,10 @@ export class Input {
     });
 
     // If the window loses focus, release everything so the hero doesn't keep running.
-    window.addEventListener("blur", () => this.held.clear());
+    window.addEventListener("blur", () => this.releaseAll());
+    document.addEventListener("pointerlockchange", () => {
+      if (!this.isPointerLocked) this.releaseAll();
+    });
 
     // Click the game to capture the mouse (pointer lock). Esc releases it.
     canvas.addEventListener("click", () => {
@@ -77,8 +91,20 @@ export class Input {
     });
     // Some embedded previews don't allow pointer lock: fall back to click-and-drag to look.
     document.addEventListener("pointerlockerror", () => (this.dragLookMode = true));
-    canvas.addEventListener("mousedown", () => (this.dragging = true));
-    window.addEventListener("mouseup", () => (this.dragging = false));
+    canvas.addEventListener("mousedown", (e) => {
+      this.dragging = true;
+      // Ignore buttons until the game has the mouse, so "click to play" isn't an attack.
+      const playing = this.isPointerLocked || (this.dragLookMode && this.started);
+      const action = MOUSE_BINDINGS[e.button];
+      if (playing && action) this.press(action);
+    });
+    window.addEventListener("mouseup", (e) => {
+      this.dragging = false;
+      const action = MOUSE_BINDINGS[e.button];
+      if (action) this.held.delete(action);
+    });
+    // Right-click aims, so don't open the browser's menu over the game.
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
     document.addEventListener("mousemove", (e) => {
       if (!this.isPointerLocked && !(this.dragLookMode && this.dragging)) return;
@@ -87,11 +113,22 @@ export class Input {
     });
   }
 
+  private press(action: Action): void {
+    if (!this.held.has(action)) this.pressedThisFrame.add(action);
+    this.held.add(action);
+  }
+
+  private releaseAll(): void {
+    this.held.clear();
+    this.pressedThisFrame.clear();
+    this.interrupted = true;
+  }
+
   get isPointerLocked(): boolean {
     return document.pointerLockElement === this.canvas;
   }
 
-  /** True while the action's key is held down. */
+  /** True while the action's key or button is held down. */
   isHeld(action: Action): boolean {
     return this.held.has(action);
   }
@@ -127,5 +164,6 @@ export class Input {
   /** Call once at the very end of each frame. */
   endFrame(): void {
     this.pressedThisFrame.clear();
+    this.interrupted = false;
   }
 }

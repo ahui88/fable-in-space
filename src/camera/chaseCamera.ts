@@ -7,6 +7,8 @@
 //
 // If a wall gets between the hero and the camera, a physics ray detects it
 // and pulls the camera in front of the wall, so you never see through walls.
+//
+// Aiming blends from the normal camera numbers to a second, closer set.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { PhysicsRaycastResult, UniversalCamera, Vector3, type PhysicsEngine, type Scene } from "../core/babylon";
@@ -24,6 +26,10 @@ export class ChaseCamera {
   private pivot = new Vector3();
   private ray = new PhysicsRaycastResult();
   private hasPivot = false;
+  /** Progress into the aim view: 0 = normal, 1 = fully zoomed. Moves at a steady rate. */
+  private aimProgress = 0;
+  /** Extra field of view from sprinting, smoothed. */
+  private sprintFov = 0;
 
   constructor(scene: Scene) {
     this.scene = scene;
@@ -34,17 +40,29 @@ export class ChaseCamera {
     this.camera.inputs.clear(); // we drive it ourselves — no built-in controls
   }
 
+  /** How zoomed in we are, 0 to 1, eased so it starts and stops gently. */
+  private get aimBlend(): number {
+    const p = this.aimProgress;
+    return p * p * (3 - 2 * p);
+  }
+
   /** Apply mouse movement to the look angles. */
   handleInput(input: Input): void {
     const c = TUNING.camera;
     const { dx, dy } = input.consumeMouseDelta();
-    this.yaw += dx * c.mouseSensitivity;
-    this.pitch = clamp(this.pitch + dy * c.mouseSensitivity, c.minPitch, c.maxPitch);
+    const sensitivity = c.mouseSensitivity * lerp(1, c.aim.sensitivityScale, this.aimBlend);
+    this.yaw += dx * sensitivity;
+    this.pitch = clamp(this.pitch + dy * sensitivity, c.minPitch, c.maxPitch);
   }
 
   /** Move the camera to follow a target (the hero's feet position). */
-  follow(targetFeet: Vector3, dt: number, sprinting: boolean): void {
+  follow(targetFeet: Vector3, dt: number, sprinting: boolean, aiming: boolean): void {
     const c = TUNING.camera;
+
+    // 0. Move toward the aim view, or back out of it.
+    const progressStep = aiming ? dt / c.aim.blendInTime : -dt / c.aim.blendOutTime;
+    this.aimProgress = clamp(this.aimProgress + progressStep, 0, 1);
+    const aim = this.aimBlend;
 
     // 1. Smoothly track a point at head height.
     const desiredPivot = targetFeet.add(new Vector3(0, c.pivotHeight, 0));
@@ -63,8 +81,8 @@ export class ChaseCamera {
       Math.cos(this.yaw) * Math.cos(this.pitch),
     );
     const right = new Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    const shoulder = this.pivot.add(right.scale(c.shoulderOffset));
-    let desiredPos = shoulder.subtract(lookDir.scale(c.distance));
+    const shoulder = this.pivot.add(right.scale(lerp(c.shoulderOffset, c.aim.shoulderOffset, aim)));
+    let desiredPos = shoulder.subtract(lookDir.scale(lerp(c.distance, c.aim.distance, aim)));
 
     // 3. Camera collision: if something is between the hero and the camera, move in.
     const engine = this.scene.getPhysicsEngine() as PhysicsEngine | null; // Havok = physics v2 engine
@@ -81,9 +99,15 @@ export class ChaseCamera {
     this.camera.setTarget(desiredPos.add(lookDir));
 
     // 4. A touch of extra field of view while sprinting sells the speed.
-    const targetFov = c.fov + (sprinting ? c.sprintFovBoost : 0);
-    this.camera.fov += (targetFov - this.camera.fov) * (1 - Math.exp(-6 * dt));
+    const sprintTarget = sprinting ? c.sprintFovBoost : 0;
+    this.sprintFov += (sprintTarget - this.sprintFov) * (1 - Math.exp(-6 * dt));
+    this.camera.fov = lerp(c.fov, c.aim.fov, aim) + this.sprintFov;
   }
+}
+
+/** The value `t` of the way from a to b (t = 0 gives a, t = 1 gives b). */
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
 }
 
 function clamp(v: number, lo: number, hi: number): number {
