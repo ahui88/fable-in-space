@@ -6,7 +6,7 @@
 //   1. Read input; turn the camera     → ChaseCamera.handleInput
 //   2. Run 0, 1 or more fixed ticks    → FixedTickLoop.advance (issue #1)
 //        each tick: Havok physics step, then Hero.physicsStep
-//   3. Smooth the hero's visual        → Hero.renderInterpolated (optional)
+//   3. Smooth the hero's visual        → Hero.renderInterpolated
 //   4. Move the camera to follow       → ChaseCamera.follow
 //   5. Draw                            → Babylon renders the scene
 // ─────────────────────────────────────────────────────────────────────────────
@@ -72,7 +72,7 @@ async function start(): Promise<void> {
     // Run however many gameplay ticks this frame's time pays for.
     const alpha = loop.advance(frameSeconds);
 
-    // Step 4 (optional): draw the hero smoothly between ticks.
+    // Draw the hero smoothly between ticks.
     hero.renderInterpolated(alpha);
 
     cam.follow(hero.position, Math.min(frameSeconds, 1 / 20), hero.isSprinting && hero.speed > 6);

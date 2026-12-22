@@ -142,7 +142,7 @@ Open the address it prints (usually http://localhost:5173), click the game, and 
 
 ---
 
-## 6. Bonus: smoothing (★★☆, ~30 min, optional)
+## 6. Bonus: smoothing (done 2026-12-22 by Claude; see `renderInterpolated`)
 
 At 60 ticks/s on a 144 Hz screen, the hero only moves every ~2.4 frames, so motion can look slightly steppy. Fill in `renderInterpolated(alpha)` in `src/hero/hero.ts`: place the hero partway between where it was last tick and where it is now.
 

@@ -46,6 +46,8 @@ See `CLAUDE.md` and GDD §5. Not built yet: Deed event bus, save system, zone lo
 | 2026-12-19 | Ignore ground contact for 0.15 s after a jump (`jumpGroundIgnoreTime`) | Controller treats ≤ ~10 cm as ground; at 60 Hz it cancelled jumps on the next step |
 | 2026-12-19 | Stairs use an invisible ramp collider; visible steps have no collision | Controller step-up fails at small timesteps; ramps also feel smoother (standard practice) |
 | 2026-12-19 | Gameplay on a 60 Hz fixed tick, max 5 ticks/frame; physics stepped manually | Exact, frame-rate-independent timing for combat (#1) |
+| 2026-12-22 | Hero drawn between the last two ticks (`renderInterpolated`) | Uneven motion on screens faster than 60 Hz |
+| 2026-12-22 | Unit tests run before every deploy | A push with failing tests used to go live |
 
 ## Known technical debt
 

@@ -19,14 +19,14 @@ Claude works as a small studio of specialist roles, defined in `.claude/agents/`
 
 Audio Designer and Level Designer join around Milestone 3.
 
-Specialist calls start fresh and cost extra usage. Use them at the **gates** (spec, QA) and for real reviews, not for every small change. A main session can do routine work in the right role's voice by following that role's file.
+**Keep process light.** The main session plays these roles itself, following the role's file. Launch a separate agent only for the **QA pass on a finished feature**, where fresh eyes matter, or when Anthony asks for one.
 
 ## The pipeline (every GitHub issue)
 
 1. **Spec**: the Lead Game Designer (or the owning role) writes or updates the spec section.
 2. **Approve**: Anthony signs off. Present open questions with options and a recommendation.
 3. **Build**: first ask Anthony which learning mode he wants for this task (see below), then build it that way.
-4. **QA pass**: the QA & Playtest Lead tests against "Done when".
+4. **QA pass**: a separate QA & Playtest Lead agent tests against "Done when" and updates `docs/qa/test-plan.md`.
 5. **Playtest**: Anthony plays the live link and gives feel feedback.
 6. **Retro**: the Producer adds a DEVLOG entry and closes the issue.
 
@@ -65,6 +65,7 @@ Anthony can switch modes mid-task. Small changes that skip the pipeline don't ne
 ```bash
 npm run dev          # local dev server with hot reload
 npm run typecheck    # TypeScript check
+npm test             # unit tests (also run before every deploy)
 npm run build        # production build (dist/)
 npm run build:single # one shareable HTML file (dist-single/)
 python3 scripts/smoke-test.py http://localhost:4173/ /tmp/shots   # after `npm run preview`
@@ -74,6 +75,7 @@ python3 scripts/smoke-test.py http://localhost:4173/ /tmp/shots   # after `npm r
 
 - Read the relevant spec and role file before working. Record decisions in the owning doc with a date.
 - Import Babylon only via `src/core/babylon.ts`. Input only via the action layer. Tuning lives in data.
-- Run `npm run typecheck` and `npm run build` before committing.
+- Run `npm run typecheck`, `npm test` and `npm run build` before committing. A failing test blocks the deploy.
+- Anthony works both in VS Code and on claude.ai. Pull before starting, push when done.
 - GitHub: use `gh api repos/ahui88/fable-in-space/...` (REST). `gh issue` / `gh pr` use GraphQL, which is blocked in Claude sessions.
 - Every new third-party asset gets a `CREDITS.md` entry in the same commit.

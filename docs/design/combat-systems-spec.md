@@ -20,6 +20,11 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 | 2026-12-18 | Movement playtest: speeds and camera good; jump raised to ~1.45 m (`jumpSpeed` 7.2, gravity 18) |
 | 2026-12-18 | Approved #3–#5 spec. Dodge = **tap Shift** (hold = sprint). Heavy = **hold LMB**. Aim movement = **60% strafe**. Mid-air blade = **one light slash**, with richer air moves as future upgrade-tree unlocks |
 | 2026-12-20 | Jump feel approved after playtest: coyote time 0.1 s, jump buffer 0.1 s (#2) |
+| 2026-12-22 | **Dodge = Left Alt**, fires on press. Shift is sprint only (replaces tap Shift, which could only fire on release, up to 0.2 s late) |
+| 2026-12-22 | Blade swings **on press**; keep holding to flow into the heavy (replaces charge-and-release, which delayed every light swing) |
+| 2026-12-22 | Heavy damage 35 → 20, so repeating it (~25 damage/s) no longer beats the combo (~27). Its value is knockback and stagger |
+| 2026-12-22 | Blaster cooling 35 → 60%/s after 0.3 s, overheat lockout 1.5 → 2.5 s, so overheating is a penalty, not a shortcut |
+| 2026-12-22 | Key binds will be changeable in a settings menu (M3) |
 
 ## Movement (M0, shipped)
 
@@ -46,7 +51,7 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 
 | Stance | Enter / exit | LMB | Movement | Camera |
 |---|---|---|---|---|
-| **Ready** (default) | — | Blade light attack; *hold* for heavy | Full speed, sprint allowed | Normal chase cam |
+| **Ready** (default) | — | Blade light attack on press; *keep holding* for heavy | Full speed, sprint allowed | Normal chase cam |
 | **Aim** | Hold RMB / release | Fire blaster (hold = auto-fire) | Strafe at 60% walk (3.0 m/s), no sprint; hero faces the crosshair | Zoomed over-shoulder |
 
 `Q` throws Gravity Well toward the crosshair in either stance (spec in #7).
@@ -67,13 +72,17 @@ Crosshair: small dot in Ready; in Aim it grows to a ring and turns red over an e
 - **Input buffer 0.15 s:** an attack pressed slightly early (during recovery or landing) fires as soon as it can.
 - Entering Aim cancels sprint. Aim works mid-air (you can shoot while jumping).
 - Releasing RMB mid-burst stops firing immediately.
-- **Dodge:** tap Shift (spec below, issue #12).
+- **Dodge:** Left Alt (spec below, issue #12).
+- **Capturing the mouse never attacks:** the click that starts the game (or resumes after Esc) must not swing the blade.
+- **Presses are never lost:** gameplay runs in ticks, and a fast screen draws some frames with no tick. A press is remembered until the next tick uses it (jump already does this).
+- **Preview fallback:** where the browser refuses mouse capture, left-drag currently turns the camera, which would clash with attacks. In that fallback, moving the mouse turns the camera with no button held.
+- Right-click must not open the browser's menu over the game.
 
 ### Dodge roll (#12)
 
 | Value | Number | Notes |
 |---|---|---|
-| Input | Tap Shift (released within 0.2 s) | Holding Shift longer = sprint |
+| Input | Press Left Alt | Fires on press, so there is no delay. Sprint stays on Shift |
 | Direction | Movement input, or backward if none | Relative to the camera |
 | Distance / duration | 4 m over 0.35 s | *to tune* |
 | Invulnerability (i-frames) | 0.05–0.30 s into the roll | Hits pass through you |
@@ -82,9 +91,11 @@ Crosshair: small dot in Ready; in Aim it grows to a ring and turns red over an e
 
 Works on the ground only in M1. An air dash is an upgrade-tree candidate.
 
+**Left Alt and the browser:** browsers and Windows use some Alt shortcuts (Alt alone can focus the menu, Alt+D the address bar, Alt+Left goes back). The game must block these while playing. **Alt+Space** (dodge then jump) can open the Windows window menu, and a web page may not be able to stop that. Test it on Anthony's machine during #12; if it gets in the way, pick another default key.
+
 ### Done when
 - Holding RMB blends the camera in under 0.15 s, and LMB fires the blaster only while aiming.
-- LMB in Ready swings the blade; holding it charges a heavy.
+- LMB in Ready registers a blade attack the moment it's pressed; holding it registers a heavy. (Swings themselves are #4.)
 - No raw key checks in game code: all of this goes through the action layer.
 
 ---
@@ -101,14 +112,19 @@ Works on the ground only in M1. An air dash is an upgrade-tree candidate.
 | 2 | 0.10 s | 0.08 s | 0.22 s | 10 | 2.2 m / 100° | 0.6 m |
 | 3 (finisher) | 0.18 s | 0.10 s | 0.40 s | 20 + knockback 4 m/s | 2.4 m / 160° | 0.9 m |
 
-- **Combo window:** pressing LMB during the last 60% of a hit's recovery chains the next hit. Otherwise the combo resets 0.5 s after the last hit.
+- **Combo window:** pressing LMB during the last 60% of a hit's recovery queues the next hit, which starts when that recovery ends. Otherwise the combo resets 0.5 s after the last hit.
 - Full combo: 40 damage in ~1.5 s (~27 damage/s).
 
-### Heavy attack (hold LMB ≥ 0.35 s, release)
+### Heavy attack (keep holding LMB)
 
 | Windup (charge) | Active | Recovery | Damage | Reach / arc | Effect |
 |---|---|---|---|---|---|
-| 0.35 s | 0.12 s | 0.55 s | 35 | 2.6 m / 140° | Knockback 8 m/s, staggers Rushers |
+| 0.35 s | 0.12 s | 0.55 s | 20 | 2.6 m / 140° | Knockback 8 m/s, staggers Rushers |
+
+- LMB always swings light **on press**. If it's still held when hit 1 or hit 2 finishes its active part, the hero skips that recovery and charges, and the heavy lands by itself when the charge completes.
+- Letting go during the charge cancels into the light hit's normal recovery.
+- No heavy after the finisher or in mid-air.
+- Light + heavy: 30 damage in 1.2 s (~25 damage/s), just under the combo. You choose it to push and stagger, not for damage.
 
 ### Soft-target assist (decided: replaces lock-on for the blade)
 - On each swing, look for enemies within **6 m** and **±45°** of the direction you're steering (or the camera's forward if standing still).
@@ -150,10 +166,10 @@ Works on the ground only in M1. An air dash is an upgrade-tree candidate.
 | Value | Number |
 |---|---|
 | Heat per shot | +12% |
-| Cooling | 35%/s, starting 0.4 s after the last shot |
-| Overheat | At 100%: locked out 1.5 s, then resets to 0% |
+| Cooling | 60%/s, starting 0.3 s after the last shot |
+| Overheat | At 100%: locked out 2.5 s, then resets to 0% |
 
-That's about 8 shots (~1.3 s) before overheating. A thin heat arc wraps the crosshair and turns orange above 75%.
+That's 8 safe shots; the 9th overheats. Cooling down from 8 shots takes ~1.9 s, so stopping in time (~13 damage/s overall) beats overheating (~12). *To tune.* A thin heat arc wraps the crosshair and turns orange above 75%.
 
 ### Aiming the shot (free aim)
 1. Cast a ray from the camera through the crosshair (up to 80 m) to find the aim point.
@@ -162,7 +178,7 @@ That's about 8 shots (~1.3 s) before overheating. A thin heat arc wraps the cros
 
 ### Done when
 - Bolts land where the crosshair points, at 2 m and at 40 m, and when shooting past cover.
-- Holding fire overheats after about 8 shots, and the lockout is clearly visible.
+- Holding fire overheats on the 9th shot, and the lockout is clearly visible.
 
 ---
 
@@ -184,6 +200,7 @@ Collected as ideas come up; the M2 progression spec decides which make it.
 - [x] Blaster (#5): approved 2026-12-18
 - [ ] Health & damage model (#6)
 - [ ] Gravity Well: pull radius and strength, duration, pop damage, cooldown (#7)
-- [ ] Rusher bot and Hover drone behavior and stats (#8, #9)
-- [ ] Hit feedback values: hit-stop frames, shake, knockback (#10)
+- [ ] Rusher bot behavior and stats (#8, #9)
+- [ ] Hover drone behavior and stats (new issue, after the blaster)
+- [ ] Hit feedback values: hit-stop frames, shake, knockback, basic hit sounds (#10)
 - [ ] XP pool gain rates (#11)

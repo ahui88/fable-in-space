@@ -42,6 +42,8 @@ export class Hero {
   private controller: PhysicsCharacterController;
   private body: TransformNode;
   private facingYaw = 0;
+  /** Facing at the end of the previous tick (used for smoothing, like prevFeet). */
+  private prevYaw = 0;
   private spawn: Vector3;
   private gravity: Vector3;
   private wantsJump = false;
@@ -50,7 +52,7 @@ export class Hero {
   /** Seconds left during which ground contact is ignored right after a jump. */
   private jumpGroundIgnore = 0;
   private smoothedMove = new Vector3();
-  /** Feet position after the previous tick and after the latest tick (used for smoothing, Step 4). */
+  /** Feet position after the previous tick and after the latest tick (used for smoothing). */
   private prevFeet = new Vector3();
   private currFeet = new Vector3();
 
@@ -117,6 +119,7 @@ export class Hero {
     }
 
     this.syncVisual();
+    this.prevFeet.copyFrom(this.currFeet); // no "previous tick" yet
   }
 
   /** Feet position in world space. */
@@ -198,6 +201,7 @@ export class Hero {
     this.controller.integrate(dt, support, this.gravity);
 
     // 4. Face the direction of travel, turning smoothly.
+    this.prevYaw = this.facingYaw;
     if (moving) {
       const targetYaw = Math.atan2(moveDir.x, moveDir.z);
       this.facingYaw = lerpAngle(this.facingYaw, targetYaw, 1 - Math.exp(-h.turnSpeed * dt));
@@ -211,22 +215,19 @@ export class Hero {
   }
 
   /**
-   * ✏️ Step 4 (optional bonus) — smooth the visual between ticks.
+   * Smooth the visual between ticks. Call once per drawn frame.
    *
    * Gameplay moves in 1/60 s ticks, but a 144 Hz screen draws ~2.4 frames per
-   * tick. Without smoothing, the hero visibly "steps" on fast screens.
+   * tick. Without this, the hero stands still for a frame or two and then hops.
+   * So we draw the hero partway between the last two ticks. The picture runs
+   * up to one tick (16.7 ms) behind the gameplay, which nobody can see.
    *
-   * @param alpha 0..1, how far we are between the previous tick and the latest
-   *              one (returned by FixedTickLoop.advance).
-   *
-   * TODO: place this.root.position partway between this.prevFeet and
-   *       this.currFeet, according to alpha. (Babylon's Vector3 has a helper
-   *       for exactly this; see the hints in the guide.)
-   *
-   * Until you do this, the hero is drawn at the latest tick (works fine at 60 Hz).
+   * @param alpha 0..1, how far we are from the previous tick to the latest one
+   *              (returned by FixedTickLoop.advance).
    */
   renderInterpolated(alpha: number): void {
-    void alpha; // (delete this line once you use alpha)
+    Vector3.LerpToRef(this.prevFeet, this.currFeet, alpha, this.root.position);
+    this.body.rotationQuaternion = Quaternion.RotationAxis(UP, lerpAngle(this.prevYaw, this.facingYaw, alpha));
   }
 
   respawn(): void {

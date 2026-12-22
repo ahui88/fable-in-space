@@ -1,6 +1,6 @@
 # Game Design Document — "Fable in Space" (working title)
 
-_Living document. Last updated: 2026-12-19. Owner: Anthony Hui. Lives in the repo at `docs/game-design-document.md` (moved from the "Game Building" Claude Project on 2026-12-19)._
+_Living document. Last updated: 2026-12-22. Owner: Anthony Hui. Lives in the repo at `docs/game-design-document.md` (moved from the "Game Building" Claude Project on 2026-12-19)._
 
 ## 1. Vision
 A cheeky, satirical, third-person 3D action RPG set in space. You start as a nobody and grow old and famous. Your choices visibly reshape your body, your reputation, and the galaxy's opinion of you. It's Fable's soul in a mock-corporate sci-fi galaxy, playable in a desktop browser.
@@ -40,7 +40,7 @@ When scope gets tight, cut from the bottom of this list first.
 | NPC interaction | Both: emotes/expressions for ambient play, dialogue choices for quests |
 | Ship | Walkable home base + full space combat (space combat is a late milestone) |
 | Death | Lasting scars: you survive, but defeats leave permanent marks or consequences |
-| Audio | Later (see §7, M3) |
+| Audio | Basic hit sounds in M1 (#10); fuller SFX and music from M3 |
 
 ## 4. Systems
 
@@ -49,7 +49,7 @@ When scope gets tight, cut from the bottom of this list first.
 - Dodge roll with brief invulnerability frames.
 - **Free-aim note:** free aim works well for blasters and powers, but pure free-aim melee tends to feel whiffy. Plan: melee gets a *soft target assist* (attacks magnetize toward the nearest enemy in front of you). This keeps free aim for ranged while making blades feel good. Revisit after playtesting M1.
 - Hit feedback ("juice"): hit-stop, camera shake, knockback, damage numbers, enemy flash.
-- **Controls (decided 2026-12-18):** LMB = blade; hold RMB = aim blaster, then LMB fires while aiming. Powers on keys (first: Q).
+- **Controls (decided 2026-12-18):** LMB = blade (keep holding for heavy); hold RMB = aim blaster, then LMB fires while aiming. Dodge = Left Alt, sprint = Shift. Powers on keys (first: Q). Key binds become changeable in a settings menu in M3.
 - **First psionic power: Gravity Well** — a thrown singularity that pulls nearby enemies and debris into a point, then pops. Combos with blade and blaster.
 - **Power cost: cooldowns** — each power has its own timer (no psi energy bar for now).
 - **First enemies:** *Rusher bot* (charges and melees, tests dodge + blade) and *Hover drone* (keeps distance and shoots, tests blaster / closing the gap).
@@ -132,7 +132,7 @@ The hero is a **modular character from day one**:
 | Narrative Designer | `docs/narrative/story-bible.md`, all player-facing words |
 | QA & Playtest Lead | `docs/qa/test-plan.md`, smoke test, bug reports |
 
-Audio Designer and Level Designer join around M3. **Feature pipeline:** spec → Anthony approves → build → QA pass → Anthony playtests → retro in DEVLOG. Small changes skip to build. Specialist reviews are used at the gates (spec, QA), not on every change. This GDD stays the overview; detail lives in the discipline docs. The repo's `CLAUDE.md` explains all of this to any new session. Team chart: "Fable in Space studio team" whiteboard (on claude.ai).
+Audio Designer and Level Designer join around M3. **Feature pipeline:** spec → Anthony approves → build → QA pass → Anthony playtests → retro in DEVLOG. Small changes skip to build. The main session plays the roles itself; a separate specialist agent is used only for the QA pass on finished features (simplified 2026-12-22). This GDD stays the overview; detail lives in the discipline docs. The repo's `CLAUDE.md` explains all of this to any new session. Team chart: "Fable in Space studio team" whiteboard (on claude.ai).
 
 **Learning modes:** no task has a mode in advance. When each task starts, Claude asks Anthony to choose one (decided 2026-12-18):
 - **Watch**: Claude builds it while Anthony watches, explaining as it goes
@@ -151,14 +151,16 @@ Audio Designer and Level Designer join around M3. **Feature pipeline:** spec →
 | # | Milestone | Done when |
 |---|---|---|
 | M0 ✅ | **Setup** (done 2026-12-18) | Repo + Vite/TS/Babylon/Havok running; capsule hero walks around a test plane; deployed to a shareable link |
-| M1 | **Hero & combat gray box** | Chase cam; move/sprint/dodge; blade combo; free-aim blaster; one psionic power; 2 enemy types; health and hit feedback |
-| M2 | **Combat polish** *(priority pillar)* | Mixamo-animated hero; combos and parry; enemy variety + mini-boss; XP pools earned by use; first upgrade trees |
-| M3 | **Vertical slice** | One small planet zone; one hub NPC with dialogue + emotes; one quest with a moral choice; alignment + 1–2 factions; save/load; scar-on-defeat; **placeholder SFX + first music** |
+| M1 | **Hero & combat gray box** | Chase cam; move/sprint/dodge; blade combo; free-aim blaster; one psionic power; 2 enemy types; health and hit feedback **with basic hit sounds** |
+| M2 | **Combat polish** *(priority pillar)* | **First, a small test: one hero model that animates, bulks up, ages and holds an attachment, before committing to it**; Mixamo-animated hero; combos and parry; enemy variety + mini-boss; XP pools earned by use; first upgrade trees |
+| M3 | **Vertical slice** | One small planet zone; one hub NPC with dialogue + emotes; one quest with a moral choice; alignment + 1–2 factions; save/load; scar-on-defeat; **settings menu with changeable key binds**; fuller SFX + first music |
 | M4 | **Modular hero & transformation** | Morph targets for stats/age; morality look; scars/cybernetics; gear sockets; first aging stage change |
 | M5 | **Ship hub & travel** | Walkable ship interior; galaxy-map travel; second planet; more factions |
 | M6 | **Living world I** | Reactive townsfolk + gossip; jobs/side activities; property ownership |
 | M7 | **Living world II** | Relationships & romance; renown titles; more aging stages |
 | M8+ | **Space combat** | Piloted ship combat between planets |
+
+**M1 build order (decided 2026-12-22): reach a real fight as early as possible.** Aim & input (#3) → blade (#4) → health (#6) → Rusher bot with its stats and damage numbers (#8, #9) → dodge (#12) → hit feedback and sounds (#10) → *playtest: is this fight fun?* → blaster (#5) → Hover drone → Gravity Well (#7) → XP pools (#11).
 
 ## 8. Open questions (next design round)
 - Working title

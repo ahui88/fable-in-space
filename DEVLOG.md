@@ -4,6 +4,27 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-22 — Review before combat
+
+**Built**
+- Smooth hero motion between ticks, for screens faster than 60 Hz.
+- Tests now run before every deploy; a failing test stops it.
+
+**Decided**
+- Dodge moves to Left Alt. The blade swings on press, and holding flows into the heavy.
+- Rebalanced heavy damage and blaster heat: heavy spam beat the combo, and overheating was faster than cooling down.
+- New M1 order: get to a real fight (blade vs. Rusher) before building the blaster and Gravity Well. Basic hit sounds move up to #10.
+- Settings menu with changeable key binds in M3. Test a shape-changing hero model at the start of M2.
+- Lighter process: a separate agent only for QA on finished features.
+
+**Learned (concepts)**
+- *Act on press, not release:* one button that means both tap and hold has to wait to know which you meant. That wait feels like lag.
+- *Do the sums on balance:* damage divided by total time shows which attack players will spam.
+
+**Next:** issue #3 (combat input + aim mode).
+
+---
+
 ## 2026-12-20 — Issue #2: coyote time + jump buffering
 
 **Built** (mode: Watch)
