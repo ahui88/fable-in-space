@@ -172,6 +172,8 @@ async function start(): Promise<void> {
 
 start().catch((err) => {
   console.error(err);
-  const hud = document.getElementById("hud");
-  if (hud) hud.innerHTML = `<pre style="color:#ff8080;padding:20px">Failed to start:\n${String(err)}</pre>`;
+  const message = document.createElement("pre");
+  message.style.cssText = "position:fixed;inset:0;margin:0;padding:20px;color:#ff8080;background:#05060d;white-space:pre-wrap";
+  message.textContent = `The game failed to start:\n${String(err)}`;
+  document.body.append(message);
 });

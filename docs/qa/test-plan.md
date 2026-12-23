@@ -14,6 +14,8 @@ python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the wh
 
 The three browser scripts need Python Playwright and Chrome. The cloud workspace has no GPU (~6 fps), so they check behavior, not feel. `combat-test.py` stops the drawing and steps the game itself, so its timing is exact.
 
+**Before updating the Claude preview artifact:** open `dist-single/index.html` in the artifact viewer check, not just as a local file. The viewer has stricter rules; a local check missed a black page (fixed 2026-12-23).
+
 ## Regression checks (run before closing any issue)
 
 | Area | Check | Expected | Last pass |

@@ -11,10 +11,23 @@ import havokWasmUrl from "@babylonjs/havok/lib/esm/HavokPhysics.wasm?url";
 import { TUNING } from "../config/tuning";
 
 export async function enablePhysics(scene: Scene): Promise<HavokPlugin> {
-  const havok = await HavokPhysics({ locateFile: () => havokWasmUrl });
+  const havok = await HavokPhysics(havokSource());
   const plugin = new HavokPlugin(true, havok);
   scene.enablePhysics(new Vector3(0, -TUNING.world.gravity, 0), plugin);
   return plugin;
+}
+
+/**
+ * Where Havok gets its .wasm file. In the single-file build it's inside the page as
+ * a data URL. Pages with strict security rules (Claude artifacts) refuse to fetch
+ * those, so we unpack it ourselves.
+ */
+function havokSource(): { wasmBinary: ArrayBuffer } | { locateFile: () => string } {
+  if (!havokWasmUrl.startsWith("data:")) return { locateFile: () => havokWasmUrl };
+  const text = atob(havokWasmUrl.slice(havokWasmUrl.indexOf(",") + 1));
+  const bytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+  return { wasmBinary: bytes.buffer };
 }
 
 /**

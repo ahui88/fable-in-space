@@ -61,6 +61,7 @@ See `CLAUDE.md` and GDD §5. Not built yet: Deed event bus, save system, zone lo
 | 2026-12-22 | One camera with a single 0-1 `aimBlend`, not two cameras | Everything moves together and can reverse mid-way (#3) |
 | 2026-12-22 | Babylon's `preventDefaultOnPointerDown/Up` turned off | It cancelled our mouse clicks whenever the mouse wasn't captured (#3) |
 | 2026-12-23 | Collision layers: fighters collide with the world, not with each other | Dodging through enemies works and nobody gets stuck; enemies keep apart by steering |
+| 2026-12-23 | Single-file build unpacks Havok's .wasm itself instead of fetching a data URL | Claude artifacts block such fetches, so the preview was a black page from M0 until this fix |
 | 2026-12-23 | Pathfinding on a 3 m grid built from the level when it loads (`src/enemies/nav.ts`) | Steering alone left Rushers stuck behind walls and off the bridge; works for new levels without extra work (~1 ms per search, 3 per second per walker) |
 | 2026-12-23 | Bolts and blade use plain geometry against enemies, Havok rays against the world | Exact, testable, and fast bolts can't skip through a target |
 | 2026-12-23 | Hit-stop skips whole ticks and keeps button presses | Freezes everything together and loses no input |
