@@ -4,6 +4,20 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-23 — Hero model test
+
+**Built** (mode: Just build it)
+- `model-test.html`: Quaternius and KayKit side by side, same moves, with sliders for build and age (#16).
+- `src/modelTest/bodyShape.ts` makes one body bulky, lean, young or old. `scripts/build-hero-models.mjs` shrinks the packs to 1.5 and 2.4 MB.
+
+**Learned (concepts)**
+- *Skeletons:* an animation only turns bones. Each vertex follows the bones near it, so any body on the same skeleton can use the same animations.
+- *Morph targets:* stored alternative shapes of a mesh that the graphics card blends between.
+
+**Next:** Anthony picks the hero, then #17 puts him into the game.
+
+---
+
 ## 2026-12-23 — Upgrade trees
 
 **Built** (mode: Just build it)

@@ -75,7 +75,7 @@ python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots
 ## Rules for every session
 
 - Read the relevant spec and role file before working. Record decisions in the owning doc with a date.
-- Import Babylon only via `src/core/babylon.ts`. Input only via the action layer. Tuning lives in data.
+- Import Babylon only via `src/core/babylon.ts` (models and animation: `src/core/babylonModels.ts`). Input only via the action layer. Tuning lives in data.
 - Run `npm run typecheck`, `npm test` and `npm run build` before committing. A failing test blocks the deploy.
 - Anthony works both in VS Code and on claude.ai. Pull before starting, push when done.
 - GitHub: use `gh api repos/ahui88/fable-in-space/...` (REST). `gh issue` / `gh pr` use GraphQL, which is blocked in Claude sessions.

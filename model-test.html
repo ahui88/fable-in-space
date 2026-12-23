@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fable in Space — hero model test</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #05060d; color: #e8ecff; font: 14px/1.4 system-ui, sans-serif; }
+      #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+      #top { position: fixed; top: 0; left: 0; right: 0; display: flex; pointer-events: none; }
+      .card { flex: 1; text-align: center; padding: 14px 8px; }
+      .card h2 { margin: 0; font-size: 18px; } .card p { margin: 2px 0 0; color: #aab3d8; font-size: 13px; }
+      #panel { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(760px, calc(100vw - 24px)); box-sizing: border-box; background: #0b0e1cee; border: 1px solid #2b3358; border-radius: 12px; padding: 12px 14px; }
+      .row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+      button { font: inherit; color: inherit; background: #1a2142; border: 1px solid #35407a; border-radius: 7px; padding: 5px 11px; cursor: pointer; }
+      button:hover { background: #26305f; } button[aria-pressed="true"] { background: #59e6ff; color: #05121c; border-color: #59e6ff; }
+      button:focus-visible, input:focus-visible { outline: 2px solid #ffb65c; outline-offset: 2px; }
+      .sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px; margin: 0; }
+      label { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; } input[type="range"] { width: 100%; min-width: 0; accent-color: #59e6ff; }
+      #message { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; pointer-events: none; }
+      @media (max-width: 620px) { .sliders { grid-template-columns: 1fr; } button { padding: 4px 8px; font-size: 13px; } .card h2 { font-size: 15px; } }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <div id="top"></div>
+    <div id="message">Loading both heroes…</div>
+    <div id="panel" hidden>
+      <div class="row" id="moves"></div>
+      <div class="row" id="options"></div>
+      <div class="sliders">
+        <label><span>Lean</span><input id="build" type="range" min="-100" max="100" value="0" aria-label="Build, from lean to bulky" /><span>Bulky</span></label>
+        <label><span>Young</span><input id="age" type="range" min="-100" max="100" value="0" aria-label="Age, from young to old" /><span>Old</span></label>
+      </div>
+    </div>
+    <script type="module" src="/src/modelTest/main.ts"></script>
+  </body>
+</html>

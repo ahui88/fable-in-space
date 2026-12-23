@@ -25,21 +25,34 @@
 - **Material layers:** morality look (good: clean glow tech; evil: corrupted cybernetics, red eyes, dark aura), Will markings (glowing psionic lines), scars.
 - **Attachment sockets:** gear, implants, cybernetics.
 
-### Hero model test (#16) · *proposed 2026-12-23, awaiting Anthony's pick*
+### Hero model test (#16) · *2026-12-23, awaiting Anthony's pick*
 
 | | **Quaternius Universal Base Characters** *(recommended)* | **KayKit Adventurers** |
 |---|---|---|
 | Look | Stylized human proportions | Chunky, toy-like, cartoonish |
-| Bodies | 6: Teen, Regular and Superhero, each male and female; 20 hairstyles | 4 dungeon-themed characters |
+| Bodies | Advertised: Teen, Regular and Superhero, each male and female. Free: Superhero | 4 dungeon-themed characters |
 | Animations | Two separate libraries, 120+ and 130+ moves, including melee combos with separate recoveries | 75, including melee, aiming, shooting and dodging |
 | Size | ~13,000 triangles; 122 MB pack, to be cut down to what we use | Low-poly |
 | License | CC0 | CC0 |
 
 **Decided 2026-12-23 (Anthony): try both** (#16).
 
-**KayKit, checked 2026-12-23:** CC0, on GitHub. Each character is one 3.6 MB file with 76 animations, 41 bones, about 6,000-7,000 triangles and separate weapon slots in each hand. No morph targets, so aging and morality would have to come from bone scaling, materials and swapped parts.
+**Built 2026-12-23, waiting for Anthony's pick.** Test page: `model-test.html` on the live site. Both wear a space suit in our colors and play the same 17 moves.
 
-**Why Quaternius:** Teen, Regular and Superhero bodies are close to what the hero arc needs: young, adult and strong. **To find out in the test:** whether those bodies share the same mesh, so one can blend into the next. If they don't, we reshape a single body by scaling its bones, plus morph targets made in Blender.
+| Result | **Quaternius** *(recommended)* | **KayKit** |
+|---|---|---|
+| Download | 1.5 MB | 2.4 MB |
+| Triangles | 15,600 | 4,300 |
+| Moves | Real swordplay (three swings, a heavy finish), dive roll, two-handed aiming | Short and cartoonish; the dodge is a hop |
+| Bulky and lean | Clear difference | Clear difference |
+| Old | Convincing: thin, bent, gray hair | Gray hair does most of it |
+| Young | Reads as a smaller adult: the face stays grown-up | Always looks young |
+| Blade and blaster | Stay in the hand in every move | Same |
+
+- **The free Quaternius pack has one body type** (Superhero, male and female). Teen and Regular appear to come only with the $19.99 Source version, so we don't rely on them.
+- **We don't need them for build and age:** `bodyShape.ts` computes bulky, lean, young and old from any body, by moving each vertex away from or toward the bones it follows. The bones stay put, so no animation breaks.
+- **For #17:** the Quaternius roll lasts 1.5 s and our dodge about 0.35 s, so we'd use only its middle part, sped up.
+- **Young hero:** needs a face edit in Blender, a helmet, or the paid Teen body.
 
 ## Asset pipeline
 
