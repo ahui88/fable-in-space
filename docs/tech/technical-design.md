@@ -22,7 +22,10 @@
 | `src/core/math.ts` | Small shared math helpers |
 | `src/hero/combatInput.ts` | Ready/Aim stance rules: buttons → combat intentions |
 | `src/core/physics.ts` | Havok boot (wasm inlined in single-file build) |
-| `src/hero/hero.ts` | `PhysicsCharacterController` capsule + placeholder visual |
+| `src/hero/hero.ts` | `PhysicsCharacterController` capsule; the animated model follows it |
+| `src/hero/heroAnimator.ts`, `src/config/heroAnimData.ts` | Which clip shows, at which second (tested). The fight sets the timing; clips are stretched to fit |
+| `src/hero/heroModel.ts`, `track.ts` | Loads the model, mixes clips, bends the bones. Upper and lower body can do different things |
+| `src/hero/weaponView.ts` | Blade and blaster in the hand, blade trail |
 | `src/hero/jumpAssist.ts` | Coyote time + jump buffer timers (no Babylon, unit-tested) |
 | `src/camera/chaseCamera.ts` | Over-the-shoulder camera, raycast wall collision |
 | `src/world/testLevel.ts` | Gray-box test range |

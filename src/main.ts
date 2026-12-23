@@ -24,6 +24,7 @@ import type { Style } from "./combat/xp";
 import { Effects } from "./fx/effects";
 import { Sounds } from "./fx/sounds";
 import { Hero } from "./hero/hero";
+import { HeroModel } from "./hero/heroModel";
 import { TUNING } from "./config/tuning";
 import { Hud } from "./ui/hud";
 import { UpgradeMenu } from "./ui/upgradeMenu";
@@ -44,7 +45,7 @@ async function start(): Promise<void> {
 
   const input = new Input(canvas);
   const level = buildTestLevel(scene);
-  const hero = new Hero(scene, level.spawnPoint, level.shadows);
+  const hero = new Hero(scene, level.spawnPoint, await HeroModel.load(scene, level.shadows));
   const cam = new ChaseCamera(scene);
   scene.activeCamera = cam.camera;
 
@@ -137,7 +138,7 @@ async function start(): Promise<void> {
     if (!paused) alpha = loop.advance(frameSeconds);
 
     // Draw everyone smoothly between ticks.
-    hero.renderInterpolated(alpha);
+    hero.renderInterpolated(alpha, cam.pitch);
     world.render(alpha, paused ? 0 : frameSeconds);
     fx.update(paused ? 0 : Math.min(frameSeconds, 1 / 20));
 

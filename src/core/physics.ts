@@ -4,6 +4,7 @@
 // crates, the hero) is simulated by Havok from here on.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { dataUrlBytes } from "./dataUrl";
 import { HavokPlugin, PhysicsRaycastResult, Vector3, type PhysicsBody, type PhysicsEngine, type Scene } from "./babylon";
 import HavokPhysics from "@babylonjs/havok";
 // `?url` asks Vite for the file's URL. In the single-file build it becomes an inline data URL.
@@ -23,10 +24,8 @@ export async function enablePhysics(scene: Scene): Promise<HavokPlugin> {
  * those, so we unpack it ourselves.
  */
 function havokSource(): { wasmBinary: ArrayBuffer } | { locateFile: () => string } {
-  if (!havokWasmUrl.startsWith("data:")) return { locateFile: () => havokWasmUrl };
-  const text = atob(havokWasmUrl.slice(havokWasmUrl.indexOf(",") + 1));
-  const bytes = new Uint8Array(text.length);
-  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+  const bytes = dataUrlBytes(havokWasmUrl);
+  if (!bytes) return { locateFile: () => havokWasmUrl };
   return { wasmBinary: bytes.buffer };
 }
 

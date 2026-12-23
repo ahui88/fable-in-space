@@ -4,6 +4,21 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-23 — The hero comes alive
+
+**Built** (mode: Just build it)
+- The capsule is gone: the game has the animated Quaternius hero, with blade and blaster in his hand (#17).
+- The blade leaves a trail while it can hurt, and bolts now start at the muzzle.
+
+**Learned (concepts)**
+- *Gameplay leads, animation follows:* each swing's clip is cut into windup, hit and recovery and stretched to fit `combatData.ts`. Change a windup and the picture still matches.
+- *Upper and lower body:* he aims with his arms while his legs strafe. The waist is turned so the aim doesn't sway with the steps.
+- *Foot sliding:* steps follow the ground covered, using how far a planted foot really travels in each clip.
+
+**Next:** Anthony's playtest, then parry (#19).
+
+---
+
 ## 2026-12-23 — Hero model test
 
 **Built** (mode: Just build it)

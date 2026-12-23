@@ -522,9 +522,20 @@ export class CombatWorld {
   /** The gun hand, or the chest when the hand would be inside a wall. */
   private hand(feet: Vector3, yaw: number): Vector3 {
     const chest = feet.add(new Vector3(0, 1.28, 0));
+    // Someone right in front of the barrel: start at the chest, or the shot would begin behind them.
+    const ahead = heading(yaw);
+    const inTheWay = this.enemies.some((e) => {
+      const to = e.center.subtract(chest);
+      return Vector3.Dot(to, ahead) > -0.2 && Math.hypot(to.x, to.z) < 1.1 + e.data.radius && Math.abs(to.y) < 1.5;
+    });
+    if (inTheWay) return chest;
+    // The muzzle. Aiming up or down turns it around the waist, 1 m up.
+    const p = this.cam.pitch;
+    const up = 0.45 * Math.cos(p) - 0.75 * Math.sin(p);
+    const out = 0.75 * Math.cos(p) + 0.45 * Math.sin(p);
     const right = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-    const hand = chest.add(right.scale(0.38)).addInPlace(heading(yaw).scale(0.6));
-    return this.rays.isClear(chest, hand) ? hand : chest;
+    const muzzle = feet.add(new Vector3(0, 1 + up, 0)).addInPlace(right.scale(0.19)).addInPlace(ahead.scale(out));
+    return this.rays.isClear(chest, muzzle) ? muzzle : chest;
   }
 
   private addBolt(from: Vector3, velocity: Vector3, range: number, enemyDamage: number | null): Bolt {

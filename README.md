@@ -55,7 +55,7 @@ src/
   core/babylon.ts      The one place Babylon.js is imported from (keeps the bundle small)
   core/input.ts        Keys → actions ("jump", "sprint"); gamepad slots in here later
   core/physics.ts      Boots the Havok physics engine
-  hero/hero.ts         Player character: physics capsule + placeholder visual
+  hero/hero.ts         Player character: physics capsule + animated model
   camera/chaseCamera.ts  Over-the-shoulder third-person camera with wall collision
   world/testLevel.ts   Gray-box test range (stairs, ramp, wall, crates)
   ui/hud.ts            Crosshair, controls help, debug readout

@@ -13,7 +13,7 @@ import { Vector3 } from "../core/babylon";
 import { BLADE, BLASTER, GRAVITY_WELL, HERO_COMBAT, type SwingData } from "../config/combatData";
 import { UPGRADE_VALUES as UP } from "../config/upgradeData";
 import type { Fighter, FightContext, FightMotion } from "../hero/hero";
-import type { WeaponPose } from "../hero/weaponView";
+import type { FighterPose, HeroAction } from "../hero/heroAnimator";
 import { Blade } from "./blade";
 import { BlasterHeat } from "./blasterHeat";
 import type { CombatWorld } from "./combatWorld";
@@ -26,7 +26,6 @@ import { XpPools, type Style } from "./xp";
 
 export const GRAVITY_WELL_NAME = "gravityWell";
 
-const lerpNumber = (a: number, b: number, t: number) => a + (b - a) * t;
 const heading = (yaw: number) => new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
 
 export class HeroFighter implements Fighter {
@@ -50,6 +49,7 @@ export class HeroFighter implements Fighter {
   private safeLeft = 0;
   private sinceHurt = Infinity;
   private sinceShot = Infinity;
+  private sinceWell = Infinity;
   private rollDirection = new Vector3();
   private rollsBackward = false;
   private swingYaw = 0;
@@ -95,6 +95,7 @@ export class HeroFighter implements Fighter {
     const { intent, onGround, steer } = ctx;
     this.sinceHurt += dt;
     this.sinceShot += dt;
+    this.sinceWell += dt;
     this.cooldowns.tick(dt);
 
     if (this.isDown) return this.lieDown(dt);
@@ -165,6 +166,7 @@ export class HeroFighter implements Fighter {
     this.powerBuffer.tick(dt, intent.power1);
     if (this.powerBuffer.waiting && !this.dodge.isRolling && this.cooldowns.use(GRAVITY_WELL_NAME, this.wellCooldown)) {
       this.powerBuffer.clear();
+      this.sinceWell = 0;
       world.throwWell(ctx.feet, ctx.cameraYaw);
     }
 
@@ -231,54 +233,35 @@ export class HeroFighter implements Fighter {
     return s;
   }
 
-  get pose(): WeaponPose {
-    let roll = 0;
-    let crouch = 0;
-    if (this.dodge.isRolling) {
-      const p = this.dodge.progress;
-      roll = p * Math.PI * 2 * (this.rollsBackward ? -1 : 1);
-      crouch = Math.sin(p * Math.PI) * 0.35;
-    } else if (this.slamPause > ALMOST_ZERO) {
-      crouch = 0.35;
-    } else if (this.isDown) {
-      const p = Math.min(1, (HERO_COMBAT.knockoutTime - this.downLeft) / 0.35);
-      roll = (-Math.PI / 2) * p;
-      crouch = 0.55 * p;
-    }
+  /** What the animation needs to know. */
+  get pose(): FighterPose {
+    const b = this.blade;
     return {
-      roll,
-      crouch,
-      bladeYaw: this.isDown ? null : this.bladeYaw(),
-      bladePower: this.blade.isBusy && this.blade.isHeavy && this.blade.phase !== "recovery" ? this.blade.phase === "windup" ? this.blade.progress : 1 : 0,
+      action: this.action,
+      bladePower: b.isBusy && b.isHeavy && b.phase !== "recovery" ? (b.phase === "windup" ? b.progress : 1) : 0,
       bladeLength: this.upgrades.has("longBlade") ? UP.longBlade.reach : 1,
       boosted: this.isBoosted,
-      plunging: this.isPlunging,
-      sinceShot: this.sinceShot,
       overheated: this.heat.isOverheated,
+      sinceShot: this.sinceShot,
+      sinceWell: this.sinceWell,
+      sinceHurt: this.sinceHurt,
     };
+  }
+
+  private get action(): HeroAction | null {
+    const b = this.blade;
+    if (this.isDown) return { kind: "down", seconds: HERO_COMBAT.knockoutTime - this.downLeft };
+    if (this.dodge.isRolling) return { kind: "roll", progress: this.dodge.progress, backward: this.rollsBackward };
+    if (this.isPlunging) return { kind: "plunge" };
+    if (this.slamPause > ALMOST_ZERO) return { kind: "slam", seconds: UP.plunge.recovery - this.slamPause };
+    if (b.isBusy) return { kind: "swing", id: b.swingId, name: b.swing.name, phase: b.phase, progress: b.progress };
+    return null;
   }
 
   /** The swing in progress, with upgrades applied. */
   private get swing(): SwingData {
     const s = this.blade.swing;
     return this.upgrades.has("longBlade") ? { ...s, reach: s.reach * UP.longBlade.reach } : s;
-  }
-
-  /** The second light hit swings back the other way; everything else goes right to left. */
-  private get swingsLeftToRight(): boolean {
-    return this.blade.swing === BLADE.combo[1];
-  }
-
-  private bladeYaw(): number | null {
-    const b = this.blade;
-    if (!b.isBusy) return null;
-    const half = (b.swing.arc * Math.PI) / 360;
-    const side = this.swingsLeftToRight ? -1 : 1;
-    const start = side * (half + 0.35);
-    const end = -side * half;
-    if (b.phase === "windup") return lerpNumber(side * 0.6, start, Math.min(1, b.progress * 1.5));
-    if (b.phase === "active") return lerpNumber(start, end, b.progress);
-    return end;
   }
 
   private beginSwing(ctx: FightContext, world: CombatWorld): void {

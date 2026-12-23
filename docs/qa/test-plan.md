@@ -9,7 +9,7 @@ npm test                                  # unit tests, no browser
 npm run build && npm run preview          # serves on http://localhost:4173
 python3 scripts/smoke-test.py http://localhost:4173/ /tmp/shots         # boots, moves, jumps, takes pictures
 python3 scripts/combat-input-test.py http://localhost:4173/ /tmp/shots  # stances, buttons, mouse capture (26 checks)
-python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (60 checks)
+python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (70 checks)
 ```
 
 The three browser scripts need Python Playwright and Chrome. The cloud workspace has no GPU (~6 fps), so they check behavior, not feel. `combat-test.py` stops the drawing and steps the game itself, so its timing is exact.
@@ -30,7 +30,7 @@ The three browser scripts need Python Playwright and Chrome. The cloud workspace
 | Physics | Walk into crates | Crates get pushed | 2026-12-22 |
 | Mouse look | Click, then move mouse | Camera turns; Esc releases | 2026-12-18 |
 | Builds | `typecheck`, `build`, `build:single` | All succeed | 2026-12-18 |
-| Unit tests | `npm test` | 78 pass | 2026-12-23 |
+| Unit tests | `npm test` | 98 pass | 2026-12-23 |
 | Smooth motion | Simulated 144 Hz walk at 5 m/s | Even 3.5 cm per frame | 2026-12-22 |
 
 ## Feature test sections
@@ -181,6 +181,44 @@ A wave pays 120, 180, 155, 250, 310, 370 XP, then 465 from wave 8 on. One style 
 - Roll through a Rusher's leap, then shoot. Do you notice the double damage while fighting?
 - Buy one Will upgrade. How many waves did it take?
 
+### #17 Animated hero · 2026-12-23 · **First pass failed, findings fixed the same day, awaiting playtest**
+
+**Fixed after this pass:** point-blank shots, the backward dodge, the snap before waking up, the gun after a Gravity Well, trail length, muzzle at steep angles, and the hero model stored twice in the single file. Every swing's clip was shifted so damage lands with the blade in front of the hero (within about 30°). Checks for the first three and for the blade are now in `combat-test.py`. **Left as is:** the first bolt can leave a moment before the gun is fully up, and the physics engine is still stored twice in the single file. The findings below describe the build before these fixes.
+
+Typecheck, 96 unit tests, `combat-input-test.py` (26) and `combat-test.py` (68) pass on this build. The rest comes from one-off scripts that stepped the real frame code, plus 12 still pictures.
+
+| Check | Result |
+|---|---|
+| Same inputs with the animation on and off (3 random fights of 20 s) | Same positions and health: the animation changes nothing in the rules |
+| Random input: 8 min at 60 fps, 2 min 40 s at 144, 4 min at 30; upgrades off, all on, mixed | Every bone finite and normalized |
+| 18 states x 10 next moves, largest jump of head, hands and feet per frame | Two real pops: bugs 2 and 3 |
+| Bolts: 11 distances, two enemy kinds, old against new muzzle | **Nothing within 1.2 m gets hit** (bug 1) |
+| Bolts over the low walls, down from the platform edge, up to the bridge, along the tall wall | Same as before |
+| Feet on flat floor, ramp, stairs, platform, after landing | Within 10 cm of the ground; running into a wall shows him standing |
+| Weapon in hand; trail after a respawn, after a swing, after the menu | Right weapon; the trail never stays behind |
+| 160 fights: meshes, nodes, geometries, materials | No growth |
+| Model slow / missing | "Loading physics…" stays up / a readable error. A download that never answers waits forever |
+
+**Bugs found by QA (open)**
+
+1. **High (#6):** the new muzzle (1.45 m up, 0.75 m ahead) starts past or above a close enemy. Bolts miss a Rusher at 0.7-1.2 m every time (old muzzle: every shot hit). With 3 live Rushers 37% of shots land, down from 80%.
+2. **High (looks):** a dodge without steering ends upside down. He then sinks headfirst into the floor and flips upright in one frame, just after the roll. Every time.
+3. **Medium (looks):** knocked out, he snaps to standing for the last 4-5 frames before waking up.
+4. **Low:** Gravity Well while firing: the gun hangs at his side for 0.4 s, but bolts keep coming from the old spot.
+5. **Low:** the blade trail counts frames, not time. It fades to nothing during the freeze of a hit, and on a 144 Hz screen it is about half as long.
+6. **Low:** the first bolt leaves before the gun is up; aiming far up or down, bolts start 0.8 m from the muzzle.
+
+**Feel note:** a hit counts on the first tick of the active part, so the freeze shows the blade 39° (light) to 79° (heavy, finisher) short of the enemy. Same timing as before #17, but a real arm makes it easier to see.
+
+**Not verified:** feel, frame rate and shadows on a real graphics card; Firefox; phones.
+
+**Playtest prompts**
+
+- Let Rushers come right up to you and shoot them. Do your bolts land?
+- Press dodge while standing still. Does he land on his feet?
+- Hold attack for a heavy on the dummy. Does the blade seem to touch it when the game freezes?
+- Strafe in circles while aiming. Do the legs look natural when he switches to walking backward?
+
 ## Known issues
 
-- Single-file build is ~7.6 MB, so it takes a few seconds to load.
+- Single-file build is 13.3 MB (was ~7.6), so it takes a few seconds to load. It holds the physics engine and the hero model twice each, about 4.9 MB of waste.

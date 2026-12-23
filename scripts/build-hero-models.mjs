@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Turns the downloaded character packs into the two small files in public/models/.
+// Turns the downloaded character packs into the two small files in src/assets/models/.
 // Only needed again when we want different animations. Run it outside the repo:
 //   npm i @gltf-transform/core @gltf-transform/functions @gltf-transform/extensions sharp
 //   node build-hero-models.mjs <kaykit Rogue.glb> <folder with the Quaternius files> <output folder>
@@ -19,7 +19,7 @@ const KAYKIT = {
 const QUATERNIUS = {
   UAL1_Standard: { Idle: "Sword_Idle", Walk: "Walk_Loop", Run: "Jog_Fwd_Loop", Sprint: "Sprint_Loop", JumpStart: "Jump_Start", JumpLoop: "Jump_Loop", JumpLand: "Jump_Land",
     Aim: "Pistol_Aim_Neutral", Shoot: "Pistol_Shoot", Dodge: "Roll", Cast: "Spell_Simple_Shoot", Hurt: "Hit_Chest", Death: "Death01" },
-  UAL2_Standard: { Slash1: "Sword_Regular_A", Slash2: "Sword_Regular_B", Slash3: "Sword_Regular_C", GetUp: "LayToIdle" },
+  UAL2_Standard: { Slash1: "Sword_Regular_A", Slash2: "Sword_Regular_B", Slash3: "Sword_Regular_C", Heavy: "Sword_Heavy_Combo", GetUp: "LayToIdle" },
 };
 
 const [kaykitFile, quaterniusDir, out] = process.argv.slice(2);

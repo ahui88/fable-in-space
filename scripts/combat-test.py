@@ -61,6 +61,26 @@ async def main():
 
         near = lambda a, b, tol: abs(a - b) <= tol
 
+        # ── Animation (#17): the picture has to agree with the rules ──
+        anim = """const h = g.hero, mdl = h.model; const at = (n) => { const m = mdl.bones.find((b) => b.node.name === n)?.node ?? g.scene.getMeshByName(n); m.computeWorldMatrix(true); return m; };
+            const local = (p) => { const d = p.subtract(h.root.position), y = h.facingYaw; return { x: d.x * Math.cos(y) - d.z * Math.sin(y), y: d.y, z: d.x * Math.sin(y) + d.z * Math.cos(y) }; };
+            const tip = () => local(V.TransformCoordinates(new V(0, 0, 0.5), at('bladeEdge').getWorldMatrix()));"""
+        await check("every swing: the blade is in front of the hero when damage lands, and reaches", anim + """T.clear(); T.put(0, -9, 0); const seen = {}; let last = '';
+            const note = () => { const b = g.fighter.blade; if (b.phase !== 'active') return; const t = tip(); (seen[b.swing.name] ??= []).push([Math.atan2(t.x, t.z) * 57.3, Math.hypot(t.x, t.z)]); };
+            T.run(1.7, (i) => { if (i % 6 === 0 && i < 60) g.input.press('attack'); else g.input.held.delete('attack'); note(); }); T.clear(); T.hold('attack'); T.run(1.4, note); T.release('attack');
+            return Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, { first: Math.round(v[0][0]), to: Math.round(Math.min(...v.map((x) => x[0]))), reach: +Math.max(...v.map((x) => x[1])).toFixed(2) }]));""",
+            lambda r: len(r) == 4 and all(abs(s["first"]) < 45 and s["to"] < 0 and s["reach"] > 1.6 for s in r.values()))
+        for how, keys, yaw in [("running", "'moveForward'", 0), ("sprinting", "'moveForward', 'sprint'", 0), ("strafing while aiming", "'aim', 'moveRight'", 0), ("backing up while aiming", "'aim', 'moveBack'", 3.1416)]:
+            await check(f"feet on the floor don't slide much when {how}", anim + f"""T.clear(); T.put(0, -9, {yaw}); T.hold({keys}); T.run(0.7); let slide = 0, n = 0, low = 9, went = 0; let was = null; T.run(0.8, () => {{ const f = ['ball_l', 'ball_r'].map((b) => at(b).getAbsolutePosition().clone()); const root = h.root.position.clone();
+                if (was) {{ const v = [0, 1].map((i) => Math.hypot(f[i].x - was.f[i].x, f[i].z - was.f[i].z) * 60); if (Math.min(f[0].y, f[1].y) - root.y < 0.06) {{ slide += Math.min(...v); n++; }} }} low = Math.min(low, f[0].y - root.y, f[1].y - root.y); if (was) went += V.Distance(root, was.root); was = {{ f, root }}; }}); T.release({keys}); return {{ slide: +(slide / n).toFixed(2), speed: +(went / 0.8).toFixed(1), n, low: +low.toFixed(2) }};""",
+                lambda r: r["n"] > 3 and r["slide"] < 0.4 * r["speed"] and -0.08 < r["low"] < 0.09)
+        await check("the gun points where the crosshair does, up, level and down", anim + """T.clear(); T.put(0, -9, 0); T.hold('aim'); const out = []; for (const p of [-0.6, 0, 0.5]) { g.cam.pitch = p; T.run(0.5); const m = at('gunBody').getWorldMatrix(); const d = V.TransformNormal(new V(0, 0, 1), m).normalize(); out.push(+(Math.acos(V.Dot(d, g.cam.lookDirection)) * 57.3).toFixed(1)); } T.release('aim'); T.run(0.3); return out;""", lambda r: max(r) < 12)
+        await check("bolts start at the muzzle", anim + """T.clear(); T.put(0, -9, 0); T.hold('aim'); T.run(0.5); const d = V.Distance(at('gunTip').getAbsolutePosition(), g.world.hand(h.feet, g.cam.yaw)); T.release('aim'); T.run(0.3); return +d.toFixed(2);""", lambda r: r < 0.15)
+        await check("point-blank shots hit", """const out = []; for (const [kind, d] of [['rusher', 0.7], ['rusher', 1], ['rusher', 1.4], ['drone', 0.8], ['drone', 1.1], ['drone', 1.6]]) { T.clear(); T.put(0, -9, 0); const e = T.add(kind, 0, -9 + d); T.freeze(e); const back = e.position.clone(); T.hold('aim'); T.run(0.4); T.look(e); const h0 = e.health.current; for (let i = 0; i < 4; i++) { g.fighter.heat.reset(); T.hold('attack'); T.run(0.05); T.release('attack'); T.run(0.25); } T.release('aim'); T.run(0.1); out.push(Math.round((h0 - e.health.current) / 5)); } return out;""", lambda r: min(r) >= 3)
+        await check("a dodge backward ends on his feet, and lying knocked out has no jumps", anim + """T.clear(); T.put(0, -9, 0); const head = () => at('Head').getAbsolutePosition().y - h.root.position.y; T.tap('dodge'); let low = 9; T.run(0.38); T.run(0.3, () => { low = Math.min(low, head()); }); T.run(1);
+            g.fighter.health.damage(95); g.fighter.hurt(50, new V(0, 0, 0), h.feet); T.run(1.5); let high = 0; while (g.fighter.isDown) { high = Math.max(high, g.fighter.downLeft > 0.02 ? head() : 0); T.frame(); } T.run(2); return { low: +low.toFixed(2), high: +high.toFixed(2) };""", lambda r: r["low"] > 0.9 and r["high"] < 0.6)
+        await check("hit-stop freezes the pose", anim + """T.clear(); T.put(0, -9, 0); T.tap('attack'); T.run(0.12); g.world.hitStop = 0.1; T.frame(); const a = tip(); T.frame(); T.frame(); const b = tip(); T.run(0.6); return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);""", lambda r: r < 0.001)
+
         # ── Blade ──
         await check("3-hit combo on the dummy = 40", """T.clear(); T.put(-5, 0.6); const d = T.dummy(); d.health.refill(); const h0 = d.health.current;
             T.run(1.6, (i) => { if (i % 6 === 0 && i < 60) g.input.press('attack'); else g.input.held.delete('attack'); }); return h0 - d.health.current;""", lambda r: r == 40)

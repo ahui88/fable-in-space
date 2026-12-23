@@ -4,23 +4,18 @@
 // Two halves that are kept separate on purpose:
 //   1. The *physics body*: an invisible capsule driven by Havok's character
 //      controller. It handles slopes, stairs, walls and gravity.
-//   2. The *visual*: the meshes you see. They simply follow the capsule.
-// In Milestone 2 the visual becomes an animated, modular character model —
-// and none of the movement code below needs to change.
+//   2. The *visual*: the animated model you see. It simply follows the capsule.
+//      heroAnimator.ts picks the pose, heroModel.ts shows it.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import {
   CharacterSupportedState,
-  Color3,
-  MeshBuilder,
   PhysicsCharacterController,
   Quaternion,
-  StandardMaterial,
   TransformNode,
   Vector3,
   type CharacterSurfaceInfo,
   type Scene,
-  type ShadowGenerator,
 } from "../core/babylon";
 import { TUNING } from "../config/tuning";
 import type { Input } from "../core/input";
@@ -28,7 +23,8 @@ import { lerpAngle } from "../core/math";
 import { LAYER } from "../core/physics";
 import { CombatInput, type CombatIntent } from "./combatInput";
 import { JumpAssist } from "./jumpAssist";
-import { WeaponView, type WeaponPose } from "./weaponView";
+import { HeroAnimator, type FighterPose } from "./heroAnimator";
+import type { HeroModel } from "./heroModel";
 
 const UP = new Vector3(0, 1, 0);
 const DOWN = new Vector3(0, -1, 0);
@@ -63,7 +59,7 @@ export interface FightMotion {
 /** The fighting half of the hero (combat/heroFighter.ts). */
 export interface Fighter {
   tick(dt: number, ctx: FightContext): FightMotion;
-  readonly pose: WeaponPose;
+  readonly pose: FighterPose;
   respawned(): void;
 }
 
@@ -75,14 +71,14 @@ export class Hero {
   /** Called on every tick with what the player wants to do in combat (blade, blaster, power). */
   onCombatIntent: (intent: CombatIntent) => void = () => {};
   fighter: Fighter | null = null;
-  /** Horizontal speed in m/s (for the HUD and, later, animation blending). */
+  /** Horizontal speed in m/s (for the HUD). */
   speed = 0;
 
   private controller: PhysicsCharacterController;
   private body: TransformNode;
-  /** Sits at the hero's middle, so rolls and falls turn around it. */
-  private pose: TransformNode;
-  private weapons: WeaponView;
+  private animator: HeroAnimator;
+  /** In the air because of a jump, not a ledge. */
+  private hasJumped = false;
   private wasPushed = false;
   private facingYaw = 0;
   /** Facing at the end of the previous tick (used for smoothing, like prevFeet). */
@@ -101,7 +97,7 @@ export class Hero {
   private prevFeet = new Vector3();
   private currFeet = new Vector3();
 
-  constructor(scene: Scene, spawn: Vector3, shadows: ShadowGenerator) {
+  constructor(scene: Scene, spawn: Vector3, private readonly model: HeroModel) {
     const h = TUNING.hero;
     this.spawn = spawn.clone();
     this.gravity = new Vector3(0, -TUNING.world.gravity, 0);
@@ -123,56 +119,12 @@ export class Hero {
     // How hard the hero shoves dynamic objects like crates.
     this.controller.characterStrength = 600;
 
-    // ── Visual: a placeholder space-suited hero ──
+    // ── Visual ──
     this.root = new TransformNode("heroRoot", scene);
     this.body = new TransformNode("heroBody", scene);
     this.body.parent = this.root;
-    this.pose = new TransformNode("heroPose", scene);
-    this.pose.parent = this.body;
-    this.pose.position.y = h.height / 2;
-    const parts = new TransformNode("heroParts", scene);
-    parts.parent = this.pose;
-    parts.position.y = -h.height / 2;
-
-    const suit = mat(scene, "suitMat", new Color3(0.82, 0.84, 0.9));
-    const trim = mat(scene, "trimMat", new Color3(0.95, 0.55, 0.2));
-    const visor = mat(scene, "visorMat", new Color3(0.1, 0.8, 1.0), true);
-    const pack = mat(scene, "packMat", new Color3(0.25, 0.27, 0.35));
-
-    const torso = MeshBuilder.CreateCapsule("heroTorso", { height: h.height - 0.35, radius: h.radius }, scene);
-    torso.position.y = (h.height - 0.35) / 2;
-    torso.material = suit;
-
-    const helmet = MeshBuilder.CreateSphere("heroHelmet", { diameter: 0.5, segments: 16 }, scene);
-    helmet.position.y = h.height - 0.22;
-    helmet.material = suit;
-
-    // The visor shows which way the hero is facing (+Z is "forward").
-    const visorMesh = MeshBuilder.CreateBox("heroVisor", { width: 0.34, height: 0.14, depth: 0.12 }, scene);
-    visorMesh.position = new Vector3(0, h.height - 0.2, 0.2);
-    visorMesh.material = visor;
-
-    const belt = MeshBuilder.CreateTorus("heroBelt", { diameter: h.radius * 2 + 0.02, thickness: 0.07 }, scene);
-    belt.position.y = 0.85;
-    belt.material = trim;
-
-    const backpack = MeshBuilder.CreateBox("heroPack", { width: 0.42, height: 0.55, depth: 0.2 }, scene);
-    backpack.position = new Vector3(0, 1.15, -0.33);
-    backpack.material = pack;
-
-    const thrusterL = MeshBuilder.CreateCylinder("heroThrusterL", { height: 0.12, diameter: 0.1 }, scene);
-    thrusterL.position = new Vector3(-0.12, 0.85, -0.36);
-    thrusterL.material = visor;
-    const thrusterR = thrusterL.clone("heroThrusterR");
-    thrusterR.position.x = 0.12;
-
-    for (const m of [torso, helmet, visorMesh, belt, backpack, thrusterL, thrusterR]) {
-      m.parent = parts;
-      m.isPickable = false;
-      shadows.addShadowCaster(m);
-    }
-
-    this.weapons = new WeaponView(scene, parts);
+    model.root.parent = this.body;
+    this.animator = new HeroAnimator((clip) => model.length(clip));
 
     this.syncVisual();
     this.prevFeet.copyFrom(this.currFeet); // no "previous tick" yet
@@ -267,6 +219,7 @@ export class Hero {
       // Jump: keep horizontal motion, set an upward launch speed.
       next = new Vector3(this.smoothedMove.x, h.jumpSpeed, this.smoothedMove.z);
       this.jumpGroundIgnore = h.jumpGroundIgnoreTime;
+      this.hasJumped = true;
     } else if (onGround) {
       // Let the solver bend our motion along slopes and stairs.
       next = this.controller.calculateMovement(
@@ -317,6 +270,19 @@ export class Hero {
 
     this.syncVisual();
     this.onCombatIntent(intent);
+
+    // 6. Which pose goes with all that? Steps follow the ground really covered, so nobody jogs into a wall.
+    if (onGround && !jumpNow) this.hasJumped = false;
+    const went = this.currFeet.subtract(this.prevFeet);
+    if (this.fighter) {
+      this.animator.tick(dt, {
+        onGround: onGround && !jumpNow,
+        jumped: this.hasJumped,
+        aiming: this.aiming,
+        speed: Math.min(h.sprintSpeed, Math.hypot(went.x, went.z) / dt),
+        direction: Math.atan2(went.x, went.z) - this.facingYaw,
+      }, this.fighter.pose);
+    }
   }
 
   /**
@@ -329,15 +295,14 @@ export class Hero {
    *
    * @param alpha 0..1, how far we are from the previous tick to the latest one
    *              (returned by FixedTickLoop.advance).
+   * @param pitch how far the camera looks down, in radians, so the hero aims there too
    */
-  renderInterpolated(alpha: number): void {
+  renderInterpolated(alpha: number, pitch: number): void {
     Vector3.LerpToRef(this.prevFeet, this.currFeet, alpha, this.root.position);
     this.body.rotationQuaternion = Quaternion.RotationAxis(UP, lerpAngle(this.prevYaw, this.facingYaw, alpha));
     if (this.fighter) {
-      const p = this.fighter.pose;
-      this.pose.rotation.x = p.roll;
-      this.pose.position.y = TUNING.hero.height / 2 - p.crouch;
-      this.weapons.show(p, this.aiming);
+      this.model.show(this.animator.between(alpha), pitch);
+      this.model.showWeapons(this.fighter.pose, this.aiming);
     }
   }
 
@@ -345,6 +310,7 @@ export class Hero {
   holdStill(): void {
     this.prevFeet.copyFrom(this.currFeet);
     this.prevYaw = this.facingYaw;
+    this.animator.holdStill();
   }
 
   respawn(): void {
@@ -368,13 +334,4 @@ export class Hero {
     this.root.position.copyFrom(this.currFeet);
     this.body.rotationQuaternion = Quaternion.RotationAxis(UP, this.facingYaw);
   }
-}
-
-function mat(scene: Scene, name: string, color: Color3, emissive = false): StandardMaterial {
-  const m = new StandardMaterial(name, scene);
-  m.diffuseColor = color;
-  m.specularColor = new Color3(0.3, 0.3, 0.35);
-  // A little self-illumination so the hero never disappears into shadow.
-  m.emissiveColor = emissive ? color : color.scale(0.12);
-  return m;
 }

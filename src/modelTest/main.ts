@@ -3,16 +3,18 @@
 
 import { Color3, Color4, DirectionalLight, Engine, GlowLayer, HemisphericLight, MeshBuilder, Scene, ShadowGenerator, StandardMaterial, Vector3 } from "../core/babylon";
 import { ArcRotateCamera } from "../core/babylonModels";
+import kaykitUrl from "../assets/models/hero-kaykit.glb?url";
+import quaterniusUrl from "../assets/models/hero-quaternius.glb?url";
 import { ModelHero, type Clip, type ModelInfo } from "./modelHero";
 
 const HEROES: (ModelInfo & { note: string; megabytes: number })[] = [
   {
-    name: "KayKit", note: "Rogue · chunky, toy-like", megabytes: 2.4, file: "./models/hero-kaykit.glb",
+    name: "KayKit", note: "Rogue · chunky, toy-like", megabytes: 2.4, file: kaykitUrl,
     regions: [["upperarm", "arm"], ["lowerarm", "arm"], ["wrist", "hand"], ["hand", "hand"], ["upperleg", "leg"], ["lowerleg", "leg"], ["foot", "foot"], ["toes", "foot"], ["hips", "torso"], ["spine", "torso"], ["chest", "torso"], ["head", "head"]],
     stoop: ["spine", "chest"], neck: "head", hand: "handslot.r", grip: { at: Vector3.Zero(), turn: new Vector3(-Math.PI / 2, 0, 0) }, gunGrip: { at: Vector3.Zero(), turn: new Vector3(0, Math.PI / 2, 0) }, hair: ["Hair"],
   },
   {
-    name: "Quaternius", note: "Superhero body · human proportions", megabytes: 1.5, file: "./models/hero-quaternius.glb",
+    name: "Quaternius", note: "Superhero body · human proportions", megabytes: 1.5, file: quaterniusUrl,
     regions: [["upperarm", "arm"], ["lowerarm", "arm"], ["hand", "hand"], ["index", "hand"], ["middle", "hand"], ["pinky", "hand"], ["ring", "hand"], ["thumb", "hand"], ["thigh", "leg"], ["calf", "leg"], ["foot", "foot"], ["ball", "foot"], ["pelvis", "torso"], ["spine", "torso"], ["clavicle", "torso"], ["neck", "neck"], ["head", "head"]],
     stoop: ["spine_01", "spine_02", "spine_03"], neck: "neck_01", hand: "hand_r", grip: { at: new Vector3(0, 0.09, 0.03), turn: new Vector3(0, 0, 0) }, gunGrip: { at: new Vector3(0, 0.09, 0.03), turn: new Vector3(-Math.PI / 2, 0, Math.PI) }, hair: ["Hair"],
   },

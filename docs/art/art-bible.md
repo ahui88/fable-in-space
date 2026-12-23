@@ -25,7 +25,7 @@
 - **Material layers:** morality look (good: clean glow tech; evil: corrupted cybernetics, red eyes, dark aura), Will markings (glowing psionic lines), scars.
 - **Attachment sockets:** gear, implants, cybernetics.
 
-### Hero model test (#16) · *2026-12-23, awaiting Anthony's pick*
+### Hero model test (#16) · *2026-12-23, Quaternius is in the game*
 
 | | **Quaternius Universal Base Characters** *(recommended)* | **KayKit Adventurers** |
 |---|---|---|
@@ -37,7 +37,7 @@
 
 **Decided 2026-12-23 (Anthony): try both** (#16).
 
-**Built 2026-12-23, waiting for Anthony's pick.** Test page: `model-test.html` on the live site. Both wear a space suit in our colors and play the same 17 moves.
+**2026-12-23: the game uses Quaternius,** Claude's recommendation; Anthony can still switch. Test page: `model-test.html` on the live site. Both wear a space suit in our colors and play the same 17 moves.
 
 | Result | **Quaternius** *(recommended)* | **KayKit** |
 |---|---|---|
@@ -53,6 +53,12 @@
 - **We don't need them for build and age:** `bodyShape.ts` computes bulky, lean, young and old from any body, by moving each vertex away from or toward the bones it follows. The bones stay put, so no animation breaks.
 - **For #17:** the Quaternius roll lasts 1.5 s and our dodge about 0.35 s, so we'd use only its middle part, sped up.
 - **Young hero:** needs a face edit in Blender, a helmet, or the paid Teen body.
+
+### The hero in the game (#17)
+
+- White suit, orange belt and cuffs, dark gloves and boots, all painted on by `scripts/build-hero-models.mjs`.
+- **Blade:** in the right hand. Short and turned away from the body at rest (or running would swing it through his face), full length in a fight. It leaves a trail of light only while it can hurt someone.
+- **Blaster:** replaces the blade while aiming. The tip turns red when overheated, gold with double damage.
 
 ## Asset pipeline
 

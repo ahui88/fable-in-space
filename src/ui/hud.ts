@@ -119,7 +119,7 @@ Esc          release the mouse</div>
         ${pool("strength", "Strength", "#ff8a4a")}${pool("skill", "Skill", "#5fd8ff")}${pool("will", "Will", "#b98cff")}
       </div>
       <div class="announce"><b></b><span></span></div>
-      <div class="prompt"><div class="loading">Loading physics…</div></div>
+      <div class="prompt"><div class="loading">Loading…</div></div>
     `;
     const found = new Map<string, HTMLElement>();
     this.$ = (selector) => {

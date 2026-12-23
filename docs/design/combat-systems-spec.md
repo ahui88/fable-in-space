@@ -42,7 +42,7 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 | Coyote time | 0.1 s | Jump still works just after leaving a ledge; never a double jump |
 | Jump buffer | 0.1 s | A jump pressed just before landing fires on landing |
 
-**Later (M2):** "human" feel through animation: anticipation, apex hang, landing squash.
+**Built 2026-12-23 (#17):** the hero is animated: takeoff, a pose in the air, and a landing that bends the knees. Speeds and jump height did not change.
 
 ---
 
