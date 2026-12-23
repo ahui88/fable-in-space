@@ -28,6 +28,7 @@
 | `src/world/testLevel.ts` | Gray-box test range |
 | `src/config/combatData.ts` | Every weapon, enemy, wave and XP number |
 | `src/combat/*.ts` | Rules without engine code, each with unit tests: `blade`, `dodge`, `blasterHeat`, `health`, `timers`, `targeting`, `xp` |
+| `src/config/upgradeData.ts`, `src/combat/upgrades.ts`, `src/ui/upgradeMenu.ts` | What XP buys, the buying rules (tested), and the menu |
 | `src/combat/heroFighter.ts` | The hero's fighting half: decides which action wins, and how it changes movement |
 | `src/combat/combatWorld.ts` | Enemies, bolts, wells, waves; all damage goes through `damageEnemy` |
 | `src/enemies/` | `brain` (decisions, tested), `enemy` (body and steering), `nav` (pathfinding), `enemyView` (looks) |

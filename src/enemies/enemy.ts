@@ -49,6 +49,8 @@ export class Enemy {
   attackLanded = false;
   /** Held by a Gravity Well: can't think or act. Set again on every tick it's caught. */
   caughtBy: Vector3 | null = null;
+  /** Above 0 while in a well's grip. */
+  caughtTicks = 0;
 
   private controller: PhysicsCharacterController;
   private view: EnemyView;
@@ -62,6 +64,10 @@ export class Enemy {
   /** Where to walk next, and seconds until looking for a way again. */
   private waypoint: Vector3 | null = null;
   private untilReplan = Math.random() * 0.3;
+  /** For noticing that we're walking but not getting anywhere. */
+  private readonly lastProgress = new Vector3();
+  private untilProgressCheck = 0.6;
+  private sidestepLeft = 0;
 
   constructor(readonly kind: EnemyKind, scene: Scene, feet: Vector3, shadows: ShadowGenerator, glow: GlowLayer) {
     this.data = ENEMIES[kind];
@@ -93,6 +99,7 @@ export class Enemy {
   tick(dt: number, ctx: EnemyContext): void {
     this.prev.copyFrom(this.position);
     this.prevFacing = this.facing;
+    this.caughtTicks = Math.max(0, this.caughtTicks - 1);
 
     const distance = flatDistance(this.position, ctx.heroFeet);
     const heroChest = ctx.heroFeet.add(new Vector3(0, 1.2, 0));
@@ -120,6 +127,12 @@ export class Enemy {
     }
 
     this.untilReplan -= dt;
+    this.sidestepLeft -= dt;
+    this.untilProgressCheck -= dt;
+    if (move !== "approach" || this.caughtBy) {
+      this.lastProgress.copyFrom(this.position);
+      this.untilProgressCheck = 0.6;
+    }
     const want = this.caughtBy ? this.caughtBy : this.wantedVelocity(move, distance, ctx);
     const snap = this.caughtBy || move === "leap" ? 1 : 1 - Math.exp(-9 * dt);
     this.walk.x += (want.x - this.walk.x) * snap;
@@ -183,7 +196,7 @@ export class Enemy {
         want = distance > 0.9 ? heading(this.facing).scale(this.data.attack?.lungeSpeed ?? 0) : Vector3.Zero();
         break;
       case "approach":
-        want = this.approach(ctx).scale(speed);
+        want = this.unstick(this.approach(ctx)).scale(speed);
         break;
       case "backOff":
         want = this.steerAround(toHero + Math.PI, ctx.rays).scale(speed);
@@ -217,6 +230,23 @@ export class Enemy {
       this.untilReplan = 0.3;
     }
     return heading(yawTo(this.position, this.waypoint));
+  }
+
+  /**
+   * The map only knows walls, not crates. If we've been walking for a moment without
+   * getting anywhere, something is in the way: step around it, trying the other side next time.
+   */
+  private unstick(way: Vector3): Vector3 {
+    if (this.data.hover > 0) return way;
+    if (this.untilProgressCheck <= 0) {
+      if (flatDistance(this.position, this.lastProgress) < 0.4) {
+        this.sidestepLeft = 0.5;
+        this.side = -this.side as 1 | -1;
+      }
+      this.lastProgress.copyFrom(this.position);
+      this.untilProgressCheck = 0.6;
+    }
+    return this.sidestepLeft > 0 ? heading(Math.atan2(way.x, way.z) + 1.9 * this.side) : way;
   }
 
   /** The most direct way that isn't blocked by a wall right ahead. */

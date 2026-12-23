@@ -20,6 +20,7 @@ export type Action =
   | "dodge"
   | "startWave"
   | "mute"
+  | "upgrades"
   | "toggleDebug";
 
 /** Default keyboard bindings. `KeyW` etc. are physical key positions, so AZERTY keyboards work too. */
@@ -39,6 +40,7 @@ const KEY_BINDINGS: Record<string, Action> = {
   AltLeft: "dodge",
   KeyF: "startWave",
   KeyM: "mute",
+  KeyU: "upgrades",
   Backquote: "toggleDebug",
 };
 
@@ -70,22 +72,28 @@ export class Input {
   freeLookMode = false;
   /** True once the browser has let us capture the mouse, which proves a refusal is only temporary. */
   private captureWorks = false;
+  /** A menu is open: mouse and keys belong to it, except the key that closes it. */
+  menuOpen = false;
   /** True once the player has clicked into the game at least once. */
   started = false;
+
+  /** Ask for the mouse. Only works right after a click or key press. */
+  readonly capture: () => void;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
 
     window.addEventListener("keydown", (e) => {
       const action = KEY_BINDINGS[e.code];
+      if (this.menuOpen && action !== "upgrades") return;
       // Left Alt is our dodge, so while playing we block the browser's Alt shortcuts
       // (Alt+D: address bar, Alt+E: menu...). Alt+F4 still closes the window.
       if (action || (e.altKey && this.hasMouse && e.code !== "F4")) e.preventDefault();
-      if (action) this.press(action);
+      if (action && !e.repeat) this.press(action);
     });
     window.addEventListener("keyup", (e) => {
       const action = KEY_BINDINGS[e.code];
-      if (!action) return;
+      if (!action || this.menuOpen) return;
       e.preventDefault(); // letting go of Alt by itself would open the browser's menu
       this.held.delete(action);
     });
@@ -118,7 +126,7 @@ export class Input {
     const onRefused = () => {
       if (!this.captureWorks) this.freeLookMode = true;
     };
-    canvas.addEventListener("click", () => {
+    this.capture = () => {
       this.started = true;
       if (this.isPointerLocked) return;
       try {
@@ -127,7 +135,8 @@ export class Input {
       } catch {
         onRefused();
       }
-    });
+    };
+    canvas.addEventListener("click", this.capture);
     document.addEventListener("pointerlockerror", onRefused);
 
     document.addEventListener("mousemove", (e) => {
@@ -146,7 +155,7 @@ export class Input {
 
   /** True while mouse movement and buttons belong to the game. */
   get hasMouse(): boolean {
-    return this.isPointerLocked || (this.freeLookMode && this.started);
+    return !this.menuOpen && (this.isPointerLocked || (this.freeLookMode && this.started));
   }
 
   /** True while the action's key or button is held down. */
@@ -212,6 +221,14 @@ export class Input {
     this.held.add(action);
     this.pressedThisFrame.add(action);
     this.pressedForTick.add(action);
+  }
+
+  /** Hand the mouse to a menu, or take it back. */
+  setMenu(open: boolean): void {
+    this.menuOpen = open;
+    this.releaseAll();
+    if (open) document.exitPointerLock?.();
+    else this.capture();
   }
 
   private releaseAll(): void {

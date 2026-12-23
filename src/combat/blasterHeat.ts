@@ -13,6 +13,8 @@ export interface BlasterHeatOptions {
 export class BlasterHeat {
   /** 0 (cold) to 1 (overheated). */
   heat = 0;
+  /** Multiplies the heat of each shot (an upgrade lowers it). */
+  shotHeat = 1;
   private untilNextShot = 0;
   private sinceShot = Infinity;
   private lockedLeft = 0;
@@ -40,7 +42,7 @@ export class BlasterHeat {
     if (!trigger || this.untilNextShot > ALMOST_ZERO) return false;
     this.untilNextShot = 1 / this.o.shotsPerSecond;
     this.sinceShot = 0;
-    this.heat += this.o.heat.perShot;
+    this.heat += this.o.heat.perShot * this.shotHeat;
     if (this.heat >= 1 - ALMOST_ZERO) {
       this.heat = 1;
       this.lockedLeft = this.o.heat.overheatTime;

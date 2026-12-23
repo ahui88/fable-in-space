@@ -119,6 +119,19 @@ describe("Blade", () => {
     expect(run(0.1, (n) => ({ pressed: n === 0, onGround: false }))).toEqual(["light 1"]);
   });
 
+  it("upgrade: the full combo in the air, once per jump, and never a heavy", () => {
+    const { run } = make();
+    const air = { onGround: false, airCombo: true };
+    expect(run(3, (n) => ({ ...air, pressed: n % 5 === 0, held: true }))).toEqual(["light 1", "light 2", "finisher"]);
+    run(1.5, () => ({ airCombo: true })); // land, and let any leftover press play out
+    expect(run(0.1, (n) => ({ ...air, pressed: n === 0 }))).toEqual(["light 1"]);
+  });
+
+  it("upgrade: pausing between air swings doesn't give more than three", () => {
+    const { run } = make();
+    expect(run(8, (n) => ({ onGround: false, airCombo: true, pressed: n % 60 === 0 })).length).toBe(3);
+  });
+
   it("a press while something else has priority waits briefly, then is forgotten", () => {
     const { run } = make();
     expect(run(0.1, (n) => ({ pressed: n === 0, mayStart: false }))).toEqual([]);

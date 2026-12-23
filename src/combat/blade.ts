@@ -34,6 +34,8 @@ export interface BladeInput {
   onGround: boolean;
   /** False while something else has priority (dodging, aiming, knocked out). */
   mayStart: boolean;
+  /** Upgrade: the whole combo works in mid-air, once per jump. */
+  airCombo?: boolean;
 }
 
 export class Blade {
@@ -50,7 +52,7 @@ export class Blade {
   private sinceHit = Infinity;
   private queued = false;
   private airborneSwing = false;
-  private usedAirSwing = false;
+  private airSwings = 0;
   private buffer: PressBuffer;
 
   constructor(private readonly o: BladeOptions) {
@@ -74,7 +76,7 @@ export class Blade {
   tick(dt: number, input: BladeInput): void {
     this.started = false;
     this.buffer.tick(dt, input.pressed);
-    if (input.onGround) this.usedAirSwing = false;
+    if (input.onGround) this.airSwings = 0;
     this.sinceHit += dt;
 
     if (this.phase === "idle") {
@@ -110,7 +112,7 @@ export class Blade {
         this.enter("recovery");
       }
     } else {
-      if (this.isHeavy || this.airborneSwing) this.nextHit = 0;
+      if (this.isHeavy || (this.airborneSwing && !input.airCombo)) this.nextHit = 0;
       this.phase = "idle";
       if (this.queued && input.mayStart) this.buffer.tick(0, true); // use the queued press now
       this.queued = false;
@@ -147,9 +149,10 @@ export class Blade {
   private tryStart(input: BladeInput): void {
     if (!input.mayStart || !this.buffer.waiting) return;
     if (!input.onGround) {
-      if (this.usedAirSwing) return; // one slash per jump
-      this.usedAirSwing = true;
-      this.nextHit = 0;
+      // One slash per jump, or with the upgrade as many as a full combo.
+      if (this.airSwings >= (input.airCombo ? this.o.combo.length : 1)) return;
+      this.airSwings++;
+      if (!input.airCombo) this.nextHit = 0;
     }
     this.airborneSwing = !input.onGround;
     this.buffer.clear();

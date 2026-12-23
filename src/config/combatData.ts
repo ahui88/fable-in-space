@@ -159,4 +159,4 @@ export const WAVES: EnemyKind[][] = [
 ];
 
 /** Fable-style XP: every point of damage earns this much XP for the style that dealt it. */
-export const XP = { perDamage: 1, perCatch: 5, barSize: 100 };
+export const XP = { perDamage: 1, perCatch: 10 };

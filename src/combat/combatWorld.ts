@@ -8,6 +8,7 @@
 import type { ChaseCamera } from "../camera/chaseCamera";
 import { BLASTER, GRAVITY_WELL, MELEE_ATTACKERS_AT_ONCE, WAVES, XP, type EnemyKind, type SwingData } from "../config/combatData";
 import { TUNING } from "../config/tuning";
+import { UPGRADE_VALUES as UP } from "../config/upgradeData";
 import { Color3, MeshBuilder, StandardMaterial, Vector3, type Mesh, type PhysicsBody, type Scene } from "../core/babylon";
 import { LAYER, WorldRays } from "../core/physics";
 import { Enemy } from "../enemies/enemy";
@@ -31,6 +32,10 @@ interface Bolt {
   rangeLeft: number;
   /** Null for the hero's bolts, else the damage an enemy bolt does. */
   enemyDamage: number | null;
+  /** The hero's bolts: damage, how many more enemies it can go through, and who it already hit. */
+  damage: number;
+  pierce: number;
+  hit: Set<Enemy>;
   mesh: Mesh;
 }
 
@@ -41,6 +46,8 @@ interface Well {
   /** Seconds since it opened, or null while still flying. */
   open: number | null;
   caught: Set<Enemy>;
+  /** Bigger with an upgrade: multiplies both the pull and the blast. */
+  size: number;
   core: Mesh;
   ring: Mesh;
 }
@@ -79,6 +86,7 @@ export class CombatWorld {
   private isFrozen = false;
   private heroBoltMat: StandardMaterial;
   private enemyBoltMat: StandardMaterial;
+  private goldBoltMat: StandardMaterial;
   private coreMat: StandardMaterial;
   private ringMat: StandardMaterial;
 
@@ -95,6 +103,7 @@ export class CombatWorld {
     this.nav = new Navigation(this.rays, level.halfSize);
     this.heroBoltMat = this.glow("heroBolt", CYAN);
     this.enemyBoltMat = this.glow("enemyBolt", RED);
+    this.goldBoltMat = this.glow("goldBolt", new Color3(1, 0.8, 0.25));
     this.coreMat = this.glow("wellCore", new Color3(0.05, 0, 0.12));
     this.ringMat = this.glow("wellRing", VIOLET);
     this.spawn("dummy", level.dummySpot);
@@ -212,7 +221,10 @@ export class CombatWorld {
     const spread = (spreadDegrees * Math.PI) / 180;
     const wobble = () => (Math.random() * 2 - 1) * spread;
     dir = dir.add(new Vector3(wobble(), wobble(), wobble()).scale(0.7)).normalize();
-    this.addBolt(hand, dir.scale(BLASTER.boltSpeed), BLASTER.range, null);
+    const bolt = this.addBolt(hand, dir.scale(BLASTER.boltSpeed), BLASTER.range, null);
+    bolt.damage = this.hero.boltDamage;
+    bolt.pierce = this.hero.upgrades.has("piercing") ? 1 : 0;
+    if (this.hero.isBoosted) bolt.mesh.material = this.goldBoltMat;
     this.sounds.play("shot");
     this.cam.addShake(0.08);
   }
@@ -230,10 +242,36 @@ export class CombatWorld {
       rangeLeft: Math.min(GRAVITY_WELL.throwRange, toTarget.length()),
       open: null,
       caught: new Set(),
+      size: this.hero.upgrades.has("bigWell") ? UP.bigWell.radius : 1,
       core,
       ring,
     });
     this.sounds.play("throwWell");
+  }
+
+  /** Landing from a plunge (Downward Trend). */
+  slam(feet: Vector3): void {
+    const p = UP.plunge;
+    for (const e of [...this.enemies]) {
+      if (flatDistance(e.position, feet) > p.radius + e.data.radius || Math.abs(e.position.y - feet.y) > 2.2) continue;
+      if (!this.rays.isClear(feet.add(new Vector3(0, 1, 0)), e.center, LAYER.world)) continue;
+      this.damageEnemy(e, { damage: p.damage, style: "strength", from: feet, knockback: p.knockback, staggers: true, hitStop: p.hitStop, shake: 0, sound: null });
+    }
+    for (const crate of this.level.crates) {
+      const at = crate.transformNode.position;
+      if (Vector3.Distance(at, feet) < p.radius) crate.applyImpulse(heading(yawTo(feet, at)).scale(45).addInPlaceFromFloats(0, 40, 0), at);
+    }
+    this.fx.blast(feet.add(new Vector3(0, 0.3, 0)), p.radius, ORANGE);
+    this.fx.burst(feet.add(new Vector3(0, 0.3, 0)), ORANGE, 14, 8);
+    this.cam.addShake(p.shake);
+    this.sounds.play("heavyHit");
+  }
+
+  /** The power goes off around the hero instead of a knockout (Golden Parachute). */
+  emergencyBlast(feet: Vector3): void {
+    this.blast(feet.add(new Vector3(0, 1, 0)), this.hero.upgrades.has("bigWell") ? UP.bigWell.radius : 1);
+    this.hud.announce("GOLDEN PARACHUTE", "Your severance package has been processed.");
+    this.hud.hurt();
   }
 
   // ── What happens to the hero ───────────────────────────────────────────────
@@ -276,6 +314,7 @@ export class CombatWorld {
   private tickEnemies(dt: number): void {
     let attackers = this.enemies.filter((e) => e.data.attack?.boltSpeed === 0 && e.brain.isAttacking).length;
     for (const e of [...this.enemies]) {
+      if (!this.enemies.includes(e)) continue; // gone since this loop began (Golden Parachute)
       const melee = e.data.attack?.boltSpeed === 0;
       const before = e.brain.state;
       e.tick(dt, {
@@ -321,10 +360,10 @@ export class CombatWorld {
       const wall = this.rays.cast(b.position, to);
       const end = wall ? wall.point : to;
       if (b.enemyDamage === null) {
-        const hit = this.firstEnemyHit(b.position, end);
-        if (hit) {
+        for (let hit = this.firstEnemyHit(b.position, end, b.hit); hit; hit = this.firstEnemyHit(b.position, end, b.hit)) {
+          b.hit.add(hit.enemy);
           this.damageEnemy(hit.enemy, {
-            damage: BLASTER.damage,
+            damage: b.damage,
             style: "skill",
             from: b.position.subtract(b.velocity.scale(0.1)),
             knockback: BLASTER.knockback,
@@ -333,7 +372,7 @@ export class CombatWorld {
             shake: 0,
             sound: "hit",
           });
-          return this.endBolt(b, hit.point);
+          if (b.pierce-- <= 0) return this.endBolt(b, hit.point);
         }
       } else if (
         lineHitsCapsule(b.position, end, this.heroFeet, TUNING.hero.height, TUNING.hero.radius) !== null &&
@@ -384,8 +423,9 @@ export class CombatWorld {
       for (const e of this.enemies) {
         const pull = w.position.subtract(e.center);
         const distance = pull.length();
-        if (distance > g.radius || e.isRooted || !this.rays.isClear(w.position, e.center, LAYER.world)) continue;
+        if (distance > g.radius * w.size || e.isRooted || !this.rays.isClear(w.position, e.center, LAYER.world)) continue;
         const speed = Math.min(g.pullSpeed, distance / 0.12); // slow down near the middle instead of jittering
+        e.caughtTicks = 2; // stays "caught" through the pop, which comes right after the pull ends
         e.caughtBy = distance > 0.05 ? pull.scale(speed / distance) : Vector3.Zero();
         if (!w.caught.has(e)) {
           w.caught.add(e);
@@ -396,24 +436,28 @@ export class CombatWorld {
       for (const crate of this.level.crates) {
         const pull = w.position.subtract(crate.transformNode.position);
         const distance = pull.length();
-        if (distance > g.radius || distance < 0.1) continue;
+        if (distance > g.radius * w.size || distance < 0.1) continue;
         crate.applyForce(pull.scale(g.cratePull / distance), crate.transformNode.position);
         crate.setLinearVelocity(crate.getLinearVelocity().scale(0.96)); // spiral in, don't orbit
       }
       if (w.open < g.duration) return true;
-      this.popWell(w);
+      this.blast(w.position, w.size);
+      w.core.dispose();
+      w.ring.dispose();
       return false;
     });
   }
 
-  private popWell(w: Well): void {
+  /** The pop at the end of a Gravity Well. */
+  private blast(at: Vector3, size: number): void {
     const g = GRAVITY_WELL;
+    const radius = g.popRadius * size;
     for (const e of [...this.enemies]) {
-      if (Vector3.Distance(e.center, w.position) > g.popRadius || !this.rays.isClear(w.position, e.center, LAYER.world)) continue;
+      if (Vector3.Distance(e.center, at) > radius || !this.rays.isClear(at, e.center, LAYER.world)) continue;
       this.damageEnemy(e, {
         damage: g.popDamage,
         style: "will",
-        from: w.position,
+        from: at,
         knockback: g.popKnockback,
         staggers: true,
         hitStop: g.hitStop,
@@ -422,21 +466,20 @@ export class CombatWorld {
       });
     }
     for (const crate of this.level.crates) {
-      const at = crate.transformNode.position;
-      const away = at.subtract(w.position);
-      if (away.length() > g.popRadius) continue;
-      crate.applyImpulse(away.normalize().scale(70).addInPlaceFromFloats(0, 35, 0), at);
+      const place = crate.transformNode.position;
+      const away = place.subtract(at);
+      if (away.length() > radius) continue;
+      crate.applyImpulse(away.normalize().scale(70).addInPlaceFromFloats(0, 35, 0), place);
     }
-    this.fx.blast(w.position, g.popRadius, VIOLET);
-    this.fx.burst(w.position, VIOLET, 22, 11);
+    this.fx.blast(at, radius, VIOLET);
+    this.fx.burst(at, VIOLET, 22, 11);
     this.sounds.play("pop");
     this.cam.addShake(g.shake);
-    w.core.dispose();
-    w.ring.dispose();
   }
 
   private damageEnemy(e: Enemy, hit: Hit): void {
-    const dealt = e.health.damage(hit.damage);
+    const bonus = e.caughtTicks > 0 && this.hero.upgrades.has("vulnerable") ? UP.vulnerable.damage : 1;
+    const dealt = e.health.damage(hit.damage * bonus);
     if (dealt === 0) return;
     const isDummy = e.kind === "dummy";
     if (!isDummy) this.hero.xp.earn(hit.style, dealt * XP.perDamage);
@@ -459,15 +502,17 @@ export class CombatWorld {
       return;
     }
     this.hero.xp.earn(hit.style, e.data.killXp);
+    this.hero.onKill(hit.style);
     this.fx.burst(e.center, ORANGE, 18, 9);
     this.fx.blast(e.center, 1.4, ORANGE);
     this.sounds.play("death");
     this.remove(e);
   }
 
-  private firstEnemyHit(from: Vector3, to: Vector3): { point: Vector3; enemy: Enemy } | null {
+  private firstEnemyHit(from: Vector3, to: Vector3, except?: Set<Enemy>): { point: Vector3; enemy: Enemy } | null {
     let best: { t: number; enemy: Enemy } | null = null;
     for (const enemy of this.enemies) {
+      if (except?.has(enemy)) continue;
       const t = lineHitsCapsule(from, to, enemy.position, enemy.data.height, enemy.data.radius);
       if (t !== null && (!best || t < best.t)) best = { t, enemy };
     }
@@ -482,14 +527,16 @@ export class CombatWorld {
     return this.rays.isClear(chest, hand) ? hand : chest;
   }
 
-  private addBolt(from: Vector3, velocity: Vector3, range: number, enemyDamage: number | null): void {
+  private addBolt(from: Vector3, velocity: Vector3, range: number, enemyDamage: number | null): Bolt {
     const fromHero = enemyDamage === null;
     const mesh = MeshBuilder.CreateBox("bolt", { width: fromHero ? 0.07 : 0.2, height: fromHero ? 0.07 : 0.2, depth: fromHero ? 0.9 : 0.5 }, this.scene);
     mesh.material = fromHero ? this.heroBoltMat : this.enemyBoltMat;
     mesh.isPickable = false;
     mesh.position.copyFrom(from);
     mesh.lookAt(from.add(velocity));
-    this.bolts.push({ position: from, velocity, rangeLeft: range, enemyDamage, mesh });
+    const bolt: Bolt = { position: from, velocity, rangeLeft: range, enemyDamage, damage: 0, pierce: 0, hit: new Set(), mesh };
+    this.bolts.push(bolt);
+    return bolt;
   }
 
   private spawn(kind: EnemyKind, at: Vector3): Enemy {

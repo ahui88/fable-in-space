@@ -35,6 +35,10 @@
 | Size | ~13,000 triangles; 122 MB pack, to be cut down to what we use | Low-poly |
 | License | CC0 | CC0 |
 
+**Decided 2026-12-23 (Anthony): try both** (#16).
+
+**KayKit, checked 2026-12-23:** CC0, on GitHub. Each character is one 3.6 MB file with 76 animations, 41 bones, about 6,000-7,000 triangles and separate weapon slots in each hand. No morph targets, so aging and morality would have to come from bone scaling, materials and swapped parts.
+
 **Why Quaternius:** Teen, Regular and Superhero bodies are close to what the hero arc needs: young, adult and strong. **To find out in the test:** whether those bodies share the same mesh, so one can blend into the next. If they don't, we reshape a single body by scaling its bones, plus morph targets made in Blender.
 
 ## Asset pipeline

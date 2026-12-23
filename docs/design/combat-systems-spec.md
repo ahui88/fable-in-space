@@ -25,6 +25,7 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 | 2026-12-22 | Heavy damage 35 → 20, so repeating it (~25 damage/s) no longer beats the combo (~27). Its value is knockback and stagger |
 | 2026-12-22 | Blaster cooling 35 → 60%/s after 0.3 s, overheat lockout 1.5 → 2.5 s, so overheating is a penalty, not a shortcut |
 | 2026-12-22 | Key binds will be changeable in a settings menu (M3) |
+| 2026-12-23 | Upgrade trees built in Just build it mode; the 12 upgrades, names and costs are Claude's first version. Air combo and plunge come from Anthony's idea of 2026-12-18 |
 | 2026-12-23 | Anthony, after playing: overheating no longer resets the heat to 0. It locks the blaster briefly, then you can shoot again while it's still hot |
 | 2026-12-23 | Anthony asked Claude to build the rest of M1. The health, enemy, Gravity Well, feedback and XP numbers below are Claude's first version, to be judged by playing |
 
@@ -244,18 +245,34 @@ Crates are pulled and thrown too. The dummy is bolted down. Walls block both the
 
 ## XP pools (#11) · *built 2026-12-23, awaiting playtest*
 
-1 XP per point of damage that lands, to the style that dealt it: blade → Strength, blaster → Skill, powers → Will. The style that finishes an enemy gets 10 more. Will also gets 5 for each enemy a well catches. Spending XP comes with the M2 upgrade trees.
+1 XP per point of damage that lands, to the style that dealt it: blade → Strength, blaster → Skill, powers → Will. The style that finishes an enemy gets 10 more. Will also gets 10 for each enemy a well catches. XP buys upgrades, see below.
 
 ---
 
-## Upgrade-tree candidates (for M2 trees)
+## Upgrade trees (#18) · *built 2026-12-23, awaiting playtest*
 
-Collected as ideas come up; the M2 progression spec decides which make it.
+**Player fantasy:** the way you fight decides what you become, and every purchase changes how the next fight plays.
 
-| Tree | Idea | Source |
-|---|---|---|
-| Strength | Air combo / downward plunge attack | Anthony, 2026-12-18 |
-| Skill | Air dash (dodge in mid-air) | Spec #12 |
+- Press **U**. The game pauses. Each pool buys only from its own tree, some upgrades need an earlier one, and "Refund all" gives everything back so you can experiment.
+- XP and upgrades last until the page is reloaded. Saving comes with M3.
+- Costs, texts and numbers live in `src/config/upgradeData.ts`.
+
+| Tree | Upgrade | Cost | Needs | What it does |
+|---|---|---|---|---|
+| **Strength** | Extended Reach Program | 60 | | Blade reaches 25% farther |
+| | Scheduled Layover | 100 | Extended Reach | The full 3-hit combo in mid-air, hanging there meanwhile |
+| | Asset Liquidation | 150 | Extended Reach | Finishing an enemy with the blade restores 12 health |
+| | Downward Trend | 220 | Layover | Keep holding attack in mid-air (0.25 s): slam down, 30 damage within 3.5 m, once every 4 s |
+| **Skill** | Discount Thermal Paste | 60 | | 25% less heat per shot: 11 safe shots, not 8 |
+| | Frequent Flyer | 100 | Thermal Paste | One dodge in mid-air |
+| | Two-for-One Offer | 150 | Thermal Paste | Bolts go through the first enemy |
+| | Just-in-Time Delivery | 220 | Frequent Flyer | Roll through an attack: cold blaster and double blaster damage for 3 s |
+| **Will** | Economies of Scale | 60 | | Gravity Well pull and blast 35% bigger |
+| | Express Processing | 100 | Economies | Cooldown 7 s, not 10 |
+| | Margin Call | 150 | Economies | Caught enemies take 50% more damage from everything |
+| | Golden Parachute | 220 | Express | A knockout blow sets off the well instead (if it's ready) and leaves you at 25 health |
+
+Wave 1 earns about 120 XP in total, so the first upgrade comes early and a whole tree (530 XP) takes a while.
 
 ---
 

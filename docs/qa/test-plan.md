@@ -9,7 +9,7 @@ npm test                                  # unit tests, no browser
 npm run build && npm run preview          # serves on http://localhost:4173
 python3 scripts/smoke-test.py http://localhost:4173/ /tmp/shots         # boots, moves, jumps, takes pictures
 python3 scripts/combat-input-test.py http://localhost:4173/ /tmp/shots  # stances, buttons, mouse capture (26 checks)
-python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (45 checks)
+python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (60 checks)
 ```
 
 The three browser scripts need Python Playwright and Chrome. The cloud workspace has no GPU (~6 fps), so they check behavior, not feel. `combat-test.py` stops the drawing and steps the game itself, so its timing is exact.
@@ -30,7 +30,7 @@ The three browser scripts need Python Playwright and Chrome. The cloud workspace
 | Physics | Walk into crates | Crates get pushed | 2026-12-22 |
 | Mouse look | Click, then move mouse | Camera turns; Esc releases | 2026-12-18 |
 | Builds | `typecheck`, `build`, `build:single` | All succeed | 2026-12-18 |
-| Unit tests | `npm test` | 71 pass | 2026-12-23 |
+| Unit tests | `npm test` | 78 pass | 2026-12-23 |
 | Smooth motion | Simulated 144 Hz walk at 5 m/s | Even 3.5 cm per frame | 2026-12-22 |
 
 ## Feature test sections
@@ -122,6 +122,64 @@ Measured after the fixes below. Before them, the bridge and the crates won every
 - Throw a Gravity Well into three or more enemies, then use the heavy as it pops. Is that the best moment in the game?
 - Try to win wave 3 with the blaster only, on open ground. Hard but fair, or hopeless?
 - Left Alt, then Space, quickly. Does Windows open a menu?
+
+### #18 Upgrade trees · 2026-12-23 · **First pass failed, all findings fixed the same day, awaiting playtest**
+
+Typecheck, 77 unit tests, build, `smoke-test.py`, `combat-input-test.py` (26) and `combat-test.py` (56) all pass. The findings below come from one-off scripts that stepped the real game code, plus real key presses in Chrome for the menu.
+
+| Check | Result |
+|---|---|
+| Golden Parachute: two hits on one tick, exactly lethal hit, mid-air, mid-slam, killing the wave's last enemy | Works; roll-through is covered by the dodge |
+| Golden Parachute killing another nearby enemy | **Game freezes for good** (bug 1) |
+| 24 random-input runs (16 simulated min), random upgrade sets swapped mid-fight, crash patched out | No stuck state, nothing pushed through a wall, highest point 5.1 m, longest time in the air 2.6 s |
+| 6,721 slams onto platforms, bridge, cover, crates and beacons; 40 onto jumbled crates | Always land, never inside a solid |
+| Knocked out while slamming or hanging; refund while slamming | Always recovers |
+| Just-in-Time with 3 attackers at once, in the air, overheated | One boost, blaster cold, no damage |
+| Piercing: overlapping enemies, first one dies | Each enemy hit once, two at most |
+| Margin Call | 50% more during the pull and on the pop; ends 1 tick later |
+| Menu: before the first click, holding buttons, while paused, 800x600 and 480x400 | Works, scrolls, nothing stays held |
+
+**Bugs found by QA, all fixed.** Bugs 1, 2, 4 and 7 have automatic checks now; 5 and 6 were retested with real keys. The slam now needs a held press and works once every 4 s, and each enemy a well catches pays 10 Will, not 5.
+
+1. **Critical:** if the parachute's blast kills an enemy that comes later in the enemy list than the attacker, that removed enemy still gets its tick and the game stops. Only a reload helps. 14 of 16 wave 8 fights with blade and power upgrades ended this way.
+2. **High:** owning Downward Trend disables Scheduled Layover. The second click of the air combo counts as "still holding", so the hero slams after hit 1 at every rhythm tried (8 of 8).
+3. **High (balance):** jump and hold attack, over and over: 52 damage/s on one target (combo: 24), 30 to everyone near, and five unkillable Rushers never landed a hit in 15 s.
+4. **Medium:** dodge, attack and Gravity Well pressed during the slam or the 0.3 s after it are lost, even in the last 0.05 s.
+5. **Medium:** holding U makes the menu open and close about 30 times a second (31 switches from 30 key repeats).
+6. **Low:** keyboard use of the menu: Space doesn't press buttons, focus is lost after every purchase, Esc does nothing.
+7. **Low:** waiting out the combo between air swings gives unlimited swings per jump: 4.7 s and 30 m from the bridge, against 1.2 s and 10 m.
+8. **Low:** slamming off the edge of the level carries on after the respawn, with a free slam on the pad.
+
+9. **High (older bug, found while rechecking):** a crate wedged beside a ramp trapped a Rusher forever, so the wave couldn't end. Rushers now step around whatever stops them: 45 of 45 random crate layouts solved.
+
+**After the fixes:** the slam-only bot wins 3 of 5 (wave 6), 2 of 5 (wave 8) and 1 of 5 (wave 10), down from all of them. Mashing the blade with all Strength and Will upgrades wins 14 of 15 without a crash, but takes about 150 damage a wave, so the parachute carries it.
+
+**Balance before the fixes** (bots, full health at the start of each wave)
+
+| Bot | Upgrades | Wave 6 | Wave 8 |
+|---|---|---|---|
+| Mash the blade | none | 0 of 12 (100) | 0 of 12 (100) |
+| Mash the blade | full Strength | 5 of 6 (131) | 0 of 6 (136) |
+| Blade + dodge | none | 11 of 12 (65) | 6 of 12 (95) |
+| Blade + dodge | full Strength | 6 of 6 (64) | 4 of 6 (89) |
+| **Slam only, no dodging** | Downward Trend alone | **6 of 6 (21)** | **6 of 6 (31)** |
+| Blade + dodge + well | none | 12 of 12 (16) | 10 of 12 (74) |
+| Blade + dodge + well | full Will | 6 of 6 (30) | 6 of 6 (28) |
+| Blaster, sprinting away | none | 6 of 6 (0), 36 s | 6 of 6 (17), 51 s |
+| Blaster, sprinting away | full Skill | 6 of 6 (0), 25 s | 6 of 6 (4), 31 s |
+
+Waves won (average damage taken).
+
+A wave pays 120, 180, 155, 250, 310, 370 XP, then 465 from wave 8 on. One style alone fills its tree in wave 4. Will is far slower: 10-35 XP a wave for the bots up to wave 6, about 90 in wave 8.
+
+**Not verified:** feel, sound, frame rate and readability of the slam and gold bolts on real hardware; Firefox. The bots aim the well poorly, so a person earns more Will than they do.
+
+**Playtest prompts**
+
+- Buy Downward Trend and use nothing else for a wave. Fun, or a button to hold?
+- Air combo from the bridge onto Rushers. Do you hang too long, or just long enough?
+- Roll through a Rusher's leap, then shoot. Do you notice the double damage while fighting?
+- Buy one Will upgrade. How many waves did it take?
 
 ## Known issues
 

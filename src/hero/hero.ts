@@ -54,6 +54,8 @@ export interface FightMotion {
   /** Turn quickly to face this way. Null = face normally. */
   faceYaw: number | null;
   canJump: boolean;
+  /** In the air: 1 falls normally, 0 hangs in place. A negative number is a fixed speed downward, in m/s. */
+  fall: number;
   /** Knocked out: not aiming, sprinting or anything else. */
   isDown: boolean;
 }
@@ -62,6 +64,7 @@ export interface FightMotion {
 export interface Fighter {
   tick(dt: number, ctx: FightContext): FightMotion;
   readonly pose: WeaponPose;
+  respawned(): void;
 }
 
 export class Hero {
@@ -235,7 +238,7 @@ export class Hero {
       cameraYaw,
       facingYaw: this.facingYaw,
       feet: this.currFeet,
-    }) ?? { velocity: null, faceYaw: null, canJump: true, isDown: false };
+    }) ?? { velocity: null, faceYaw: null, canJump: true, fall: 1, isDown: false };
     this.aiming = intent.stance === "aim" && !motion.isDown;
     this.isSprinting = input.isHeld("sprint") && !this.aiming && !motion.velocity; // aiming and attacking cancel sprint
 
@@ -285,7 +288,11 @@ export class Hero {
     } else {
       // In the air: horizontal steering + gravity.
       next = new Vector3(this.smoothedMove.x, current.y, this.smoothedMove.z);
-      next.addInPlace(this.gravity.scale(dt));
+      if (motion.fall < 0) next.y = motion.fall;
+      else {
+        next.addInPlace(this.gravity.scale(dt * motion.fall));
+        if (motion.fall < 1) next.y = Math.max(0, next.y) * 0.9 + Math.min(0, next.y) * motion.fall; // hang
+      }
     }
     this.controller.setVelocity(next);
     this.controller.integrate(dt, support, this.gravity);
@@ -346,6 +353,7 @@ export class Hero {
     this.smoothedMove.setAll(0);
     this.jumpAssist.reset();
     this.combatInput.reset();
+    this.fighter?.respawned();
     this.syncVisual();
     this.prevFeet.copyFrom(this.currFeet); // don't smooth across a teleport
   }

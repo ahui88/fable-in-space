@@ -27,6 +27,7 @@ Open the URL, click the game window, and play.
 | Left Alt | Dodge |
 | Q | Gravity Well |
 | F | Start the next wave |
+| U | Upgrades |
 | M | Sound on/off |
 | ` (backtick) | Toggle debug readout |
 

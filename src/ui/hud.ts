@@ -3,7 +3,6 @@
 // power, XP pools, damage numbers, messages, controls help and a debug readout.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { XP } from "../config/combatData";
 import type { Style } from "../combat/xp";
 import type { Vector3 } from "../core/babylon";
 
@@ -17,7 +16,10 @@ export interface CombatInfo {
   /** Seconds until the power is ready, and its full cooldown. */
   powerLeft: number;
   powerCooldown: number;
-  xp: Record<Style, number>;
+  /** XP to spend, and the price of the next upgrade (null: all bought). */
+  xp: Record<Style, { available: number; next: number | null }>;
+  canUpgrade: boolean;
+  boosted: boolean;
   /** Wave line at the top. */
   wave: string;
   muted: boolean;
@@ -59,6 +61,7 @@ export class Hud {
         #hud .heat.warn circle { stroke: #ff9a3d; }
         #hud .heat.locked circle { stroke: #ff4a35; }
         #hud .overheated { left: 0; right: 0; top: calc(50% + 34px); text-align: center; color: #ff6a50; letter-spacing: .12em; display: none; }
+        #hud .boost { left: 0; right: 0; top: calc(50% + 34px); text-align: center; color: #ffcf5a; letter-spacing: .12em; display: none; }
         #hud .title { left: 16px; top: 12px; letter-spacing: .12em; font-size: 12px; opacity: .8; }
         #hud .title b { color: #ffb066; }
         #hud .help { left: 16px; top: 36px; opacity: .6; white-space: pre; font-size: 12px; }
@@ -74,6 +77,7 @@ export class Hud {
         #hud .power.waiting { border-color: #6b5a8a; color: #a594c4; }
         #hud .pools { right: 16px; bottom: 16px; width: 190px; font-size: 12px; }
         #hud .pools div { display: flex; justify-content: space-between; margin-top: 5px; }
+        #hud .pools .spend { justify-content: flex-end; color: #ffcf5a; font-weight: 700; visibility: hidden; }
         #hud .pools .track { height: 4px; margin-top: 2px; background: #ffffff1c; border-radius: 2px; overflow: hidden; display: block; }
         #hud .pools .track i { display: block; height: 100%; transform-origin: left; }
         #hud .announce { left: 0; right: 0; top: 22%; text-align: center; opacity: 0; transition: opacity .25s; text-shadow: 0 2px 10px #000; }
@@ -92,7 +96,8 @@ export class Hud {
       <div class="crosshair"></div>
       <svg class="heat" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" stroke-dasharray="0 ${RING}"/></svg>
       <div class="overheated">OVERHEATED</div>
-      <div class="title"><b>FABLE IN SPACE</b> · M1 TEST RANGE</div>
+      <div class="boost">DOUBLE DAMAGE</div>
+      <div class="title"><b>FABLE IN SPACE</b> · M2 TEST RANGE</div>
       <div class="help">WASD         move
 Shift        sprint
 Space        jump
@@ -101,6 +106,7 @@ Left click   blade (keep holding: heavy)
 Right click  aim, then left click fires
 Q            Gravity Well
 F            start a wave
+U            upgrades
 M            sound on/off
 \`            show/hide this
 Esc          release the mouse</div>
@@ -109,6 +115,7 @@ Esc          release the mouse</div>
       <div class="vitals"><div class="bar"><i></i><span></span></div></div>
       <div class="power">Q</div>
       <div class="pools">
+        <div class="spend">Press U to upgrade</div>
         ${pool("strength", "Strength", "#ff8a4a")}${pool("skill", "Skill", "#5fd8ff")}${pool("will", "Will", "#b98cff")}
       </div>
       <div class="announce"><b></b><span></span></div>
@@ -157,9 +164,12 @@ Esc          release the mouse</div>
       : "";
 
     for (const style of ["strength", "skill", "will"] as const) {
-      this.text(`.${style} b`, String(Math.floor(c.xp[style])));
-      this.$(`.${style}-track i`).style.transform = `scaleX(${(c.xp[style] % XP.barSize) / XP.barSize})`;
+      const { available, next } = c.xp[style];
+      this.text(`.${style} b`, next === null ? String(Math.floor(available)) : `${Math.floor(available)} / ${next}`);
+      this.$(`.${style}-track i`).style.transform = `scaleX(${next === null ? 1 : Math.min(1, available / next)})`;
     }
+    this.$(".spend").style.visibility = c.canUpgrade ? "visible" : "hidden";
+    this.$(".boost").style.display = c.boosted && !c.overheated ? "block" : "none";
     this.text(".wave", c.wave + (c.muted ? "  ·  sound off" : ""));
   }
 

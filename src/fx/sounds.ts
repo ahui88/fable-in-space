@@ -54,6 +54,14 @@ const RECIPES = {
     { type: "noise", from: 2600, to: 90, length: 0.6, volume: 0.8 },
     { type: "sine", from: 170, to: 28, length: 0.6, volume: 0.9 },
   ],
+  perfect: [
+    { type: "triangle", from: 880, to: 1320, length: 0.18, volume: 0.3 },
+    { type: "triangle", from: 1320, to: 1760, length: 0.25, volume: 0.25, delay: 0.08 },
+  ],
+  buy: [
+    { type: "square", from: 660, to: 660, length: 0.07, volume: 0.12 },
+    { type: "square", from: 990, to: 990, length: 0.16, volume: 0.12, delay: 0.07 },
+  ],
   knockout: [{ type: "triangle", from: 300, to: 55, length: 0.95, volume: 0.45 }],
   wave: [
     { type: "square", from: 330, to: 330, length: 0.12, volume: 0.12 },

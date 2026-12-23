@@ -50,7 +50,7 @@ Anthony can switch modes mid-task. Small changes that skip the pipeline don't ne
 
 - **Game Design Document**: `docs/game-design-document.md`. The single overview: vision, pillars, decisions, roadmap. Discipline docs in `docs/` hold the detail.
 - `docs/design/`, `docs/tech/`, `docs/art/`, `docs/narrative/`, `docs/qa/`: each discipline's living doc.
-- `src/config/tuning.ts`: movement and camera feel. `src/config/combatData.ts`: weapons, enemies, waves, XP.
+- `src/config/tuning.ts`: movement and camera feel. `src/config/combatData.ts`: weapons, enemies, waves, XP. `src/config/upgradeData.ts`: upgrades and what they cost.
 - `DEVLOG.md`: session log. `CREDITS.md`: asset licenses.
 
 ## Design pillars (priority order; cut from the bottom)

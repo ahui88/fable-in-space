@@ -4,6 +4,23 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-23 — Upgrade trees
+
+**Built** (mode: Just build it)
+- Press U to spend XP: 12 upgrades in three trees (#18), all refundable. Names, costs and numbers are in `src/config/upgradeData.ts`.
+- They last until the page reloads. Saving comes with M3.
+
+**QA found 8 bugs, all fixed.** Golden Parachute could freeze the game, two Strength upgrades fought each other, and spamming the slam won every wave. Rechecking turned up an older one: a crate could trap a Rusher for good.
+
+**Learned (concepts)**
+- *Upgrades should change choices, not just numbers:* most of these make you fight differently.
+- *Combinations are where bugs live:* each upgrade worked alone; it took pairs to break them.
+- *A check that fails "sometimes" is a clue:* chasing one led to the trapped Rusher.
+
+**Next:** Anthony's playtest, then the hero model test (#16).
+
+---
+
 ## 2026-12-23 — Milestone 1 closed, Milestone 2 planned
 
 - After Anthony's playtest: overheating ticks down to 60% instead of resetting. Fixed the Claude preview, which had shown a black page since M0.

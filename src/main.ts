@@ -16,15 +16,17 @@ import { Engine, Matrix, Scene, Vector3 } from "./core/babylon";
 import { ChaseCamera } from "./camera/chaseCamera";
 import { CombatWorld } from "./combat/combatWorld";
 import { GRAVITY_WELL_NAME, HeroFighter } from "./combat/heroFighter";
-import { BLASTER, GRAVITY_WELL } from "./config/combatData";
+import { BLASTER } from "./config/combatData";
 import { FixedTickLoop } from "./core/gameLoop";
 import { Input } from "./core/input";
 import { enablePhysics } from "./core/physics";
+import type { Style } from "./combat/xp";
 import { Effects } from "./fx/effects";
 import { Sounds } from "./fx/sounds";
 import { Hero } from "./hero/hero";
 import { TUNING } from "./config/tuning";
 import { Hud } from "./ui/hud";
+import { UpgradeMenu } from "./ui/upgradeMenu";
 import { buildTestLevel } from "./world/testLevel";
 
 async function start(): Promise<void> {
@@ -58,6 +60,15 @@ async function start(): Promise<void> {
     hero.respawn();
   };
   hero.fighter = fighter;
+
+  // The mouse is free while the menu is open, and the game waits.
+  const setMenu = (open: boolean) => {
+    if (open) menu.open();
+    else menu.close();
+    input.setMenu(open);
+    refreshPrompt();
+  };
+  const menu = new UpgradeMenu(fighter.upgrades, fighter.xp, () => setMenu(false), () => sounds.play("buy"));
 
   // ── Fixed-tick loop (issue #1) ───────────────────────────────────────────
   // Babylon normally steps physics once per rendered frame, by however long
@@ -106,6 +117,8 @@ async function start(): Promise<void> {
     return Vector3.Project(at, Matrix.IdentityReadOnly, scene.getTransformMatrix(), cam.camera.viewport.toGlobal(w, h));
   };
 
+  const pool = (style: Style) => ({ available: fighter.xp.available(style), next: fighter.upgrades.nextCost(style) });
+
   let alpha = 0;
 
   // Once per rendered frame (however often the screen refreshes):
@@ -115,11 +128,12 @@ async function start(): Promise<void> {
     // Input and camera look are per-frame, so the mouse always feels instant.
     cam.handleInput(input, Math.min(frameSeconds, 1 / 20));
     if (input.wasPressed("toggleDebug")) hud.toggleDebug();
+    if (input.wasPressed("upgrades")) setMenu(!menu.isOpen);
     if (input.wasPressed("mute")) sounds.muted = !sounds.muted;
 
     // Run however many gameplay ticks this frame's time pays for.
     // Without the mouse (Esc, or another window) the game is paused.
-    const paused = input.started && !input.hasMouse;
+    const paused = menu.isOpen || (input.started && !input.hasMouse);
     if (!paused) alpha = loop.advance(frameSeconds);
 
     // Draw everyone smoothly between ticks.
@@ -138,8 +152,10 @@ async function start(): Promise<void> {
       overheated: fighter.heat.isOverheated,
       heatWarning: BLASTER.heat.warnAt,
       powerLeft: fighter.cooldowns.secondsLeft(GRAVITY_WELL_NAME),
-      powerCooldown: GRAVITY_WELL.cooldown,
-      xp: fighter.xp.total,
+      powerCooldown: fighter.wellCooldown,
+      xp: { strength: pool("strength"), skill: pool("skill"), will: pool("will") },
+      canUpgrade: fighter.upgrades.canBuySomething,
+      boosted: fighter.isBoosted,
       wave: world.isFighting ? `Wave ${world.wave + 1}  ·  ${world.foesLeft} left` : `Press F to start wave ${world.wave + 1}`,
       muted: sounds.muted,
     });
@@ -156,15 +172,16 @@ async function start(): Promise<void> {
     input.endFrame();
   });
 
-  const refreshPrompt = () =>
-    hud.setPlaying(input.hasMouse, input.started);
+  function refreshPrompt(): void {
+    hud.setPlaying(input.hasMouse || menu.isOpen, input.started);
+  }
   document.addEventListener("pointerlockchange", refreshPrompt);
   document.addEventListener("pointerlockerror", () => setTimeout(refreshPrompt, 0));
   canvas.addEventListener("click", () => setTimeout(refreshPrompt, 150));
   window.addEventListener("resize", () => engine.resize());
 
   // Handy for poking at things from the browser console: `game.hero`, `game.scene`, ...
-  (window as unknown as { game: unknown }).game = { engine, scene, hero, cam, input, loop, fighter, world, sounds };
+  (window as unknown as { game: unknown }).game = { engine, scene, hero, cam, input, loop, fighter, world, sounds, menu };
 
   hud.setReady();
   engine.runRenderLoop(() => scene.render());

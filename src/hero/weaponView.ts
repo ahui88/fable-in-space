@@ -12,12 +12,19 @@ export interface WeaponPose {
   bladeYaw: number | null;
   /** 0..1: how brightly the blade burns (it brightens as a heavy charges). */
   bladePower: number;
+  /** 1 = normal length. */
+  bladeLength: number;
+  /** Double damage: the gun glows gold. */
+  boosted: boolean;
+  /** Pointing the blade straight down (plunge). */
+  plunging: boolean;
   /** Seconds since the last shot, for the recoil. */
   sinceShot: number;
   overheated: boolean;
 }
 
 const BLADE_COLOR = new Color3(0.35, 0.9, 1);
+const GOLD = new Color3(1, 0.8, 0.25);
 const HOT = new Color3(1, 0.35, 0.1);
 
 export class WeaponView {
@@ -49,13 +56,17 @@ export class WeaponView {
     const swinging = p.bladeYaw !== null;
     this.gun.setEnabled(aiming && !swinging);
     this.gun.position.z = 0.42 - Math.max(0, 0.1 - p.sinceShot) * 0.9;
-    this.gunTipMat.emissiveColor = p.overheated ? HOT : BLADE_COLOR;
+    this.gunTipMat.emissiveColor = p.overheated ? HOT : p.boosted ? GOLD : BLADE_COLOR;
 
     this.bladeArm.setEnabled(swinging || !aiming);
-    if (p.bladeYaw !== null) {
+    if (p.plunging) {
+      this.bladeArm.position.set(0, 1.2, 0.35);
+      this.bladeArm.rotation.set(Math.PI / 2, 0, 0);
+      this.bladeArm.scaling.setAll(1);
+    } else if (p.bladeYaw !== null) {
       this.bladeArm.position.set(0, 1.1, 0);
       this.bladeArm.rotation.set(0, p.bladeYaw, 0);
-      this.bladeArm.scaling.setAll(1);
+      this.bladeArm.scaling.set(1, 1, p.bladeLength);
     } else {
       // At rest: held low at the right side.
       this.bladeArm.position.set(0.42, 1.0, -0.35);

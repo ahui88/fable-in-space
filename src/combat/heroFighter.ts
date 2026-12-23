@@ -10,7 +10,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Vector3 } from "../core/babylon";
-import { BLADE, BLASTER, GRAVITY_WELL, HERO_COMBAT } from "../config/combatData";
+import { BLADE, BLASTER, GRAVITY_WELL, HERO_COMBAT, type SwingData } from "../config/combatData";
+import { UPGRADE_VALUES as UP } from "../config/upgradeData";
 import type { Fighter, FightContext, FightMotion } from "../hero/hero";
 import type { WeaponPose } from "../hero/weaponView";
 import { Blade } from "./blade";
@@ -20,7 +21,8 @@ import { Dodge } from "./dodge";
 import { Health } from "./health";
 import { flatDistance, pickTarget, yawTo } from "./targeting";
 import { ALMOST_ZERO, Cooldowns, PressBuffer } from "./timers";
-import { XpPools } from "./xp";
+import { Upgrades } from "./upgrades";
+import { XpPools, type Style } from "./xp";
 
 export const GRAVITY_WELL_NAME = "gravityWell";
 
@@ -34,6 +36,7 @@ export class HeroFighter implements Fighter {
   readonly heat = new BlasterHeat(BLASTER);
   readonly cooldowns = new Cooldowns();
   readonly xp = new XpPools();
+  readonly upgrades = new Upgrades(this.xp);
   /** Times knocked out. Lasting scars will grow out of this in Milestone 3. */
   knockouts = 0;
 
@@ -53,9 +56,34 @@ export class HeroFighter implements Fighter {
   private lungeSpeed = 0;
   private wasOverheated = false;
   private pendingShove: Vector3 | null = null;
+  private usedAirDodge = false;
+  /** Seconds of double blaster damage left (Just-in-Time Delivery). */
+  private boostLeft = 0;
+  /** Slamming down from the air, and the short pause after landing. */
+  private isPlunging = false;
+  /** Seconds the latest attack press has been held. */
+  private attackHeldFor = 0;
+  private slamPause = 0;
 
   connect(world: CombatWorld): void {
     this.world = world;
+  }
+
+  get isBoosted(): boolean {
+    return this.boostLeft > ALMOST_ZERO;
+  }
+
+  get boltDamage(): number {
+    return BLASTER.damage * (this.isBoosted ? UP.perfectDodge.damage : 1);
+  }
+
+  get wellCooldown(): number {
+    return this.upgrades.has("quickWell") ? UP.quickWell.cooldown : GRAVITY_WELL.cooldown;
+  }
+
+  /** An enemy went down. */
+  onKill(style: Style): void {
+    if (style === "strength" && this.upgrades.has("bladeHeal")) this.health.heal(UP.bladeHeal.health);
   }
 
   get isDown(): boolean {
@@ -71,11 +99,32 @@ export class HeroFighter implements Fighter {
 
     if (this.isDown) return this.lieDown(dt);
     this.safeLeft = Math.max(0, this.safeLeft - dt);
+    this.boostLeft = Math.max(0, this.boostLeft - dt);
+    this.slamPause = Math.max(0, this.slamPause - dt);
+    if (onGround) this.usedAirDodge = false;
+    if (this.isPlunging && onGround) {
+      this.isPlunging = false;
+      this.slamPause = UP.plunge.recovery;
+      world.slam(ctx.feet);
+    }
+    this.attackHeldFor = intent.bladeHeld && !intent.lightAttack ? this.attackHeldFor + dt : 0;
+    if (this.isPlunging || this.slamPause > ALMOST_ZERO) {
+      // Busy, but remember what's pressed now, so it follows right after.
+      this.dodge.tick(dt, ctx.dodgePressed, () => false);
+      this.blade.tick(dt, { pressed: intent.lightAttack, held: intent.bladeHeld, onGround, mayStart: false });
+      this.powerBuffer.tick(dt, intent.power1);
+      this.heat.tick(dt, false);
+      return this.motion(ctx);
+    }
     if (this.sinceHurt > HERO_COMBAT.regenDelay) this.health.heal(HERO_COMBAT.regenPerSecond * dt);
 
     // ── Dodge ──
-    const rolled = this.dodge.tick(dt, ctx.dodgePressed, () => onGround && this.blade.cancelForDodge());
+    const rolled = this.dodge.tick(dt, ctx.dodgePressed, () => {
+      const canRollHere = onGround || (this.upgrades.has("airDodge") && !this.usedAirDodge);
+      return canRollHere && this.blade.cancelForDodge();
+    });
     if (rolled) {
+      this.usedAirDodge = !onGround;
       this.rollsBackward = steer.lengthSquared() < 0.01;
       this.rollDirection = this.rollsBackward ? heading(ctx.facingYaw + Math.PI) : steer.clone();
       world.sounds.play("dodge");
@@ -88,11 +137,21 @@ export class HeroFighter implements Fighter {
       held: intent.bladeHeld,
       onGround,
       mayStart: !this.dodge.isRolling && !aiming,
+      airCombo: this.upgrades.has("airCombo"),
     });
+    // Still holding the same press after a swing in the air: slam down. (A new tap means: next hit of the combo.)
+    const holdsOn = this.attackHeldFor >= UP.plunge.holdTime && this.blade.phase === "recovery";
+    if (this.upgrades.has("plunge") && !onGround && holdsOn && this.cooldowns.use("plunge", UP.plunge.cooldown)) {
+      this.blade.reset();
+      this.isPlunging = true;
+      world.sounds.play("heavySwing");
+      return this.motion(ctx);
+    }
     if (this.blade.started) this.beginSwing(ctx, world);
-    if (this.blade.phase === "active") world.bladeSweep(this.blade.swing, this.blade.swingId, ctx.feet, this.swingYaw);
+    if (this.blade.phase === "active") world.bladeSweep(this.swing, this.blade.swingId, ctx.feet, this.swingYaw);
 
     // ── Blaster ──
+    this.heat.shotHeat = this.upgrades.has("coolRunning") ? UP.coolRunning.heat : 1;
     const trigger = intent.firing && !this.dodge.isRolling && !this.blade.isBusy;
     if (this.heat.tick(dt, trigger)) {
       this.sinceShot = 0;
@@ -104,7 +163,7 @@ export class HeroFighter implements Fighter {
 
     // ── Gravity Well ──
     this.powerBuffer.tick(dt, intent.power1);
-    if (this.powerBuffer.waiting && !this.dodge.isRolling && this.cooldowns.use(GRAVITY_WELL_NAME, GRAVITY_WELL.cooldown)) {
+    if (this.powerBuffer.waiting && !this.dodge.isRolling && this.cooldowns.use(GRAVITY_WELL_NAME, this.wellCooldown)) {
       this.powerBuffer.clear();
       world.throwWell(ctx.feet, ctx.cameraYaw);
     }
@@ -117,8 +176,26 @@ export class HeroFighter implements Fighter {
    * @returns whether it connected ("missed" means: rolled through, safe, or already down).
    */
   hurt(damage: number, from: Vector3, feet: Vector3): "hit" | "missed" {
-    if (this.isDown || this.safeLeft > ALMOST_ZERO || this.dodge.isSafe) return "missed";
     const world = this.world as CombatWorld;
+    if (this.isDown || this.safeLeft > ALMOST_ZERO) return "missed";
+    if (this.dodge.isSafe) {
+      if (this.upgrades.has("perfectDodge")) {
+        if (!this.isBoosted) world.sounds.play("perfect");
+        this.boostLeft = UP.perfectDodge.seconds;
+        this.heat.reset();
+      }
+      return "missed";
+    }
+    if (damage >= this.health.current && this.upgrades.has("lastChance") && this.cooldowns.use(GRAVITY_WELL_NAME, this.wellCooldown)) {
+      const { health, safeTime } = UP.lastChance;
+      if (this.health.current > health) this.health.damage(this.health.current - health);
+      else this.health.heal(health - this.health.current);
+      this.sinceHurt = 0;
+      this.safeLeft = safeTime;
+      this.blade.interrupt();
+      world.emergencyBlast(feet);
+      return "hit";
+    }
     this.health.damage(damage);
     this.sinceHurt = 0;
     this.blade.interrupt();
@@ -131,9 +208,20 @@ export class HeroFighter implements Fighter {
       this.dodge.reset();
       this.heat.reset();
       this.powerBuffer.clear();
+      this.isPlunging = false;
+      this.slamPause = 0;
+      this.boostLeft = 0;
       world.heroWasKnockedOut();
     }
     return "hit";
+  }
+
+  /** Back on the spawn pad: whatever was going on is over. */
+  respawned(): void {
+    this.isPlunging = false;
+    this.slamPause = 0;
+    this.blade.reset();
+    this.dodge.reset();
   }
 
   /** A push the hero should feel, once. */
@@ -150,6 +238,8 @@ export class HeroFighter implements Fighter {
       const p = this.dodge.progress;
       roll = p * Math.PI * 2 * (this.rollsBackward ? -1 : 1);
       crouch = Math.sin(p * Math.PI) * 0.35;
+    } else if (this.slamPause > ALMOST_ZERO) {
+      crouch = 0.35;
     } else if (this.isDown) {
       const p = Math.min(1, (HERO_COMBAT.knockoutTime - this.downLeft) / 0.35);
       roll = (-Math.PI / 2) * p;
@@ -160,9 +250,18 @@ export class HeroFighter implements Fighter {
       crouch,
       bladeYaw: this.isDown ? null : this.bladeYaw(),
       bladePower: this.blade.isBusy && this.blade.isHeavy && this.blade.phase !== "recovery" ? this.blade.phase === "windup" ? this.blade.progress : 1 : 0,
+      bladeLength: this.upgrades.has("longBlade") ? UP.longBlade.reach : 1,
+      boosted: this.isBoosted,
+      plunging: this.isPlunging,
       sinceShot: this.sinceShot,
       overheated: this.heat.isOverheated,
     };
+  }
+
+  /** The swing in progress, with upgrades applied. */
+  private get swing(): SwingData {
+    const s = this.blade.swing;
+    return this.upgrades.has("longBlade") ? { ...s, reach: s.reach * UP.longBlade.reach } : s;
   }
 
   /** The second light hit swings back the other way; everything else goes right to left. */
@@ -199,11 +298,14 @@ export class HeroFighter implements Fighter {
   }
 
   private motion(ctx: FightContext): FightMotion {
+    if (this.isPlunging) return { velocity: Vector3.Zero(), faceYaw: null, canJump: false, fall: -UP.plunge.speed, isDown: false };
+    if (this.slamPause > ALMOST_ZERO) return { velocity: Vector3.Zero(), faceYaw: null, canJump: false, fall: 1, isDown: false };
     if (this.dodge.isRolling) {
       return {
         velocity: this.rollDirection.scale(this.dodge.speed),
         faceYaw: this.rollsBackward ? null : yawTo(Vector3.Zero(), this.rollDirection),
         canJump: false,
+        fall: this.usedAirDodge ? 0 : 1,
         isDown: false,
       };
     }
@@ -214,10 +316,11 @@ export class HeroFighter implements Fighter {
         velocity: ctx.onGround ? heading(this.swingYaw).scale(stepping ? this.lungeSpeed : 0) : null,
         faceYaw: this.swingYaw,
         canJump: false,
+        fall: this.upgrades.has("airCombo") ? UP.airCombo.fall : 1,
         isDown: false,
       };
     }
-    return { velocity: null, faceYaw: null, canJump: true, isDown: false };
+    return { velocity: null, faceYaw: null, canJump: true, fall: 1, isDown: false };
   }
 
   private lieDown(dt: number): FightMotion {
@@ -228,6 +331,6 @@ export class HeroFighter implements Fighter {
       this.safeLeft = HERO_COMBAT.wakeUpSafeTime;
       this.onWakeUp();
     }
-    return { velocity: Vector3.Zero(), faceYaw: null, canJump: false, isDown: true };
+    return { velocity: Vector3.Zero(), faceYaw: null, canJump: false, fall: 1, isDown: true };
   }
 }
