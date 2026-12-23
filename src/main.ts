@@ -5,17 +5,23 @@
 // Each frame, in order:
 //   1. Read input; turn the camera     → ChaseCamera.handleInput
 //   2. Run 0, 1 or more fixed ticks    → FixedTickLoop.advance (issue #1)
-//        each tick: Havok physics step, then Hero.physicsStep
+//        each tick: Havok physics step, then the hero (and his weapons), then
+//        the combat world (enemies, bolts, Gravity Wells)
 //   3. Smooth the hero's visual        → Hero.renderInterpolated
 //   4. Move the camera to follow       → ChaseCamera.follow
 //   5. Draw                            → Babylon renders the scene
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { Engine, Scene } from "./core/babylon";
+import { Engine, Matrix, Scene, Vector3 } from "./core/babylon";
 import { ChaseCamera } from "./camera/chaseCamera";
+import { CombatWorld } from "./combat/combatWorld";
+import { GRAVITY_WELL_NAME, HeroFighter } from "./combat/heroFighter";
+import { BLASTER, GRAVITY_WELL } from "./config/combatData";
 import { FixedTickLoop } from "./core/gameLoop";
 import { Input } from "./core/input";
 import { enablePhysics } from "./core/physics";
+import { Effects } from "./fx/effects";
+import { Sounds } from "./fx/sounds";
 import { Hero } from "./hero/hero";
 import { TUNING } from "./config/tuning";
 import { Hud } from "./ui/hud";
@@ -40,6 +46,19 @@ async function start(): Promise<void> {
   const cam = new ChaseCamera(scene);
   scene.activeCamera = cam.camera;
 
+  // ── Combat ───────────────────────────────────────────────────────────────
+  const fx = new Effects(scene);
+  const sounds = new Sounds();
+  canvas.addEventListener("click", () => sounds.unlock());
+  const fighter = new HeroFighter();
+  const world = new CombatWorld(scene, level, fighter, cam, hud, fx, sounds);
+  fighter.connect(world);
+  fighter.onWakeUp = () => {
+    world.clearWave();
+    hero.respawn();
+  };
+  hero.fighter = fighter;
+
   // ── Fixed-tick loop (issue #1) ───────────────────────────────────────────
   // Babylon normally steps physics once per rendered frame, by however long
   // that frame took. We switch that off and step physics ourselves, inside
@@ -53,26 +72,41 @@ async function start(): Promise<void> {
     ticksThisSecond = 0;
   }, 1000);
 
-  // Placeholder until the blade (#4), blaster (#5) and Gravity Well (#7) exist:
-  // show on screen what the game understood.
-  hero.onCombatIntent = (intent) => {
-    if (intent.power1) hud.showAction("GRAVITY WELL");
-    else if (intent.heavyAttack) hud.showAction("HEAVY");
-    else if (intent.lightAttack) hud.showAction("LIGHT");
-    else if (intent.firing) hud.showAction("FIRING");
-  };
-
   const loop = new FixedTickLoop({
     tickRate: TUNING.loop.tickRate,
     maxTicksPerFrame: TUNING.loop.maxTicksPerFrame,
     onTick: (dt) => {
       // Everything that is *gameplay* happens here, in fixed-size steps.
+      ticksThisSecond++;
+
+      // Hit-stop: a strong hit freezes the game for a few ticks, so you feel it.
+      // Presses made meanwhile are kept, because endTick isn't called.
+      if (world.hitStop > 1e-9) {
+        world.hitStop -= dt;
+        hero.holdStill();
+        world.holdStill();
+        return;
+      }
+
       scene._advancePhysicsEngineStep(dt * 1000); // Havok moves crates etc. (wants milliseconds)
       hero.physicsStep(dt, input, cam.yaw); // the hero moves by exactly one tick
+      world.tick(dt, hero.feet, hero.state === "grounded");
+      const shove = fighter.takeShove();
+      if (shove) hero.shove(shove);
+      if (input.wasPressedThisTick("startWave")) world.startNextWave();
       input.endTick(); // presses have now been used
-      ticksThisSecond++;
     },
   });
+
+  /** Where a point in the world appears on screen, in page pixels. */
+  const toScreen = (at: Vector3) => {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (Vector3.Dot(at.subtract(cam.camera.position), cam.lookDirection) <= 0.1) return null; // behind us
+    return Vector3.Project(at, Matrix.IdentityReadOnly, scene.getTransformMatrix(), cam.camera.viewport.toGlobal(w, h));
+  };
+
+  let alpha = 0;
 
   // Once per rendered frame (however often the screen refreshes):
   scene.onBeforeRenderObservable.add(() => {
@@ -81,15 +115,34 @@ async function start(): Promise<void> {
     // Input and camera look are per-frame, so the mouse always feels instant.
     cam.handleInput(input, Math.min(frameSeconds, 1 / 20));
     if (input.wasPressed("toggleDebug")) hud.toggleDebug();
+    if (input.wasPressed("mute")) sounds.muted = !sounds.muted;
 
     // Run however many gameplay ticks this frame's time pays for.
-    const alpha = loop.advance(frameSeconds);
+    // Without the mouse (Esc, or another window) the game is paused.
+    const paused = input.started && !input.hasMouse;
+    if (!paused) alpha = loop.advance(frameSeconds);
 
-    // Draw the hero smoothly between ticks.
+    // Draw everyone smoothly between ticks.
     hero.renderInterpolated(alpha);
+    world.render(alpha, paused ? 0 : frameSeconds);
+    fx.update(paused ? 0 : Math.min(frameSeconds, 1 / 20));
 
     cam.follow(hero.position, Math.min(frameSeconds, 1 / 20), hero.isSprinting && hero.speed > 6, hero.isAiming);
-    hud.setAiming(hero.isAiming);
+    hud.setCrosshair(hero.isAiming, hero.isAiming && world.aim(hero.feet).enemy !== null);
+    scene.updateTransformMatrix(true); // the camera just moved: numbers must use its new view
+    hud.updateNumbers(frameSeconds, toScreen);
+    hud.setCombat({
+      health: fighter.health.fraction,
+      hitPoints: fighter.health.current,
+      heat: fighter.heat.heat,
+      overheated: fighter.heat.isOverheated,
+      heatWarning: BLASTER.heat.warnAt,
+      powerLeft: fighter.cooldowns.secondsLeft(GRAVITY_WELL_NAME),
+      powerCooldown: GRAVITY_WELL.cooldown,
+      xp: fighter.xp.total,
+      wave: world.isFighting ? `Wave ${world.wave + 1}  ·  ${world.foesLeft} left` : `Press F to start wave ${world.wave + 1}`,
+      muted: sounds.muted,
+    });
   });
 
   scene.onAfterRenderObservable.add(() => {
@@ -104,14 +157,14 @@ async function start(): Promise<void> {
   });
 
   const refreshPrompt = () =>
-    hud.setPointerLocked(input.hasMouse);
+    hud.setPlaying(input.hasMouse, input.started);
   document.addEventListener("pointerlockchange", refreshPrompt);
   document.addEventListener("pointerlockerror", () => setTimeout(refreshPrompt, 0));
   canvas.addEventListener("click", () => setTimeout(refreshPrompt, 150));
   window.addEventListener("resize", () => engine.resize());
 
   // Handy for poking at things from the browser console: `game.hero`, `game.scene`, ...
-  (window as unknown as { game: unknown }).game = { engine, scene, hero, cam, input, loop };
+  (window as unknown as { game: unknown }).game = { engine, scene, hero, cam, input, loop, fighter, world, sounds };
 
   hud.setReady();
   engine.runRenderLoop(() => scene.render());

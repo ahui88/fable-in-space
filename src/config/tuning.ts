@@ -2,8 +2,8 @@
 // TUNING — every "feel" number in one place.
 //
 // This is deliberately data, not logic. Change a value, save, and the dev
-// server hot-reloads so you can feel the difference immediately. Later these
-// move into JSON files so balance can be tuned without touching code.
+// server hot-reloads so you can feel the difference immediately. Weapons,
+// enemies and waves have their own file: combatData.ts.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const TUNING = {
@@ -60,14 +60,6 @@ export const TUNING = {
     maxStepHeight: 0.45,
   },
 
-  combat: {
-    /**
-     * Seconds the attack button must stay down after a swing starts to ask for a heavy.
-     * Matches hit 1's windup + active time (0.10 + 0.08), so the heavy flows out of the swing.
-     */
-    heavyHoldTime: 0.18,
-  },
-
   world: {
     /** Gravity in m/s². Earth is 9.81 — lower feels floaty and "low-gravity planet". */
     gravity: 18,
@@ -93,6 +85,9 @@ export const TUNING = {
     fov: 0.95,
     /** Extra FOV while sprinting, for a sense of speed. */
     sprintFovBoost: 0.08,
+    /** Strongest shake, in radians, and how much of it fades per second (1 = all). */
+    shakeAngle: 0.05,
+    shakeFade: 2.2,
 
     /** Aim stance: closer, tighter and zoomed in (~1.3x), with a slower mouse for finer aim. */
     aim: {

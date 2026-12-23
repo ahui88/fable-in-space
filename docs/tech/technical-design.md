@@ -26,6 +26,12 @@
 | `src/hero/jumpAssist.ts` | Coyote time + jump buffer timers (no Babylon, unit-tested) |
 | `src/camera/chaseCamera.ts` | Over-the-shoulder camera, raycast wall collision |
 | `src/world/testLevel.ts` | Gray-box test range |
+| `src/config/combatData.ts` | Every weapon, enemy, wave and XP number |
+| `src/combat/*.ts` | Rules without engine code, each with unit tests: `blade`, `dodge`, `blasterHeat`, `health`, `timers`, `targeting`, `xp` |
+| `src/combat/heroFighter.ts` | The hero's fighting half: decides which action wins, and how it changes movement |
+| `src/combat/combatWorld.ts` | Enemies, bolts, wells, waves; all damage goes through `damageEnemy` |
+| `src/enemies/` | `brain` (decisions, tested), `enemy` (body and steering), `nav` (pathfinding), `enemyView` (looks) |
+| `src/fx/` | `effects` (sparks, trails, blasts) and `sounds` (generated audio) |
 | `src/ui/hud.ts` | HTML overlay HUD |
 | `src/config/tuning.ts` | All feel numbers |
 
@@ -54,8 +60,15 @@ See `CLAUDE.md` and GDD §5. Not built yet: Deed event bus, save system, zone lo
 | 2026-12-22 | Stance rules live in `src/hero/combatInput.ts`, with no engine code; the hero reports them through `onCombatIntent` | Blade, blaster and powers react to what the player meant, not to buttons (#3) |
 | 2026-12-22 | One camera with a single 0-1 `aimBlend`, not two cameras | Everything moves together and can reverse mid-way (#3) |
 | 2026-12-22 | Babylon's `preventDefaultOnPointerDown/Up` turned off | It cancelled our mouse clicks whenever the mouse wasn't captured (#3) |
+| 2026-12-23 | Collision layers: fighters collide with the world, not with each other | Dodging through enemies works and nobody gets stuck; enemies keep apart by steering |
+| 2026-12-23 | Pathfinding on a 3 m grid built from the level when it loads (`src/enemies/nav.ts`) | Steering alone left Rushers stuck behind walls and off the bridge; works for new levels without extra work (~1 ms per search, 3 per second per walker) |
+| 2026-12-23 | Bolts and blade use plain geometry against enemies, Havok rays against the world | Exact, testable, and fast bolts can't skip through a target |
+| 2026-12-23 | Hit-stop skips whole ticks and keeps button presses | Freezes everything together and loses no input |
+| 2026-12-23 | `scripts/combat-test.py` drives the real frame code without drawing | Exact timing checks on a machine with no graphics card |
 
 ## Known technical debt
 
 - Controller step-up (`maxStepHeight`) is unreliable at 60 Hz; use ramp colliders for stairs and avoid small ledges in level design until solved.
 - Single-file build is ~7.6 MB (Havok wasm inlined as base64); fine for now.
+- Pathfinding ignores crates (enemies push through them) and never drops off ledges: enemies always walk back down the ramp.
+- Sparks and bolts are created and thrown away each time. Reuse them if big fights stutter.

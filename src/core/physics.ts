@@ -4,7 +4,7 @@
 // crates, the hero) is simulated by Havok from here on.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { HavokPlugin, Vector3, type Scene } from "./babylon";
+import { HavokPlugin, PhysicsRaycastResult, Vector3, type PhysicsBody, type PhysicsEngine, type Scene } from "./babylon";
 import HavokPhysics from "@babylonjs/havok";
 // `?url` asks Vite for the file's URL. In the single-file build it becomes an inline data URL.
 import havokWasmUrl from "@babylonjs/havok/lib/esm/HavokPhysics.wasm?url";
@@ -15,4 +15,42 @@ export async function enablePhysics(scene: Scene): Promise<HavokPlugin> {
   const plugin = new HavokPlugin(true, havok);
   scene.enablePhysics(new Vector3(0, -TUNING.world.gravity, 0), plugin);
   return plugin;
+}
+
+/**
+ * Collision layers. Fighters (hero and enemies) collide with the world but not
+ * with each other: a dodge can roll through an enemy, and nobody gets stuck on
+ * anybody. Enemies keep apart by steering instead (enemies/enemy.ts).
+ */
+export const LAYER = { world: 1, fighter: 2, crate: 4 } as const;
+
+export interface RayHit {
+  point: Vector3;
+  normal: Vector3;
+  distance: number;
+  body: PhysicsBody | undefined;
+}
+
+/** Straight-line checks against the world (floors, walls, crates), ignoring fighters. */
+export class WorldRays {
+  private result = new PhysicsRaycastResult();
+
+  constructor(private readonly scene: Scene) {}
+
+  /** @param layers what counts as solid. Default: everything but fighters. */
+  cast(from: Vector3, to: Vector3, layers: number = LAYER.world | LAYER.crate): RayHit | null {
+    const engine = this.scene.getPhysicsEngine() as PhysicsEngine; // Havok = physics v2 engine
+    engine.raycastToRef(from, to, this.result, { collideWith: layers });
+    if (!this.result.hasHit) return null;
+    return {
+      point: this.result.hitPointWorld.clone(),
+      normal: this.result.hitNormalWorld.clone(),
+      distance: Vector3.Distance(from, this.result.hitPointWorld),
+      body: this.result.body,
+    };
+  }
+
+  isClear(from: Vector3, to: Vector3, layers?: number): boolean {
+    return this.cast(from, to, layers) === null;
+  }
 }

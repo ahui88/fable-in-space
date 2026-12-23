@@ -24,13 +24,45 @@ import {
 } from "../core/babylon";
 import { TUNING } from "../config/tuning";
 import type { Input } from "../core/input";
+import { lerpAngle } from "../core/math";
+import { LAYER } from "../core/physics";
 import { CombatInput, type CombatIntent } from "./combatInput";
 import { JumpAssist } from "./jumpAssist";
+import { WeaponView, type WeaponPose } from "./weaponView";
 
 const UP = new Vector3(0, 1, 0);
 const DOWN = new Vector3(0, -1, 0);
 
 export type HeroState = "grounded" | "airborne";
+
+/** Everything the fighting side needs to know about this tick. */
+export interface FightContext {
+  intent: CombatIntent;
+  dodgePressed: boolean;
+  onGround: boolean;
+  /** Direction the player is steering (length 1), or zero. */
+  steer: Vector3;
+  cameraYaw: number;
+  facingYaw: number;
+  feet: Vector3;
+}
+
+/** How fighting changes the hero's movement on this tick. */
+export interface FightMotion {
+  /** Replaces walking (a lunge, a roll, standing still mid-swing). Null = move normally. */
+  velocity: Vector3 | null;
+  /** Turn quickly to face this way. Null = face normally. */
+  faceYaw: number | null;
+  canJump: boolean;
+  /** Knocked out: not aiming, sprinting or anything else. */
+  isDown: boolean;
+}
+
+/** The fighting half of the hero (combat/heroFighter.ts). */
+export interface Fighter {
+  tick(dt: number, ctx: FightContext): FightMotion;
+  readonly pose: WeaponPose;
+}
 
 export class Hero {
   /** Visual root, placed at the hero's feet. The camera follows this. */
@@ -39,18 +71,23 @@ export class Hero {
   isSprinting = false;
   /** Called on every tick with what the player wants to do in combat (blade, blaster, power). */
   onCombatIntent: (intent: CombatIntent) => void = () => {};
+  fighter: Fighter | null = null;
   /** Horizontal speed in m/s (for the HUD and, later, animation blending). */
   speed = 0;
 
   private controller: PhysicsCharacterController;
   private body: TransformNode;
+  /** Sits at the hero's middle, so rolls and falls turn around it. */
+  private pose: TransformNode;
+  private weapons: WeaponView;
+  private wasPushed = false;
   private facingYaw = 0;
   /** Facing at the end of the previous tick (used for smoothing, like prevFeet). */
   private prevYaw = 0;
   private spawn: Vector3;
   private gravity: Vector3;
   /** Turns buttons into combat intentions, depending on the stance. */
-  private combatInput = new CombatInput(TUNING.combat);
+  private combatInput = new CombatInput();
   private aiming = false;
   /** Coyote time + jump buffering: decides when a jump actually fires. */
   private jumpAssist = new JumpAssist(TUNING.hero);
@@ -76,7 +113,10 @@ export class Hero {
     this.controller.maxSlopeCosine = Math.cos((50 * Math.PI) / 180); // walkable up to 50°
     // We smooth acceleration ourselves (see update), so let the solver apply it fully.
     this.controller.acceleration = 1;
-    this.controller.maxAcceleration = 400;
+    this.controller.maxAcceleration = 2000;
+    this.controller.maxCharacterSpeedForSolver = 30; // rolls and lunges are faster than the default limit of 10
+    this.controller.shape.filterMembershipMask = LAYER.fighter;
+    this.controller.shape.filterCollideMask = LAYER.world | LAYER.crate;
     // How hard the hero shoves dynamic objects like crates.
     this.controller.characterStrength = 600;
 
@@ -84,6 +124,12 @@ export class Hero {
     this.root = new TransformNode("heroRoot", scene);
     this.body = new TransformNode("heroBody", scene);
     this.body.parent = this.root;
+    this.pose = new TransformNode("heroPose", scene);
+    this.pose.parent = this.body;
+    this.pose.position.y = h.height / 2;
+    const parts = new TransformNode("heroParts", scene);
+    parts.parent = this.pose;
+    parts.position.y = -h.height / 2;
 
     const suit = mat(scene, "suitMat", new Color3(0.82, 0.84, 0.9));
     const trim = mat(scene, "trimMat", new Color3(0.95, 0.55, 0.2));
@@ -118,10 +164,12 @@ export class Hero {
     thrusterR.position.x = 0.12;
 
     for (const m of [torso, helmet, visorMesh, belt, backpack, thrusterL, thrusterR]) {
-      m.parent = this.body;
+      m.parent = parts;
       m.isPickable = false;
       shadows.addShadowCaster(m);
     }
+
+    this.weapons = new WeaponView(scene, parts);
 
     this.syncVisual();
     this.prevFeet.copyFrom(this.currFeet); // no "previous tick" yet
@@ -130,6 +178,16 @@ export class Hero {
   /** Feet position in world space. */
   get position(): Vector3 {
     return this.root.position;
+  }
+
+  /** Feet position at the latest tick. Gameplay uses this; the drawn position is slightly behind it. */
+  get feet(): Vector3 {
+    return this.currFeet;
+  }
+
+  /** A push from outside, such as being hit. */
+  shove(velocity: Vector3): void {
+    this.smoothedMove.addInPlace(velocity);
   }
 
   /** True while the blaster is raised. */
@@ -146,14 +204,12 @@ export class Hero {
     const h = TUNING.hero;
 
     // 0. What does the player want? The stance comes first: it changes how we move.
-    const intent = this.combatInput.tick(dt, {
+    const intent = this.combatInput.tick({
       attackPressed: input.wasPressedThisTick("attack"),
       attackHeld: input.isHeld("attack"),
       aimHeld: input.isHeld("aim"),
       power1Pressed: input.wasPressedThisTick("power1"),
     });
-    this.aiming = intent.stance === "aim";
-    this.isSprinting = input.isHeld("sprint") && !this.aiming; // aiming cancels sprint
 
     // 1. Is there ground under us?
     const support: CharacterSurfaceInfo = this.controller.checkSupport(dt, DOWN);
@@ -169,6 +225,20 @@ export class Hero {
     const moveDir = forward.scale(axis.y).addInPlace(right.scale(axis.x));
     const moving = moveDir.lengthSquared() > 0.0001;
 
+    const steer = moving ? moveDir.normalizeToNew() : Vector3.Zero();
+
+    const motion: FightMotion = this.fighter?.tick(dt, {
+      intent,
+      dodgePressed: input.wasPressedThisTick("dodge"),
+      onGround,
+      steer,
+      cameraYaw,
+      facingYaw: this.facingYaw,
+      feet: this.currFeet,
+    }) ?? { velocity: null, faceYaw: null, canJump: true, isDown: false };
+    this.aiming = intent.stance === "aim" && !motion.isDown;
+    this.isSprinting = input.isHeld("sprint") && !this.aiming && !motion.velocity; // aiming and attacking cancel sprint
+
     let targetSpeed: number = h.walkSpeed;
     if (this.aiming) targetSpeed = h.aimMoveSpeed;
     else if (this.isSprinting && axis.y > 0) targetSpeed = h.sprintSpeed;
@@ -179,11 +249,17 @@ export class Hero {
     const t = 1 - Math.exp(-accel * dt);
     this.smoothedMove.x += (desired.x - this.smoothedMove.x) * t;
     this.smoothedMove.z += (desired.z - this.smoothedMove.z) * t;
+    if (motion.velocity) {
+      this.smoothedMove.copyFrom(motion.velocity);
+    } else if (this.wasPushed && this.smoothedMove.length() > h.walkSpeed) {
+      this.smoothedMove.normalize().scaleInPlace(h.walkSpeed); // don't slide on after a roll or lunge
+    }
+    this.wasPushed = motion.velocity !== null;
 
     const current = this.controller.getVelocity();
     let next: Vector3;
 
-    const jumpNow = this.jumpAssist.tick(dt, onGround, input.wasPressedThisTick("jump"));
+    const jumpNow = this.jumpAssist.tick(dt, onGround, input.wasPressedThisTick("jump"), motion.canJump);
     if (jumpNow) {
       // Jump: keep horizontal motion, set an upward launch speed.
       next = new Vector3(this.smoothedMove.x, h.jumpSpeed, this.smoothedMove.z);
@@ -192,7 +268,7 @@ export class Hero {
       // Let the solver bend our motion along slopes and stairs.
       next = this.controller.calculateMovement(
         dt,
-        moving ? moveDir.normalize() : forward,
+        this.smoothedMove.lengthSquared() > 0.01 ? this.smoothedMove.normalizeToNew() : forward,
         support.averageSurfaceNormal,
         current,
         support.averageSurfaceVelocity,
@@ -217,7 +293,11 @@ export class Hero {
     // 4. Turn smoothly: toward the crosshair while aiming (so moving sideways is
     //    a strafe), otherwise toward the direction of travel.
     this.prevYaw = this.facingYaw;
-    if (this.aiming) {
+    if (motion.faceYaw !== null) {
+      this.facingYaw = lerpAngle(this.facingYaw, motion.faceYaw, 1 - Math.exp(-h.aimTurnSpeed * dt));
+    } else if (motion.velocity || motion.isDown) {
+      // busy: keep facing the same way
+    } else if (this.aiming) {
       this.facingYaw = lerpAngle(this.facingYaw, cameraYaw, 1 - Math.exp(-h.aimTurnSpeed * dt));
     } else if (moving) {
       const targetYaw = Math.atan2(moveDir.x, moveDir.z);
@@ -246,6 +326,18 @@ export class Hero {
   renderInterpolated(alpha: number): void {
     Vector3.LerpToRef(this.prevFeet, this.currFeet, alpha, this.root.position);
     this.body.rotationQuaternion = Quaternion.RotationAxis(UP, lerpAngle(this.prevYaw, this.facingYaw, alpha));
+    if (this.fighter) {
+      const p = this.fighter.pose;
+      this.pose.rotation.x = p.roll;
+      this.pose.position.y = TUNING.hero.height / 2 - p.crouch;
+      this.weapons.show(p, this.aiming);
+    }
+  }
+
+  /** Gameplay is frozen for a moment (hit-stop): stand exactly still. */
+  holdStill(): void {
+    this.prevFeet.copyFrom(this.currFeet);
+    this.prevYaw = this.facingYaw;
   }
 
   respawn(): void {
@@ -277,12 +369,4 @@ function mat(scene: Scene, name: string, color: Color3, emissive = false): Stand
   // A little self-illumination so the hero never disappears into shadow.
   m.emissiveColor = emissive ? color : color.scale(0.12);
   return m;
-}
-
-/** Interpolate between two angles the short way around the circle. */
-function lerpAngle(a: number, b: number, t: number): number {
-  let d = b - a;
-  while (d > Math.PI) d -= Math.PI * 2;
-  while (d < -Math.PI) d += Math.PI * 2;
-  return a + d * t;
 }

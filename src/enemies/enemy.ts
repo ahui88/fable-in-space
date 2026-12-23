@@ -1,0 +1,265 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// ENEMY — an enemy's body: physics capsule, steering, looks.
+// Its Brain decides what it wants; this carries it out.
+// ─────────────────────────────────────────────────────────────────────────────
+
+import {
+  CharacterSupportedState,
+  PhysicsCharacterController,
+  Vector3,
+  type GlowLayer,
+  type Scene,
+  type ShadowGenerator,
+} from "../core/babylon";
+import { ENEMIES, type EnemyData, type EnemyKind } from "../config/combatData";
+import { Health } from "../combat/health";
+import { flatDistance, yawTo } from "../combat/targeting";
+import { TUNING } from "../config/tuning";
+import { lerpAngle, moveToward } from "../core/math";
+import { LAYER, type WorldRays } from "../core/physics";
+import { Brain, type Move } from "./brain";
+import { EnemyView } from "./enemyView";
+import type { Navigation } from "./nav";
+
+const DOWN = new Vector3(0, -1, 0);
+const NO_GRAVITY = Vector3.Zero();
+
+export interface EnemyContext {
+  heroFeet: Vector3;
+  /** Flat, in m/s. */
+  heroVelocity: Vector3;
+  heroOnGround: boolean;
+  heroIsDown: boolean;
+  mayAttack: boolean;
+  others: readonly Enemy[];
+  nav: Navigation;
+  rays: WorldRays;
+}
+
+export class Enemy {
+  readonly data: EnemyData;
+  readonly health: Health;
+  readonly brain: Brain;
+  /** Feet position at the latest tick. */
+  readonly position = new Vector3();
+  facing = 0;
+  /** The last swing that hit this enemy, so one swing hits it once. */
+  lastSwingHit = -1;
+  /** This attack has already hit the hero. */
+  attackLanded = false;
+  /** Held by a Gravity Well: can't think or act. Set again on every tick it's caught. */
+  caughtBy: Vector3 | null = null;
+
+  private controller: PhysicsCharacterController;
+  private view: EnemyView;
+  private prev = new Vector3();
+  private prevFacing = 0;
+  private walk = new Vector3();
+  private knock = new Vector3();
+  private fallSpeed = 0;
+  /** Which way around obstacles, and around the hero, this one prefers. */
+  private side = Math.random() < 0.5 ? 1 : -1;
+  /** Where to walk next, and seconds until looking for a way again. */
+  private waypoint: Vector3 | null = null;
+  private untilReplan = Math.random() * 0.3;
+
+  constructor(readonly kind: EnemyKind, scene: Scene, feet: Vector3, shadows: ShadowGenerator, glow: GlowLayer) {
+    this.data = ENEMIES[kind];
+    this.health = new Health(this.data.health);
+    this.brain = new Brain(this.data);
+    this.controller = new PhysicsCharacterController(
+      feet.add(new Vector3(0, this.data.height / 2 + this.data.hover + 0.1, 0)),
+      { capsuleHeight: Math.max(this.data.height, this.data.radius * 2 + 0.01), capsuleRadius: this.data.radius },
+      scene,
+    );
+    this.controller.shape.filterMembershipMask = LAYER.fighter;
+    this.controller.shape.filterCollideMask = LAYER.world | LAYER.crate;
+    this.controller.maxCharacterSpeedForSolver = 30;
+    this.controller.characterStrength = 300;
+    this.view = new EnemyView(kind, this.data, scene, shadows, glow);
+    this.readPosition();
+    this.prev.copyFrom(this.position);
+  }
+
+  get isRooted(): boolean {
+    return this.data.speed === 0;
+  }
+
+  /** The middle of the body. */
+  get center(): Vector3 {
+    return new Vector3(this.position.x, this.position.y + this.data.height / 2, this.position.z);
+  }
+
+  tick(dt: number, ctx: EnemyContext): void {
+    this.prev.copyFrom(this.position);
+    this.prevFacing = this.facing;
+
+    const distance = flatDistance(this.position, ctx.heroFeet);
+    const heroChest = ctx.heroFeet.add(new Vector3(0, 1.2, 0));
+    let move: Move = "stay";
+    if (!this.caughtBy) {
+      const canSeeHero = distance < this.data.noticeRange && ctx.rays.isClear(this.center, heroChest);
+      move = this.brain.tick(dt, {
+        distance,
+        canSeeHero,
+        sameLevel: this.reachesHeight(ctx.heroFeet.y, ctx.heroOnGround),
+        mayAttack: ctx.mayAttack,
+        heroIsDown: ctx.heroIsDown,
+      });
+      if (this.brain.attackStarted) this.attackLanded = false;
+    }
+
+    // Keep watching the hero, except in the last moments before and during an
+    // attack: the direction is locked then, so a well-timed dodge works.
+    const locked = this.brain.state === "attack" || this.brain.windupProgress > 0.75 || this.brain.state === "stagger";
+    if (this.brain.state !== "idle" && !locked && !this.caughtBy) {
+      // A leap aims where the hero is going, not where he is. Just walking on isn't enough to dodge it.
+      const lead = this.brain.state === "windup" && this.data.attack ? this.data.attack.leadTime : 0;
+      const target = ctx.heroFeet.add(ctx.heroVelocity.scale(lead));
+      this.facing = lerpAngle(this.facing, yawTo(this.position, target), 1 - Math.exp(-10 * dt));
+    }
+
+    this.untilReplan -= dt;
+    const want = this.caughtBy ? this.caughtBy : this.wantedVelocity(move, distance, ctx);
+    const snap = this.caughtBy || move === "leap" ? 1 : 1 - Math.exp(-9 * dt);
+    this.walk.x += (want.x - this.walk.x) * snap;
+    this.walk.z += (want.z - this.walk.z) * snap;
+    this.knock.scaleInPlace(Math.exp(-7 * dt));
+
+    this.moveBody(dt, ctx);
+    this.caughtBy = null;
+  }
+
+  /** Pushed by a hit, in m/s. Pushes add up, but never beyond the strongest one. */
+  push(velocity: Vector3): void {
+    if (this.isRooted) return;
+    const limit = Math.max(this.knock.length(), velocity.length());
+    this.knock.addInPlace(velocity);
+    if (this.knock.length() > limit) this.knock.normalize().scaleInPlace(limit);
+  }
+
+  /**
+   * Can a melee attack reach a hero at this height? A hero standing on something low
+   * (crates, a beacon) is in reach. One in the middle of a jump isn't: that's a fair dodge.
+   */
+  reachesHeight(heroY: number, heroOnGround: boolean): boolean {
+    const above = heroY - this.position.y;
+    return above > -1.2 && above < (heroOnGround ? 2.4 : 1.2);
+  }
+
+  flash(): void {
+    this.view.flash();
+  }
+
+  renderInterpolated(alpha: number, dt: number): void {
+    this.view.update(dt, Vector3.Lerp(this.prev, this.position, alpha), lerpAngle(this.prevFacing, this.facing, alpha), {
+      state: this.brain.state,
+      windup: this.brain.windupProgress,
+      health: this.health.fraction,
+      speed: Math.hypot(this.walk.x, this.walk.z),
+    });
+  }
+
+  holdStill(): void {
+    this.prev.copyFrom(this.position);
+    this.prevFacing = this.facing;
+  }
+
+  dispose(): void {
+    this.controller.dispose();
+    this.view.dispose();
+  }
+
+  private wantedVelocity(move: Move, distance: number, ctx: EnemyContext): Vector3 {
+    const speed = this.data.speed;
+    const toHero = yawTo(this.position, ctx.heroFeet);
+    let want: Vector3;
+    switch (move) {
+      case "stay":
+        want = Vector3.Zero();
+        break;
+      case "leap":
+        // Stop just short of the hero instead of flying through.
+        want = distance > 0.9 ? heading(this.facing).scale(this.data.attack?.lungeSpeed ?? 0) : Vector3.Zero();
+        break;
+      case "approach":
+        want = this.approach(ctx).scale(speed);
+        break;
+      case "backOff":
+        want = this.steerAround(toHero + Math.PI, ctx.rays).scale(speed);
+        break;
+      case "circle":
+        want = this.steerAround(toHero + (Math.PI / 2) * this.side, ctx.rays).scale(speed * 0.45);
+        break;
+    }
+    // Keep a little space from each other, and from the hero.
+    if (this.isRooted) return want;
+    for (const o of ctx.others) {
+      if (o !== this) want.addInPlace(this.keepApart(o.position, this.data.radius + o.data.radius + 0.4));
+    }
+    return want.addInPlace(this.keepApart(ctx.heroFeet, this.data.radius + TUNING.hero.radius + 0.25));
+  }
+
+  private keepApart(from: Vector3, gap: number): Vector3 {
+    const d = flatDistance(this.position, from);
+    if (d >= gap || Math.abs(this.position.y - from.y) > 2) return Vector3.Zero();
+    const away = d > 0.01 ? yawTo(from, this.position) : this.side;
+    return heading(away).scale((1 - d / gap) * 12);
+  }
+
+  /** Direction to go to get to the hero. */
+  private approach(ctx: EnemyContext): Vector3 {
+    if (this.data.hover > 0) return this.steerAround(yawTo(this.position, ctx.heroFeet), ctx.rays);
+    // Finding a way costs some work, so do it a few times per second, not on every tick.
+    const arrived = this.waypoint !== null && flatDistance(this.position, this.waypoint) < 0.5;
+    if (this.untilReplan <= 0 || arrived || !this.waypoint) {
+      this.waypoint = ctx.nav.next(this.position, ctx.heroFeet) ?? ctx.heroFeet;
+      this.untilReplan = 0.3;
+    }
+    return heading(yawTo(this.position, this.waypoint));
+  }
+
+  /** The most direct way that isn't blocked by a wall right ahead. */
+  private steerAround(yaw: number, rays: WorldRays): Vector3 {
+    const from = this.position.add(new Vector3(0, 0.6, 0));
+    for (const turn of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1]) {
+      const dir = heading(yaw + turn * this.side);
+      const wall = rays.cast(from, from.add(dir.scale(1.8)));
+      if (!wall || wall.normal.y > 0.6) {
+        if (Math.abs(turn) >= 1) this.side = turn > 0 ? this.side : (-this.side as 1 | -1); // keep going the same way around
+        return dir; // clear, or a slope we can walk on
+      }
+    }
+    return Vector3.Zero();
+  }
+
+  private moveBody(dt: number, ctx: EnemyContext): void {
+    const v = this.walk.add(this.knock);
+    const support = this.controller.checkSupport(dt, DOWN);
+    if (this.data.hover > 0) {
+      const lifted = this.caughtBy ? this.caughtBy.y : null;
+      const floor = ctx.rays.cast(this.center, this.center.add(new Vector3(0, -30, 0)));
+      const ground = floor ? floor.point.y : 0;
+      const height = Math.max(ground, ctx.heroFeet.y - 0.4) + this.data.hover;
+      v.y = lifted ?? moveToward(0, (height - this.position.y) * 3, 4);
+      this.controller.setVelocity(v);
+      this.controller.integrate(dt, support, NO_GRAVITY);
+    } else {
+      const onGround = support.supportedState === CharacterSupportedState.SUPPORTED;
+      this.fallSpeed = onGround ? 0.5 : this.fallSpeed + TUNING.world.gravity * dt;
+      v.y = -this.fallSpeed;
+      this.controller.setVelocity(v);
+      this.controller.integrate(dt, support, new Vector3(0, -TUNING.world.gravity, 0));
+    }
+    this.readPosition();
+  }
+
+  private readPosition(): void {
+    const c = this.controller.getPosition();
+    this.position.set(c.x, c.y - this.data.height / 2 - (this.data.hover > 0 ? 0 : this.controller.keepDistance * 2), c.z);
+  }
+}
+
+function heading(yaw: number): Vector3 {
+  return new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+}

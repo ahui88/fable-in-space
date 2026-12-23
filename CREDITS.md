@@ -14,7 +14,7 @@ Before any public release, re-check each license (especially Mixamo and any AI-g
 
 ## Art, models, animations, audio
 
-_None yet. Everything in M0 is generated from code (boxes, capsules, drawn textures)._
+_None yet. Everything so far is generated from code: shapes, textures and sounds._
 
 | Asset | Source | Author | License | Used for |
 |---|---|---|---|---|

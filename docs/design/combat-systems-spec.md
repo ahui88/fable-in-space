@@ -25,6 +25,7 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 | 2026-12-22 | Heavy damage 35 → 20, so repeating it (~25 damage/s) no longer beats the combo (~27). Its value is knockback and stagger |
 | 2026-12-22 | Blaster cooling 35 → 60%/s after 0.3 s, overheat lockout 1.5 → 2.5 s, so overheating is a penalty, not a shortcut |
 | 2026-12-22 | Key binds will be changeable in a settings menu (M3) |
+| 2026-12-23 | Anthony asked Claude to build the rest of M1. The health, enemy, Gravity Well, feedback and XP numbers below are Claude's first version, to be judged by playing |
 
 ## Movement (M0, shipped)
 
@@ -87,7 +88,7 @@ Crosshair: small dot in Ready; in Aim it grows to a ring and turns red over an e
 | Distance / duration | 4 m over 0.35 s | *to tune* |
 | Invulnerability (i-frames) | 0.05–0.30 s into the roll | Hits pass through you |
 | Cooldown | 0.5 s after the roll ends | Prevents roll spam |
-| Cancels | Blade recovery, blaster firing | Not attack windups |
+| Cancels | Blade recovery, a heavy's charge, blaster firing | Not a light windup or the hit itself; pressed then, the roll follows right after |
 
 Works on the ground only in M1. An air dash is an upgrade-tree candidate.
 
@@ -134,7 +135,7 @@ Works on the ground only in M1. An air dash is an upgrade-tree candidate.
 
 ### Rules and edge cases
 - Each enemy can be hit **once per swing** (no multi-hits from one arc).
-- Dodge cancels recovery (not windup). Taking a hit interrupts windup.
+- Dodge cancels recovery and a heavy's charge (not a light windup). Taking a hit interrupts windup.
 - No sprinting during an attack; movement input only steers the lunge.
 - Walls: the lunge stops at walls (the character controller handles it).
 - **Mid-air (approved):** one light slash (hit 1 only), no combo and no lunge. Air moves such as a downward plunge or an air combo are **upgrade-tree unlocks** for later (Strength tree, M2).
@@ -182,6 +183,70 @@ That's 8 safe shots; the 9th overheats. Cooling down from 8 shots takes ~1.9 s, 
 
 ---
 
+## Health & damage (#6) · *built 2026-12-23, awaiting playtest*
+
+**Player fantasy:** you can take a few hits, and every one of them is your own fault.
+
+- One `Health` component for the hero and every enemy. All damage to enemies goes through one function, whatever dealt it.
+- Hero: 100 HP. After 5 s without being hurt, health returns at 10 HP/s.
+- **Knocked out at 0 HP:** you fall, wake up on the spawn pad after 2.5 s at full health, and are safe for 1.5 s. The wave is cleared and can be tried again. Knockouts are counted; lasting scars grow out of that in M3.
+
+## Enemies (#8, #9, #14) · *built 2026-12-23, awaiting playtest*
+
+All numbers live in `src/config/combatData.ts`. One brain runs every enemy: idle → chase → windup → attack → recover, and stagger when hit hard.
+
+| | Rusher bot | Hover drone |
+|---|---|---|
+| **Tests** | Dodge and blade | Blaster, or closing the gap |
+| Health | 50 | 25 |
+| Speed | 5.8 m/s (you walk at 5, sprint at 9) | 4 m/s, floats 1.7 m up |
+| Attacks from | Within 2.6 m, by leaping at you | 7-13 m, and only with a clear view |
+| Warning | 0.5 s: coils back, eye turns red | 0.6 s: a red ball grows |
+| Damage | 15 | 8 per bolt; bolts fly at 16 m/s, so sidestep them |
+| Opening after | 0.7 s | 0.4 s, then 1.6 s before the next shot |
+| Staggered by | Finisher, heavy, Gravity Well | Any blade hit, Gravity Well |
+
+- The attack's direction locks in the last quarter of the warning, so a late dodge works. It aims 0.3 s ahead of a walking hero, so just walking on isn't enough. A jump clears it too.
+- **At most 2 Rushers attack at once.** The others circle.
+- Rushers find their way around walls, up the ramps and onto the bridge, and can hit you on top of crates or a beacon: there is no safe perch.
+- Enemies in a wave hunt you from the start, wherever you are.
+- **Waves:** press F. Waves 1-4 are written by hand; after that each adds one enemy, up to 9.
+- **Training dummy:** never dies, gives no XP.
+
+## Gravity Well (#7) · *built 2026-12-23, awaiting playtest*
+
+**Player fantasy:** gather everyone in one spot, then decide what to do about it.
+
+| Value | Number |
+|---|---|
+| Throw | Q, straight at the crosshair, up to 18 m; opens where it lands |
+| Pull | 2 s, 6 m radius; enemies can't act while caught |
+| Pop | 25 damage within 4 m, 10 m/s knockback |
+| Cooldown | 10 s from the throw |
+
+Crates are pulled and thrown too. The dummy is bolted down. Walls block both the pull and the pop. Pressed during a roll, it goes off when the roll ends.
+
+## Hit feedback & sounds (#10) · *built 2026-12-23, awaiting playtest*
+
+| Hit | Freeze | Shake (0-1) | Extra |
+|---|---|---|---|
+| Light | 0.04 s | 0.12 | White flash, sparks, number |
+| Finisher | 0.08 s | 0.3 | Bigger number, knockback 4 m/s |
+| Heavy | 0.1 s | 0.4 | Bigger number, knockback 8 m/s |
+| Gravity Well pop | 0.08 s | 0.6 | Blast bubble |
+| Being hurt | 0.05 s | 0.35+ | Red screen edges, a shove |
+
+- Buttons pressed during a freeze still count.
+- Esc pauses the game.
+- No shake for people whose system asks for reduced motion.
+- All sounds are generated by code (`src/fx/sounds.ts`), so there is nothing to license. M turns sound off.
+
+## XP pools (#11) · *built 2026-12-23, awaiting playtest*
+
+1 XP per point of damage that lands, to the style that dealt it: blade → Strength, blaster → Skill, powers → Will. The style that finishes an enemy gets 10 more. Will also gets 5 for each enemy a well catches. Spending XP comes with the M2 upgrade trees.
+
+---
+
 ## Upgrade-tree candidates (for M2 trees)
 
 Collected as ideas come up; the M2 progression spec decides which make it.
@@ -193,14 +258,8 @@ Collected as ideas come up; the M2 progression spec decides which make it.
 
 ---
 
-## Sections to write before building (M1)
+## Still open for the playtest
 
-- [x] Combat input & aim mode (#3): approved 2026-12-18
-- [x] Energy blade (#4): approved 2026-12-18
-- [x] Blaster (#5): approved 2026-12-18
-- [ ] Health & damage model (#6)
-- [ ] Gravity Well: pull radius and strength, duration, pop damage, cooldown (#7)
-- [ ] Rusher bot behavior and stats (#8, #9)
-- [ ] Hover drone behavior and stats (new issue, after the blaster)
-- [ ] Hit feedback values: hit-stop frames, shake, knockback, basic hit sounds (#10)
-- [ ] XP pool gain rates (#11)
+- Do the Rusher's 0.5 s warning and the dodge's safe window (0.05-0.30 s) feel fair together?
+- Does the hero feel stuck during attack recovery? (No walking until a swing ends; only a dodge gets you out.)
+- Is health returning after 5 s too forgiving?

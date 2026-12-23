@@ -4,6 +4,25 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-23 — The rest of Milestone 1: a real fight
+
+**Built** (mode: Just build it)
+- Energy blade (#4), health (#6), Rusher bot (#8), enemy stats and damage numbers (#9), dodge (#12), hit feedback and sounds (#10), blaster (#5), Hover drone (#14), Gravity Well (#7), XP pools (#11).
+- Waves of enemies (F), a training dummy, knockouts, and a real pause on Esc.
+- Enemies find their way anywhere in the level (`src/enemies/nav.ts`).
+- All weapon, enemy and wave numbers in one file: `src/config/combatData.ts`.
+
+**QA found 12 bugs, all fixed.** The big ones: Rushers couldn't reach the bridge, got stuck behind walls, or never noticed you; and a drone caught by a Gravity Well could fire on every tick.
+
+**Learned (concepts)**
+- *Windup, active, recovery:* every attack, yours and theirs, is a warning, a hit and an opening. Fights are about reading one and using the other.
+- *Hit-stop:* freezing the game for a few hundredths of a second makes a hit feel heavy.
+- *Bots for balance:* simple scripted players show which tactic wins too easily, long before people find it.
+
+**Next:** Anthony's playtest: is this fight fun? Then close M1 and start M2 with the hero model test.
+
+---
+
 ## 2026-12-22 — Issue #3: combat input + aim mode
 
 **Built** (mode: Watch)

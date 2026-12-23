@@ -26,16 +26,17 @@ export class JumpAssist {
 
   /**
    * Call once per gameplay tick.
+   * @param allowed false while busy (rolling, swinging). A press is still remembered.
    * @returns true if the hero should jump on this tick.
    */
-  tick(dt: number, onGround: boolean, jumpPressed: boolean): boolean {
+  tick(dt: number, onGround: boolean, jumpPressed: boolean, allowed = true): boolean {
     // Refill each timer, or let it run down by one tick.
     this.coyoteLeft = onGround ? this.options.coyoteTime : this.coyoteLeft - dt;
     this.bufferLeft = jumpPressed ? this.options.jumpBufferTime : this.bufferLeft - dt;
 
     const canJump = onGround || this.coyoteLeft > ALMOST_ZERO;
     const wantsJump = jumpPressed || this.bufferLeft > ALMOST_ZERO;
-    if (!canJump || !wantsJump) return false;
+    if (!canJump || !wantsJump || !allowed) return false;
 
     // Spend both timers, so one press gives one jump and never a double jump.
     this.reset();

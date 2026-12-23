@@ -14,10 +14,11 @@
 // halfway if you let go early.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { PhysicsRaycastResult, UniversalCamera, Vector3, type PhysicsEngine, type Scene } from "../core/babylon";
+import { UniversalCamera, Vector3, type Scene } from "../core/babylon";
 import { TUNING } from "../config/tuning";
 import { clamp, lerp, moveToward, smoothstep } from "../core/math";
 import type { Input } from "../core/input";
+import { WorldRays } from "../core/physics";
 
 /** Meters the camera keeps from walls. */
 const WALL_GAP = 0.25;
@@ -29,17 +30,21 @@ export class ChaseCamera {
   /** Up/down look angle in radians. Positive = looking down. */
   pitch = 0.25;
 
-  private scene: Scene;
   private pivot = new Vector3();
-  private ray = new PhysicsRaycastResult();
+  private rays: WorldRays;
   private hasPivot = false;
   /** 0 = normal view, 1 = fully aiming. */
   private aimBlend = 0;
   /** Current extra field of view from sprinting. */
   private sprintFov = 0;
+  /** 0..1, set by hits and fading by itself. */
+  private shake = 0;
+  private shakeTime = 0;
+  /** People who ask their system for less motion get no shake. */
+  private readonly calm = matchMedia("(prefers-reduced-motion: reduce)");
 
   constructor(scene: Scene) {
-    this.scene = scene;
+    this.rays = new WorldRays(scene);
     this.camera = new UniversalCamera("chaseCam", new Vector3(0, 3, -6), scene);
     this.camera.minZ = 0.05;
     this.camera.maxZ = 2000;
@@ -54,6 +59,16 @@ export class ChaseCamera {
     const sensitivity = c.mouseSensitivity * lerp(1, c.aim.sensitivityMultiplier, this.aimBlend);
     this.yaw += dx * sensitivity;
     this.pitch = clamp(this.pitch + dy * sensitivity, c.minPitch, c.maxPitch);
+  }
+
+  /** Shake the view: 0.1 is a nudge, 1 is an explosion. */
+  addShake(amount: number): void {
+    this.shake = Math.max(this.shake, Math.min(1, amount));
+  }
+
+  /** Where the crosshair points (length 1). Shaking never affects your aim. */
+  get lookDirection(): Vector3 {
+    return direction(this.yaw, this.pitch);
   }
 
   /** Move the camera to follow a target (the hero's feet position). */
@@ -79,11 +94,7 @@ export class ChaseCamera {
     }
 
     // 2. Work out where the camera wants to be.
-    const lookDir = new Vector3(
-      Math.sin(this.yaw) * Math.cos(this.pitch),
-      -Math.sin(this.pitch),
-      Math.cos(this.yaw) * Math.cos(this.pitch),
-    );
+    const lookDir = this.lookDirection;
     const right = new Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
 
     // 3. Camera collision, in two moves: first sideways to the shoulder, then back.
@@ -94,7 +105,13 @@ export class ChaseCamera {
     const desiredPos = this.sweep(shoulder, lookDir.scale(-1), distance);
 
     this.camera.position.copyFrom(desiredPos);
-    this.camera.setTarget(desiredPos.add(lookDir));
+    this.shake = Math.max(0, this.shake - TUNING.camera.shakeFade * dt);
+    this.shakeTime += dt;
+    // Squared, so small shakes stay subtle; two sine waves that never quite line up look random.
+    const s = this.calm.matches ? 0 : this.shake * this.shake * TUNING.camera.shakeAngle;
+    const wobbleX = Math.sin(this.shakeTime * 71) * s;
+    const wobbleY = Math.sin(this.shakeTime * 89 + 1) * s;
+    this.camera.setTarget(desiredPos.add(direction(this.yaw + wobbleX, this.pitch + wobbleY)));
 
     // 4. Zoom in while aiming; a touch of extra field of view while sprinting sells the speed.
     this.sprintFov += ((sprinting ? c.sprintFovBoost : 0) - this.sprintFov) * (1 - Math.exp(-6 * dt));
@@ -103,12 +120,12 @@ export class ChaseCamera {
 
   /** Move from a point in a direction (length 1), stopping a little before anything solid. */
   private sweep(from: Vector3, direction: Vector3, length: number): Vector3 {
-    const engine = this.scene.getPhysicsEngine() as PhysicsEngine | null; // Havok = physics v2 engine
-    if (!engine) return from.add(direction.scale(length));
     // Look slightly past the goal, so the camera also keeps its distance from a wall just behind it.
-    engine.raycastToRef(from, from.add(direction.scale(length + WALL_GAP)), this.ray);
-    if (!this.ray.hasHit) return from.add(direction.scale(length));
-    const toWall = Vector3.Distance(from, this.ray.hitPointWorld);
-    return from.add(direction.scale(clamp(toWall - WALL_GAP, 0, length)));
+    const wall = this.rays.cast(from, from.add(direction.scale(length + WALL_GAP)));
+    return from.add(direction.scale(wall ? clamp(wall.distance - WALL_GAP, 0, length) : length));
   }
+}
+
+function direction(yaw: number, pitch: number): Vector3 {
+  return new Vector3(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
 }

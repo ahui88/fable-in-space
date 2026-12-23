@@ -17,6 +17,9 @@ export type Action =
   | "attack"
   | "aim"
   | "power1"
+  | "dodge"
+  | "startWave"
+  | "mute"
   | "toggleDebug";
 
 /** Default keyboard bindings. `KeyW` etc. are physical key positions, so AZERTY keyboards work too. */
@@ -33,6 +36,9 @@ const KEY_BINDINGS: Record<string, Action> = {
   ShiftRight: "sprint",
   Space: "jump",
   KeyQ: "power1",
+  AltLeft: "dodge",
+  KeyF: "startWave",
+  KeyM: "mute",
   Backquote: "toggleDebug",
 };
 
@@ -72,13 +78,16 @@ export class Input {
 
     window.addEventListener("keydown", (e) => {
       const action = KEY_BINDINGS[e.code];
-      if (!action) return;
-      e.preventDefault();
-      this.press(action);
+      // Left Alt is our dodge, so while playing we block the browser's Alt shortcuts
+      // (Alt+D: address bar, Alt+E: menu...). Alt+F4 still closes the window.
+      if (action || (e.altKey && this.hasMouse && e.code !== "F4")) e.preventDefault();
+      if (action) this.press(action);
     });
     window.addEventListener("keyup", (e) => {
       const action = KEY_BINDINGS[e.code];
-      if (action) this.held.delete(action);
+      if (!action) return;
+      e.preventDefault(); // letting go of Alt by itself would open the browser's menu
+      this.held.delete(action);
     });
 
     // Mouse buttons only count once the game has the mouse. That's why the

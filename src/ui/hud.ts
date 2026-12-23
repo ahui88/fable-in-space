@@ -1,81 +1,236 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// HUD — plain HTML layered over the 3D canvas: crosshair, controls help,
-// a "click to play" prompt, and a debug readout (toggle with the ` key).
+// HUD — plain HTML layered over the 3D canvas: crosshair with heat ring, health,
+// power, XP pools, damage numbers, messages, controls help and a debug readout.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { XP } from "../config/combatData";
+import type { Style } from "../combat/xp";
+import type { Vector3 } from "../core/babylon";
+
+export interface CombatInfo {
+  /** 0..1 */
+  health: number;
+  hitPoints: number;
+  heat: number;
+  overheated: boolean;
+  heatWarning: number;
+  /** Seconds until the power is ready, and its full cooldown. */
+  powerLeft: number;
+  powerCooldown: number;
+  xp: Record<Style, number>;
+  /** Wave line at the top. */
+  wave: string;
+  muted: boolean;
+}
+
+/** Turns a place in the world into a place on screen, or null when it's behind the camera. */
+export type ToScreen = (world: Vector3) => { x: number; y: number } | null;
+
+interface DamageNumber {
+  el: HTMLElement;
+  at: Vector3;
+  age: number;
+  drift: number;
+}
+
+const RING = 2 * Math.PI * 20;
+const NUMBER_LIFE = 0.8;
+
 export class Hud {
-  private debugEl: HTMLDivElement;
-  private promptEl: HTMLDivElement;
-  private crosshairEl: HTMLDivElement;
-  private actionEl: HTMLDivElement;
-  private actionTimer = 0;
+  private readonly $: (selector: string) => HTMLElement;
   private debugVisible = true;
+  private numbers: DamageNumber[] = [];
+  private announceTimer = 0;
+  private lastText = new Map<HTMLElement, string>();
 
   constructor(root: HTMLElement) {
     root.innerHTML = `
       <style>
-        #hud { position: fixed; inset: 0; pointer-events: none; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; color: #cfe6ff; }
-        #hud .crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px;
-          border-radius: 50%; background: #7fe3ff; box-shadow: 0 0 8px #3fc8ff; opacity: .85; }
-        #hud .crosshair::after { content: ""; position: absolute; inset: -10px; border: 2px solid #7fe3ff; border-radius: 50%;
+        #hud { position: fixed; inset: 0; pointer-events: none; overflow: hidden; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; color: #cfe6ff; }
+        #hud > * { position: absolute; }
+        #hud .crosshair { left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px;
+          border-radius: 50%; background: var(--c, #7fe3ff); box-shadow: 0 0 8px var(--c, #3fc8ff); opacity: .85; }
+        #hud .crosshair::after { content: ""; position: absolute; inset: -10px; border: 2px solid var(--c, #7fe3ff); border-radius: 50%;
           opacity: 0; transform: scale(.4); transition: opacity .12s, transform .12s; }
         #hud .crosshair.aiming::after { opacity: 1; transform: scale(1); }
-        #hud .action { position: absolute; left: 0; right: 0; top: calc(50% + 34px); text-align: center; letter-spacing: .12em;
-          color: #ffb066; opacity: 0; }
-        #hud .title { position: absolute; left: 16px; top: 12px; letter-spacing: .12em; font-size: 12px; opacity: .8; }
+        #hud .crosshair.enemy { --c: #ff5a45; }
+        #hud .heat { left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; transform: rotate(-90deg); }
+        #hud .heat circle { fill: none; stroke: #7fe3ff; stroke-width: 3; }
+        #hud .heat.warn circle { stroke: #ff9a3d; }
+        #hud .heat.locked circle { stroke: #ff4a35; }
+        #hud .overheated { left: 0; right: 0; top: calc(50% + 34px); text-align: center; color: #ff6a50; letter-spacing: .12em; display: none; }
+        #hud .title { left: 16px; top: 12px; letter-spacing: .12em; font-size: 12px; opacity: .8; }
         #hud .title b { color: #ffb066; }
-        #hud .help { position: absolute; left: 16px; bottom: 14px; opacity: .75; }
-        #hud .debug { position: absolute; right: 16px; top: 12px; text-align: right; opacity: .8; white-space: pre; }
-        #hud .prompt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-          background: rgba(3,4,12,.45); font-size: 16px; letter-spacing: .08em; }
+        #hud .help { left: 16px; top: 36px; opacity: .6; white-space: pre; font-size: 12px; }
+        #hud .debug { right: 16px; top: 12px; text-align: right; opacity: .6; white-space: pre; font-size: 12px; }
+        #hud .wave { left: 0; right: 0; top: 14px; text-align: center; letter-spacing: .08em; font-size: 14px; }
+        #hud .vitals { left: 50%; bottom: 22px; width: 340px; margin-left: -170px; }
+        #hud .bar { position: relative; height: 16px; background: #060a18cc; border: 1px solid #7fa8d077; border-radius: 3px; overflow: hidden; }
+        #hud .bar i { display: block; height: 100%; width: 100%; transform-origin: left; background: #58e08c; }
+        #hud .bar.low i { background: #ff5a45; }
+        #hud .bar span { position: absolute; inset: 0; text-align: center; font-size: 11px; line-height: 15px; color: #fff; text-shadow: 0 1px 2px #000; }
+        #hud .power { left: calc(50% + 186px); bottom: 14px; width: 40px; height: 40px; border-radius: 50%; border: 2px solid #b98cff;
+          background: #1a0f33cc; color: #e6d8ff; text-align: center; line-height: 36px; font-size: 15px; font-weight: 700; }
+        #hud .power.waiting { border-color: #6b5a8a; color: #a594c4; }
+        #hud .pools { right: 16px; bottom: 16px; width: 190px; font-size: 12px; }
+        #hud .pools div { display: flex; justify-content: space-between; margin-top: 5px; }
+        #hud .pools .track { height: 4px; margin-top: 2px; background: #ffffff1c; border-radius: 2px; overflow: hidden; display: block; }
+        #hud .pools .track i { display: block; height: 100%; transform-origin: left; }
+        #hud .announce { left: 0; right: 0; top: 22%; text-align: center; opacity: 0; transition: opacity .25s; text-shadow: 0 2px 10px #000; }
+        #hud .announce b { display: block; font-size: 34px; letter-spacing: .1em; color: #ffb066; }
+        #hud .announce span { font-size: 15px; }
+        #hud .hurt { inset: 0; opacity: 0; box-shadow: inset 0 0 140px 30px #ff2a18; }
+        #hud .number { left: 0; top: 0; font-size: 18px; font-weight: 700; color: #fff; text-shadow: 0 0 3px #000, 0 1px 4px #000; will-change: transform; }
+        #hud .number.strong { font-size: 27px; color: #ffcf5a; }
+        #hud .prompt { inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(3,4,12,.45); font-size: 16px; letter-spacing: .08em; }
         #hud .prompt div { padding: 14px 22px; border: 1px solid #3fc8ff88; background: #060a18cc; border-radius: 6px; }
-        #hud .loading { color: #ffb066; }
+        #hud .prompt .loading { color: #ffb066; }
+        @media (max-width: 1000px) { #hud .pools { bottom: 70px; } #hud .title { display: none; } }
       </style>
+      <div class="hurt"></div>
+      <div class="numbers"></div>
       <div class="crosshair"></div>
-      <div class="action"></div>
+      <svg class="heat" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" stroke-dasharray="0 ${RING}"/></svg>
+      <div class="overheated">OVERHEATED</div>
       <div class="title"><b>FABLE IN SPACE</b> · M1 TEST RANGE</div>
-      <div class="help">WASD move · Mouse look · Shift sprint · Space jump · Left click blade (hold: heavy) · Right click aim · Q power · \` debug · Esc release mouse</div>
+      <div class="help">WASD         move
+Shift        sprint
+Space        jump
+Left Alt     dodge
+Left click   blade (keep holding: heavy)
+Right click  aim, then left click fires
+Q            Gravity Well
+F            start a wave
+M            sound on/off
+\`            show/hide this
+Esc          release the mouse</div>
       <div class="debug"></div>
+      <div class="wave"></div>
+      <div class="vitals"><div class="bar"><i></i><span></span></div></div>
+      <div class="power">Q</div>
+      <div class="pools">
+        ${pool("strength", "Strength", "#ff8a4a")}${pool("skill", "Skill", "#5fd8ff")}${pool("will", "Will", "#b98cff")}
+      </div>
+      <div class="announce"><b></b><span></span></div>
       <div class="prompt"><div class="loading">Loading physics…</div></div>
     `;
-    this.debugEl = root.querySelector(".debug") as HTMLDivElement;
-    this.crosshairEl = root.querySelector(".crosshair") as HTMLDivElement;
-    this.actionEl = root.querySelector(".action") as HTMLDivElement;
-    this.promptEl = root.querySelector(".prompt") as HTMLDivElement;
+    const found = new Map<string, HTMLElement>();
+    this.$ = (selector) => {
+      let el = found.get(selector);
+      if (!el) found.set(selector, (el = root.querySelector(selector) as HTMLElement));
+      return el;
+    };
   }
 
   setReady(): void {
-    this.promptEl.innerHTML = "<div>Click to play</div>";
+    this.$(".prompt").innerHTML = "<div>Click to play</div>";
   }
 
-  setPointerLocked(locked: boolean): void {
-    this.promptEl.style.display = locked ? "none" : "flex";
+  setPlaying(playing: boolean, started: boolean): void {
+    if (started) this.$(".prompt").innerHTML = "<div>Paused · click to continue</div>";
+    this.$(".prompt").style.display = playing ? "none" : "flex";
   }
 
-  /** Small dot normally; a ring while aiming. (Turning red over an enemy comes with the first enemy, #8.) */
-  setAiming(aiming: boolean): void {
-    this.crosshairEl.classList.toggle("aiming", aiming);
+  /** Small dot normally, a ring while aiming, red over an enemy. */
+  setCrosshair(aiming: boolean, overEnemy: boolean): void {
+    this.$(".crosshair").classList.toggle("aiming", aiming);
+    this.$(".crosshair").classList.toggle("enemy", overEnemy);
   }
 
-  /** Placeholder: names the action the game understood, until the real blade, blaster and power exist. */
-  showAction(name: string): void {
-    this.actionEl.textContent = name;
-    this.actionEl.style.opacity = "1";
-    clearTimeout(this.actionTimer);
-    this.actionTimer = window.setTimeout(() => (this.actionEl.style.opacity = "0"), 350);
+  setCombat(c: CombatInfo): void {
+    this.$(".bar i").style.transform = `scaleX(${c.health})`;
+    this.$(".bar").classList.toggle("low", c.health <= 0.3);
+    this.text(".bar span", String(Math.ceil(c.hitPoints)));
+
+    const heat = this.$(".heat");
+    heat.style.opacity = c.heat > 0 ? "0.95" : "0";
+    heat.classList.toggle("warn", c.heat >= c.heatWarning);
+    heat.classList.toggle("locked", c.overheated);
+    this.$(".heat circle").setAttribute("stroke-dasharray", `${c.heat * RING} ${RING}`);
+    this.$(".overheated").style.display = c.overheated ? "block" : "none";
+
+    const waiting = c.powerLeft > 0;
+    this.$(".power").classList.toggle("waiting", waiting);
+    this.text(".power", waiting ? String(Math.ceil(c.powerLeft)) : "Q");
+    this.$(".power").style.background = waiting
+      ? `conic-gradient(#5a3a99cc ${360 * (1 - c.powerLeft / c.powerCooldown)}deg, #1a0f33cc 0)`
+      : "";
+
+    for (const style of ["strength", "skill", "will"] as const) {
+      this.text(`.${style} b`, String(Math.floor(c.xp[style])));
+      this.$(`.${style}-track i`).style.transform = `scaleX(${(c.xp[style] % XP.barSize) / XP.barSize})`;
+    }
+    this.text(".wave", c.wave + (c.muted ? "  ·  sound off" : ""));
+  }
+
+  /** A big message in the middle that fades by itself. */
+  announce(title: string, detail: string): void {
+    this.$(".announce b").textContent = title;
+    this.$(".announce span").textContent = detail;
+    this.$(".announce").style.opacity = "1";
+    clearTimeout(this.announceTimer);
+    this.announceTimer = window.setTimeout(() => (this.$(".announce").style.opacity = "0"), 2300);
+  }
+
+  /** Red edges for a moment. */
+  hurt(): void {
+    this.$(".hurt").animate([{ opacity: 0.75 }, { opacity: 0 }], { duration: 450, easing: "ease-out" });
+  }
+
+  showDamage(at: Vector3, amount: number, strong: boolean): void {
+    if (this.numbers.length > 40) return;
+    const el = document.createElement("div");
+    el.className = `number${strong ? " strong" : ""}`;
+    el.style.position = "absolute";
+    el.style.visibility = "hidden"; // until the next frame puts it in place
+    el.textContent = String(Math.round(amount));
+    this.$(".numbers").append(el);
+    this.numbers.push({ el, at: at.clone(), age: 0, drift: Math.random() * 40 - 20 });
+  }
+
+  updateNumbers(dt: number, toScreen: ToScreen): void {
+    this.numbers = this.numbers.filter((n) => {
+      n.age += dt;
+      if (n.age >= NUMBER_LIFE) {
+        n.el.remove();
+        return false;
+      }
+      const t = n.age / NUMBER_LIFE;
+      const p = toScreen(n.at);
+      n.el.style.visibility = p ? "visible" : "hidden";
+      if (p) {
+        const pop = 1 + Math.max(0, 0.15 - n.age) * 4; // starts big, settles fast
+        n.el.style.transform = `translate(${p.x + n.drift * t}px, ${p.y - 46 * t}px) translate(-50%, -50%) scale(${pop})`;
+        n.el.style.opacity = String(Math.min(1, (1 - t) * 2));
+      }
+      return true;
+    });
   }
 
   toggleDebug(): void {
     this.debugVisible = !this.debugVisible;
-    this.debugEl.style.display = this.debugVisible ? "block" : "none";
+    for (const s of [".debug", ".help"]) this.$(s).style.display = this.debugVisible ? "block" : "none";
   }
 
   updateDebug(info: { fps: number; tps: number; speed: number; state: string; pos: { x: number; y: number; z: number } }): void {
     if (!this.debugVisible) return;
-    this.debugEl.textContent =
+    this.$(".debug").textContent =
       `${info.fps.toFixed(0)} fps · ${info.tps} ticks/s\n` +
       `speed ${info.speed.toFixed(1)} m/s\n` +
       `${info.state}\n` +
       `x ${info.pos.x.toFixed(1)}  y ${info.pos.y.toFixed(1)}  z ${info.pos.z.toFixed(1)}`;
   }
+
+  /** Only touch the page when the words changed: this runs every frame. */
+  private text(selector: string, value: string): void {
+    const el = this.$(selector);
+    if (this.lastText.get(el) === value) return;
+    this.lastText.set(el, value);
+    el.textContent = value;
+  }
+}
+
+function pool(style: Style, label: string, color: string): string {
+  return `<div class="${style}"><span>${label}</span><b>0</b></div>
+        <div class="track ${style}-track"><i style="background:${color};transform:scaleX(0)"></i></div>`;
 }

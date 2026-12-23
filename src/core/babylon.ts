@@ -11,7 +11,7 @@
 
 export { Engine } from "@babylonjs/core/Engines/engine";
 export { Scene } from "@babylonjs/core/scene";
-export { Vector3, Quaternion } from "@babylonjs/core/Maths/math.vector";
+export { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 export { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 export { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 export type { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -35,6 +35,7 @@ export {
   type CharacterSurfaceInfo,
 } from "@babylonjs/core/Physics/v2/characterController";
 export { PhysicsRaycastResult } from "@babylonjs/core/Physics/physicsRaycastResult";
+export type { PhysicsBody } from "@babylonjs/core/Physics/v2/physicsBody";
 export type { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
 
 // ── Side-effect imports (register features with the Scene) ──

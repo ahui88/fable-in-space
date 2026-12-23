@@ -50,7 +50,7 @@ Anthony can switch modes mid-task. Small changes that skip the pipeline don't ne
 
 - **Game Design Document**: `docs/game-design-document.md`. The single overview: vision, pillars, decisions, roadmap. Discipline docs in `docs/` hold the detail.
 - `docs/design/`, `docs/tech/`, `docs/art/`, `docs/narrative/`, `docs/qa/`: each discipline's living doc.
-- `src/config/tuning.ts`: every feel number.
+- `src/config/tuning.ts`: movement and camera feel. `src/config/combatData.ts`: weapons, enemies, waves, XP.
 - `DEVLOG.md`: session log. `CREDITS.md`: asset licenses.
 
 ## Design pillars (priority order; cut from the bottom)
@@ -68,7 +68,8 @@ npm run typecheck    # TypeScript check
 npm test             # unit tests (also run before every deploy)
 npm run build        # production build (dist/)
 npm run build:single # one shareable HTML file (dist-single/)
-python3 scripts/smoke-test.py http://localhost:4173/ /tmp/shots   # after `npm run preview`
+# Browser tests, after `npm run preview`: smoke-test (movement), combat-input-test (mouse and keys), combat-test (the fight)
+python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots
 ```
 
 ## Rules for every session

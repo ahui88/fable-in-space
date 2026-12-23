@@ -7,7 +7,9 @@ from playwright.async_api import async_playwright
 URL, OUT = sys.argv[1], sys.argv[2]
 ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 LOG = """() => { window.seen = []; const g = game, old = g.hero.onCombatIntent;
-  g.hero.onCombatIntent = (i) => { old(i); for (const k of ['lightAttack','heavyAttack','firing','power1']) if (i[k]) seen.push(k); }; }"""
+  g.hero.onCombatIntent = (i) => { old(i); for (const k of ['lightAttack','firing','power1']) if (i[k]) seen.push(k);
+    if (g.fighter.blade.started && g.fighter.blade.isHeavy) seen.push('heavyAttack'); if (g.fighter.dodge.isRolling && !window.rolling) seen.push('dodge'); window.rolling = g.fighter.dodge.isRolling; };
+  window.leaked = []; window.addEventListener('keydown', (e) => { if (!e.defaultPrevented) leaked.push(e.code); }); window.addEventListener('keyup', (e) => { if (e.code === 'AltLeft' && !e.defaultPrevented) leaked.push('up'); }); }"""
 STATE = """() => { const g = game, c = g.cam.camera, p = g.hero.position; return { aiming: g.hero.isAiming, sprint: g.hero.isSprinting,
   speed: g.hero.speed, fov: c.fov, yaw: g.cam.yaw, facing: g.hero.facingYaw, dist: Math.hypot(c.position.x-p.x, c.position.y-p.y-1.55, c.position.z-p.z),
   locked: g.input.isPointerLocked, free: g.input.freeLookMode, held: [...g.input.held] }; }"""
@@ -49,6 +51,12 @@ async def main():
         await pg.keyboard.press("q"); await pg.wait_for_timeout(500)
         a = await seen(pg); check("Q = power once", a == ["power1"], a)
 
+        await pg.keyboard.press("Alt"); await pg.wait_for_timeout(1500)
+        a = await seen(pg); check("Left Alt = one dodge", a == ["dodge"], a)
+        await pg.keyboard.down("Alt"); await pg.keyboard.press("d"); await pg.keyboard.press("e"); await pg.keyboard.press("Space"); await pg.keyboard.up("Alt")
+        a = await pg.evaluate("() => leaked"); check("browser never sees Alt shortcuts while playing", a == [], a)
+        await pg.wait_for_timeout(2500); await seen(pg)
+
         await pg.evaluate("() => { game.cam.yaw = 1.2 }")
         await pg.mouse.down(button="right"); await pg.wait_for_timeout(1800)
         s = await pg.evaluate(STATE)
@@ -72,7 +80,9 @@ async def main():
         check("right-click menu is blocked", menu)
         await pg.mouse.down(button="right"); await pg.wait_for_timeout(500)
         await pg.evaluate("document.exitPointerLock()"); await pg.wait_for_timeout(600)
-        s = await pg.evaluate(STATE); check("losing the mouse releases aim", not s["aiming"] and s["held"] == [], s["held"])
+        s = await pg.evaluate(STATE); check("losing the mouse releases every button", s["held"] == [], s["held"])
+        t0 = await pg.evaluate("game.loop.tickCount"); await pg.wait_for_timeout(900); t1 = await pg.evaluate("game.loop.tickCount")
+        check("losing the mouse pauses the game", t0 == t1 and await pg.is_visible("text=Paused"), t1 - t0)
         # Chrome refuses capture for about a second after Esc. Clicking through that must never attack.
         await seen(pg)
         for _ in range(8):
@@ -80,7 +90,7 @@ async def main():
             if (await pg.evaluate(STATE))["locked"]: break
         await pg.wait_for_timeout(500)
         s = await pg.evaluate(STATE); a = await seen(pg)
-        check("re-capturing after Esc never attacks", s["locked"] and not s["free"] and a == [], a)
+        check("re-capturing after Esc never attacks, and aim is released", s["locked"] and not s["free"] and a == [] and not s["aiming"], a)
 
         # Back to the tall wall: the hero must not cover the crosshair (camera stays out at the shoulder).
         side = "() => { const g = game, c = g.cam.camera.position, p = g.hero.position; return { side: c.x - p.x, z: c.z }; }"

@@ -4,7 +4,7 @@
 // Gray-boxing means building with plain shapes to test how things *play*
 // before any real art exists. This range has stairs (step height), a ramp
 // (slopes), a tall wall (camera collision), pushable crates (physics), and
-// open space (running feel). Combat targets arrive in Milestone 1.
+// open space (running feel), a training dummy, and places for waves of enemies.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import {
@@ -22,12 +22,22 @@ import {
   Texture,
   Vector3,
   type Mesh,
+  type PhysicsBody,
   type Scene,
 } from "../core/babylon";
+import { LAYER } from "../core/physics";
 
 export interface Level {
   spawnPoint: Vector3;
   shadows: ShadowGenerator;
+  glow: GlowLayer;
+  /** Loose objects that blades, bolts and Gravity Wells can move. */
+  crates: PhysicsBody[];
+  /** The playable area reaches this far from the middle. */
+  halfSize: number;
+  /** Where waves of enemies appear. */
+  enemySpawns: Vector3[];
+  dummySpot: Vector3;
 }
 
 export function buildTestLevel(scene: Scene): Level {
@@ -125,6 +135,15 @@ export function buildTestLevel(scene: Scene): Level {
     );
     stairRamp.isVisible = false;
     makeStatic(stairRamp, scene);
+
+    // Solid filling just under the ramp, so nobody walks in from the side.
+    for (let i = 0; i < steps; i++) {
+      const top = (rise * 0.8 * (i + 1)) / run - 0.06;
+      const fill = MeshBuilder.CreateBox("stairFill", { width: 4, height: top, depth: 0.8 }, scene);
+      fill.position.set(12, top / 2, 4 + i * 0.8);
+      fill.isVisible = false;
+      makeStatic(fill, scene);
+    }
   }
   const platformTop = stepH * steps;
   const platformZ = 17.2; // starts right where the top stair ends
@@ -161,13 +180,17 @@ export function buildTestLevel(scene: Scene): Level {
   block("cover3", { w: 0.6, h: 1.1, d: 4 }, new Vector3(-2, 0.55, -11), accentMat);
 
   // Pushable crates (dynamic physics bodies)
+  const crates: PhysicsBody[] = [];
   for (let i = 0; i < 6; i++) {
     const c = MeshBuilder.CreateBox(`crate${i}`, { size: 1 }, scene);
     c.position = new Vector3(4 + (i % 3) * 1.1, 0.5 + Math.floor(i / 3) * 1.05, -2);
     c.material = crateMat;
     c.receiveShadows = true;
     shadows.addShadowCaster(c);
-    new PhysicsAggregate(c, PhysicsShapeType.BOX, { mass: 8, friction: 0.6, restitution: 0.05 }, scene);
+    const crate = new PhysicsAggregate(c, PhysicsShapeType.BOX, { mass: 8, friction: 0.6, restitution: 0.05 }, scene);
+    crate.shape.filterMembershipMask = LAYER.crate;
+    crate.shape.filterCollideMask = LAYER.world | LAYER.crate | LAYER.fighter;
+    crates.push(crate.body);
   }
 
   // Glowing beacons around the spawn pad
@@ -188,13 +211,33 @@ export function buildTestLevel(scene: Scene): Level {
 
   for (const m of buildSky(scene)) glow.addExcludedMesh(m);
 
-  return { spawnPoint: new Vector3(0, 1.5, 0), shadows };
+  return {
+    spawnPoint: new Vector3(0, 1.5, 0),
+    shadows,
+    glow,
+    crates,
+    halfSize: 33,
+    enemySpawns: [
+      new Vector3(18, 0, -6),
+      new Vector3(-18, 0, -6),
+      new Vector3(20, 0, 1),
+      new Vector3(-20, 0, 1),
+      new Vector3(13, 0, -13),
+      new Vector3(-13, 0, -13),
+    ],
+    dummySpot: new Vector3(-5, 0, 3),
+  };
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
 function makeStatic(mesh: Mesh, scene: Scene, shape = PhysicsShapeType.BOX): void {
-  new PhysicsAggregate(mesh, shape, { mass: 0, friction: 0.8 }, scene);
+  putInWorldLayer(new PhysicsAggregate(mesh, shape, { mass: 0, friction: 0.8 }, scene));
+}
+
+function putInWorldLayer(a: PhysicsAggregate): void {
+  a.shape.filterMembershipMask = LAYER.world;
+  a.shape.filterCollideMask = LAYER.crate | LAYER.fighter;
 }
 
 function solidMaterial(scene: Scene, name: string, color: Color3, emissive = false): StandardMaterial {

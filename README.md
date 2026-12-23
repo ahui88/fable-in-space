@@ -24,7 +24,10 @@ Open the URL, click the game window, and play.
 | Space | Jump |
 | Left mouse | Blade; keep holding for a heavy. While aiming: fire |
 | Right mouse (hold) | Aim |
-| Q | First power |
+| Left Alt | Dodge |
+| Q | Gravity Well |
+| F | Start the next wave |
+| M | Sound on/off |
 | ` (backtick) | Toggle debug readout |
 
 ## Other commands
