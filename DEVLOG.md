@@ -4,6 +4,16 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-23 — Milestone 1 closed, Milestone 2 planned
+
+- After Anthony's playtest: overheating ticks down to 60% instead of resetting. Fixed the Claude preview, which had shown a black page since M0.
+- M1 closed when Anthony said to move on. Feel feedback on the blade, dodge and enemies is still welcome; it goes into M2.
+- M2 issues: hero model test (#16), animated hero (#17), upgrade trees (#18), parry (#19), Shield grunt (#20), mini-boss (#21).
+
+**Next:** pick the hero model, and build the upgrade trees, which don't depend on it.
+
+---
+
 ## 2026-12-23 — The rest of Milestone 1: a real fight
 
 **Built** (mode: Just build it)

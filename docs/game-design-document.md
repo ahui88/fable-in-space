@@ -151,7 +151,7 @@ Audio Designer and Level Designer join around M3. **Feature pipeline:** spec →
 | # | Milestone | Done when |
 |---|---|---|
 | M0 ✅ | **Setup** (done 2026-12-18) | Repo + Vite/TS/Babylon/Havok running; capsule hero walks around a test plane; deployed to a shareable link |
-| M1 | **Hero & combat gray box** | Chase cam; move/sprint/dodge; blade combo; free-aim blaster; one psionic power; 2 enemy types; health and hit feedback **with basic hit sounds** |
+| M1 ✅ | **Hero & combat gray box** (done 2026-12-23) | Chase cam; move/sprint/dodge; blade combo; free-aim blaster; one psionic power; 2 enemy types; health and hit feedback **with basic hit sounds** |
 | M2 | **Combat polish** *(priority pillar)* | **First, a small test: one hero model that animates, bulks up, ages and holds an attachment, before committing to it**; Mixamo-animated hero; combos and parry; enemy variety + mini-boss; XP pools earned by use; first upgrade trees |
 | M3 | **Vertical slice** | One small planet zone; one hub NPC with dialogue + emotes; one quest with a moral choice; alignment + 1–2 factions; save/load; scar-on-defeat; **settings menu with changeable key binds**; fuller SFX + first music |
 | M4 | **Modular hero & transformation** | Morph targets for stats/age; morality look; scars/cybernetics; gear sockets; first aging stage change |
