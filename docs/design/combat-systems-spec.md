@@ -25,6 +25,7 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 | 2026-12-22 | Heavy damage 35 → 20, so repeating it (~25 damage/s) no longer beats the combo (~27). Its value is knockback and stagger |
 | 2026-12-22 | Blaster cooling 35 → 60%/s after 0.3 s, overheat lockout 1.5 → 2.5 s, so overheating is a penalty, not a shortcut |
 | 2026-12-22 | Key binds will be changeable in a settings menu (M3) |
+| 2026-12-23 | Anthony, after playing: overheating no longer resets the heat to 0. It locks the blaster briefly, then you can shoot again while it's still hot |
 | 2026-12-23 | Anthony asked Claude to build the rest of M1. The health, enemy, Gravity Well, feedback and XP numbers below are Claude's first version, to be judged by playing |
 
 ## Movement (M0, shipped)
@@ -168,9 +169,9 @@ Works on the ground only in M1. An air dash is an upgrade-tree candidate.
 |---|---|
 | Heat per shot | +12% |
 | Cooling | 60%/s, starting 0.3 s after the last shot |
-| Overheat | At 100%: locked out 2.5 s, then resets to 0% |
+| Overheat | At 100%: can't fire for 1.5 s while the heat ticks down to 60%, then you can fire again |
 
-That's 8 safe shots; the 9th overheats. Cooling down from 8 shots takes ~1.9 s, so stopping in time (~13 damage/s overall) beats overheating (~12). *To tune.* A thin heat arc wraps the crosshair and turns orange above 75%.
+That's 8 safe shots; the 9th overheats. Cooling down from 8 shots takes ~1.9 s, so stopping in time (~13 damage/s overall) beats firing on through overheats (~10): from 60% you get only 4 shots before the next one. *To tune.* A thin heat arc wraps the crosshair and turns orange above 75%.
 
 ### Aiming the shot (free aim)
 1. Cast a ray from the camera through the crosshair (up to 80 m) to find the aim point.

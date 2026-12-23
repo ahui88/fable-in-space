@@ -192,12 +192,37 @@ describe("BlasterHeat", () => {
     return shots;
   };
 
-  it("overheats on the 9th shot, and locks for 2.5 s", () => {
+  it("overheats on the 9th shot, and locks for 1.5 s", () => {
     const b = new BlasterHeat(BLASTER);
     expect(run(b, 1.45, true)).toBe(9);
     expect(b.isOverheated).toBe(true);
-    expect(run(b, 2.3, true)).toBe(0);
-    expect(run(b, 0.3, true)).toBeGreaterThan(0);
+    expect(run(b, 1.3, true)).toBe(0);
+    expect(run(b, 0.2, true)).toBeGreaterThan(0);
+  });
+
+  it("after overheating, heat ticks down to 60% instead of resetting", () => {
+    const b = new BlasterHeat(BLASTER);
+    while (!b.isOverheated) b.tick(DT, true);
+    let last = 1;
+    while (b.isOverheated) {
+      b.tick(DT, false);
+      expect(b.heat).toBeLessThan(last);
+      last = b.heat;
+    }
+    expect(b.heat).toBeCloseTo(0.6, 1);
+  });
+
+  it("keep firing and it overheats again after only 4 shots; wait and it cools fully", () => {
+    const b = new BlasterHeat(BLASTER);
+    while (!b.isOverheated) b.tick(DT, true);
+    while (b.isOverheated) b.tick(DT, false);
+    const patient = new BlasterHeat(BLASTER);
+    Object.assign(patient, b);
+    let shots = 0;
+    while (!b.isOverheated) if (b.tick(DT, true)) shots++;
+    expect(shots).toBe(4);
+    run(patient, 1.5, false);
+    expect(patient.heat).toBe(0);
   });
 
   it("cools down when you stop in time", () => {

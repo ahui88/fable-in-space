@@ -1,12 +1,13 @@
 // BLASTER HEAT (issue #5) — decides when a shot may be fired.
 // Heat builds with every shot and cools after a short pause. Hit 100% and the
-// blaster locks up, which costs more time than stopping early would have.
+// blaster locks up for a moment. Then you can fire again, but it's still hot, so
+// the next overheat is only a few shots away unless you let it cool.
 
 import { ALMOST_ZERO } from "./timers";
 
 export interface BlasterHeatOptions {
   shotsPerSecond: number;
-  heat: { perShot: number; coolPerSecond: number; coolDelay: number; overheatTime: number };
+  heat: { perShot: number; coolPerSecond: number; coolDelay: number; overheatTime: number; heatAfterOverheat: number };
 }
 
 export class BlasterHeat {
@@ -28,10 +29,10 @@ export class BlasterHeat {
     this.sinceShot += dt;
 
     if (this.isOverheated) {
-      this.lockedLeft -= dt;
+      this.lockedLeft = Math.max(0, this.lockedLeft - dt);
+      const { overheatTime, heatAfterOverheat } = this.o.heat;
+      this.heat = heatAfterOverheat + (1 - heatAfterOverheat) * (this.lockedLeft / overheatTime);
       if (this.isOverheated) return false;
-      this.lockedLeft = 0;
-      this.heat = 0;
     } else if (this.sinceShot > this.o.heat.coolDelay + ALMOST_ZERO) {
       this.heat = Math.max(0, this.heat - this.o.heat.coolPerSecond * dt);
     }

@@ -67,7 +67,15 @@ export const BLASTER = {
   knockback: 0.6,
   /** Random spread in degrees. */
   spread: { standing: 0, moving: 1.5, airborne: 3 },
-  heat: { perShot: 0.12, coolPerSecond: 0.6, coolDelay: 0.3, overheatTime: 2.5, warnAt: 0.75 },
+  heat: {
+    perShot: 0.12,
+    coolPerSecond: 0.6,
+    coolDelay: 0.3,
+    /** Overheated: can't fire for this long, while the heat ticks down from 100% to this level. */
+    overheatTime: 1.5,
+    heatAfterOverheat: 0.6,
+    warnAt: 0.75,
+  },
 };
 
 export const GRAVITY_WELL = {

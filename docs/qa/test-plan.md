@@ -30,7 +30,7 @@ The three browser scripts need Python Playwright and Chrome. The cloud workspace
 | Physics | Walk into crates | Crates get pushed | 2026-12-22 |
 | Mouse look | Click, then move mouse | Camera turns; Esc releases | 2026-12-18 |
 | Builds | `typecheck`, `build`, `build:single` | All succeed | 2026-12-18 |
-| Unit tests | `npm test` | 69 pass | 2026-12-23 |
+| Unit tests | `npm test` | 71 pass | 2026-12-23 |
 | Smooth motion | Simulated 144 Hz walk at 5 m/s | Even 3.5 cm per frame | 2026-12-22 |
 
 ## Feature test sections
