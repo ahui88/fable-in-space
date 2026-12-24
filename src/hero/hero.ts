@@ -35,6 +35,7 @@ export type HeroState = "grounded" | "airborne";
 export interface FightContext {
   intent: CombatIntent;
   dodgePressed: boolean;
+  parryPressed: boolean;
   onGround: boolean;
   /** Direction the player is steering (length 1), or zero. */
   steer: Vector3;
@@ -185,6 +186,7 @@ export class Hero {
     const motion: FightMotion = this.fighter?.tick(dt, {
       intent,
       dodgePressed: input.wasPressedThisTick("dodge"),
+      parryPressed: input.wasPressedThisTick("parry"),
       onGround,
       steer,
       cameraYaw,

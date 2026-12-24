@@ -25,6 +25,8 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 | 2026-12-22 | Heavy damage 35 → 20, so repeating it (~25 damage/s) no longer beats the combo (~27). Its value is knockback and stagger |
 | 2026-12-22 | Blaster cooling 35 → 60%/s after 0.3 s, overheat lockout 1.5 → 2.5 s, so overheating is a penalty, not a shortcut |
 | 2026-12-22 | Key binds will be changeable in a settings menu (M3) |
+| 2026-12-24 | "Build the rest" (Anthony): parry on E as proposed; Compliance officer, Regional Manager and all enemy models are Claude's first version, to be judged by playing |
+| 2026-12-24 | The heavy is the only swing that breaks a shield |
 | 2026-12-23 | Upgrade trees built in Just build it mode; the 12 upgrades, names and costs are Claude's first version. Air combo and plunge come from Anthony's idea of 2026-12-18 |
 | 2026-12-23 | Anthony, after playing: overheating no longer resets the heat to 0. It locks the blaster briefly, then you can shoot again while it's still hot |
 | 2026-12-23 | Anthony asked Claude to build the rest of M1. The health, enemy, Gravity Well, feedback and XP numbers below are Claude's first version, to be judged by playing |
@@ -212,8 +214,49 @@ All numbers live in `src/config/combatData.ts`. One brain runs every enemy: idle
 - **At most 2 Rushers attack at once.** The others circle.
 - Rushers find their way around walls, up the ramps and onto the bridge, and can hit you on top of crates or a beacon: there is no safe perch.
 - Enemies in a wave hunt you from the start, wherever you are.
-- **Waves:** press F. Waves 1-4 are written by hand; after that each adds one enemy, up to 9.
+- **Waves:** press F. Waves 1-6 are written by hand: 4 introduces the Compliance officer, 6 is the boss. After that each wave grows, up to 10 enemies, and every sixth is a boss again.
 - **Training dummy:** never dies, gives no XP.
+
+## Parry (#19) · *built 2026-12-24, awaiting playtest*
+
+**Player fantasy:** you saw it coming, and now it's their problem.
+
+| Value | Number |
+|---|---|
+| Button | E. The hero turns to the nearest attacker by himself |
+| Guard | An attack that lands within 0.2 s is parried: no damage |
+| Miss | Stuck for another 0.4 s: no moving, dodging or swinging |
+| Reward, melee | The attacker reels (Rusher 1.5 s, Compliance officer 2 s, boss 1.8 s), and you can strike at once |
+| Reward, bolt | It flies back at twice the speed, finds whoever fired it and does 25 damage |
+| Also | 10 Strength XP, and 0.3 s of safety so a second attacker can't punish it |
+
+- It can cancel the same things a dodge can: a blade's recovery and a heavy's charge.
+- **Red eyes can be parried, purple eyes can't.** Purple attacks also have a lower, darker warning sound.
+- **Dodge or parry?** The dodge is safe for 0.25 s, takes you away from everyone and works on everything. The parry is as short, leaves you standing there when you miss, but wins you a free combo.
+
+## Compliance officer, the Shield grunt (#20) · *built 2026-12-24, awaiting playtest*
+
+**Tests:** whether you can do anything besides mash. Slow, sure of the rules, and behind a shield.
+
+- The shield stops blade and blaster from the front (150°). It's down while he attacks, recovers or reels.
+- **Six ways in:** a **heavy** breaks the shield (half damage, then he reels for 1.3 s); walk or roll **around** him, he turns slowly; **parry** his bash; **bait** the bash and use the 1.1 s opening; or a **Gravity Well**. Blaster only? **Eight bolts in a row** crack the shield, just short of overheating. The slam from the Strength tree works too.
+- This gives the heavy a job nothing else does.
+
+## The Regional Manager, the mini-boss (#21) · *built 2026-12-24, awaiting playtest*
+
+**Tests:** everything so far. Wave 6, then every sixth wave, later with company.
+
+| Attack | Warning | Eyes | Answer |
+|---|---|---|---|
+| **Sweep** | Right arm far out | Red | Parry, or roll |
+| **Slam** | Both fists overhead, a purple circle fills | Purple | Get out of the circle, jump, or roll at the last moment |
+| **Volley** (from afar) | Crouches, cannons level | Red | Sidestep, or parry a bolt back |
+| **Charge** (phase two) | Head down like a bull | Purple | Sidestep. Into a wall, or at the edge of the level, he stuns himself for 2 s |
+
+- He can't be staggered, pushed or caught in a Gravity Well (its pop still hurts). Only a parry or a wall stops him.
+- **Half health: "Restructuring".** He pauses and can't be hurt, pushes you back and calls two drones. After that his warnings are 20% shorter and he can charge. No hit, however hard, skips this.
+- He never uses the same attack three times in a row.
+- Beating him sends his helpers home. Knocked out: the wave starts over with a fresh boss.
 
 ## Gravity Well (#7) · *built 2026-12-23, awaiting playtest*
 

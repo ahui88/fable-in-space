@@ -6,12 +6,13 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { ChaseCamera } from "../camera/chaseCamera";
-import { BLASTER, GRAVITY_WELL, MELEE_ATTACKERS_AT_ONCE, WAVES, XP, type EnemyKind, type SwingData } from "../config/combatData";
+import { BLASTER, ENDLESS_WAVE, ENEMIES, GRAVITY_WELL, MELEE_ATTACKERS_AT_ONCE, PARRY, WAVES, XP, type AttackData, type EnemyKind, type SwingData } from "../config/combatData";
 import { TUNING } from "../config/tuning";
 import { UPGRADE_VALUES as UP } from "../config/upgradeData";
 import { Color3, MeshBuilder, StandardMaterial, Vector3, type Mesh, type PhysicsBody, type Scene } from "../core/babylon";
 import { LAYER, WorldRays } from "../core/physics";
 import { Enemy } from "../enemies/enemy";
+import type { EnemyModels } from "../enemies/enemyModels";
 import { Navigation } from "../enemies/nav";
 import type { Effects } from "../fx/effects";
 import type { SoundName, Sounds } from "../fx/sounds";
@@ -25,6 +26,8 @@ const CYAN = new Color3(0.4, 0.9, 1);
 const ORANGE = new Color3(1, 0.55, 0.2);
 const RED = new Color3(1, 0.25, 0.15);
 const VIOLET = new Color3(0.7, 0.4, 1);
+const GOLD = new Color3(1, 0.85, 0.4);
+const STEEL = new Color3(0.75, 0.85, 1);
 
 interface Bolt {
   position: Vector3;
@@ -32,10 +35,16 @@ interface Bolt {
   rangeLeft: number;
   /** Null for the hero's bolts, else the damage an enemy bolt does. */
   enemyDamage: number | null;
+  /** Who fired it, so a parry can send it back. */
+  owner: Enemy | null;
+  /** The style that earns the XP. */
+  style: Style;
   /** The hero's bolts: damage, how many more enemies it can go through, and who it already hit. */
   damage: number;
   pierce: number;
   hit: Set<Enemy>;
+  /** Sent back by a parry: steers toward this enemy. */
+  homing: Enemy | null;
   mesh: Mesh;
 }
 
@@ -59,6 +68,8 @@ interface Hit {
   from: Vector3;
   knockback: number;
   staggers: boolean;
+  /** Comes from all around, or strong enough to get through a shield. */
+  shield?: "ignores" | "breaks";
   hitStop: number;
   shake: number;
   sound: SoundName | null;
@@ -93,6 +104,7 @@ export class CombatWorld {
   constructor(
     private readonly scene: Scene,
     private readonly level: Level,
+    private readonly models: EnemyModels,
     private readonly hero: HeroFighter,
     private readonly cam: ChaseCamera,
     private readonly hud: Hud,
@@ -132,6 +144,30 @@ export class CombatWorld {
 
   get foesLeft(): number {
     return this.enemies.filter((e) => e.kind !== "dummy").length;
+  }
+
+  /** The boss, while there is one. */
+  get boss(): Enemy | null {
+    return this.enemies.find((e) => e.kind === "boss") ?? null;
+  }
+
+  /** Which way the nearest danger comes from: an enemy about to hit, or a bolt on its way. */
+  threatYaw(feet: Vector3): number | null {
+    let best: { at: Vector3; urgency: number } | null = null;
+    const consider = (at: Vector3, urgency: number) => {
+      if (!best || urgency < best.urgency) best = { at, urgency };
+    };
+    for (const e of this.enemies) {
+      const reach = 5 + e.data.radius * 2;
+      const d = flatDistance(e.position, feet);
+      if (e.brain.isAttackingUpClose && d < reach) consider(e.position, e.brain.state === "attack" ? d / 10 : d / 5 + 1 - e.brain.windupProgress);
+    }
+    for (const b of this.bolts) {
+      if (b.enemyDamage === null) continue;
+      const seconds = Vector3.Distance(b.position, feet) / b.velocity.length();
+      if (seconds < 0.6) consider(b.position.subtract(b.velocity.scale(0.2)), seconds);
+    }
+    return best && yawTo(feet, (best as { at: Vector3 }).at);
   }
 
   /** Enemies the blade assist may pick: in reach by height, and not behind a wall. */
@@ -186,6 +222,7 @@ export class CombatWorld {
         from: feet,
         knockback: swing.knockback,
         staggers: swing.staggers || e.data.hover > 0, // any blade hit rattles a drone
+        shield: swing.breaksShield ? "breaks" : undefined,
         hitStop: swing.hitStop,
         shake: swing.shake,
         sound: swing.staggers ? "heavyHit" : "hit",
@@ -255,7 +292,7 @@ export class CombatWorld {
     for (const e of [...this.enemies]) {
       if (flatDistance(e.position, feet) > p.radius + e.data.radius || Math.abs(e.position.y - feet.y) > 2.2) continue;
       if (!this.rays.isClear(feet.add(new Vector3(0, 1, 0)), e.center, LAYER.world)) continue;
-      this.damageEnemy(e, { damage: p.damage, style: "strength", from: feet, knockback: p.knockback, staggers: true, hitStop: p.hitStop, shake: 0, sound: null });
+      this.damageEnemy(e, { damage: p.damage, style: "strength", from: feet, knockback: p.knockback, staggers: true, shield: "ignores", hitStop: p.hitStop, shake: 0, sound: null });
     }
     for (const crate of this.level.crates) {
       const at = crate.transformNode.position;
@@ -283,6 +320,17 @@ export class CombatWorld {
     this.sounds.play("hurt");
   }
 
+  /** The guard went up in time. */
+  heroParried(feet: Vector3, from: Vector3): void {
+    this.hitStop = Math.max(this.hitStop, PARRY.hitStop);
+    this.cam.addShake(PARRY.shake);
+    const spot = feet.add(new Vector3(0, 1.25, 0)).addInPlace(heading(yawTo(feet, from)).scale(0.7));
+    this.fx.burst(spot, GOLD, 16, 9);
+    this.fx.blast(spot, 0.9, GOLD);
+    this.hud.showWord(spot.add(new Vector3(0, 0.6, 0)), "PARRIED");
+    this.sounds.play("parry");
+  }
+
   heroWasKnockedOut(): void {
     this.sounds.play("knockout");
     this.hud.announce("KNOCKED OUT", "Management has been notified. You'll wake up shortly.");
@@ -291,7 +339,7 @@ export class CombatWorld {
   // ── Drawing ────────────────────────────────────────────────────────────────
 
   render(alpha: number, dt: number): void {
-    for (const e of this.enemies) e.renderInterpolated(alpha, dt);
+    for (const e of this.enemies) e.renderInterpolated(alpha, this.isFrozen ? 0 : dt);
     const back = this.isFrozen ? 0 : (1 - alpha) / TUNING.loop.tickRate; // draw between ticks, like the hero
     for (const b of this.bolts) b.mesh.position = b.position.subtract(b.velocity.scale(back));
     for (const w of this.wells) {
@@ -312,59 +360,110 @@ export class CombatWorld {
   // ── Inside ─────────────────────────────────────────────────────────────────
 
   private tickEnemies(dt: number): void {
-    let attackers = this.enemies.filter((e) => e.data.attack?.boltSpeed === 0 && e.brain.isAttacking).length;
+    let attackers = this.enemies.filter((e) => e.brain.isAttackingUpClose && !e.data.heavyweight).length;
     for (const e of [...this.enemies]) {
       if (!this.enemies.includes(e)) continue; // gone since this loop began (Golden Parachute)
-      const melee = e.data.attack?.boltSpeed === 0;
       const before = e.brain.state;
       e.tick(dt, {
         heroFeet: this.heroFeet,
         heroVelocity: this.heroVelocity,
         heroOnGround: this.heroOnGround,
         heroIsDown: this.hero.isDown,
-        mayAttack: !melee || attackers < MELEE_ATTACKERS_AT_ONCE,
+        mayAttack: e.data.heavyweight === true || attackers < MELEE_ATTACKERS_AT_ONCE,
         others: this.enemies,
         nav: this.nav,
         rays: this.rays,
       });
-      if (before !== "windup" && e.brain.state === "windup") {
-        if (melee) attackers++;
-        this.sounds.play("warning");
+      const { attack } = e.brain;
+      if (attack && before !== "windup" && e.brain.state === "windup") {
+        if (e.brain.isAttackingUpClose && !e.data.heavyweight) attackers++;
+        this.sounds.play(attack.canParry ? "warning" : "danger");
       }
-      if (e.brain.attackStarted && !melee) this.enemyShoots(e);
-      if (melee && e.brain.state === "attack" && !e.attackLanded) this.enemyStrikes(e);
+      if (attack && e.brain.attackStarted) {
+        if (attack.boltSpeed > 0) this.enemyShoots(e, attack);
+        else if (attack.shockwave) this.enemySlams(e, attack, attack.shockwave);
+      }
+      if (attack && attack.reach > 0 && e.brain.state === "attack" && !e.attackLanded) this.enemyStrikes(e, attack);
+      if (e.hitWall) {
+        e.hitWall = false;
+        this.fx.burst(e.center.add(heading(e.facing)), STEEL, 24, 9);
+        this.cam.addShake(0.6);
+        this.sounds.play("heavyHit");
+      }
       if (e.position.y < TUNING.world.killPlaneY) this.remove(e);
     }
   }
 
-  private enemyStrikes(e: Enemy): void {
-    const a = e.data.attack;
-    if (!a || !e.reachesHeight(this.heroFeet.y, this.heroOnGround)) return;
-    if (!inSweep(e.position, e.facing, a.reach, 110, this.heroFeet, TUNING.hero.radius)) return;
-    if (!this.rays.isClear(e.center, this.heroFeet.add(new Vector3(0, 1, 0)), LAYER.world)) return;
-    if (this.hero.hurt(a.damage, e.position, this.heroFeet) === "hit") e.attackLanded = true;
+  private enemyStrikes(e: Enemy, a: AttackData): void {
+    if (!e.reachesHeight(this.heroFeet.y, this.heroOnGround)) return;
+    if (!inSweep(e.position, e.facing, a.reach, a.arc, this.heroFeet, TUNING.hero.radius)) return;
+    if (!this.rays.isClear(e.center, this.heroFeet.add(new Vector3(0, 1.2, 0)), LAYER.world)) return;
+    const result = this.hero.hurt(a.damage, e.position, this.heroFeet, a.canParry);
+    if (result !== "missed") e.attackLanded = true;
+    if (result === "parried") {
+      e.brain.stagger(e.data.parriedTime);
+      e.push(heading(yawTo(this.heroFeet, e.position)).scale(5));
+    }
   }
 
-  private enemyShoots(e: Enemy): void {
-    const a = e.data.attack;
-    if (!a) return;
-    const muzzle = e.center.add(heading(e.facing).scale(0.6));
+  /** A shock wave along the ground: get far away, jump, or roll through it. */
+  private enemySlams(e: Enemy, a: AttackData, radius: number): void {
+    this.fx.blast(e.position.add(new Vector3(0, 0.3, 0)), radius, VIOLET);
+    this.fx.burst(e.position.add(new Vector3(0, 0.3, 0)), VIOLET, 24, 10);
+    this.sounds.play("heavyHit");
+    this.cam.addShake(0.5);
+    for (const crate of this.level.crates) {
+      const at = crate.transformNode.position;
+      if (Vector3.Distance(at, e.position) < radius) crate.applyImpulse(heading(yawTo(e.position, at)).scale(45).addInPlaceFromFloats(0, 40, 0), at);
+    }
+    const above = this.heroFeet.y - e.position.y;
+    if (flatDistance(e.position, this.heroFeet) > radius || above > (this.heroOnGround ? 2 : 0.35) || above < -1.2) return;
+    if (!this.rays.isClear(e.center, this.heroFeet.add(new Vector3(0, 1.2, 0)), LAYER.world)) return;
+    this.hero.hurt(a.damage, e.position, this.heroFeet, a.canParry);
+  }
+
+  private enemyShoots(e: Enemy, a: AttackData): void {
+    const muzzle = e.center.add(heading(e.facing).scale(e.data.radius + 0.15)).addInPlaceFromFloats(0, e.data.heavyweight ? 0.6 : 0, 0);
     const dir = this.heroFeet.add(new Vector3(0, 1.1, 0)).subtract(muzzle).normalize();
-    this.addBolt(muzzle, dir.scale(a.boltSpeed), 40, a.damage);
+    const count = a.bolts ?? 1;
+    for (let i = 0; i < count; i++) {
+      const turn = ((i - (count - 1) / 2) * (a.spread ?? 0) * Math.PI) / 180;
+      const aimed = new Vector3(dir.x * Math.cos(turn) + dir.z * Math.sin(turn), dir.y, dir.z * Math.cos(turn) - dir.x * Math.sin(turn));
+      this.addBolt(muzzle.clone(), aimed.scale(a.boltSpeed), 40, a.damage, e);
+    }
     this.sounds.play("enemyShot");
+  }
+
+  /** A parried bolt turns around and becomes the hero's. */
+  private sendBack(b: Bolt): void {
+    const { damage, speed } = PARRY.returned;
+    const home = b.owner && this.enemies.includes(b.owner) ? b.owner.center.subtract(b.position).normalize() : b.velocity.normalizeToNew().scale(-1);
+    b.velocity = home.scale(b.velocity.length() * speed);
+    b.enemyDamage = null;
+    b.damage = damage;
+    b.style = "strength";
+    b.rangeLeft = 50;
+    b.homing = b.owner;
+    b.mesh.material = this.goldBoltMat;
+    b.mesh.lookAt(b.position.add(b.velocity));
   }
 
   private tickBolts(dt: number): void {
     this.bolts = this.bolts.filter((b) => {
+      if (b.homing && this.enemies.includes(b.homing)) {
+        const speed = b.velocity.length();
+        b.velocity = b.homing.center.subtract(b.position).normalize().scale(speed);
+        b.mesh.lookAt(b.position.add(b.velocity));
+      }
       const to = b.position.add(b.velocity.scale(dt));
       const wall = this.rays.cast(b.position, to);
       const end = wall ? wall.point : to;
       if (b.enemyDamage === null) {
         for (let hit = this.firstEnemyHit(b.position, end, b.hit); hit; hit = this.firstEnemyHit(b.position, end, b.hit)) {
           b.hit.add(hit.enemy);
-          this.damageEnemy(hit.enemy, {
+          const result = this.damageEnemy(hit.enemy, {
             damage: b.damage,
-            style: "skill",
+            style: b.style,
             from: b.position.subtract(b.velocity.scale(0.1)),
             knockback: BLASTER.knockback,
             staggers: false,
@@ -372,13 +471,15 @@ export class CombatWorld {
             shake: 0,
             sound: "hit",
           });
-          if (b.pierce-- <= 0) return this.endBolt(b, hit.point);
+          if (result === "blocked" || b.pierce-- <= 0) return this.endBolt(b, hit.point);
         }
-      } else if (
-        lineHitsCapsule(b.position, end, this.heroFeet, TUNING.hero.height, TUNING.hero.radius) !== null &&
-        this.hero.hurt(b.enemyDamage, b.position, this.heroFeet) === "hit"
-      ) {
-        return this.endBolt(b, end);
+      } else if (lineHitsCapsule(b.position, end, this.heroFeet, TUNING.hero.height, TUNING.hero.radius) !== null) {
+        const result = this.hero.hurt(b.enemyDamage, b.position.subtract(b.velocity.scale(0.1)), this.heroFeet, true);
+        if (result === "hit") return this.endBolt(b, end);
+        if (result === "parried") {
+          this.sendBack(b);
+          return true;
+        }
       }
       if (wall) {
         if (wall.body && this.level.crates.includes(wall.body)) wall.body.applyImpulse(b.velocity.scale(0.25), wall.point);
@@ -423,7 +524,7 @@ export class CombatWorld {
       for (const e of this.enemies) {
         const pull = w.position.subtract(e.center);
         const distance = pull.length();
-        if (distance > g.radius * w.size || e.isRooted || !this.rays.isClear(w.position, e.center, LAYER.world)) continue;
+        if (distance > g.radius * w.size || e.isRooted || e.data.heavyweight || !this.rays.isClear(w.position, e.center, LAYER.world)) continue;
         const speed = Math.min(g.pullSpeed, distance / 0.12); // slow down near the middle instead of jittering
         e.caughtTicks = 2; // stays "caught" through the pop, which comes right after the pull ends
         e.caughtBy = distance > 0.05 ? pull.scale(speed / distance) : Vector3.Zero();
@@ -460,6 +561,7 @@ export class CombatWorld {
         from: at,
         knockback: g.popKnockback,
         staggers: true,
+        shield: "ignores",
         hitStop: g.hitStop,
         shake: g.shake,
         sound: null,
@@ -477,29 +579,53 @@ export class CombatWorld {
     this.cam.addShake(g.shake);
   }
 
-  private damageEnemy(e: Enemy, hit: Hit): void {
+  private damageEnemy(e: Enemy, hit: Hit): "hit" | "blocked" {
+    const top = e.center.add(new Vector3(0, e.data.height / 2 + 0.2, 0));
+    if (e.brain.state === "rage") {
+      this.hud.showWord(top, "IN A MEETING"); // can't be hurt while changing tactics
+      return "blocked";
+    }
+    let share = 1;
+    if (hit.shield !== "ignores" && e.blocks(hit.from)) {
+      const spot = e.center.add(heading(e.facing).scale(e.data.radius + 0.3));
+      const breaks = hit.shield === "breaks" || (hit.style === "skill" && e.wearShield());
+      this.fx.burst(spot, STEEL, breaks ? 18 : 5, breaks ? 9 : 5);
+      this.sounds.play(breaks ? "shieldBreak" : "clang");
+      if (!breaks) {
+        this.hud.showWord(top, "BLOCKED");
+        e.brain.hurt(false); // it does notice
+        return "blocked";
+      }
+      this.hud.showWord(top, "SHIELD DOWN");
+      share = 0.5;
+      e.brain.stagger(e.data.shield?.brokenTime ?? 0);
+    }
     const bonus = e.caughtTicks > 0 && this.hero.upgrades.has("vulnerable") ? UP.vulnerable.damage : 1;
-    const dealt = e.health.damage(hit.damage * bonus);
-    if (dealt === 0) return;
+    // Nobody skips the second phase, however hard the hit.
+    const two = e.brain.phase === 1 ? e.data.phaseTwo : undefined;
+    const most = two ? e.health.current - e.health.max * two.at : Infinity;
+    const dealt = e.health.damage(Math.min(hit.damage * bonus * share, most));
+    if (dealt === 0) return "hit";
     const isDummy = e.kind === "dummy";
     if (!isDummy) this.hero.xp.earn(hit.style, dealt * XP.perDamage);
 
-    e.brain.hurt(hit.staggers);
+    if (two && dealt >= most - 1e-6) this.startPhaseTwo(e, two.helpers);
+    else e.brain.hurt(hit.staggers);
     // Enemies standing exactly on the center still need a direction to fly in.
     const away = flatDistance(hit.from, e.position) > 0.05 ? yawTo(hit.from, e.position) : Math.random() * Math.PI * 2;
     e.push(heading(away).scale(hit.knockback));
     e.flash();
 
-    this.hud.showDamage(e.center.add(new Vector3(0, e.data.height / 2 + 0.2, 0)), dealt, hit.staggers);
+    this.hud.showDamage(top, dealt, hit.staggers);
     this.fx.burst(e.center, hit.style === "will" ? VIOLET : hit.style === "skill" ? CYAN : ORANGE, hit.staggers ? 8 : 4, 5);
     this.hitStop = Math.max(this.hitStop, hit.hitStop);
     if (hit.shake > 0) this.cam.addShake(hit.shake);
     if (hit.sound) this.sounds.play(hit.sound);
 
-    if (!e.health.isDead) return;
+    if (!e.health.isDead) return "hit";
     if (isDummy) {
       e.health.refill(); // a dummy never complains
-      return;
+      return "hit";
     }
     this.hero.xp.earn(hit.style, e.data.killXp);
     this.hero.onKill(hit.style);
@@ -507,6 +633,30 @@ export class CombatWorld {
     this.fx.blast(e.center, 1.4, ORANGE);
     this.sounds.play("death");
     this.remove(e);
+    if (e.kind === "boss") {
+      // Without a manager, the contractors go home.
+      for (const helper of this.enemies.filter((x) => x.kind !== "dummy")) {
+        this.fx.burst(helper.center, ORANGE, 12, 8);
+        this.remove(helper);
+      }
+      this.fx.blast(e.center, 5, GOLD);
+      this.fx.burst(e.center, GOLD, 40, 14);
+      this.sounds.play("knockout");
+      this.cam.addShake(1);
+    }
+    return "hit";
+  }
+
+  /** Half health: the boss pauses, pushes everyone back and calls for help. */
+  private startPhaseTwo(e: Enemy, helpers: EnemyKind[]): void {
+    e.brain.enrage();
+    this.hud.announce("RESTRUCTURING", "The Regional Manager is bringing in contractors.");
+    this.fx.blast(e.center, 6, RED);
+    this.cam.addShake(0.8);
+    this.sounds.play("rage");
+    if (flatDistance(e.position, this.heroFeet) < 6) this.hero.shoveAway(e.position, this.heroFeet, 11);
+    const spots = [...this.level.enemySpawns].sort((a, b) => flatDistance(b, this.heroFeet) - flatDistance(a, this.heroFeet));
+    helpers.forEach((kind, i) => this.spawn(kind, spots[i % spots.length]).brain.wake());
   }
 
   private firstEnemyHit(from: Vector3, to: Vector3, except?: Set<Enemy>): { point: Vector3; enemy: Enemy } | null {
@@ -538,20 +688,20 @@ export class CombatWorld {
     return this.rays.isClear(chest, muzzle) ? muzzle : chest;
   }
 
-  private addBolt(from: Vector3, velocity: Vector3, range: number, enemyDamage: number | null): Bolt {
+  private addBolt(from: Vector3, velocity: Vector3, range: number, enemyDamage: number | null, owner: Enemy | null = null): Bolt {
     const fromHero = enemyDamage === null;
     const mesh = MeshBuilder.CreateBox("bolt", { width: fromHero ? 0.07 : 0.2, height: fromHero ? 0.07 : 0.2, depth: fromHero ? 0.9 : 0.5 }, this.scene);
     mesh.material = fromHero ? this.heroBoltMat : this.enemyBoltMat;
     mesh.isPickable = false;
     mesh.position.copyFrom(from);
     mesh.lookAt(from.add(velocity));
-    const bolt: Bolt = { position: from, velocity, rangeLeft: range, enemyDamage, damage: 0, pierce: 0, hit: new Set(), mesh };
+    const bolt: Bolt = { position: from, velocity, rangeLeft: range, enemyDamage, owner, style: "skill", damage: 0, pierce: 0, hit: new Set(), homing: null, mesh };
     this.bolts.push(bolt);
     return bolt;
   }
 
   private spawn(kind: EnemyKind, at: Vector3): Enemy {
-    const e = new Enemy(kind, this.scene, at, this.level.shadows, this.level.glow);
+    const e = new Enemy(kind, this.scene, at, this.models, this.level.shadows, this.level.glow);
     e.facing = yawTo(at, this.heroFeet);
     this.enemies.push(e);
     return e;
@@ -572,18 +722,20 @@ export class CombatWorld {
   }
 }
 
-/** The enemies in a wave. After the written ones, each wave adds one more, up to 9. */
-function waveList(index: number): EnemyKind[] {
+/** The enemies in a wave. After the written ones, waves keep growing up to 10, and every sixth is a boss. */
+export function waveList(index: number): EnemyKind[] {
   if (index < WAVES.length) return WAVES[index];
-  const list = [...WAVES[WAVES.length - 1]];
-  for (let i = WAVES.length; i <= index && list.length < 9; i++) list.push(i % 3 === 0 ? "drone" : "rusher");
+  if ((index + 1) % WAVES.length === 0) return ["boss", ...(["rusher", "shield"] as const).slice(0, Math.floor(index / WAVES.length))];
+  const list = [...ENDLESS_WAVE];
+  for (let i = WAVES.length + 1; i <= index && list.length < 10; i++) list.push((["rusher", "drone", "shield"] as const)[i % 3]);
   return list;
 }
 
 function describe(kinds: EnemyKind[]): string {
-  const part = (kind: EnemyKind, one: string) => {
+  const names: [EnemyKind, string][] = [["boss", "Regional Manager"], ["shield", "Compliance officer"], ["rusher", "Rusher"], ["drone", "drone"]];
+  return names.map(([kind, one]) => {
     const n = kinds.filter((k) => k === kind).length;
+    if (kind === "boss" && n > 0) return `${ENEMIES.boss.name} would like a word`;
     return n === 0 ? "" : `${n} ${one}${n > 1 ? "s" : ""}`;
-  };
-  return [part("rusher", "Rusher"), part("drone", "drone")].filter(Boolean).join(" + ");
+  }).filter(Boolean).join(" + ");
 }

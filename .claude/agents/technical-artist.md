@@ -13,7 +13,7 @@ You are the **Technical Artist** on *Fable in Space*. You bridge art and enginee
 
 ## Asset sources (agreed)
 - Free CC0 packs: Quaternius, Kenney, Poly Pizza.
-- Mixamo animations: check terms before any public release.
+- No Mixamo: its raw files may not be passed on, and this repository is public. The robots are ours: `scripts/build-enemies.py` (Blender, runs without a window).
 - Blender edits by Anthony (coach him step by step).
 - AI 3D generators for props only, with licensing checked.
 

@@ -13,11 +13,12 @@ import {
 } from "../core/babylon";
 import { ENEMIES, type EnemyData, type EnemyKind } from "../config/combatData";
 import { Health } from "../combat/health";
-import { flatDistance, yawTo } from "../combat/targeting";
+import { angleBetween, flatDistance, yawTo } from "../combat/targeting";
 import { TUNING } from "../config/tuning";
 import { lerpAngle, moveToward } from "../core/math";
 import { LAYER, type WorldRays } from "../core/physics";
 import { Brain, type Move } from "./brain";
+import type { EnemyModels } from "./enemyModels";
 import { EnemyView } from "./enemyView";
 import type { Navigation } from "./nav";
 
@@ -47,6 +48,8 @@ export class Enemy {
   lastSwingHit = -1;
   /** This attack has already hit the hero. */
   attackLanded = false;
+  /** Just ran into a wall. The fight notices, and makes some noise. */
+  hitWall = false;
   /** Held by a Gravity Well: can't think or act. Set again on every tick it's caught. */
   caughtBy: Vector3 | null = null;
   /** Above 0 while in a well's grip. */
@@ -68,8 +71,13 @@ export class Enemy {
   private readonly lastProgress = new Vector3();
   private untilProgressCheck = 0.6;
   private sidestepLeft = 0;
+  /** Bolts the shield has taken lately. */
+  private shieldWear = 0;
+  private sinceShieldHit = Infinity;
+  /** Seconds a charge has been stuck against something. */
+  private blockedFor = 0;
 
-  constructor(readonly kind: EnemyKind, scene: Scene, feet: Vector3, shadows: ShadowGenerator, glow: GlowLayer) {
+  constructor(readonly kind: EnemyKind, scene: Scene, feet: Vector3, models: EnemyModels, shadows: ShadowGenerator, glow: GlowLayer) {
     this.data = ENEMIES[kind];
     this.health = new Health(this.data.health);
     this.brain = new Brain(this.data);
@@ -81,14 +89,32 @@ export class Enemy {
     this.controller.shape.filterMembershipMask = LAYER.fighter;
     this.controller.shape.filterCollideMask = LAYER.world | LAYER.crate;
     this.controller.maxCharacterSpeedForSolver = 30;
-    this.controller.characterStrength = 300;
-    this.view = new EnemyView(kind, this.data, scene, shadows, glow);
+    this.controller.characterStrength = this.data.heavyweight ? 4000 : 300;
+    this.view = new EnemyView(kind, this.data, scene, models, shadows, glow);
     this.readPosition();
     this.prev.copyFrom(this.position);
   }
 
   get isRooted(): boolean {
     return this.data.speed === 0;
+  }
+
+  /** A bolt hit the shield. @returns true when that was one too many. */
+  wearShield(): boolean {
+    const { shield } = this.data;
+    if (!shield) return false;
+    this.shieldWear = this.sinceShieldHit > shield.recoverTime ? 1 : this.shieldWear + 1;
+    this.sinceShieldHit = 0;
+    if (this.shieldWear < shield.bolts) return false;
+    this.shieldWear = 0;
+    return true;
+  }
+
+  /** Is the shield between this enemy and an attack coming from there? */
+  blocks(from: Vector3): boolean {
+    const { shield } = this.data;
+    if (!shield || this.caughtTicks > 0 || !["idle", "chase", "windup"].includes(this.brain.state)) return false;
+    return angleBetween(this.facing, yawTo(this.position, from)) < (shield.arc * Math.PI) / 360;
   }
 
   /** The middle of the body. */
@@ -118,14 +144,18 @@ export class Enemy {
 
     // Keep watching the hero, except in the last moments before and during an
     // attack: the direction is locked then, so a well-timed dodge works.
-    const locked = this.brain.state === "attack" || this.brain.windupProgress > 0.75 || this.brain.state === "stagger";
-    if (this.brain.state !== "idle" && !locked && !this.caughtBy) {
+    const { state } = this.brain;
+    const locked = state === "attack" || state === "stagger" || state === "recover" || this.brain.windupProgress > 0.75;
+    if (state !== "idle" && !locked && !this.caughtBy) {
       // A leap aims where the hero is going, not where he is. Just walking on isn't enough to dodge it.
-      const lead = this.brain.state === "windup" && this.data.attack ? this.data.attack.leadTime : 0;
+      const lead = state === "windup" ? this.brain.attack?.leadTime ?? 0 : 0;
       const target = ctx.heroFeet.add(ctx.heroVelocity.scale(lead));
-      this.facing = lerpAngle(this.facing, yawTo(this.position, target), 1 - Math.exp(-10 * dt));
+      const goal = yawTo(this.position, target);
+      const wanted = angleBetween(this.facing, goal) * (1 - Math.exp(-10 * dt));
+      if (wanted > 1e-6) this.facing = lerpAngle(this.facing, goal, (1 - Math.exp(-10 * dt)) * Math.min(1, (this.data.turnSpeed * dt) / wanted));
     }
 
+    this.sinceShieldHit += dt;
     this.untilReplan -= dt;
     this.sidestepLeft -= dt;
     this.untilProgressCheck -= dt;
@@ -133,7 +163,9 @@ export class Enemy {
       this.lastProgress.copyFrom(this.position);
       this.untilProgressCheck = 0.6;
     }
-    const want = this.caughtBy ? this.caughtBy : this.wantedVelocity(move, distance, ctx);
+    // Even a charging boss looks where he's going: no floor ahead counts as a wall.
+    const edge = move === "leap" && this.data.heavyweight === true && !this.hasFloorAhead(ctx.rays);
+    const want = edge ? Vector3.Zero() : this.caughtBy ? this.caughtBy : this.wantedVelocity(move, distance, ctx);
     const snap = this.caughtBy || move === "leap" ? 1 : 1 - Math.exp(-9 * dt);
     this.walk.x += (want.x - this.walk.x) * snap;
     this.walk.z += (want.z - this.walk.z) * snap;
@@ -141,11 +173,21 @@ export class Enemy {
 
     this.moveBody(dt, ctx);
     this.caughtBy = null;
+
+    // Ran into a wall at full speed: that hurts its pride, and stuns it.
+    const stun = move === "leap" ? this.brain.attack?.wallStun : undefined;
+    const went = flatDistance(this.prev, this.position) / dt;
+    this.blockedFor = stun && (edge || (this.brain.seconds > 0.15 && went < Math.hypot(want.x, want.z) * 0.3)) ? this.blockedFor + dt : 0;
+    if (stun && this.blockedFor > 0.05) {
+      this.blockedFor = 0;
+      this.brain.stagger(stun);
+      this.hitWall = true;
+    }
   }
 
   /** Pushed by a hit, in m/s. Pushes add up, but never beyond the strongest one. */
   push(velocity: Vector3): void {
-    if (this.isRooted) return;
+    if (this.isRooted || this.data.heavyweight) return;
     const limit = Math.max(this.knock.length(), velocity.length());
     this.knock.addInPlace(velocity);
     if (this.knock.length() > limit) this.knock.normalize().scaleInPlace(limit);
@@ -167,7 +209,10 @@ export class Enemy {
   renderInterpolated(alpha: number, dt: number): void {
     this.view.update(dt, Vector3.Lerp(this.prev, this.position, alpha), lerpAngle(this.prevFacing, this.facing, alpha), {
       state: this.brain.state,
+      attack: this.brain.attack,
+      seconds: this.brain.seconds,
       windup: this.brain.windupProgress,
+      raging: this.brain.phase === 2,
       health: this.health.fraction,
       speed: Math.hypot(this.walk.x, this.walk.z),
     });
@@ -193,7 +238,7 @@ export class Enemy {
         break;
       case "leap":
         // Stop just short of the hero instead of flying through.
-        want = distance > 0.9 ? heading(this.facing).scale(this.data.attack?.lungeSpeed ?? 0) : Vector3.Zero();
+        want = distance > this.data.radius + 0.45 || this.brain.attack?.wallStun ? heading(this.facing).scale(this.brain.attack?.lungeSpeed ?? 0) : Vector3.Zero();
         break;
       case "approach":
         want = this.unstick(this.approach(ctx)).scale(speed);
@@ -205,12 +250,17 @@ export class Enemy {
         want = this.steerAround(toHero + (Math.PI / 2) * this.side, ctx.rays).scale(speed * 0.45);
         break;
     }
-    // Keep a little space from each other, and from the hero.
-    if (this.isRooted) return want;
+    // Keep a little space from each other, and from the hero. Nobody pushes the boss, or a charge, aside.
+    if (this.isRooted || this.data.heavyweight) return want;
     for (const o of ctx.others) {
       if (o !== this) want.addInPlace(this.keepApart(o.position, this.data.radius + o.data.radius + 0.4));
     }
     return want.addInPlace(this.keepApart(ctx.heroFeet, this.data.radius + TUNING.hero.radius + 0.25));
+  }
+
+  private hasFloorAhead(rays: WorldRays): boolean {
+    const ahead = this.position.add(heading(this.facing).scale(this.data.radius + 1)).addInPlaceFromFloats(0, 1, 0);
+    return rays.cast(ahead, ahead.add(new Vector3(0, -2.5, 0)), LAYER.world) !== null;
   }
 
   private keepApart(from: Vector3, gap: number): Vector3 {
@@ -226,7 +276,8 @@ export class Enemy {
     // Finding a way costs some work, so do it a few times per second, not on every tick.
     const arrived = this.waypoint !== null && flatDistance(this.position, this.waypoint) < 0.5;
     if (this.untilReplan <= 0 || arrived || !this.waypoint) {
-      this.waypoint = ctx.nav.next(this.position, ctx.heroFeet) ?? ctx.heroFeet;
+      const big = this.data.heavyweight === true;
+      this.waypoint = ctx.nav.next(this.position, ctx.heroFeet, big) ?? (big ? ctx.nav.next(this.position, ctx.heroFeet) : null) ?? ctx.heroFeet;
       this.untilReplan = 0.3;
     }
     return heading(yawTo(this.position, this.waypoint));

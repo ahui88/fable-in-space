@@ -10,6 +10,7 @@
 // No Babylon in here. heroModel.ts turns a Shot into bent arms and legs.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { PARRY } from "../config/combatData";
 import { HERO_ANIM as A, SWING_CLIPS, type Clip } from "../config/heroAnimData";
 import type { BladePhase } from "../combat/blade";
 
@@ -18,6 +19,8 @@ export type HeroAction =
   | { kind: "swing"; id: number; name: string; phase: BladePhase; progress: number }
   | { kind: "roll"; progress: number; backward: boolean }
   | { kind: "plunge" }
+  /** @param seconds since the guard went up */
+  | { kind: "parry"; seconds: number }
   /** @param seconds since landing */
   | { kind: "slam"; seconds: number }
   /** @param seconds since the knockout */
@@ -37,6 +40,7 @@ export interface FighterPose {
   sinceShot: number;
   sinceWell: number;
   sinceHurt: number;
+  sinceParry: number;
 }
 
 export interface MoveInfo {
@@ -127,7 +131,7 @@ export class HeroAnimator {
     this.watchTheGround(dt, move);
     const { action } = pose;
     let shot = action ? this.act(action) : null;
-    if (action?.kind === "swing" && this.isInAir) {
+    if ((action?.kind === "swing" || action?.kind === "parry") && this.isInAir) {
       // Swinging in mid-air: the arms swing, the legs keep flying.
       const swing = (shot as Shot).body[0];
       shot = { ...(shot as Shot), key: `air ${(shot as Shot).key}`, body: this.fly(), upper: swing };
@@ -200,6 +204,10 @@ export class HeroAnimator {
         const time = a.seconds < hitTime ? fall + ((hit - fall) * a.seconds) / hitTime : Math.min(end, hit + a.seconds - hitTime);
         return this.shotOf("slam", A.blend.slam, this.one(A.plunge.clip, time));
       }
+      case "parry": {
+        const missedFor = a.seconds - PARRY.window;
+        return this.shotOf("parry", A.blend.parry, this.one("Block", missedFor < 0 ? A.parry.up + a.seconds : A.parry.lower + missedFor));
+      }
       case "down":
         return this.shotOf("down", A.blend.down, this.one("Death", a.seconds));
     }
@@ -254,7 +262,8 @@ export class HeroAnimator {
 
   /** Aiming, throwing the power and flinching: from the waist up, whatever the legs do. */
   private addUpperBody(shot: Shot, m: MoveInfo, p: FighterPose): void {
-    if (p.sinceWell < A.castTime && p.sinceShot > p.sinceWell) shot.upper = { clip: "Cast", time: p.sinceWell, weight: 1 };
+    if (p.sinceParry < A.parry.parriedTime) shot.upper = { clip: "Block", time: A.parry.up + 0.1 + p.sinceParry, weight: 1 };
+    else if (p.sinceWell < A.castTime && p.sinceShot > p.sinceWell) shot.upper = { clip: "Cast", time: p.sinceWell, weight: 1 };
     else if (m.aiming) {
       const kick = p.sinceShot < this.length("Shoot");
       shot.upper = { clip: kick ? "Shoot" : "Aim", time: kick ? p.sinceShot : 0, weight: 1 };

@@ -4,6 +4,23 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-24 — Milestone 2 is built
+
+**Built** (mode: Just build it)
+- **Parry** on E (#19): reels melee attackers, sends bolts back.
+- **Compliance officer** (#20), wave 4: a shield you have to get around, through or past.
+- **The Regional Manager** (#21), wave 6: four attacks, a second phase, helpers and a boss bar.
+- **All enemies modeled in Blender** by a script, and moved by code instead of recorded animations.
+
+**Learned (concepts)**
+- *Attacks as data:* every enemy now has a list of attacks. The boss is mostly 20 lines of numbers, and the next enemy will be too.
+- *One color, one answer:* red eyes can be parried, purple can't. Players learn a rule, not a list.
+- *Give every move a job:* the heavy was the move nobody needed. Now it opens shields.
+
+**Next:** Anthony's playtest of all of Milestone 2, then Milestone 3: the first planet.
+
+---
+
 ## 2026-12-23 — The hero comes alive
 
 **Built** (mode: Just build it)

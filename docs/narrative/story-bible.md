@@ -30,4 +30,4 @@
 
 | Date | Canon decision |
 |---|---|
-| | |
+| 2026-12-24 | *Proposed by Claude, Anthony to confirm:* the first enemies are company robots (sales Rushers, HR drones, Compliance officers), run by "The Regional Manager" |

@@ -22,6 +22,7 @@ export interface CombatInfo {
   boosted: boolean;
   /** Wave line at the top. */
   wave: string;
+  boss: { name: string; health: number; raging: boolean } | null;
   muted: boolean;
 }
 
@@ -67,6 +68,11 @@ export class Hud {
         #hud .help { left: 16px; top: 36px; opacity: .6; white-space: pre; font-size: 12px; }
         #hud .debug { right: 16px; top: 12px; text-align: right; opacity: .6; white-space: pre; font-size: 12px; }
         #hud .wave { left: 0; right: 0; top: 14px; text-align: center; letter-spacing: .08em; font-size: 14px; }
+        #hud .boss { left: 50%; top: 42px; width: min(520px, 60vw); transform: translateX(-50%); text-align: center; letter-spacing: .1em; display: none; }
+        #hud .boss .track { height: 12px; margin-top: 4px; background: #060a18cc; border: 1px solid #ffb06677; border-radius: 3px; overflow: hidden; position: relative; }
+        #hud .boss .track i { display: block; height: 100%; transform-origin: left; background: #ff8a3a; }
+        #hud .boss.raging .track i { background: #ff3b2a; }
+        #hud .boss .track::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #060a18; }
         #hud .vitals { left: 50%; bottom: 22px; width: 340px; margin-left: -170px; }
         #hud .bar { position: relative; height: 16px; background: #060a18cc; border: 1px solid #7fa8d077; border-radius: 3px; overflow: hidden; }
         #hud .bar i { display: block; height: 100%; width: 100%; transform-origin: left; background: #58e08c; }
@@ -85,6 +91,7 @@ export class Hud {
         #hud .announce span { font-size: 15px; }
         #hud .hurt { inset: 0; opacity: 0; box-shadow: inset 0 0 140px 30px #ff2a18; }
         #hud .number { left: 0; top: 0; font-size: 18px; font-weight: 700; color: #fff; text-shadow: 0 0 3px #000, 0 1px 4px #000; will-change: transform; }
+        #hud .number.word { font-size: 15px; letter-spacing: .1em; color: #dff1ff; }
         #hud .number.strong { font-size: 27px; color: #ffcf5a; }
         #hud .prompt { inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(3,4,12,.45); font-size: 16px; letter-spacing: .08em; }
         #hud .prompt div { padding: 14px 22px; border: 1px solid #3fc8ff88; background: #060a18cc; border-radius: 6px; }
@@ -102,6 +109,7 @@ export class Hud {
 Shift        sprint
 Space        jump
 Left Alt     dodge
+E            parry (red eyes: yes, purple: dodge!)
 Left click   blade (keep holding: heavy)
 Right click  aim, then left click fires
 Q            Gravity Well
@@ -112,6 +120,7 @@ M            sound on/off
 Esc          release the mouse</div>
       <div class="debug"></div>
       <div class="wave"></div>
+      <div class="boss"><span></span><div class="track"><i></i></div></div>
       <div class="vitals"><div class="bar"><i></i><span></span></div></div>
       <div class="power">Q</div>
       <div class="pools">
@@ -170,6 +179,12 @@ Esc          release the mouse</div>
     }
     this.$(".spend").style.visibility = c.canUpgrade ? "visible" : "hidden";
     this.$(".boost").style.display = c.boosted && !c.overheated ? "block" : "none";
+    this.$(".boss").style.display = c.boss ? "block" : "none";
+    if (c.boss) {
+      this.text(".boss span", c.boss.name);
+      this.$(".boss i").style.transform = `scaleX(${c.boss.health})`;
+      this.$(".boss").classList.toggle("raging", c.boss.raging);
+    }
     this.text(".wave", c.wave + (c.muted ? "  ·  sound off" : ""));
   }
 
@@ -188,12 +203,21 @@ Esc          release the mouse</div>
   }
 
   showDamage(at: Vector3, amount: number, strong: boolean): void {
+    this.float(at, String(Math.round(amount)), strong ? "strong" : "");
+  }
+
+  /** A short word instead of a number: BLOCKED, PARRIED. */
+  showWord(at: Vector3, word: string): void {
+    this.float(at, word, "word");
+  }
+
+  private float(at: Vector3, words: string, kind: string): void {
     if (this.numbers.length > 40) return;
     const el = document.createElement("div");
-    el.className = `number${strong ? " strong" : ""}`;
+    el.className = `number ${kind}`;
     el.style.position = "absolute";
     el.style.visibility = "hidden"; // until the next frame puts it in place
-    el.textContent = String(Math.round(amount));
+    el.textContent = words;
     this.$(".numbers").append(el);
     this.numbers.push({ el, at: at.clone(), age: 0, drift: Math.random() * 40 - 20 });
   }

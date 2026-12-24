@@ -60,10 +60,24 @@
 - **Blade:** in the right hand. Short and turned away from the body at rest (or running would swing it through his face), full length in a fight. It leaves a trail of light only while it can hurt someone.
 - **Blaster:** replaces the blade while aiming. The tip turns red when overheated, gold with double damage.
 
+### The robots (2026-12-24)
+
+Everyone who attacks you works for someone. All are modeled in Blender by `scripts/build-enemies.py`; change a size or color there, run it, and the game has the new robot.
+
+| Robot | Idea | Colors |
+|---|---|---|
+| Rusher | A pushy salesman: big shoulders, big fists, a tie | Red, dark gray, gold tie |
+| Drone | A security camera that quit its wall, marked "HR" | Teal, dark gray |
+| Compliance officer | A guard with a cap, a baton and a riot shield: "COMPLIANCE, have your badge ready" | Navy, black, gold |
+| Regional Manager | 3.2 m of suit, a red tie, a name tag, shoulder cannons, a comb-over | Charcoal, white, red |
+
+- **Eyes are the warning light:** yellow calm, red can be parried, purple can't.
+- **No skeletons:** each robot is 7 to 14 rigid parts, turned by `src/enemies/enemyPose.ts`. Colors are painted onto the corners, so each needs one material and no textures. All four together are under 1 MB.
+
 ## Asset pipeline
 
 - Formats: glTF/GLB. Textures power-of-two, ≤ 2048 px.
-- Sources: CC0 packs (Quaternius, Kenney, Poly Pizza), Mixamo animations, Blender edits by Anthony, AI generators for props only.
+- Sources: CC0 packs (Quaternius, Kenney, Poly Pizza), our own Blender models, AI generators for props only. No Mixamo: its files may not be passed on, and our repository is public.
 - Every asset gets a `CREDITS.md` entry in the same commit.
 
 ## Open questions

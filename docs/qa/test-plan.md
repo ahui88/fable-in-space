@@ -9,7 +9,7 @@ npm test                                  # unit tests, no browser
 npm run build && npm run preview          # serves on http://localhost:4173
 python3 scripts/smoke-test.py http://localhost:4173/ /tmp/shots         # boots, moves, jumps, takes pictures
 python3 scripts/combat-input-test.py http://localhost:4173/ /tmp/shots  # stances, buttons, mouse capture (26 checks)
-python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (70 checks)
+python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (84 checks)
 ```
 
 The three browser scripts need Python Playwright and Chrome. The cloud workspace has no GPU (~6 fps), so they check behavior, not feel. `combat-test.py` stops the drawing and steps the game itself, so its timing is exact.
@@ -30,7 +30,7 @@ The three browser scripts need Python Playwright and Chrome. The cloud workspace
 | Physics | Walk into crates | Crates get pushed | 2026-12-22 |
 | Mouse look | Click, then move mouse | Camera turns; Esc releases | 2026-12-18 |
 | Builds | `typecheck`, `build`, `build:single` | All succeed | 2026-12-18 |
-| Unit tests | `npm test` | 98 pass | 2026-12-23 |
+| Unit tests | `npm test` | 110 pass | 2026-12-24 |
 | Smooth motion | Simulated 144 Hz walk at 5 m/s | Even 3.5 cm per frame | 2026-12-22 |
 
 ## Feature test sections
@@ -218,6 +218,59 @@ Typecheck, 96 unit tests, `combat-input-test.py` (26) and `combat-test.py` (68) 
 - Press dodge while standing still. Does he land on his feet?
 - Hold attack for a heavy on the dummy. Does the blade seem to touch it when the game freezes?
 - Strafe in circles while aiming. Do the legs look natural when he switches to walking backward?
+
+### #19 Parry, #20 Compliance officer, #21 Regional Manager, new enemy models · 2026-12-24 · **#19 Pass · #20 Pass with notes · #21 Fail (boss gets stuck, bug 1)**
+
+Typecheck, 110 unit tests, `combat-test.py` (84) and `combat-input-test.py` (26) pass. The rest comes from one-off scripts that stepped the real game code, plus 8 still pictures.
+
+| Check | Result |
+|---|---|
+| Parry timing: leap, bash, sweep | Works when pressed 0.2 to 0.02 s before contact (12 ticks), at every distance tried |
+| Parry: two attackers, bolt and leap together, mid-air, during a freeze, menu open, knocked out, bolt whose owner is gone | Correct. A second attack within 0.3 s is harmless; a later one needs its own parry |
+| Holding E / mashing E | One guard per press / parries about 1 in 3, loses every wave from 4 on |
+| Shield against every damage source, front to back | Blocks blade and bolts up to 75° either side; heavy breaks it at half damage; well, slam and parachute ignore it |
+| Phase change during every boss attack, at a parry, on the same tick as a knockout; retry | Correct, the boss starts fresh |
+| Boss attacks against a hero reacting after 0.25 s | All avoidable. Dodge works from 0.5 to 0.07 s before the hit |
+| Boss: 21 hero positions x 2 phases, 45 random ones | Stuck in 3 random ones and behind the ramp platform (bug 1) |
+| 25 boss and late waves | No growth in meshes, nodes or geometry; 0.16 ms (boss) to 0.36 ms (wave 10) per tick |
+| Draw calls, one view of wave 10 | 144 (206 before the new models) |
+| Feet, hit flash, poses | Feet within 5 cm of the floor when standing or walking; flash comes and goes; nothing detached |
+| Waves 1-3 against the previous build | Same difficulty (mash 38, dodge 18 against 15 damage in wave 3, 40 fights each) |
+
+**Bugs found by QA (open)**
+
+1. **High (#21, #8):** walkers get stuck for good while the hero stays behind a platform (120 s, every try). Two causes. (a) The way-finding grid has 39 one-way links that lead into the solid platforms, because `link()` checks only one direction and a ray that starts inside a block sees no wall. This also traps Rushers and officers beside the stairs, and is older than #21. (b) The boss is 3.2 m tall, and the grid ignores headroom: he sticks under the ramp and against the bridge (3.3 m).
+2. **Medium (#21):** because of (b), a hero 5.5 m behind the bridge can't be reached: no sweep, no slam, and charges end at the bridge. Only volleys and drones still work.
+3. **Low (#21):** at arm's length across low cover the boss's sweep and slam do nothing (0 of 12) while the blade hits him. He looks at the hero's chest (1.2 m) but strikes at 1.0 m. Hard to use, since every swing slides you out of cover.
+4. **Low (looks):** during a hit's freeze the enemies keep moving their arms and legs.
+
+**Waves won, and average damage taken** (12 fights each; human-like bots: 0.25 s to react, about 0.05 s of timing error)
+
+| Bot | Upgrades | W4 | W5 | W6 (boss) |
+|---|---|---|---|---|
+| Mash the blade | none | 12 (51) | 0 | 0 |
+| Heavy only | none | 12 (15) | 0 | 0 |
+| Blade + dodge | none | 12 (8) | 12 (38) | 11 (81) |
+| Blade + dodge, twice the timing error | none | 12 (5) | 12 (41) | 8 (102) |
+| Blade + parry (dodges purple) | none | 12 (6) | 12 (54) | 7 (107) |
+| Blade + parry, twice the timing error | none | 12 (12) | 11 (58) | 4 (109) |
+| Blade + parry (dodges purple) | all | 12 (3) | 12 (51) | 12 (92) |
+| Parry only | none | 12 (4) | 10 (50) | 0 |
+| Dodge only, never attacks | none | 0, time ran out | 0 | 0 |
+| Blaster from afar + dodge | none | 0, time ran out | 0, time ran out | 11 (17), 53 s |
+
+The boss takes 21-31 s with the blade. Wave 12 (boss and a Rusher): dodge wins 8 of 8, parry 3 of 8 without upgrades.
+
+**Balance notes:** a blaster-only player never kills an officer (150 s, no damage taken). One officer never gets to attack a hero who repeats light + heavy (0 attacks in 30 s): the shield stays down 1.6 s, the loop takes 1.2 s. Up close the boss strictly alternates sweep and slam.
+
+**Not verified:** feel, sound, frame rate on a real graphics card, whether red and purple eyes are easy to tell apart in motion, Firefox. `smoke-test.py` was not run in this pass.
+
+**Playtest prompts**
+
+- Parry a Rusher three times in a row. Is waiting for the leap natural, or do you press too early?
+- Meet the first officer with the blaster only. Do you work out what to do, or get annoyed?
+- Fight the boss without upgrades. How many tries, and did you know why you lost?
+- Lure him to the bridge and the ramps. Where does he get stuck?
 
 ## Known issues
 

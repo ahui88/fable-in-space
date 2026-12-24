@@ -10,7 +10,7 @@
 // hit, so that is where the tip of the blade passes in front of the hero.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type Clip = "Idle" | "Walk" | "Run" | "Sprint" | "JumpStart" | "JumpLoop" | "JumpLand" | "Slash1" | "Slash2" | "Slash3" | "Heavy" | "Aim" | "Shoot" | "Dodge" | "Cast" | "Hurt" | "Death";
+export type Clip = "Idle" | "Walk" | "Run" | "Sprint" | "JumpStart" | "JumpLoop" | "JumpLand" | "Slash1" | "Slash2" | "Slash3" | "Heavy" | "Aim" | "Shoot" | "Dodge" | "Cast" | "Hurt" | "Death" | "Block";
 
 export interface SwingClip {
   clip: Clip;
@@ -33,6 +33,8 @@ export const HERO_ANIM = {
   rollBack: [1.0, 0.1],
   /** Falling with the blade raised, then driving it into the ground. */
   plunge: { clip: "Heavy" as Clip, fall: 2.5, hit: 2.7, hitTime: 0.07, end: 3.1 },
+  /** Parry: the blade snaps up. After a miss it sinks again, starting at `lower`. After a parry it stays up for a moment. */
+  parry: { up: 0.13, lower: 0.63, parriedTime: 0.25 },
   /** Jump: where the takeoff starts, and the pose of someone who just walked off a ledge. */
   jump: { from: 0.07, ledge: 0.4 },
   /** Landing: the part of the clip we use, how long it takes, how strongly it shows, and the shortest fall that gets one. */
@@ -51,7 +53,7 @@ export const HERO_ANIM = {
   hurtTime: 0.3,
 
   /** Seconds to blend into a new move. Quick moves need quick blends, or the start gets lost. */
-  blend: { swing: 0.05, roll: 0.05, plunge: 0.06, slam: 0.03, down: 0.1, air: 0.09, move: 0.16, upper: 0.09 },
+  blend: { swing: 0.05, roll: 0.05, plunge: 0.06, slam: 0.03, parry: 0.05, down: 0.1, air: 0.09, move: 0.16, upper: 0.09 },
 
   /** The blade is short at rest and grows for a swing. 1 = full length. */
   restingBlade: 0.62,

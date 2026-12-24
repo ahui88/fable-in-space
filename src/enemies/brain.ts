@@ -1,17 +1,20 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// ENEMY BRAIN (issues #8 and #14) — what an enemy decides to do.
+// ENEMY BRAIN — what an enemy decides to do.
 //
 //   idle ─notices─► chase ─in range─► windup ─► attack ─► recover ─► chase
 //                                        any of these ─staggered─► stagger ─► chase
+//                                        half health (boss) ─► rage ─► chase, second phase
 //
-// One brain runs every enemy. What makes a Rusher or a drone is its data.
+// One brain runs every enemy. What makes a Rusher, a drone or the boss is its data:
+// a list of attacks, each with the distances it's good for. The brain picks one that
+// fits, and never uses the same one three times in a row.
 // No engine code: the brain gets told what it can see, and answers what it wants.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { ALMOST_ZERO } from "../combat/timers";
-import type { EnemyData } from "../config/combatData";
+import type { AttackData, EnemyData } from "../config/combatData";
 
-export type BrainState = "idle" | "chase" | "windup" | "attack" | "recover" | "stagger";
+export type BrainState = "idle" | "chase" | "windup" | "attack" | "recover" | "stagger" | "rage";
 
 export interface Senses {
   /** Flat distance to the hero. */
@@ -31,32 +34,42 @@ export type Move = "stay" | "approach" | "backOff" | "circle" | "leap";
 
 export class Brain {
   state: BrainState = "idle";
+  /** The attack being prepared or done, or the last one. */
+  attack: AttackData | null = null;
   /** True on the one tick the attack begins. */
   attackStarted = false;
+  /** 2 after the boss changed tactics. */
+  phase: 1 | 2 = 1;
   private time = 0;
   private cooldown = 0;
+  private staggerFor = 0;
+  private repeats = 0;
 
-  constructor(private readonly data: EnemyData) {}
+  constructor(private readonly data: EnemyData, private readonly random: () => number = Math.random) {}
 
-  /** Progress through the current state's fixed length, 0 to 1. */
-  get windupProgress(): number {
-    return this.state === "windup" && this.data.attack ? Math.min(1, this.time / this.data.attack.windup) : 0;
+  /** Seconds in the current state. */
+  get seconds(): number {
+    return this.time;
   }
 
-  /** Winding up or attacking: counts toward the limit of simultaneous attackers. */
-  get isAttacking(): boolean {
-    return this.state === "windup" || this.state === "attack";
+  get windupProgress(): number {
+    return this.state === "windup" && this.attack ? Math.min(1, this.time / this.windupTime(this.attack)) : 0;
+  }
+
+  /** Winding up or attacking up close: counts toward the limit of simultaneous attackers. */
+  get isAttackingUpClose(): boolean {
+    return (this.state === "windup" || this.state === "attack") && this.attack?.boltSpeed === 0;
   }
 
   tick(dt: number, s: Senses): Move {
-    const a = this.data.attack;
     this.attackStarted = false;
     this.time += dt;
     this.cooldown = Math.max(0, this.cooldown - dt);
-    if (!a) {
-      if (this.state === "stagger" && this.done(this.data.staggerTime)) this.enter("idle");
+    if (this.data.attacks.length === 0) {
+      if (this.state === "stagger" && this.done(this.staggerFor)) this.enter("idle");
       return "stay";
     }
+    const a = this.attack;
 
     switch (this.state) {
       case "idle":
@@ -68,18 +81,27 @@ export class Brain {
           this.enter("idle");
           return "stay";
         }
-        const inRange = s.distance <= a.maxRange && s.canSeeHero && (a.boltSpeed > 0 || s.sameLevel);
-        if (inRange && s.mayAttack && this.cooldown <= ALMOST_ZERO) {
+        const fits = this.data.attacks.filter((x) => this.fits(x, s));
+        const allowed = fits.filter((x) => x.boltSpeed > 0 || s.mayAttack);
+        if (allowed.length > 0 && this.cooldown <= ALMOST_ZERO) {
+          // Usually something else than last time, sometimes the same again, never three in a row.
+          const fresh = allowed.filter((x) => x !== this.attack);
+          const mayRepeat = this.repeats === 0 && this.random() < 0.3;
+          const choice = fresh.length > 0 && !mayRepeat ? fresh : allowed;
+          const next = choice[Math.min(choice.length - 1, Math.floor(this.random() * choice.length))];
+          this.repeats = next === this.attack ? this.repeats + 1 : 0;
+          this.attack = next;
           this.enter("windup");
           return "stay";
         }
-        if (s.distance < a.minRange) return "backOff";
-        if (!inRange) return "approach";
+        const [near, far] = this.data.keepBetween;
+        if (s.distance < near) return "backOff";
+        if (fits.length === 0 || s.distance > far) return "approach";
         return "circle"; // in range, waiting for a turn
       }
 
       case "windup":
-        if (this.done(a.windup)) {
+        if (a && this.done(this.windupTime(a))) {
           this.enter("attack");
           this.attackStarted = true;
           return a.lungeSpeed > 0 ? "leap" : "stay";
@@ -87,18 +109,22 @@ export class Brain {
         return "stay";
 
       case "attack":
-        if (this.done(a.active)) this.enter("recover");
-        return a.lungeSpeed > 0 && this.state === "attack" ? "leap" : "stay";
+        if (!a || this.done(a.active)) this.enter("recover");
+        return a && a.lungeSpeed > 0 && this.state === "attack" ? "leap" : "stay";
 
       case "recover":
-        if (this.done(a.recovery)) {
-          this.cooldown = a.cooldown;
+        if (!a || this.done(a.recovery)) {
+          this.cooldown = a?.cooldown ?? 0;
           this.enter("chase");
         }
         return "stay";
 
       case "stagger":
-        if (this.done(this.data.staggerTime)) this.enter("chase");
+        if (this.done(this.staggerFor)) this.enter("chase");
+        return "stay";
+
+      case "rage":
+        if (this.done(this.data.phaseTwo?.pause ?? 0)) this.enter("chase");
         return "stay";
     }
   }
@@ -110,8 +136,32 @@ export class Brain {
 
   /** Hurt: wakes up, and drops what it was doing if the hit was strong enough. */
   hurt(staggers: boolean): void {
-    if (staggers) this.enter("stagger");
-    else if (this.state === "idle" && this.data.attack) this.enter("chase");
+    if (staggers && !this.data.heavyweight) this.stagger(this.data.staggerTime);
+    else if (this.state === "idle" && this.data.attacks.length > 0) this.enter("chase");
+  }
+
+  /** Can't do anything for a while. A shorter one never replaces what's left of a longer one. */
+  stagger(seconds: number): void {
+    if (this.state === "rage") return;
+    if (this.state === "stagger" && this.staggerFor - this.time > seconds) return;
+    this.staggerFor = seconds;
+    this.enter("stagger");
+  }
+
+  /** Half its health is gone: time for plan B. */
+  enrage(): void {
+    this.phase = 2;
+    this.cooldown = 0;
+    this.enter("rage");
+  }
+
+  private fits(a: AttackData, s: Senses): boolean {
+    if (a.phaseTwo && this.phase === 1) return false;
+    return s.canSeeHero && s.distance >= a.from && s.distance <= a.to && (a.boltSpeed > 0 || s.sameLevel);
+  }
+
+  private windupTime(a: AttackData): number {
+    return a.windup * (this.phase === 2 ? this.data.phaseTwo?.pace ?? 1 : 1);
   }
 
   private done(length: number): boolean {

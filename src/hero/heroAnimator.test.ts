@@ -7,7 +7,7 @@ import { Track } from "./track";
 const TICK = 1 / 60;
 const LENGTHS: Partial<Record<Clip, number>> = { Aim: 0.17, Shoot: 0.63, JumpStart: 1.33, JumpLoop: 2.5, Heavy: 4.3, Death: 2.4 };
 const make = () => new HeroAnimator((c) => LENGTHS[c] ?? 1);
-const calm: FighterPose = { action: null, bladePower: 0, bladeLength: 1, boosted: false, overheated: false, sinceShot: Infinity, sinceWell: Infinity, sinceHurt: Infinity };
+const calm: FighterPose = { action: null, bladePower: 0, bladeLength: 1, boosted: false, overheated: false, sinceShot: Infinity, sinceWell: Infinity, sinceHurt: Infinity, sinceParry: Infinity };
 const still: MoveInfo = { onGround: true, jumped: false, aiming: false, speed: 0, direction: 0 };
 const run = (a: HeroAnimator, seconds: number, move: Partial<MoveInfo> = {}, pose: Partial<FighterPose> = {}) => {
   for (let i = 0; i < Math.round(seconds * 60); i++) a.tick(TICK, { ...still, ...move }, { ...calm, ...pose });

@@ -25,6 +25,7 @@ Open the URL, click the game window, and play.
 | Left mouse | Blade; keep holding for a heavy. While aiming: fire |
 | Right mouse (hold) | Aim |
 | Left Alt | Dodge |
+| E | Parry |
 | Q | Gravity Well |
 | F | Start the next wave |
 | U | Upgrades |

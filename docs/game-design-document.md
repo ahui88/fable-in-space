@@ -106,7 +106,7 @@ The hero is a **modular character from day one**:
 | Language / build | TypeScript + Vite |
 | Repo / workflow | GitHub repo; built with Claude Code (VS Code extension, local clone); run locally with one command |
 | Hosting (sharing) | GitHub Pages or itch.io (static, free) |
-| Assets | CC0 packs (Quaternius, Kenney, Poly Pizza), Mixamo animations, Blender edits by Anthony (coached), AI 3D generators for props (check licensing) |
+| Assets | CC0 packs (Quaternius, Kenney, Poly Pizza); robots and props modeled in Blender by script (Claude) or by hand (Anthony, coached), AI 3D generators for props (check licensing) |
 
 **Architecture principles**
 1. **Game state separate from rendering:** plain data + systems that update it, which makes saves, testing, and balancing easy.
@@ -117,7 +117,7 @@ The hero is a **modular character from day one**:
 6. **Versioned save format** from the first save, so old saves don't break as the game grows.
 7. **Zone-based loading:** each planet/station/ship interior is its own scene, loaded on travel.
 
-**Asset licensing note:** keep a `CREDITS.md` listing every asset's source and license from day one; check Mixamo's and any AI tool's terms before any public release.
+**Asset licensing note:** keep a `CREDITS.md` listing every asset's source and license from day one; check any AI tool's terms before any public release. **No Mixamo** (2026-12-24): its raw files may not be passed on, and our repository is public.
 
 ## 6. Workflow
 
@@ -152,7 +152,7 @@ Audio Designer and Level Designer join around M3. **Feature pipeline:** spec →
 |---|---|---|
 | M0 ✅ | **Setup** (done 2026-12-18) | Repo + Vite/TS/Babylon/Havok running; capsule hero walks around a test plane; deployed to a shareable link |
 | M1 ✅ | **Hero & combat gray box** (done 2026-12-23) | Chase cam; move/sprint/dodge; blade combo; free-aim blaster; one psionic power; 2 enemy types; health and hit feedback **with basic hit sounds** |
-| M2 | **Combat polish** *(priority pillar)* | **First, a small test: one hero model that animates, bulks up, ages and holds an attachment, before committing to it**; Mixamo-animated hero; combos and parry; enemy variety + mini-boss; XP pools earned by use; first upgrade trees |
+| M2 | **Combat polish** *(priority pillar)*, built 2026-12-24, awaiting playtest | **First, a small test: one hero model that animates, bulks up, ages and holds an attachment, before committing to it**; animated hero; combos and parry; enemy variety + mini-boss; XP pools earned by use; first upgrade trees |
 | M3 | **Vertical slice** | One small planet zone; one hub NPC with dialogue + emotes; one quest with a moral choice; alignment + 1–2 factions; save/load; scar-on-defeat; **settings menu with changeable key binds**; fuller SFX + first music |
 | M4 | **Modular hero & transformation** | Morph targets for stats/age; morality look; scars/cybernetics; gear sockets; first aging stage change |
 | M5 | **Ship hub & travel** | Walkable ship interior; galaxy-map travel; second planet; more factions |

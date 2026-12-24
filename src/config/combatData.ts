@@ -22,6 +22,8 @@ export interface SwingData {
   knockback: number;
   /** Interrupts whatever the enemy is doing. */
   staggers: boolean;
+  /** Gets through a raised shield. */
+  breaksShield?: boolean;
   /** Freeze on impact, and camera shake from 0 to 1. */
   hitStop: number;
   shake: number;
@@ -50,7 +52,7 @@ export const BLADE = {
     { name: "light 2", windup: 0.1, active: 0.08, recovery: 0.22, damage: 10, reach: 2.2, arc: 100, lunge: 0.6, knockback: 1.5, staggers: false, hitStop: 0.04, shake: 0.12 },
     { name: "finisher", windup: 0.18, active: 0.1, recovery: 0.4, damage: 20, reach: 2.4, arc: 160, lunge: 0.9, knockback: 4, staggers: true, hitStop: 0.08, shake: 0.3 },
   ] as SwingData[],
-  heavy: { name: "heavy", windup: 0.35, active: 0.12, recovery: 0.55, damage: 20, reach: 2.6, arc: 140, lunge: 0.6, knockback: 8, staggers: true, hitStop: 0.1, shake: 0.4 } as SwingData,
+  heavy: { name: "heavy", windup: 0.35, active: 0.12, recovery: 0.55, damage: 20, reach: 2.6, arc: 140, lunge: 0.6, knockback: 8, staggers: true, breaksShield: true, hitStop: 0.1, shake: 0.4 } as SwingData,
   /** The next hit can be queued during this last part of the recovery. */
   comboWindow: 0.6,
   /** Seconds after a hit lands before the combo starts over. */
@@ -95,7 +97,54 @@ export const GRAVITY_WELL = {
   shake: 0.6,
 };
 
-export type EnemyKind = "dummy" | "rusher" | "drone";
+/** Parry: a short guard that turns an attack around. Too early or too late and you stand there. */
+export const PARRY = {
+  /** An attack that lands within this time after the press is parried. */
+  window: 0.2,
+  /** Missed: can't do anything for this long. */
+  missTime: 0.4,
+  /** It works on attacks from this wide in front. The hero turns to the nearest attacker by himself. */
+  arc: 220,
+  /** Safe for a moment after a parry, so a second attacker can't punish it. */
+  safeTime: 0.3,
+  hitStop: 0.1,
+  shake: 0.25,
+  /** A parried bolt flies back at whoever fired it. */
+  returned: { damage: 25, speed: 2 },
+};
+
+export type EnemyKind = "dummy" | "rusher" | "drone" | "shield" | "boss";
+
+export interface AttackData {
+  name: string;
+  /** Used when the hero is between these distances. */
+  from: number;
+  to: number;
+  /** Warning time before the attack: this is what the player reads and reacts to. */
+  windup: number;
+  active: number;
+  recovery: number;
+  /** Rest after this attack. */
+  cooldown: number;
+  damage: number;
+  /** False: the eye turns purple, and only getting out of the way helps. */
+  canParry: boolean;
+  /** Melee: speed of the leap, reach and width of the hit, and how many seconds ahead of a moving hero it aims. */
+  lungeSpeed: number;
+  reach: number;
+  arc: number;
+  leadTime: number;
+  /** Doesn't stop at the hero but runs on, until it's over or a wall ends it. Seconds stunned by that wall. */
+  wallStun?: number;
+  /** A shock wave this wide around the enemy instead of a hit in front. Jumping clears it. */
+  shockwave?: number;
+  /** Ranged: speed of the bolts (0 = melee), how many, and the angle between them. */
+  boltSpeed: number;
+  bolts?: number;
+  spread?: number;
+  /** Only in the second phase. */
+  phaseTwo?: boolean;
+}
 
 export interface EnemyData {
   name: string;
@@ -105,58 +154,75 @@ export interface EnemyData {
   /** Floats this high above the ground; 0 walks. */
   hover: number;
   speed: number;
+  /** Fastest turn in radians per second. A slow one can be flanked. */
+  turnSpeed: number;
   /** Notices the hero within this distance (or as soon as it's hurt). */
   noticeRange: number;
-  attack: {
-    /** Tries to stay between these distances from the hero, and attacks from within the far one. */
-    minRange: number;
-    maxRange: number;
-    /** Warning time before the attack: this is what the player reads and dodges. */
-    windup: number;
-    active: number;
-    recovery: number;
-    /** Rest between attacks. */
-    cooldown: number;
-    damage: number;
-    /** Melee: speed of the leap, reach, and how many seconds ahead of a moving hero it aims. */
-    lungeSpeed: number;
-    reach: number;
-    leadTime: number;
-    /** Ranged: speed of the bolt (0 = melee). */
-    boltSpeed: number;
-  } | null;
+  /** Backs off when closer than the first, comes closer when farther than the second. */
+  keepBetween: [number, number];
+  attacks: AttackData[];
   staggerTime: number;
+  /** Stagger after a parry. */
+  parriedTime: number;
   /** Bonus XP for the style that lands the final hit. */
   killXp: number;
+  /** Blocks everything from this wide in front (degrees), except while attacking, recovering or staggered. A heavy breaks through, and so do this many bolts in a row. */
+  shield?: { arc: number; brokenTime: number; bolts: number; recoverTime: number };
+  /** Too big to stagger, push or pull. Only a parry or a wall stops it. */
+  heavyweight?: boolean;
+  /** At this much health: a pause to change tactics, then faster warnings, new attacks and helpers. */
+  phaseTwo?: { at: number; pause: number; pace: number; helpers: EnemyKind[] };
 }
+
+const MELEE = { from: 0, canParry: true, leadTime: 0.3, boltSpeed: 0 };
 
 export const ENEMIES: Record<EnemyKind, EnemyData> = {
   dummy: {
-    name: "Training dummy", health: 100, radius: 0.45, height: 1.8, hover: 0, speed: 0, noticeRange: 0,
-    attack: null, staggerTime: 0, killXp: 0,
+    name: "Training dummy", health: 100, radius: 0.45, height: 1.8, hover: 0, speed: 0, turnSpeed: 0, noticeRange: 0, keepBetween: [0, 0],
+    attacks: [], staggerTime: 0, parriedTime: 0, killXp: 0,
   },
   rusher: {
-    name: "Rusher bot", health: 50, radius: 0.45, height: 1.5, hover: 0, speed: 5.8, noticeRange: 30,
-    attack: { minRange: 0, maxRange: 2.6, windup: 0.5, active: 0.18, recovery: 0.7, cooldown: 0.6, damage: 15, lungeSpeed: 10, reach: 1.5, leadTime: 0.3, boltSpeed: 0 },
-    staggerTime: 0.6, killXp: 10,
+    name: "Rusher bot", health: 50, radius: 0.45, height: 1.5, hover: 0, speed: 5.8, turnSpeed: 30, noticeRange: 30, keepBetween: [0, 2.6],
+    attacks: [{ ...MELEE, name: "leap", to: 2.6, windup: 0.5, active: 0.18, recovery: 0.7, cooldown: 0.6, damage: 15, lungeSpeed: 10, reach: 1.5, arc: 110 }],
+    staggerTime: 0.6, parriedTime: 1.5, killXp: 10,
   },
   drone: {
-    name: "Hover drone", health: 25, radius: 0.45, height: 0.9, hover: 1.7, speed: 4, noticeRange: 35,
-    attack: { minRange: 7, maxRange: 13, windup: 0.6, active: 0.05, recovery: 0.4, cooldown: 1.6, damage: 8, lungeSpeed: 0, reach: 0, leadTime: 0, boltSpeed: 16 },
-    staggerTime: 0.7, killXp: 10,
+    name: "Hover drone", health: 25, radius: 0.45, height: 0.9, hover: 1.7, speed: 4, turnSpeed: 30, noticeRange: 35, keepBetween: [7, 13],
+    attacks: [{ name: "shot", from: 0, to: 13, windup: 0.6, active: 0.05, recovery: 0.4, cooldown: 1.6, damage: 8, canParry: true, lungeSpeed: 0, reach: 0, arc: 0, leadTime: 0, boltSpeed: 16 }],
+    staggerTime: 0.7, parriedTime: 0.7, killXp: 10,
+  },
+  shield: {
+    name: "Compliance officer", health: 60, radius: 0.5, height: 1.8, hover: 0, speed: 3.6, turnSpeed: 1.9, noticeRange: 30, keepBetween: [0, 2.2],
+    attacks: [{ ...MELEE, name: "bash", to: 2.4, windup: 0.65, active: 0.2, recovery: 1.1, cooldown: 0.9, damage: 18, lungeSpeed: 7, reach: 1.7, arc: 100, leadTime: 0.1 }],
+    staggerTime: 1, parriedTime: 2, killXp: 20,
+    shield: { arc: 150, brokenTime: 1.3, bolts: 8, recoverTime: 3 },
+  },
+  boss: {
+    name: "The Regional Manager", health: 450, radius: 0.9, height: 2.9, hover: 0, speed: 3.4, turnSpeed: 3, noticeRange: 60, keepBetween: [0, 3.2],
+    attacks: [
+      { ...MELEE, name: "sweep", to: 4.2, windup: 0.7, active: 0.2, recovery: 0.8, cooldown: 0.5, damage: 20, lungeSpeed: 7, reach: 3, arc: 170, leadTime: 0.2 },
+      { ...MELEE, name: "slam", to: 5, windup: 1, active: 0.1, recovery: 1.3, cooldown: 0.6, damage: 30, canParry: false, lungeSpeed: 0, reach: 0, arc: 0, leadTime: 0, shockwave: 5.5 },
+      { name: "volley", from: 6, to: 30, windup: 0.8, active: 0.1, recovery: 0.6, cooldown: 1.2, damage: 10, canParry: true, lungeSpeed: 0, reach: 0, arc: 0, leadTime: 0, boltSpeed: 15, bolts: 3, spread: 9 },
+      { ...MELEE, name: "charge", from: 5, to: 18, windup: 0.9, active: 0.9, recovery: 0.8, cooldown: 0.8, damage: 25, canParry: false, lungeSpeed: 16, reach: 1.4, arc: 140, leadTime: 0.4, wallStun: 2, phaseTwo: true },
+    ],
+    staggerTime: 0.6, parriedTime: 1.8, killXp: 100, heavyweight: true,
+    phaseTwo: { at: 0.5, pause: 1.8, pace: 0.8, helpers: ["drone", "drone"] },
   },
 };
 
-/** At most this many Rushers attack at the same time; the rest circle and wait their turn. */
+/** At most this many walkers attack at the same time; the rest circle and wait their turn. The boss doesn't wait. */
 export const MELEE_ATTACKERS_AT_ONCE = 2;
 
-/** Each wave is a list of enemies. After the last one, waves keep growing. */
+/** Each wave is a list of enemies. After the last one, waves keep growing, and every sixth is a boss again. */
 export const WAVES: EnemyKind[][] = [
   ["rusher", "rusher"],
   ["rusher", "rusher", "rusher"],
   ["rusher", "rusher", "drone"],
-  ["rusher", "rusher", "rusher", "drone", "drone"],
+  ["shield", "rusher"],
+  ["shield", "rusher", "rusher", "drone", "drone"],
+  ["boss"],
 ];
+export const ENDLESS_WAVE: EnemyKind[] = ["rusher", "rusher", "rusher", "shield", "drone", "drone"];
 
 /** Fable-style XP: every point of damage earns this much XP for the style that dealt it. */
-export const XP = { perDamage: 1, perCatch: 10 };
+export const XP = { perDamage: 1, perCatch: 10, perParry: 10 };

@@ -6,11 +6,11 @@
 // rest of the world (who gets hit, bolts, the well) goes through CombatWorld.
 //
 // Who wins when two things want to happen at once:
-//   knocked out  >  rolling  >  blade  >  blaster  >  walking
+//   knocked out  >  parrying  >  rolling  >  blade  >  blaster  >  walking
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Vector3 } from "../core/babylon";
-import { BLADE, BLASTER, GRAVITY_WELL, HERO_COMBAT, type SwingData } from "../config/combatData";
+import { BLADE, BLASTER, GRAVITY_WELL, HERO_COMBAT, PARRY, XP, type SwingData } from "../config/combatData";
 import { UPGRADE_VALUES as UP } from "../config/upgradeData";
 import type { Fighter, FightContext, FightMotion } from "../hero/hero";
 import type { FighterPose, HeroAction } from "../hero/heroAnimator";
@@ -19,7 +19,8 @@ import { BlasterHeat } from "./blasterHeat";
 import type { CombatWorld } from "./combatWorld";
 import { Dodge } from "./dodge";
 import { Health } from "./health";
-import { flatDistance, pickTarget, yawTo } from "./targeting";
+import { Parry } from "./parry";
+import { angleBetween, flatDistance, pickTarget, yawTo } from "./targeting";
 import { ALMOST_ZERO, Cooldowns, PressBuffer } from "./timers";
 import { Upgrades } from "./upgrades";
 import { XpPools, type Style } from "./xp";
@@ -32,6 +33,7 @@ export class HeroFighter implements Fighter {
   readonly health = new Health(HERO_COMBAT.maxHealth);
   readonly blade = new Blade({ ...BLADE, bufferTime: HERO_COMBAT.bufferTime });
   readonly dodge = new Dodge(HERO_COMBAT.dodge, HERO_COMBAT.dodgeBufferTime);
+  readonly parry = new Parry(PARRY, HERO_COMBAT.bufferTime);
   readonly heat = new BlasterHeat(BLASTER);
   readonly cooldowns = new Cooldowns();
   readonly xp = new XpPools();
@@ -50,6 +52,8 @@ export class HeroFighter implements Fighter {
   private sinceHurt = Infinity;
   private sinceShot = Infinity;
   private sinceWell = Infinity;
+  private sinceParry = Infinity;
+  private guardYaw = 0;
   private rollDirection = new Vector3();
   private rollsBackward = false;
   private swingYaw = 0;
@@ -96,6 +100,7 @@ export class HeroFighter implements Fighter {
     this.sinceHurt += dt;
     this.sinceShot += dt;
     this.sinceWell += dt;
+    this.sinceParry += dt;
     this.cooldowns.tick(dt);
 
     if (this.isDown) return this.lieDown(dt);
@@ -110,13 +115,21 @@ export class HeroFighter implements Fighter {
     }
     this.attackHeldFor = intent.bladeHeld && !intent.lightAttack ? this.attackHeldFor + dt : 0;
     if (this.isPlunging || this.slamPause > ALMOST_ZERO) {
-      // Busy, but remember what's pressed now, so it follows right after.
-      this.dodge.tick(dt, ctx.dodgePressed, () => false);
-      this.blade.tick(dt, { pressed: intent.lightAttack, held: intent.bladeHeld, onGround, mayStart: false });
-      this.powerBuffer.tick(dt, intent.power1);
-      this.heat.tick(dt, false);
+      this.parry.tick(dt, ctx.parryPressed, () => false);
+      this.rememberPresses(dt, ctx);
       return this.motion(ctx);
     }
+    // ── Parry ──
+    const guards = this.parry.tick(dt, ctx.parryPressed, () => !this.dodge.isRolling && this.blade.cancelForDodge());
+    if (guards) {
+      this.guardYaw = world.threatYaw(ctx.feet) ?? ctx.cameraYaw;
+      world.sounds.play("guard");
+    }
+    if (this.parry.isBusy) {
+      this.rememberPresses(dt, ctx);
+      return this.motion(ctx);
+    }
+
     if (this.sinceHurt > HERO_COMBAT.regenDelay) this.health.heal(HERO_COMBAT.regenPerSecond * dt);
 
     // ── Dodge ──
@@ -173,11 +186,20 @@ export class HeroFighter implements Fighter {
     return this.motion(ctx);
   }
 
+  /** Busy with something else, but what's pressed now follows right after. */
+  private rememberPresses(dt: number, { intent, dodgePressed, onGround }: FightContext): void {
+    this.dodge.tick(dt, dodgePressed, () => false);
+    this.blade.tick(dt, { pressed: intent.lightAttack, held: intent.bladeHeld, onGround, mayStart: false });
+    this.powerBuffer.tick(dt, intent.power1);
+    this.heat.tick(dt, false);
+  }
+
   /**
    * Something tries to hurt the hero.
+   * @param canParry some attacks can only be avoided
    * @returns whether it connected ("missed" means: rolled through, safe, or already down).
    */
-  hurt(damage: number, from: Vector3, feet: Vector3): "hit" | "missed" {
+  hurt(damage: number, from: Vector3, feet: Vector3, canParry = false): "hit" | "missed" | "parried" {
     const world = this.world as CombatWorld;
     if (this.isDown || this.safeLeft > ALMOST_ZERO) return "missed";
     if (this.dodge.isSafe) {
@@ -187,6 +209,14 @@ export class HeroFighter implements Fighter {
         this.heat.reset();
       }
       return "missed";
+    }
+    if (canParry && this.parry.isGuarding && angleBetween(this.guardYaw, yawTo(feet, from)) < (PARRY.arc * Math.PI) / 360) {
+      this.parry.succeed();
+      this.sinceParry = 0;
+      this.safeLeft = PARRY.safeTime;
+      this.xp.earn("strength", XP.perParry);
+      world.heroParried(feet, from);
+      return "parried";
     }
     if (damage >= this.health.current && this.upgrades.has("lastChance") && this.cooldowns.use(GRAVITY_WELL_NAME, this.wellCooldown)) {
       const { health, safeTime } = UP.lastChance;
@@ -201,6 +231,7 @@ export class HeroFighter implements Fighter {
     this.health.damage(damage);
     this.sinceHurt = 0;
     this.blade.interrupt();
+    this.parry.reset();
     this.pendingShove = heading(yawTo(from, feet)).scale(6);
     world.heroWasHurt(damage);
     if (this.health.isDead) {
@@ -208,6 +239,7 @@ export class HeroFighter implements Fighter {
       this.downLeft = HERO_COMBAT.knockoutTime;
       this.blade.reset();
       this.dodge.reset();
+      this.parry.reset();
       this.heat.reset();
       this.powerBuffer.clear();
       this.isPlunging = false;
@@ -224,6 +256,12 @@ export class HeroFighter implements Fighter {
     this.slamPause = 0;
     this.blade.reset();
     this.dodge.reset();
+    this.parry.reset();
+  }
+
+  /** Pushed back without being hurt. */
+  shoveAway(from: Vector3, feet: Vector3, speed: number): void {
+    if (!this.isDown) this.pendingShove = heading(yawTo(from, feet)).scale(speed);
   }
 
   /** A push the hero should feel, once. */
@@ -245,12 +283,14 @@ export class HeroFighter implements Fighter {
       sinceShot: this.sinceShot,
       sinceWell: this.sinceWell,
       sinceHurt: this.sinceHurt,
+      sinceParry: this.sinceParry,
     };
   }
 
   private get action(): HeroAction | null {
     const b = this.blade;
     if (this.isDown) return { kind: "down", seconds: HERO_COMBAT.knockoutTime - this.downLeft };
+    if (this.parry.isBusy) return { kind: "parry", seconds: this.parry.seconds };
     if (this.dodge.isRolling) return { kind: "roll", progress: this.dodge.progress, backward: this.rollsBackward };
     if (this.isPlunging) return { kind: "plunge" };
     if (this.slamPause > ALMOST_ZERO) return { kind: "slam", seconds: UP.plunge.recovery - this.slamPause };
@@ -283,6 +323,7 @@ export class HeroFighter implements Fighter {
   private motion(ctx: FightContext): FightMotion {
     if (this.isPlunging) return { velocity: Vector3.Zero(), faceYaw: null, canJump: false, fall: -UP.plunge.speed, isDown: false };
     if (this.slamPause > ALMOST_ZERO) return { velocity: Vector3.Zero(), faceYaw: null, canJump: false, fall: 1, isDown: false };
+    if (this.parry.isBusy) return { velocity: ctx.onGround ? Vector3.Zero() : null, faceYaw: this.guardYaw, canJump: false, fall: 1, isDown: false };
     if (this.dodge.isRolling) {
       return {
         velocity: this.rollDirection.scale(this.dodge.speed),

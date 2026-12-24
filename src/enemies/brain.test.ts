@@ -16,6 +16,74 @@ function run(brain: Brain, seconds: number, senses: Partial<Senses> = {}) {
   return states;
 }
 
+const boss = (dice: () => number = () => 0) => new Brain(ENEMIES.boss, dice);
+
+describe("the boss's brain", () => {
+  it("picks an attack that fits the distance, and never the same one three times in a row", () => {
+    const b = boss();
+    const used: string[] = [];
+    for (let i = 0; i < 60 * 14; i++) {
+      b.tick(DT, NEAR);
+      if (b.attackStarted) used.push(b.attack!.name);
+    }
+    expect(used.length).toBeGreaterThan(3);
+    expect(new Set(used)).toEqual(new Set(["sweep", "slam"]));
+    for (let i = 2; i < used.length; i++) expect(new Set(used.slice(i - 2, i + 1)).size).toBe(2);
+    const far = boss();
+    while (!far.attackStarted) far.tick(DT, { ...NEAR, distance: 15 });
+    expect(far.attack?.name).toBe("volley");
+  });
+  it("keeps the charge for the second phase", () => {
+    const names = (phase: 1 | 2) => {
+      const seen = new Set<string>();
+      let n = 0;
+      const b = boss(() => (n = (n + 0.37) % 1));
+      if (phase === 2) b.enrage();
+      for (let i = 0; i < 60 * 40; i++) {
+        b.tick(DT, { ...NEAR, distance: 10 });
+        if (b.attackStarted) seen.add(b.attack!.name);
+      }
+      return [...seen];
+    };
+    expect(names(1)).not.toContain("charge");
+    expect(names(2)).toContain("charge");
+  });
+  it("ordinary hits don't stagger it, a parry does, and nothing interrupts its rage", () => {
+    const b = boss();
+    run(b, 0.2);
+    b.hurt(true);
+    expect(b.state).toBe("windup");
+    b.stagger(1.5);
+    expect(b.state).toBe("stagger");
+    b.enrage();
+    b.stagger(1.5);
+    expect(b.state).toBe("rage");
+    expect(b.phase).toBe(2);
+  });
+  it("warns faster in the second phase", () => {
+    const warning = (rage: boolean) => {
+      const b = boss();
+      if (rage) b.enrage();
+      let t = 0;
+      while (!b.attackStarted) {
+        b.tick(DT, { ...NEAR, distance: 25 });
+        if (b.state === "windup") t += DT;
+      }
+      return t;
+    };
+    expect(warning(true)).toBeLessThan(warning(false) - 0.1);
+  });
+});
+
+it("a short stagger doesn't cut a long one short", () => {
+  const b = new Brain(ENEMIES.rusher);
+  b.stagger(1.5);
+  run(b, 0.2);
+  b.hurt(true);
+  run(b, 1);
+  expect(b.state).toBe("stagger");
+});
+
 describe("Brain", () => {
   it("ignores a far hero, but wakes up when hurt", () => {
     const b = new Brain(ENEMIES.rusher);
@@ -61,10 +129,11 @@ describe("Brain", () => {
     const b = new Brain(ENEMIES.drone);
     b.tick(DT, { ...NEAR, distance: 20 });
     expect(b.tick(DT, { ...NEAR, distance: 20 })).toBe("approach");
-    expect(b.tick(DT, { ...NEAR, distance: 4, mayAttack: false })).toBe("backOff");
     expect(b.tick(DT, { ...NEAR, distance: 10, canSeeHero: false })).toBe("approach");
     b.tick(DT, { ...NEAR, distance: 10 });
     expect(b.state).toBe("windup");
+    run(b, 1.3, { distance: 10 }); // shot, now resting
+    expect(b.tick(DT, { ...NEAR, distance: 4 })).toBe("backOff");
   });
 
   it("caught in the middle of firing, it doesn't keep firing", () => {

@@ -34,7 +34,9 @@
 | `src/config/upgradeData.ts`, `src/combat/upgrades.ts`, `src/ui/upgradeMenu.ts` | What XP buys, the buying rules (tested), and the menu |
 | `src/combat/heroFighter.ts` | The hero's fighting half: decides which action wins, and how it changes movement |
 | `src/combat/combatWorld.ts` | Enemies, bolts, wells, waves; all damage goes through `damageEnemy` |
-| `src/enemies/` | `brain` (decisions, tested), `enemy` (body and steering), `nav` (pathfinding), `enemyView` (looks) |
+| `src/enemies/` | `brain` (decisions, tested; every enemy has a list of attacks), `enemy` (body and steering), `nav` (pathfinding), `enemyModels` (loads the robots), `enemyPose` (how they hold themselves, tested), `enemyView` (moves the parts, eyes, health bar) |
+| `src/combat/parry.ts` | Timing of the parry (tested) |
+| `scripts/build-enemies.py` | Models the robots in Blender |
 | `src/fx/` | `effects` (sparks, trails, blasts) and `sounds` (generated audio) |
 | `src/ui/hud.ts` | HTML overlay HUD |
 | `src/config/tuning.ts` | All feel numbers |

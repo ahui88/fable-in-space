@@ -18,6 +18,7 @@ export type Action =
   | "aim"
   | "power1"
   | "dodge"
+  | "parry"
   | "startWave"
   | "mute"
   | "upgrades"
@@ -38,6 +39,7 @@ const KEY_BINDINGS: Record<string, Action> = {
   Space: "jump",
   KeyQ: "power1",
   AltLeft: "dodge",
+  KeyE: "parry",
   KeyF: "startWave",
   KeyM: "mute",
   KeyU: "upgrades",

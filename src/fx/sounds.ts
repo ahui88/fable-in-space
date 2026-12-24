@@ -44,6 +44,28 @@ const RECIPES = {
     { type: "sawtooth", from: 230, to: 70, length: 0.2, volume: 0.32 },
     { type: "noise", from: 1300, to: 300, length: 0.12, volume: 0.35 },
   ],
+  guard: [{ type: "noise", from: 1800, to: 3800, length: 0.08, volume: 0.2 }],
+  parry: [
+    { type: "triangle", from: 1900, to: 1700, length: 0.5, volume: 0.4 },
+    { type: "triangle", from: 2850, to: 2500, length: 0.35, volume: 0.22 },
+    { type: "noise", from: 7000, to: 1800, length: 0.12, volume: 0.6 },
+  ],
+  clang: [
+    { type: "triangle", from: 760, to: 640, length: 0.16, volume: 0.35 },
+    { type: "noise", from: 4200, to: 1600, length: 0.07, volume: 0.35 },
+  ],
+  shieldBreak: [
+    { type: "triangle", from: 620, to: 180, length: 0.4, volume: 0.5 },
+    { type: "noise", from: 5200, to: 400, length: 0.35, volume: 0.7 },
+  ],
+  danger: [
+    { type: "sawtooth", from: 150, to: 95, length: 0.4, volume: 0.28 },
+    { type: "square", from: 300, to: 190, length: 0.3, volume: 0.1, delay: 0.05 },
+  ],
+  rage: [
+    { type: "sawtooth", from: 70, to: 190, length: 0.9, volume: 0.5 },
+    { type: "noise", from: 300, to: 1500, length: 0.9, volume: 0.5 },
+  ],
   death: [
     { type: "square", from: 520, to: 48, length: 0.34, volume: 0.2 },
     { type: "noise", from: 4000, to: 180, length: 0.36, volume: 0.45 },

@@ -14,12 +14,15 @@ import { LAYER, type WorldRays } from "../core/physics";
 
 interface Node {
   at: Vector3;
-  links: { to: number; cost: number }[];
+  /** `roomy`: the boss fits through too. */
+  links: { to: number; cost: number; roomy: boolean }[];
 }
 
 const SPACING = 3;
 /** Half the width an enemy needs to fit through. */
 const HALF_WIDTH = 0.5;
+/** The same for the boss, and the headroom he needs. */
+const BIG = { halfWidth: 1, height: 3.25 };
 /** Floor height may change this much between samples half a meter apart: ramps yes, ledges no. */
 const MAX_STEP = 0.3;
 
@@ -48,16 +51,19 @@ export class Navigation {
     }
   }
 
-  /** The next point to walk to on the way from a to b. Null if there is no way at all. */
-  next(a: Vector3, b: Vector3): Vector3 | null {
+  /**
+   * The next point to walk to on the way from a to b. Null if there is no way at all.
+   * @param big plan for the boss: wider ways, with headroom
+   */
+  next(a: Vector3, b: Vector3, big = false): Vector3 | null {
     const goal = this.floorBelow(b.add(new Vector3(0, 0.5, 0)), 8) ?? b;
-    if (this.canWalk(a, goal)) return goal;
+    if (this.canWalk(a, goal, big)) return goal;
 
-    const ends = new Map(this.reachable(goal).map((i) => [i, Vector3.Distance(this.nodes[i].at, goal)]));
+    const ends = new Map(this.reachable(goal, big).map((i) => [i, Vector3.Distance(this.nodes[i].at, goal)]));
     const best = new Map<number, number>();
     const cameFrom = new Map<number, number>();
     const open: { node: number; cost: number }[] = [];
-    for (const i of this.reachable(a)) {
+    for (const i of this.reachable(a, big)) {
       const cost = Vector3.Distance(a, this.nodes[i].at);
       best.set(i, cost);
       open.push({ node: i, cost });
@@ -77,6 +83,7 @@ export class Navigation {
         finishCost = cost + toGoal;
       }
       for (const l of this.nodes[node].links) {
+        if (big && !l.roomy) continue;
         const c = cost + l.cost;
         if (c >= (best.get(l.to) ?? Infinity)) continue;
         best.set(l.to, c);
@@ -90,23 +97,26 @@ export class Navigation {
     for (let from = cameFrom.get(finish); from !== undefined; from = cameFrom.get(from)) path.unshift(from);
     // Cut corners: head for the farthest point of the first few we can walk straight to.
     for (let i = Math.min(4, path.length - 1); i > 0; i--) {
-      if (this.canWalk(a, this.nodes[path[i]].at)) return this.nodes[path[i]].at;
+      if (this.canWalk(a, this.nodes[path[i]].at, big)) return this.nodes[path[i]].at;
     }
     return this.nodes[path[0]].at;
   }
 
   /** Can a walker go straight from a to b? Nothing in the way, and floor all along. */
-  canWalk(a: Vector3, b: Vector3): boolean {
+  canWalk(a: Vector3, b: Vector3, big = false): boolean {
     const way = b.subtract(a);
     const flat = Math.hypot(way.x, way.z);
     if (flat < 0.01) return Math.abs(way.y) < 0.5;
     if (Math.abs(way.y) > flat * 0.6) return false; // steeper than any ramp
-    const side = new Vector3((-way.z / flat) * HALF_WIDTH, 0, (way.x / flat) * HALF_WIDTH);
+    const half = big ? BIG.halfWidth : HALF_WIDTH;
+    const side = new Vector3((-way.z / flat) * half, 0, (way.x / flat) * half);
     const up = new Vector3(0, 0.6, 0);
     for (const s of [0, 1, -1]) {
       const shift = up.add(side.scale(s));
       const wall = this.rays.cast(a.add(shift), b.add(shift), LAYER.world);
       if (wall && wall.normal.y < 0.6) return false;
+      const head = new Vector3(0, BIG.height - 0.6, 0);
+      if (big && this.rays.cast(a.add(shift).add(head), b.add(shift).add(head), LAYER.world)) return false;
     }
     const samples = Math.ceil(flat / 0.5);
     let height = a.y;
@@ -120,14 +130,14 @@ export class Navigation {
   }
 
   /** Up to 5 nearby grid points you can walk to from here. */
-  private reachable(from: Vector3): number[] {
+  private reachable(from: Vector3, big: boolean): number[] {
     const near = this.nodes
       .map((n, i) => ({ i, d: Vector3.DistanceSquared(n.at, from) }))
       .filter((n) => n.d < 49)
       .sort((x, y) => x.d - y.d);
     const found: number[] = [];
     for (const { i } of near) {
-      if (this.canWalk(from, this.nodes[i].at)) found.push(i);
+      if (this.canWalk(from, this.nodes[i].at, big)) found.push(i);
       if (found.length >= 5) break;
     }
     return found;
@@ -150,9 +160,11 @@ export class Navigation {
   private link(a: number, b: number): void {
     const from = this.nodes[a].at;
     const to = this.nodes[b].at;
-    if (!this.canWalk(from, to)) return;
+    // Check both directions: a ray that starts inside a block doesn't notice it.
+    if (!this.canWalk(from, to) || !this.canWalk(to, from)) return;
     const cost = Vector3.Distance(from, to);
-    this.nodes[a].links.push({ to: b, cost });
-    this.nodes[b].links.push({ to: a, cost });
+    const roomy = this.canWalk(from, to, true) && this.canWalk(to, from, true);
+    this.nodes[a].links.push({ to: b, cost, roomy });
+    this.nodes[b].links.push({ to: a, cost, roomy });
   }
 }

@@ -20,6 +20,7 @@ import { BLASTER } from "./config/combatData";
 import { FixedTickLoop } from "./core/gameLoop";
 import { Input } from "./core/input";
 import { enablePhysics } from "./core/physics";
+import { EnemyModels } from "./enemies/enemyModels";
 import type { Style } from "./combat/xp";
 import { Effects } from "./fx/effects";
 import { Sounds } from "./fx/sounds";
@@ -45,7 +46,8 @@ async function start(): Promise<void> {
 
   const input = new Input(canvas);
   const level = buildTestLevel(scene);
-  const hero = new Hero(scene, level.spawnPoint, await HeroModel.load(scene, level.shadows));
+  const [heroModel, enemyModels] = await Promise.all([HeroModel.load(scene, level.shadows), EnemyModels.load(scene)]);
+  const hero = new Hero(scene, level.spawnPoint, heroModel);
   const cam = new ChaseCamera(scene);
   scene.activeCamera = cam.camera;
 
@@ -54,7 +56,7 @@ async function start(): Promise<void> {
   const sounds = new Sounds();
   canvas.addEventListener("click", () => sounds.unlock());
   const fighter = new HeroFighter();
-  const world = new CombatWorld(scene, level, fighter, cam, hud, fx, sounds);
+  const world = new CombatWorld(scene, level, enemyModels, fighter, cam, hud, fx, sounds);
   fighter.connect(world);
   fighter.onWakeUp = () => {
     world.clearWave();
@@ -158,6 +160,7 @@ async function start(): Promise<void> {
       canUpgrade: fighter.upgrades.canBuySomething,
       boosted: fighter.isBoosted,
       wave: world.isFighting ? `Wave ${world.wave + 1}  ·  ${world.foesLeft} left` : `Press F to start wave ${world.wave + 1}`,
+      boss: world.boss && { name: world.boss.data.name, health: world.boss.health.fraction, raging: world.boss.brain.phase === 2 },
       muted: sounds.muted,
     });
   });
