@@ -19,6 +19,7 @@ import { LoadAssetContainerAsync, PBRMaterial, VertexBuffer, type AbstractMesh, 
 import { dataUrlBytes, urlOrBytes } from "../core/dataUrl";
 import { reshape, SHAPES, shapeWeights, type BoneInfo, type Region } from "./bodyShape";
 import { readClip, type Clip } from "./clips";
+import { sculpt } from "./face";
 import { CUTS, cutGarment, type CutName } from "./garment";
 import { buildParts, extraShapes, isAlongBone, scarShapes } from "./parts";
 
@@ -112,7 +113,8 @@ export class PeopleModels {
         const to = reshape(at, who, how, joints.get(m) as BoneInfo[], SHAPES[shape]);
         for (let i = 0; i < out.length; i++) out[i] += (to[i] - at[i]) * weights[shape];
       }
-      m.setVerticesData(VertexBuffer.PositionKind, out, false);
+      const drop = look.body === "woman" ? 0.04 : 0;
+      m.setVerticesData(VertexBuffer.PositionKind, look.face ? sculpt(out, look.face, drop, m.name.startsWith("Eyebrows")) : out, false);
       this.paint(m, look, name);
       this.shadows.addShadowCaster(m);
     }
@@ -196,10 +198,15 @@ export class PeopleModels {
       null, rgb(look.shirt), rgb(look.trousers), look.gloves ? rgb(look.gloves) : null, rgb(look.boots), rgb(look.trim),
       look.sleeves === null ? null : rgb(look.sleeves ?? look.shirt),
     ];
+    const { shaven } = look.face ?? {};
     for (let i = 0; i < SIZE * SIZE; i++) {
+      const [x, y] = [i % SIZE, Math.floor(i / SIZE)];
+      // Stubble is the part around the mouth where the skin turns bluish.
+      const redness = skin[i * 4] / usual[0] / (skin[i * 4 + 2] / usual[2]);
+      const stubble = shaven && x < 370 && y > 205 && y < 360 ? 0.85 * Math.min(1, Math.max(0, (1.12 - redness) / 0.1)) * Math.min(1, (y - 205) / 25) : 0;
       const color = cloth[Math.round(regions[i * 4] / 40)];
       for (let k = 0; k < 3; k++) {
-        const s = skin[i * 4 + k] / usual[k];
+        const s = (skin[i * 4 + k] / usual[k]) * (1 - stubble) + stubble;
         // Skin keeps its shading, blush and lips around the chosen tone. Cloth keeps a hint of the folds.
         image.data[i * 4 + k] = color ? color[k] * (0.86 + 0.14 * Math.min(1.3, s)) : tone[k] * s;
       }
@@ -252,7 +259,6 @@ export class PeopleModels {
       mat.roughness = 0.9;
       mat.directIntensity = 0.8;
       mat.backFaceCulling = false;
-      mat.twoSidedLighting = true;
       mat.sideOrientation = twin.sideOrientation;
       this.cloths.set(color, mat);
     }

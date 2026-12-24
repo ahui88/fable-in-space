@@ -89,7 +89,7 @@ Anthony's wish (2026-12-24). It works like a caricature artist, not like a scann
 3. **The photo never goes into the repository.** It's public, and so is the game.
 4. **Ask the person first.** They'll be in a game anyone with the link can play, and people in it get hit by robots.
 
-Limits today: two faces (man, woman), five hairstyles. More hairstyles and face shapes are the way to a better likeness.
+**Face shapes (2026-12-24):** `face` in a look reshapes the face the body comes with: `round`, `smile`, `nose`, `eyes`, `brows`, `shaven`. `src/people/face.ts` does it like pushing clay. Limits today: five hairstyles, brown eyes, no open smile.
 
 ### Overtime, the look
 

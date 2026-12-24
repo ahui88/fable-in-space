@@ -7,11 +7,12 @@
 // goes into this public repository. Ask people before you put them in a game!)
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { Face } from "../people/face";
 import type { PersonId } from "./storyData";
 
 export type HairStyle = "parted" | "buzzed" | "long" | "buns" | "bald";
 export type Extra =
-  | "hardHat" | "cap" | "goggles" | "glasses" | "moustache" | "tie" | "apron" | "hammer" | "tablet" | "stethoscope" | "backpack" | "kerchief" | "parcel";
+  | "hardHat" | "cap" | "goggles" | "glasses" | "moustache" | "tie" | "apron" | "hammer" | "tablet" | "stethoscope" | "backpack" | "kerchief" | "parcel" | "bowTie" | "cummerbund";
 
 export interface Look {
   body: "man" | "woman";
@@ -20,6 +21,8 @@ export interface Look {
   hair: HairStyle;
   hairColor: string;
   beard?: boolean;
+  /** Leave out for the face the body comes with: stern and narrow. */
+  face?: Face;
   /** -1 thin .. 1 very strong. The body itself is heroic, so ordinary people sit around -0.7. */
   build: number;
   /** 0 grown up .. 1 old: thin, bent, and with a bigger nose for trouble. */

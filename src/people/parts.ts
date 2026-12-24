@@ -66,6 +66,14 @@ const EXTRAS: Record<Extra, (look: Look) => Shape[]> = {
     { bone: "spine_03", kind: "box", size: [0.3, 0.4, 0.17], at: [0, 1.3, -0.2], color: "#6b5836" },
     { bone: "spine_03", kind: "tube", size: [0.12, 0.36, 0.12], at: [0, 1.52, -0.2], turn: [0, 0, Math.PI / 2], color: "#8a7a5c" },
   ],
+  bowTie: () => [
+    // A tie's wing is narrow at the knot and wide at the end.
+    ...[-1, 1].map((s): Shape => ({ bone: "neck_01", kind: "tube", size: [0.058, 0.056, 0.022], at: [s * 0.034, 1.512, 0.077], turn: [0, 0, (s * -Math.PI) / 2], taper: 0.35, color: "#101116" })),
+    { bone: "neck_01", kind: "box", size: [0.02, 0.026, 0.028], at: [0, 1.512, 0.08], color: "#23252e" },
+    ...[-1, 1].map((s): Shape => ({ bone: "neck_01", kind: "box", size: [0.062, 0.042, 0.008], at: [s * 0.036, 1.53, 0.062], turn: [-0.5, s * 0.35, s * -0.3], color: "#fbfaf5" })),
+    ...[1.42, 1.33, 1.24].map((y): Shape => ({ bone: "spine_03", kind: "ball", size: [0.014, 0.014, 0.01], at: [0, y, 0.152], color: "#101116" })),
+  ],
+  cummerbund: () => [0, 1, 2, 3, 4].map((i): Shape => ({ bone: "pelvis", kind: "tube", size: [0.392 - i * 0.008, 0.036, 0.3 - i * 0.005], at: [0, 0.925 + i * 0.031, 0.004], color: i % 2 ? "#2a2834" : "#201f29" })),
   parcel: () => [
     { bone: "spine_03", kind: "box", size: [0.42, 0.36, 0.28], at: [0, 1.33, -0.27], color: "#e9dcc0" },
     { bone: "spine_03", kind: "box", size: [0.43, 0.06, 0.29], at: [0, 1.33, -0.27], color: "#ff5fa2" },

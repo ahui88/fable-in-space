@@ -12,6 +12,8 @@ export type Move = "Stand" | "Talk" | "FoldArms" | "Dance" | "Nod" | "ShakeHead"
 /** Seconds to blend from one move into the next. */
 const BLEND = 0.35;
 const X = new Vector3(1, 0, 0);
+/** The recorded moves look a little at the floor. */
+const CHIN_UP = Quaternion.RotationAxis(X, -0.16);
 
 export class Figure {
   readonly person: Person;
@@ -72,6 +74,7 @@ export class Figure {
       }
       b.rotationQuaternion = b.rotationQuaternion ?? new Quaternion();
       b.rotationQuaternion.copyFrom(turn);
+      if (b.name === "Head") b.rotationQuaternion.multiplyInPlace(CHIN_UP);
       if (this.stoop && /^spine_0[23]$/.test(b.name)) b.rotationQuaternion.multiplyInPlace(Quaternion.RotationAxis(X, this.stoop / 2));
       if (this.stoop && b.name === "neck_01") b.rotationQuaternion.multiplyInPlace(Quaternion.RotationAxis(X, -this.stoop * 0.7));
     });
