@@ -9,7 +9,7 @@ npm test                                  # unit tests, no browser
 npm run build && npm run preview          # serves on http://localhost:4173
 python3 scripts/smoke-test.py http://localhost:4173/ /tmp/shots         # boots, moves, jumps, takes pictures
 python3 scripts/combat-input-test.py http://localhost:4173/ /tmp/shots  # stances, buttons, mouse capture (26 checks)
-python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (84 checks)
+python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (86 checks)
 ```
 
 The three browser scripts need Python Playwright and Chrome. The cloud workspace has no GPU (~6 fps), so they check behavior, not feel. `combat-test.py` stops the drawing and steps the game itself, so its timing is exact.
@@ -199,7 +199,7 @@ Typecheck, 96 unit tests, `combat-input-test.py` (26) and `combat-test.py` (68) 
 | 160 fights: meshes, nodes, geometries, materials | No growth |
 | Model slow / missing | "Loading physics…" stays up / a readable error. A download that never answers waits forever |
 
-**Bugs found by QA (open)**
+**Bugs found by QA (fixed)**
 
 1. **High (#6):** the new muzzle (1.45 m up, 0.75 m ahead) starts past or above a close enemy. Bolts miss a Rusher at 0.7-1.2 m every time (old muzzle: every shot hit). With 3 live Rushers 37% of shots land, down from 80%.
 2. **High (looks):** a dodge without steering ends upside down. He then sinks headfirst into the floor and flips upright in one frame, just after the roll. Every time.
@@ -219,7 +219,13 @@ Typecheck, 96 unit tests, `combat-input-test.py` (26) and `combat-test.py` (68) 
 - Hold attack for a heavy on the dummy. Does the blade seem to touch it when the game freezes?
 - Strafe in circles while aiming. Do the legs look natural when he switches to walking backward?
 
-### #19 Parry, #20 Compliance officer, #21 Regional Manager, new enemy models · 2026-12-24 · **#19 Pass · #20 Pass with notes · #21 Fail (boss gets stuck, bug 1)**
+### #19 Parry, #20 Compliance officer, #21 Regional Manager, new enemy models · 2026-12-24 · **all findings fixed the same day, awaiting playtest**
+
+**Fixed after this pass:** all four bugs. Ways are checked in both directions, the boss plans his own (wider, with headroom) and his collision shape is 2.9 m tall, so he fits under the bridge. Reeling after a broken shield 1.6 → 1.3 s. Eight bolts in a row crack a shield. The boss sometimes repeats an attack, never three times in a row. New checks in `combat-test.py`: nobody gets stuck, eight bolts.
+
+**Replayed with QA's bots (6 fights each, no upgrades), average damage taken:** blaster + dodge wins waves 4, 5 and 6 (0, 8, 10); blade + dodge too (2, 37, 72); blade + parry too (16, 52, 64); mashing wins only wave 4 (51).
+
+Everything below describes the build before these fixes.
 
 Typecheck, 110 unit tests, `combat-test.py` (84) and `combat-input-test.py` (26) pass. The rest comes from one-off scripts that stepped the real game code, plus 8 still pictures.
 
@@ -237,7 +243,7 @@ Typecheck, 110 unit tests, `combat-test.py` (84) and `combat-input-test.py` (26)
 | Feet, hit flash, poses | Feet within 5 cm of the floor when standing or walking; flash comes and goes; nothing detached |
 | Waves 1-3 against the previous build | Same difficulty (mash 38, dodge 18 against 15 damage in wave 3, 40 fights each) |
 
-**Bugs found by QA (open)**
+**Bugs found by QA (all fixed)**
 
 1. **High (#21, #8):** walkers get stuck for good while the hero stays behind a platform (120 s, every try). Two causes. (a) The way-finding grid has 39 one-way links that lead into the solid platforms, because `link()` checks only one direction and a ray that starts inside a block sees no wall. This also traps Rushers and officers beside the stairs, and is older than #21. (b) The boss is 3.2 m tall, and the grid ignores headroom: he sticks under the ramp and against the bridge (3.3 m).
 2. **Medium (#21):** because of (b), a hero 5.5 m behind the bridge can't be reached: no sweep, no slam, and charges end at the bridge. Only volleys and drones still work.
