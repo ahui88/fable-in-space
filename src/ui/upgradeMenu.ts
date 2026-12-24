@@ -56,7 +56,8 @@ export class UpgradeMenu {
     const label = { owned: "Owned", affordable: "Buy", tooExpensive: "Not enough XP", locked: "Locked" };
     this.root.innerHTML = `
       <style>
-        #upgrades { position: fixed; inset: 0; overflow: auto; background: #04060fee; color: #dcecff; font: 14px/1.45 system-ui, sans-serif; }
+        #upgrades { position: fixed; inset: 0; z-index: 10; overflow: auto; background: #04060fee; color: #dcecff; font: 14px/1.45 system-ui, sans-serif; }
+        #upgrades { touch-action: pan-y; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
         #upgrades .page { max-width: 1080px; margin: 0 auto; padding: 28px 20px; }
         #upgrades header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 20px; }
         #upgrades h1 { margin: 0 auto 0 0; font-size: 26px; }
@@ -76,7 +77,7 @@ export class UpgradeMenu {
         #upgrades article.affordable button { background: var(--c); border-color: var(--c); color: #0a0e18; }
       </style>
       <div class="page">
-        <header><h1>Upgrades</h1><button data-do="refund">Refund all</button><button data-do="close">Back to the fight (U)</button></header>
+        <header><h1>Upgrades</h1><button data-do="refund">Refund all</button><button data-do="close">Back to the fight</button></header>
         <div class="trees">${TREES.map(
           (t) => `<section style="--c:${t.color}">
             <h2><span>${t.title}</span><span>${Math.floor(this.xp.available(t.style))} XP</span></h2>

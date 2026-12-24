@@ -100,4 +100,25 @@ export const TUNING = {
       blendOutTime: 0.15,
     },
   },
+
+  /** Phones and tablets. */
+  touch: {
+    /** One pixel of thumb turns the camera like this many pixels of mouse. */
+    lookSpeed: 2.6,
+    /** Slower while the crosshair is on an enemy, so it sticks a little. Mouse players don't get this. */
+    onEnemy: 0.5,
+    /** Tapping AIM turns the camera to the nearest enemy within this many meters and degrees, for this long. */
+    snap: { range: 25, angle: 60, seconds: 0.4 },
+    /** Pixels a finger on a button must move before it also turns the camera. */
+    dragStart: 8,
+    stick: {
+      radius: 52,
+      deadZone: 0.18,
+      sprintAt: 1.35,
+      /** The stick appears in this part of the screen, from the left. */
+      zone: 0.42,
+    },
+    /** Pixels drawn per screen point, sharpest first. Below minFps we take the next one. */
+    quality: { sharpness: [1.5, 1.2, 1, 0.75], minFps: 42, checkSeconds: 3 },
+  },
 } as const;

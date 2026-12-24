@@ -5,6 +5,7 @@
 // forward?" or "did they press jump this frame?". Keys map to actions here,
 // in one table. That's what makes gamepad support (or rebinding keys) a
 // drop-in change later: add another source that sets the same actions.
+// Touch is such a source: ui/touchControls.ts calls the ...Touch methods below.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type Action =
@@ -78,6 +79,10 @@ export class Input {
   menuOpen = false;
   /** True once the player has clicked into the game at least once. */
   started = false;
+  /** Playing with fingers: there's no mouse to capture. */
+  isTouch = false;
+  private touchPaused = false;
+  private stick = { x: 0, y: 0 };
 
   /** Ask for the mouse. Only works right after a click or key press. */
   readonly capture: () => void;
@@ -115,6 +120,9 @@ export class Input {
     // Losing focus (Alt+Tab) or the mouse (Esc) releases everything, so the
     // hero doesn't keep running, aiming or firing by itself.
     window.addEventListener("blur", () => this.releaseAll());
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && this.isTouch) this.pauseTouch(); // a phone call, or another app
+    });
     document.addEventListener("pointerlockchange", () => {
       if (this.isPointerLocked) {
         this.captureWorks = true;
@@ -130,7 +138,8 @@ export class Input {
     };
     this.capture = () => {
       this.started = true;
-      if (this.isPointerLocked) return;
+      this.touchPaused = false;
+      if (this.isPointerLocked || this.isTouch) return;
       try {
         const p = canvas.requestPointerLock?.() as unknown as Promise<void> | undefined;
         p?.catch?.(onRefused);
@@ -157,6 +166,7 @@ export class Input {
 
   /** True while mouse movement and buttons belong to the game. */
   get hasMouse(): boolean {
+    if (this.isTouch) return this.started && !this.touchPaused && !this.menuOpen;
     return !this.menuOpen && (this.isPointerLocked || (this.freeLookMode && this.started));
   }
 
@@ -192,6 +202,8 @@ export class Input {
     if (this.isHeld("moveBack")) y -= 1;
     if (this.isHeld("moveRight")) x += 1;
     if (this.isHeld("moveLeft")) x -= 1;
+    x += this.stick.x;
+    y += this.stick.y;
     const len = Math.hypot(x, y);
     return len > 1 ? { x: x / len, y: y / len } : { x, y };
   }
@@ -201,7 +213,7 @@ export class Input {
     const d = { dx: this.mouseDX, dy: this.mouseDY };
     this.mouseDX = 0;
     this.mouseDY = 0;
-    if (this.hasMouse && !this.isPointerLocked) {
+    if (this.hasMouse && !this.isPointerLocked && !this.isTouch) {
       d.dx += this.edgeX * EDGE_SPEED * frameSeconds;
       d.dy += this.edgeY * EDGE_SPEED * frameSeconds;
     }
@@ -225,6 +237,41 @@ export class Input {
     this.pressedForTick.add(action);
   }
 
+  // ── Touch ──────────────────────────────────────────────────────────────────
+
+  /** Something on the screen was pressed. */
+  pressTouch(action: Action): void {
+    this.press(action);
+  }
+
+  releaseTouch(action: Action): void {
+    this.held.delete(action);
+  }
+
+  /** For actions you'd hold on a keyboard: one tap on, one tap off. */
+  toggleTouch(action: Action): void {
+    if (this.held.has(action)) this.held.delete(action);
+    else this.press(action);
+  }
+
+  /** @param x,y -1..1. Less than a full push walks slower. */
+  setStick(x: number, y: number, sprint: boolean): void {
+    this.stick = { x, y };
+    if (sprint) this.held.add("sprint");
+    else if (this.isTouch) this.held.delete("sprint");
+  }
+
+  /** Turn the camera, in pixels of mouse movement. */
+  lookTouch(dx: number, dy: number): void {
+    this.mouseDX += dx;
+    this.mouseDY += dy;
+  }
+
+  pauseTouch(): void {
+    this.touchPaused = true;
+    this.releaseAll();
+  }
+
   /** Hand the mouse to a menu, or take it back. */
   setMenu(open: boolean): void {
     this.menuOpen = open;
@@ -236,6 +283,7 @@ export class Input {
   private releaseAll(): void {
     this.held.clear();
     this.pressedForTick.clear();
+    this.stick = { x: 0, y: 0 };
     this.edgeX = this.edgeY = 0;
   }
 }

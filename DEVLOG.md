@@ -4,6 +4,18 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-24 — Playable on a phone
+
+**Built** (mode: Just build it)
+- Touch controls for testing: same game, same link. They appear by themselves on phones and tablets.
+- Aim help for thumbs, and automatic sharpness to keep phones smooth.
+
+**Learned (concepts)**
+- *Input as actions:* the game asks "is sprint held?", never "is Shift down?". So a thumbstick needed no gameplay changes.
+- *Different hands, different help:* a thumb is less precise than a mouse, so touch gets a little aim assist.
+
+---
+
 ## 2026-12-24 — Milestone 2 is built
 
 **Built** (mode: Just build it)

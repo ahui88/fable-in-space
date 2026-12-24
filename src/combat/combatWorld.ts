@@ -250,6 +250,23 @@ export class CombatWorld {
     return first ?? { point: wall ? wall.point : to, enemy: null };
   }
 
+  /** The enemy a thumb most likely means: close to where the camera looks, and in sight. */
+  aimHelp(range: number, degrees: number): Vector3 | null {
+    const eye = this.cam.camera.position;
+    let best: Vector3 | null = null;
+    let bestScore = Infinity;
+    for (const e of this.enemies) {
+      if (e.kind === "dummy") continue;
+      const to = e.center.subtract(eye);
+      const distance = to.length();
+      const angle = (Math.acos(Math.min(1, Vector3.Dot(to, this.cam.lookDirection) / distance)) * 180) / Math.PI;
+      if (distance > range || angle > degrees || !this.rays.isClear(eye, e.center, LAYER.world)) continue;
+      const score = angle + distance;
+      if (score < bestScore) [best, bestScore] = [e.center, score];
+    }
+    return best;
+  }
+
   fireHeroBolt(feet: Vector3, yaw: number, spreadDegrees: number): void {
     const hand = this.hand(feet, yaw);
     const look = this.cam.lookDirection;

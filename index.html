@@ -2,11 +2,17 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <!-- Added to a phone's home screen it opens like an app, without the address bar. -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Fable in Space" />
     <title>Fable in Space — M2 test range</title>
     <meta name="claude:search" content="A playable 3D prototype of a Fable-inspired space action RPG. You fight waves of robots and drones on an alien moon with an energy blade, a blaster, a dodge roll and a gravity power, using keyboard and mouse and a third-person camera. It is an early test build with simple placeholder shapes, made with Babylon.js and Havok physics." />
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; background: #05060d; }
+      html { overscroll-behavior: none; }
       #game { width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
     </style>
   </head>

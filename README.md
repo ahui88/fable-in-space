@@ -32,6 +32,12 @@ Open the URL, click the game window, and play.
 | M | Sound on/off |
 | ` (backtick) | Toggle debug readout |
 
+### On a phone or tablet
+
+Open the same link. Touch controls appear by themselves; it plays best sideways.
+Left thumb moves (push past the edge to sprint), right thumb looks around and taps the buttons. AIM switches on and off, and BLADE becomes FIRE.
+On a computer, add `?touch` to the address to try them with the mouse.
+
 ## Other commands
 
 | Command | What it does |

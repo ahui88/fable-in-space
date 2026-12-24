@@ -19,6 +19,7 @@ import { GRAVITY_WELL_NAME, HeroFighter } from "./combat/heroFighter";
 import { BLASTER } from "./config/combatData";
 import { FixedTickLoop } from "./core/gameLoop";
 import { Input } from "./core/input";
+import { Quality } from "./core/quality";
 import { enablePhysics } from "./core/physics";
 import { EnemyModels } from "./enemies/enemyModels";
 import type { Style } from "./combat/xp";
@@ -28,6 +29,7 @@ import { Hero } from "./hero/hero";
 import { HeroModel } from "./hero/heroModel";
 import { TUNING } from "./config/tuning";
 import { Hud } from "./ui/hud";
+import { TouchControls, wantsTouch } from "./ui/touchControls";
 import { UpgradeMenu } from "./ui/upgradeMenu";
 import { buildTestLevel } from "./world/testLevel";
 
@@ -35,7 +37,7 @@ async function start(): Promise<void> {
   const canvas = document.getElementById("game") as HTMLCanvasElement;
   const hud = new Hud(document.getElementById("hud") as HTMLElement);
 
-  const engine = new Engine(canvas, true, { stencil: true, preserveDrawingBuffer: true }, true);
+  const engine = new Engine(canvas, true, { stencil: true, preserveDrawingBuffer: !wantsTouch() }, true);
   const scene = new Scene(engine);
   // We read the mouse ourselves (core/input.ts). By default Babylon cancels the browser's
   // mouse events whenever the mouse isn't captured, and our clicks would never arrive.
@@ -72,6 +74,34 @@ async function start(): Promise<void> {
     refreshPrompt();
   };
   const menu = new UpgradeMenu(fighter.upgrades, fighter.xp, () => setMenu(false), () => sounds.play("buy"));
+
+  // ── Touch: the same game, played with two thumbs ─────────────────────────
+  let quality: Quality | null = null;
+  const touch = new TouchControls(input, () => {
+    // A tap is the moment browsers allow sound and full screen.
+    sounds.unlock();
+    if (input.hasMouse || menu.isOpen) return;
+    input.capture();
+    const page = document.documentElement;
+    if (!document.fullscreenElement) {
+      const turn = () => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.("landscape");
+      void page.requestFullscreen?.({ navigationUI: "hide" }).then(turn).catch(() => {}); // iPhones don't have it; no harm done
+    }
+    refreshPrompt();
+  });
+  const setTouch = (on: boolean) => {
+    if (input.isTouch === on) return;
+    input.isTouch = on;
+    touch.show(on);
+    hud.setTouch(on);
+    if (on) quality ??= new Quality(engine, scene);
+  };
+  setTouch(wantsTouch());
+  // A laptop with a touchscreen: the first finger switches, a mouse click switches back.
+  window.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch") setTouch(true);
+    else if (e.pointerType === "mouse" && !wantsTouch()) setTouch(false);
+  }, true);
 
   // ── Fixed-tick loop (issue #1) ───────────────────────────────────────────
   // Babylon normally steps physics once per rendered frame, by however long
@@ -123,13 +153,20 @@ async function start(): Promise<void> {
   const pool = (style: Style) => ({ available: fighter.xp.available(style), next: fighter.upgrades.nextCost(style) });
 
   let alpha = 0;
+  let wasPlaying = false;
 
   // Once per rendered frame (however often the screen refreshes):
   scene.onBeforeRenderObservable.add(() => {
     const frameSeconds = engine.getDeltaTime() / 1000;
 
     // Input and camera look are per-frame, so the mouse always feels instant.
-    cam.handleInput(input, Math.min(frameSeconds, 1 / 20));
+    const { snap, onEnemy } = TUNING.touch;
+    if (input.isTouch && input.wasPressed("aim")) {
+      const target = world.aimHelp(snap.range, snap.angle);
+      if (target) cam.turnTo(target, snap.seconds);
+    }
+    const nearEnemy = input.isTouch && world.aim(hero.feet).enemy !== null;
+    cam.handleInput(input, Math.min(frameSeconds, 1 / 20), nearEnemy ? onEnemy : 1);
     if (input.wasPressed("toggleDebug")) hud.toggleDebug();
     if (input.wasPressed("upgrades")) setMenu(!menu.isOpen);
     if (input.wasPressed("mute")) sounds.muted = !sounds.muted;
@@ -138,6 +175,11 @@ async function start(): Promise<void> {
     // Without the mouse (Esc, or another window) the game is paused.
     const paused = menu.isOpen || (input.started && !input.hasMouse);
     if (!paused) alpha = loop.advance(frameSeconds);
+    if (input.isTouch) {
+      if (input.started && !paused) quality?.frame(frameSeconds);
+      if (wasPlaying !== input.hasMouse) refreshPrompt(); // e.g. back from a phone call
+    }
+    wasPlaying = input.hasMouse;
 
     // Draw everyone smoothly between ticks.
     hero.renderInterpolated(alpha, cam.pitch);
@@ -159,10 +201,22 @@ async function start(): Promise<void> {
       xp: { strength: pool("strength"), skill: pool("skill"), will: pool("will") },
       canUpgrade: fighter.upgrades.canBuySomething,
       boosted: fighter.isBoosted,
-      wave: world.isFighting ? `Wave ${world.wave + 1}  ·  ${world.foesLeft} left` : `Press F to start wave ${world.wave + 1}`,
+      wave: world.isFighting ? `Wave ${world.wave + 1}  ·  ${world.foesLeft} left` : input.isTouch ? "" : `Press F to start wave ${world.wave + 1}`,
       boss: world.boss && { name: world.boss.data.name, health: world.boss.health.fraction, raging: world.boss.brain.phase === 2 },
       muted: sounds.muted,
     });
+    if (input.isTouch) {
+      const powerLeft = fighter.cooldowns.secondsLeft(GRAVITY_WELL_NAME);
+      touch.update(input.hasMouse, {
+        aiming: input.isHeld("aim"),
+        powerLeft,
+        powerWait: powerLeft / fighter.wellCooldown,
+        fighting: world.isFighting,
+        wave: world.wave + 1,
+        canUpgrade: fighter.upgrades.canBuySomething,
+        muted: sounds.muted,
+      });
+    }
   });
 
   scene.onAfterRenderObservable.add(() => {
@@ -185,7 +239,7 @@ async function start(): Promise<void> {
   window.addEventListener("resize", () => engine.resize());
 
   // Handy for poking at things from the browser console: `game.hero`, `game.scene`, ...
-  (window as unknown as { game: unknown }).game = { engine, scene, hero, cam, input, loop, fighter, world, sounds, menu };
+  (window as unknown as { game: unknown }).game = { engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch };
 
   hud.setReady();
   engine.runRenderLoop(() => scene.render());

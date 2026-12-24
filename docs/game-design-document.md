@@ -26,7 +26,7 @@ When scope gets tight, cut from the bottom of this list first.
 | Session model | Long save-file game |
 | Time model | Real-time |
 | Players | Single-player only (no server) |
-| Platform | Desktop browser (primary) |
+| Platform | Desktop browser (primary). Phones and tablets: playable with touch controls, for testing (2026-12-24) |
 | Visuals | 3D, low-poly/stylized; placeholder shapes first |
 | Camera | Third-person chase cam |
 | World structure | Ship hub + hopping between self-contained planets/stations |

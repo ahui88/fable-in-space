@@ -43,7 +43,10 @@ export class ChaseCamera {
   /** People who ask their system for less motion get no shake. */
   private readonly calm = matchMedia("(prefers-reduced-motion: reduce)");
 
-  constructor(scene: Scene) {
+  /** Turning toward a point by itself (touch only). */
+  private turning: { at: Vector3; left: number } | null = null;
+
+  constructor(private readonly scene: Scene) {
     this.rays = new WorldRays(scene);
     this.camera = new UniversalCamera("chaseCam", new Vector3(0, 3, -6), scene);
     this.camera.minZ = 0.05;
@@ -52,11 +55,31 @@ export class ChaseCamera {
     this.camera.inputs.clear(); // we drive it ourselves — no built-in controls
   }
 
-  /** Apply mouse movement to the look angles. */
-  handleInput(input: Input, frameSeconds: number): void {
+  /** Turn to look at a point, over a few frames. */
+  turnTo(at: Vector3, seconds: number): void {
+    this.turning = { at: at.clone(), left: seconds };
+  }
+
+  /**
+   * Apply mouse movement to the look angles.
+   * @param slow below 1: turn slower (a finger near an enemy)
+   */
+  handleInput(input: Input, frameSeconds: number, slow = 1): void {
     const c = TUNING.camera;
     const { dx, dy } = input.consumeMouseDelta(frameSeconds);
-    const sensitivity = c.mouseSensitivity * lerp(1, c.aim.sensitivityMultiplier, this.aimBlend);
+    const sensitivity = c.mouseSensitivity * lerp(1, c.aim.sensitivityMultiplier, this.aimBlend) * slow;
+    if (dx !== 0 || dy !== 0) this.turning = null; // the player's own thumb always wins
+    if (this.turning) {
+      const t = this.turning;
+      // Worked out again every frame: the camera itself is sliding over the hero's shoulder meanwhile.
+      const to = t.at.subtract(this.camera.position);
+      const turn = Math.atan2(to.x, to.z) - this.yaw;
+      const share = Math.min(1, frameSeconds * 14);
+      this.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * share;
+      this.pitch += (-Math.atan2(to.y, Math.hypot(to.x, to.z)) - this.pitch) * share;
+      t.left -= frameSeconds;
+      if (t.left <= 0) this.turning = null;
+    }
     this.yaw += dx * sensitivity;
     this.pitch = clamp(this.pitch + dy * sensitivity, c.minPitch, c.maxPitch);
   }
@@ -115,7 +138,10 @@ export class ChaseCamera {
 
     // 4. Zoom in while aiming; a touch of extra field of view while sprinting sells the speed.
     this.sprintFov += ((sprinting ? c.sprintFovBoost : 0) - this.sprintFov) * (1 - Math.exp(-6 * dt));
-    this.camera.fov = lerp(c.fov + this.sprintFov, c.aim.fov, aim);
+    const fov = lerp(c.fov + this.sprintFov, c.aim.fov, aim);
+    // A phone held upright: look wider, or you'd see only a thin slice of the world.
+    const shape = this.scene.getEngine().getAspectRatio(this.camera);
+    this.camera.fov = shape < 1 ? 2 * Math.atan(Math.tan(fov / 2) * Math.min(1.7, 1 / shape)) : fov;
   }
 
   /** Move from a point in a direction (length 1), stopping a little before anything solid. */

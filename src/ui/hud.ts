@@ -42,11 +42,13 @@ const NUMBER_LIFE = 0.8;
 export class Hud {
   private readonly $: (selector: string) => HTMLElement;
   private debugVisible = true;
+  private isTouch = false;
+  private ready = false;
   private numbers: DamageNumber[] = [];
   private announceTimer = 0;
   private lastText = new Map<HTMLElement, string>();
 
-  constructor(root: HTMLElement) {
+  constructor(private readonly root: HTMLElement) {
     root.innerHTML = `
       <style>
         #hud { position: fixed; inset: 0; pointer-events: none; overflow: hidden; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; color: #cfe6ff; }
@@ -96,7 +98,26 @@ export class Hud {
         #hud .prompt { inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(3,4,12,.45); font-size: 16px; letter-spacing: .08em; }
         #hud .prompt div { padding: 14px 22px; border: 1px solid #3fc8ff88; background: #060a18cc; border-radius: 6px; }
         #hud .prompt .loading { color: #ffb066; }
-        @media (max-width: 1000px) { #hud .pools { bottom: 70px; } #hud .title { display: none; } }
+        /* Phones: buttons take the right side, so everything else moves to the left and shrinks. */
+        #hud.touch .help, #hud.touch .title, #hud.touch .power { display: none; }
+        #hud.touch .debug { top: auto; right: auto; left: calc(12px + env(safe-area-inset-left)); bottom: calc(4px + env(safe-area-inset-bottom)); font-size: 10px; }
+        #hud.touch .pools { left: calc(12px + env(safe-area-inset-left)); right: auto; top: calc(8px + env(safe-area-inset-top)); bottom: auto; width: 118px; font-size: 10px; line-height: 1.2; }
+        #hud.touch .pools .spend { display: none; }
+        #hud.touch .pools div { margin-top: 3px; }
+        #hud.touch .vitals { width: 200px; margin-left: -120px; bottom: calc(10px + env(safe-area-inset-bottom)); }
+        #hud.touch .wave { top: calc(56px + env(safe-area-inset-top)); font-size: 12px; }
+        #hud.touch .boss { top: calc(74px + env(safe-area-inset-top)); width: 44vw; font-size: 11px; }
+        #hud.touch .boss .track { height: 8px; }
+        #hud.touch .announce { top: 30%; } #hud.touch .announce b { font-size: 24px; } #hud.touch .announce span { font-size: 12px; }
+        #hud.touch .prompt { text-align: center; font-size: 15px; letter-spacing: .02em; line-height: 1.6; }
+        #hud.touch .prompt small { font-size: 12px; opacity: .85; }
+        @media (orientation: portrait) {
+          #hud.touch .vitals { left: calc(12px + env(safe-area-inset-left)); margin-left: 0; width: calc(100vw - 24px); bottom: calc(236px + env(safe-area-inset-bottom)); }
+          #hud.touch .pools { top: calc(56px + env(safe-area-inset-top)); }
+          #hud.touch .wave { top: calc(62px + env(safe-area-inset-top)); left: 130px; }
+          #hud.touch .boss { top: calc(84px + env(safe-area-inset-top)); left: auto; right: 12px; transform: none; width: 55vw; }
+        }
+        @media (max-width: 1000px) { #hud:not(.touch) .pools { bottom: 70px; } #hud .title { display: none; } }
       </style>
       <div class="hurt"></div>
       <div class="numbers"></div>
@@ -139,11 +160,21 @@ Esc          release the mouse</div>
   }
 
   setReady(): void {
-    this.$(".prompt").innerHTML = "<div>Click to play</div>";
+    this.ready = true;
+    this.$(".prompt").innerHTML = this.isTouch
+      ? "<div>Tap to play<br><small>Left thumb: move, push past the edge to sprint<br>Right thumb: look around and fight · hold BLADE for a heavy<br>Red eyes: parry · purple eyes: dodge<br>Best with the phone sideways</small></div>"
+      : "<div>Click to play</div>";
+  }
+
+  /** Fingers instead of mouse and keys: other places, other words. */
+  setTouch(on: boolean): void {
+    this.isTouch = on;
+    this.root.classList.toggle("touch", on);
+    if (this.ready) this.setReady();
   }
 
   setPlaying(playing: boolean, started: boolean): void {
-    if (started) this.$(".prompt").innerHTML = "<div>Paused · click to continue</div>";
+    if (started) this.$(".prompt").innerHTML = `<div>Paused · ${this.isTouch ? "tap" : "click"} to continue</div>`;
     this.$(".prompt").style.display = playing ? "none" : "flex";
   }
 
@@ -248,6 +279,7 @@ Esc          release the mouse</div>
 
   updateDebug(info: { fps: number; tps: number; speed: number; state: string; pos: { x: number; y: number; z: number } }): void {
     if (!this.debugVisible) return;
+    if (this.isTouch) return this.text(".debug", `${info.fps.toFixed(0)} fps`);
     this.$(".debug").textContent =
       `${info.fps.toFixed(0)} fps · ${info.tps} ticks/s\n` +
       `speed ${info.speed.toFixed(1)} m/s\n` +

@@ -19,6 +19,8 @@
 | `src/core/babylon.ts` | The only Babylon import point (tree-shaking: 7.4 MB → 1.5 MB) |
 | `src/core/gameLoop.ts` | Fixed 60 Hz tick loop (accumulator pattern) |
 | `src/core/input.ts` | Keys and mouse buttons → actions; mouse capture with a move-to-look fallback |
+| `src/ui/touchControls.ts`, `src/core/stick.ts` | Thumbstick and buttons for phones; feeds `input.ts` like keys do. Stick maths is tested |
+| `src/core/quality.ts` | Phones only: draws fewer pixels when the frame rate drops |
 | `src/core/math.ts` | Small shared math helpers |
 | `src/hero/combatInput.ts` | Ready/Aim stance rules: buttons → combat intentions |
 | `src/core/physics.ts` | Havok boot (wasm inlined in single-file build) |
@@ -72,9 +74,12 @@ See `CLAUDE.md` and GDD §5. Not built yet: Deed event bus, save system, zone lo
 | 2026-12-23 | Bolts and blade use plain geometry against enemies, Havok rays against the world | Exact, testable, and fast bolts can't skip through a target |
 | 2026-12-23 | Hit-stop skips whole ticks and keeps button presses | Freezes everything together and loses no input |
 | 2026-12-23 | `scripts/combat-test.py` drives the real frame code without drawing | Exact timing checks on a machine with no graphics card |
+| 2026-12-24 | Touch is another input source in the same build, not a separate mobile version | One game to maintain; gameplay code never knows |
+| 2026-12-24 | Touch gets aim help (AIM turns to the nearest enemy, slower look on an enemy); mouse doesn't | A thumb is far less precise than a mouse |
 
 ## Known technical debt
 
+- Touch controls were only tested in an emulated phone (Chrome). Real frame rate and iOS Safari are unchecked.
 - Controller step-up (`maxStepHeight`) is unreliable at 60 Hz; use ramp colliders for stairs and avoid small ledges in level design until solved.
 - Single-file build is ~7.6 MB (Havok wasm inlined as base64); fine for now.
 - Pathfinding ignores crates (enemies push through them) and never drops off ledges: enemies always walk back down the ramp.

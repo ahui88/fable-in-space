@@ -10,9 +10,10 @@ npm run build && npm run preview          # serves on http://localhost:4173
 python3 scripts/smoke-test.py http://localhost:4173/ /tmp/shots         # boots, moves, jumps, takes pictures
 python3 scripts/combat-input-test.py http://localhost:4173/ /tmp/shots  # stances, buttons, mouse capture (26 checks)
 python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (86 checks)
+python3 scripts/touch-test.py http://localhost:4173/ /tmp/shots         # touch controls on three phone shapes (40 checks)
 ```
 
-The three browser scripts need Python Playwright and Chrome. The cloud workspace has no GPU (~6 fps), so they check behavior, not feel. `combat-test.py` stops the drawing and steps the game itself, so its timing is exact.
+The four browser scripts need Python Playwright and Chrome. The cloud workspace has no GPU (~6 fps), so they check behavior, not feel. `combat-test.py` stops the drawing and steps the game itself, so its timing is exact.
 
 **Before updating the Claude preview artifact:** open `dist-single/index.html` in the artifact viewer check, not just as a local file. The viewer has stricter rules; a local check missed a black page (fixed 2026-12-23).
 
@@ -277,6 +278,16 @@ The boss takes 21-31 s with the blade. Wave 12 (boss and a Rusher): dodge wins 8
 - Meet the first officer with the blaster only. Do you work out what to do, or get annoyed?
 - Fight the boss without upgrades. How many tries, and did you know why you lost?
 - Lure him to the bridge and the ramps. Where does he get stuck?
+
+### Touch controls (phone testing version) · 2026-12-24 · **automated checks pass, awaiting a real phone**
+
+Covered by `touch-test.py`, sideways, upright and on a small phone. Not covered: real frame rate, feel, iOS Safari, sound on a phone.
+
+Try on a phone:
+- The fps number at the bottom left during wave 4 or later.
+- Move and look at the same time; hold FIRE and drag to aim.
+- Can you reach PARRY and DODGE in time?
+- Switch to another app and back: paused, nothing stuck?
 
 ## Known issues
 
