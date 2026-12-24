@@ -3,8 +3,10 @@
 //
 // Two ingredients: a tone that slides from one pitch to another, and a burst of
 // filtered noise. A short, falling mix of both makes a surprisingly good hit.
-// Fuller sound design and music come in Milestone 3.
+// Music works the same way, see music.ts.
 // ─────────────────────────────────────────────────────────────────────────────
+
+import { Music } from "./music";
 
 interface Layer {
   /** Tone shape, or "noise". */
@@ -84,6 +86,29 @@ const RECIPES = {
     { type: "square", from: 660, to: 660, length: 0.07, volume: 0.12 },
     { type: "square", from: 990, to: 990, length: 0.16, volume: 0.12, delay: 0.07 },
   ],
+  gate: [
+    { type: "sawtooth", from: 420, to: 60, length: 0.5, volume: 0.16 },
+    { type: "noise", from: 3000, to: 300, length: 0.4, volume: 0.3 },
+  ],
+  coins: [
+    { type: "triangle", from: 1560, to: 1540, length: 0.09, volume: 0.22 },
+    { type: "triangle", from: 2080, to: 2060, length: 0.2, volume: 0.22, delay: 0.07 },
+  ],
+  deedGood: [
+    { type: "triangle", from: 523, to: 523, length: 0.2, volume: 0.22 },
+    { type: "triangle", from: 784, to: 784, length: 0.4, volume: 0.22, delay: 0.12 },
+  ],
+  deedEvil: [
+    { type: "sawtooth", from: 196, to: 185, length: 0.3, volume: 0.14 },
+    { type: "sawtooth", from: 139, to: 131, length: 0.5, volume: 0.16, delay: 0.14 },
+  ],
+  quest: [
+    { type: "triangle", from: 392, to: 392, length: 0.16, volume: 0.24 },
+    { type: "triangle", from: 523, to: 523, length: 0.16, volume: 0.24, delay: 0.13 },
+    { type: "triangle", from: 659, to: 659, length: 0.5, volume: 0.26, delay: 0.26 },
+  ],
+  click: [{ type: "square", from: 880, to: 700, length: 0.04, volume: 0.08 }],
+  step: [{ type: "noise", from: 700, to: 220, length: 0.07, volume: 0.1 }],
   knockout: [{ type: "triangle", from: 300, to: 55, length: 0.95, volume: 0.45 }],
   wave: [
     { type: "square", from: 330, to: 330, length: 0.12, volume: 0.12 },
@@ -99,11 +124,29 @@ const RECIPES = {
 export type SoundName = keyof typeof RECIPES;
 
 export class Sounds {
-  muted = false;
+  readonly music = new Music();
+  private isMuted = false;
+  private levels = { sound: 0.8, music: 0.6 };
   private ctx: AudioContext | null = null;
   private out!: GainNode;
   private noise!: AudioBuffer;
   private lastPlayed = new Map<SoundName, number>();
+
+  get muted(): boolean {
+    return this.isMuted;
+  }
+
+  set muted(yes: boolean) {
+    this.isMuted = yes;
+    this.setLevels(this.levels.sound, this.levels.music);
+  }
+
+  /** Both 0..1, from the settings. */
+  setLevels(sound: number, music: number): void {
+    this.levels = { sound, music };
+    if (this.ctx) this.out.gain.value = sound * 0.62;
+    this.music.volume = this.isMuted ? 0 : music;
+  }
 
   /** Browsers only allow sound after a click, so call this from one. */
   unlock(): void {
@@ -117,21 +160,30 @@ export class Sounds {
       return; // no audio here: the game just stays silent
     }
     this.out = this.ctx.createGain();
-    this.out.gain.value = 0.5;
     const limiter = this.ctx.createDynamicsCompressor(); // keeps big fights from getting harsh
     this.out.connect(limiter).connect(this.ctx.destination);
     this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    this.music.start(this.ctx, this.noise);
+    this.setLevels(this.levels.sound, this.levels.music);
   }
 
   play(name: SoundName): void {
-    if (!this.ctx || this.muted || this.ctx.state !== "running") return;
+    if (!this.ctx || this.isMuted || this.ctx.state !== "running") return;
     const now = this.ctx.currentTime;
     if (now - (this.lastPlayed.get(name) ?? -1) < 0.03) return; // two at once is just louder
     this.lastPlayed.set(name, now);
     const detune = 0.94 + Math.random() * 0.12; // never quite the same twice
     for (const layer of RECIPES[name] as Layer[]) this.playLayer(layer, now + (layer.delay ?? 0), detune);
+  }
+
+  /** One syllable of nobody's language, at someone's own pitch. */
+  mumble(pitch: number): void {
+    if (!this.ctx || this.isMuted || this.ctx.state !== "running") return;
+    const p = pitch * (0.85 + Math.random() * 0.35);
+    this.playLayer({ type: "square", from: p, to: p * (0.8 + Math.random() * 0.35), length: 0.055, volume: 0.045 }, this.ctx.currentTime, 1);
+    this.playLayer({ type: "triangle", from: p * 2, to: p * 1.8, length: 0.06, volume: 0.09 }, this.ctx.currentTime, 1);
   }
 
   private playLayer(l: Layer, at: number, detune: number): void {

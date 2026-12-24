@@ -12,10 +12,8 @@ import {
   Color4,
   DirectionalLight,
   DynamicTexture,
-  GlowLayer,
   HemisphericLight,
   MeshBuilder,
-  PhysicsAggregate,
   PhysicsShapeType,
   ShadowGenerator,
   StandardMaterial,
@@ -25,20 +23,7 @@ import {
   type PhysicsBody,
   type Scene,
 } from "../core/babylon";
-import { LAYER } from "../core/physics";
-
-export interface Level {
-  spawnPoint: Vector3;
-  shadows: ShadowGenerator;
-  glow: GlowLayer;
-  /** Loose objects that blades, bolts and Gravity Wells can move. */
-  crates: PhysicsBody[];
-  /** The playable area reaches this far from the middle. */
-  halfSize: number;
-  /** Where waves of enemies appear. */
-  enemySpawns: Vector3[];
-  dummySpot: Vector3;
-}
+import { makeCrate, makeGlow, makeStatic, type Level } from "./levelKit";
 
 export function buildTestLevel(scene: Scene): Level {
   scene.clearColor = new Color4(0.02, 0.025, 0.05, 1);
@@ -63,8 +48,7 @@ export function buildTestLevel(scene: Scene): Level {
   shadows.bias = 0.0008;
   shadows.normalBias = 0.02;
 
-  const glow = new GlowLayer("glow", scene);
-  glow.intensity = 0.7;
+  const glow = makeGlow(scene, 0.7);
 
   // ── Materials ──────────────────────────────────────────────────────────────
   const floorMat = gridMaterial(scene, "floorMat", "#2a2f45", "#4b5a8a", 2);
@@ -187,10 +171,7 @@ export function buildTestLevel(scene: Scene): Level {
     c.material = crateMat;
     c.receiveShadows = true;
     shadows.addShadowCaster(c);
-    const crate = new PhysicsAggregate(c, PhysicsShapeType.BOX, { mass: 8, friction: 0.6, restitution: 0.05 }, scene);
-    crate.shape.filterMembershipMask = LAYER.crate;
-    crate.shape.filterCollideMask = LAYER.world | LAYER.crate | LAYER.fighter;
-    crates.push(crate.body);
+    crates.push(makeCrate(c, scene));
   }
 
   // Glowing beacons around the spawn pad
@@ -230,15 +211,6 @@ export function buildTestLevel(scene: Scene): Level {
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
-
-function makeStatic(mesh: Mesh, scene: Scene, shape = PhysicsShapeType.BOX): void {
-  putInWorldLayer(new PhysicsAggregate(mesh, shape, { mass: 0, friction: 0.8 }, scene));
-}
-
-function putInWorldLayer(a: PhysicsAggregate): void {
-  a.shape.filterMembershipMask = LAYER.world;
-  a.shape.filterCollideMask = LAYER.crate | LAYER.fighter;
-}
 
 function solidMaterial(scene: Scene, name: string, color: Color3, emissive = false): StandardMaterial {
   const m = new StandardMaterial(name, scene);

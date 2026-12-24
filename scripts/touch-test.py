@@ -34,7 +34,7 @@ async def phone(p, browser, name, w, h):
     ctx = await browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=2, is_mobile=True, has_touch=True)
     page = await ctx.new_page()
     page.on("pageerror", lambda e: check(f"{name}: no page errors", False, str(e)))
-    await page.goto(URL)
+    await page.goto(URL + "?range")
     await page.wait_for_selector("text=Tap to play", timeout=90000)
     await page.screenshot(path=f"{OUT}/touch-{name}-start.png")
     await page.evaluate("""() => { window.seen = {}; const g = game, old = g.hero.onCombatIntent; g.hero.onCombatIntent = (i) => { old(i); const f = g.fighter;
@@ -51,7 +51,7 @@ async def phone(p, browser, name, w, h):
     s = await state()
     check(f"{name}: a tap starts the game, and does nothing else", s["playing"] and not s["seen"], s["seen"])
 
-    boxes = await page.evaluate("""() => [...document.querySelectorAll('#touch button')].map((b) => { const r = b.getBoundingClientRect(); return [b.dataset.id, r.left, r.top, r.right, r.bottom]; })""")
+    boxes = await page.evaluate("""() => [...document.querySelectorAll('#touch button')].filter((b) => b.offsetParent !== null).map((b) => { const r = b.getBoundingClientRect(); return [b.dataset.id, r.left, r.top, r.right, r.bottom]; })""")
     inside = all(l >= 0 and t >= 0 and r <= w and b <= h for _, l, t, r, b in boxes)
     apart = [(a[0], b[0]) for i, a in enumerate(boxes) for b in boxes[i + 1:] if a[1] < b[3] and b[1] < a[3] and a[2] < b[4] and b[2] < a[4]
              and ((a[1] + a[3] - b[1] - b[3]) ** 2 + (a[2] + a[4] - b[2] - b[4]) ** 2) ** 0.5 < (a[3] - a[1] + b[3] - b[1]) - 1]
@@ -92,7 +92,7 @@ async def phone(p, browser, name, w, h):
 
     # Wave, aim help, menu, pause
     await page.evaluate("game.fighter.health.refill(), game.fighter.xp.earn('will', 200)")
-    await tap("startWave")
+    await tap("interact")
     fighting = await page.evaluate("game.world.isFighting")
     await page.screenshot(path=f"{OUT}/touch-{name}-wave.png")
     await page.evaluate("""() => { const g = game; g.world.clearWave(); const p = g.hero.feet, y = g.cam.yaw + 0.5; const e = g.world.spawn('rusher', p.clone().set(p.x + Math.sin(y) * 7, 0, p.z + Math.cos(y) * 7)); e.brain.tick = () => 'stay'; window.E = e; }""")
@@ -123,14 +123,55 @@ async def phone(p, browser, name, w, h):
     check(f"{name}: the page itself never zooms or scrolls", zoom[0] == 1 and zoom[1] <= w and zoom[2] == 0, zoom)
     await ctx.close()
 
+async def story(p, browser, name, w, h):
+    """The quest on a phone: title, cards, talking, answering, emotes. All with taps."""
+    ctx = await browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    page = await ctx.new_page()
+    page.on("pageerror", lambda e: check(f"{name}: no page errors", False, str(e)))
+    await page.goto(URL); await page.wait_for_selector("text=New game", timeout=90000); await page.wait_for_timeout(800)
+    await page.screenshot(path=f"{OUT}/touch-{name}-title.png")
+    fits = await page.evaluate("[...document.querySelectorAll('#title button')].every((b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; })")
+    await page.tap("text=New game"); await page.fill("#hero-name", "Tap"); await page.tap("text=Begin")
+    await page.wait_for_function("window.game?.director", timeout=20000); await page.wait_for_timeout(1500)
+    for _ in range(12):
+        if not await page.evaluate("game.director.isBusyTalking"): break
+        await page.touchscreen.tap(w / 2, h / 2); await page.wait_for_timeout(1200)
+    check(f"{name}: title fits, and taps go through the cards", fits and await page.evaluate("!game.director.isBusyTalking && game.input.hasMouse"), fits)
+    await page.evaluate("() => { const p = game.director.folk.get('pip').at, V = game.hero.feet.constructor; game.hero.placeAt(new V(p.x - 2, 1.2, p.z), Math.PI / 2); game.cam.yaw = Math.PI / 2; }"); await page.wait_for_timeout(1500)
+    await page.screenshot(path=f"{OUT}/touch-{name}-town.png")
+    button = await page.evaluate("(() => { const r = document.querySelector('#touch [data-id=interact]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width]; })()")
+    await page.touchscreen.tap(button[0], button[1]); await page.wait_for_timeout(1500)
+    opened = await page.evaluate("game.director.box.isOpen")
+    await page.tap("#talk .words"); await page.wait_for_timeout(600)
+    await page.screenshot(path=f"{OUT}/touch-{name}-talk.png")
+    r = await page.evaluate("(() => { const a = document.querySelector('#talk').getBoundingClientRect(); return [a.left >= 0, a.right <= innerWidth, a.top > 0, a.bottom <= innerHeight, getComputedStyle(document.querySelector('#touch .fight')).visibility]; })()")
+    await page.tap("#talk .answers button >> nth=1"); await page.wait_for_timeout(600)
+    words = await page.evaluate("document.querySelector('#talk p').textContent")
+    check(f"{name}: TALK opens the box, it fits, and a tap answers", opened and r == [True, True, True, True, "hidden"] and "morale solution" in words, [opened, r, words[:30]])
+    for _ in range(30):
+        if not await page.evaluate("game.director.box.isOpen"): break
+        if await page.evaluate("document.querySelectorAll('#talk .answers button').length > 0 && getComputedStyle(document.querySelector('#talk .answers')).visibility === 'visible'"): await page.tap("#talk .answers button >> nth=0")
+        else: await page.tap("#talk .words")
+        await page.wait_for_timeout(450)
+    check(f"{name}: the quest moves on", await page.evaluate("game.director.story.stage") == "listen" and await page.evaluate("game.input.hasMouse"))
+    async def tap(id):
+        b = await page.evaluate("(id) => { const r = document.querySelector(`#touch [data-id=${id}]`).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.left, r.right]; }", id)
+        await page.touchscreen.tap(b[0], b[1]); await page.wait_for_timeout(700); return b
+    await page.wait_for_timeout(500); await tap("emotes"); await page.screenshot(path=f"{OUT}/touch-{name}-emotes.png"); b = await tap("emote2"); await page.wait_for_timeout(600)
+    check(f"{name}: emotes", b[2] >= 0 and await page.evaluate("game.storyHud.isSaying('pip')"), b)
+    await ctx.close()
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path="/usr/bin/google-chrome", args=ARGS)
+        await story(p, b, "story-sideways", 844, 390)
+        await story(p, b, "story-upright", 390, 844)
+        if "story" in sys.argv: sys.exit(1 if failures else 0)
         await phone(p, b, "sideways", 844, 390)
         await phone(p, b, "upright", 390, 844)
         await phone(p, b, "small", 667, 375)
         page = await b.new_page(viewport={"width": 1280, "height": 720})
-        await page.goto(URL); await page.wait_for_selector("text=Click to play", timeout=60000)
+        await page.goto(URL + "?range"); await page.wait_for_selector("text=Click to play", timeout=60000)
         check("on a desktop nothing of this shows", await page.evaluate("getComputedStyle(document.getElementById('touch')).display === 'none' && !game.input.isTouch"))
         await b.close()
     print(f"{failures} failed" if failures else "all passed")

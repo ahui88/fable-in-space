@@ -2,56 +2,13 @@
 // INPUT — the "action" layer.
 //
 // Game code never asks "is W pressed?". It asks "is the player moving
-// forward?" or "did they press jump this frame?". Keys map to actions here,
-// in one table. That's what makes gamepad support (or rebinding keys) a
-// drop-in change later: add another source that sets the same actions.
+// forward?" or "did they press jump this frame?". Which key means what is in
+// bindings.ts, and the player can change it.
 // Touch is such a source: ui/touchControls.ts calls the ...Touch methods below.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type Action =
-  | "moveForward"
-  | "moveBack"
-  | "moveLeft"
-  | "moveRight"
-  | "sprint"
-  | "jump"
-  | "attack"
-  | "aim"
-  | "power1"
-  | "dodge"
-  | "parry"
-  | "startWave"
-  | "mute"
-  | "upgrades"
-  | "toggleDebug";
-
-/** Default keyboard bindings. `KeyW` etc. are physical key positions, so AZERTY keyboards work too. */
-const KEY_BINDINGS: Record<string, Action> = {
-  KeyW: "moveForward",
-  ArrowUp: "moveForward",
-  KeyS: "moveBack",
-  ArrowDown: "moveBack",
-  KeyA: "moveLeft",
-  ArrowLeft: "moveLeft",
-  KeyD: "moveRight",
-  ArrowRight: "moveRight",
-  ShiftLeft: "sprint",
-  ShiftRight: "sprint",
-  Space: "jump",
-  KeyQ: "power1",
-  AltLeft: "dodge",
-  KeyE: "parry",
-  KeyF: "startWave",
-  KeyM: "mute",
-  KeyU: "upgrades",
-  Backquote: "toggleDebug",
-};
-
-/** Default mouse buttons (numbers come from the browser: 0 = left, 1 = middle, 2 = right). */
-const MOUSE_BINDINGS: Record<number, Action> = {
-  0: "attack",
-  2: "aim",
-};
+import type { Action, Bindings } from "./bindings";
+export type { Action } from "./bindings";
 
 /** Without mouse capture, the camera keeps turning while the cursor is this close to the edge (0..1). */
 const EDGE_ZONE = 0.1;
@@ -79,6 +36,8 @@ export class Input {
   menuOpen = false;
   /** True once the player has clicked into the game at least once. */
   started = false;
+  /** The title screen is up: nothing here is for the game. */
+  isAtTitle = false;
   /** Playing with fingers: there's no mouse to capture. */
   isTouch = false;
   private touchPaused = false;
@@ -87,19 +46,29 @@ export class Input {
   /** Ask for the mouse. Only works right after a click or key press. */
   readonly capture: () => void;
 
-  constructor(canvas: HTMLCanvasElement) {
+  /** Someone is talking: keys go to the conversation, and the hero stands still. */
+  private listener: ((code: string) => void) | null = null;
+
+  constructor(canvas: HTMLCanvasElement, readonly bindings: Bindings) {
     this.canvas = canvas;
 
     window.addEventListener("keydown", (e) => {
-      const action = KEY_BINDINGS[e.code];
-      if (this.menuOpen && action !== "upgrades") return;
+      const action = bindings.actionFor(e.code);
+      // Menus listen for themselves, names contain a W now and then, and a key pressed while paused does nothing.
+      const isTyping = e.target instanceof HTMLElement && e.target.closest("input, button") !== null;
+      if (this.menuOpen || this.isAtTitle || isTyping || (this.started && !this.hasMouse)) return;
+      if (this.listener && this.hasMouse && e.code !== "Escape") {
+        e.preventDefault();
+        if (!e.repeat) this.listener(e.code);
+        return;
+      }
       // Left Alt is our dodge, so while playing we block the browser's Alt shortcuts
       // (Alt+D: address bar, Alt+E: menu...). Alt+F4 still closes the window.
       if (action || (e.altKey && this.hasMouse && e.code !== "F4")) e.preventDefault();
       if (action && !e.repeat) this.press(action);
     });
     window.addEventListener("keyup", (e) => {
-      const action = KEY_BINDINGS[e.code];
+      const action = bindings.actionFor(e.code);
       if (!action || this.menuOpen) return;
       e.preventDefault(); // letting go of Alt by itself would open the browser's menu
       this.held.delete(action);
@@ -108,11 +77,13 @@ export class Input {
     // Mouse buttons only count once the game has the mouse. That's why the
     // click that starts the game doesn't also swing the blade.
     canvas.addEventListener("mousedown", (e) => {
-      const action = MOUSE_BINDINGS[e.button];
-      if (action && this.hasMouse) this.press(action);
+      if (!this.hasMouse) return;
+      if (this.listener) return this.listener(`Mouse${e.button}`);
+      const action = bindings.actionFor(`Mouse${e.button}`);
+      if (action) this.press(action);
     });
     window.addEventListener("mouseup", (e) => {
-      const action = MOUSE_BINDINGS[e.button];
+      const action = bindings.actionFor(`Mouse${e.button}`);
       if (action) this.held.delete(action);
     });
     canvas.addEventListener("contextmenu", (e) => e.preventDefault()); // right mouse is ours
@@ -213,6 +184,7 @@ export class Input {
     const d = { dx: this.mouseDX, dy: this.mouseDY };
     this.mouseDX = 0;
     this.mouseDY = 0;
+    if (this.listener) return { dx: 0, dy: 0 };
     if (this.hasMouse && !this.isPointerLocked && !this.isTouch) {
       d.dx += this.edgeX * EDGE_SPEED * frameSeconds;
       d.dy += this.edgeY * EDGE_SPEED * frameSeconds;
@@ -230,7 +202,18 @@ export class Input {
     this.pressedThisFrame.clear();
   }
 
+  /** While someone talks, all keys and clicks go here. Null: back to playing. */
+  listen(to: ((code: string) => void) | null): void {
+    this.listener = to;
+    this.releaseAll();
+  }
+
+  get isListening(): boolean {
+    return this.listener !== null;
+  }
+
   private press(action: Action): void {
+    if (this.listener) return;
     if (this.held.has(action)) return; // keyboards repeat a held key; that isn't a new press
     this.held.add(action);
     this.pressedThisFrame.add(action);
@@ -256,8 +239,8 @@ export class Input {
 
   /** @param x,y -1..1. Less than a full push walks slower. */
   setStick(x: number, y: number, sprint: boolean): void {
-    this.stick = { x, y };
-    if (sprint) this.held.add("sprint");
+    this.stick = this.listener ? { x: 0, y: 0 } : { x, y };
+    if (sprint && !this.listener) this.held.add("sprint");
     else if (this.isTouch) this.held.delete("sprint");
   }
 

@@ -18,7 +18,8 @@
 | `src/main.ts` | Boot, wiring, game loop order |
 | `src/core/babylon.ts` | The only Babylon import point (tree-shaking: 7.4 MB → 1.5 MB) |
 | `src/core/gameLoop.ts` | Fixed 60 Hz tick loop (accumulator pattern) |
-| `src/core/input.ts` | Keys and mouse buttons → actions; mouse capture with a move-to-look fallback |
+| `src/core/input.ts`, `src/core/bindings.ts` | Keys and mouse buttons → actions; which key means what, changeable by the player (tested); mouse capture with a move-to-look fallback |
+| `src/core/settings.ts`, `src/core/storage.ts` | Settings, and the only place that touches browser storage |
 | `src/ui/touchControls.ts`, `src/core/stick.ts` | Thumbstick and buttons for phones; feeds `input.ts` like keys do. Stick maths is tested |
 | `src/core/quality.ts` | Phones only: draws fewer pixels when the frame rate drops |
 | `src/core/math.ts` | Small shared math helpers |
@@ -26,11 +27,22 @@
 | `src/core/physics.ts` | Havok boot (wasm inlined in single-file build) |
 | `src/hero/hero.ts` | `PhysicsCharacterController` capsule; the animated model follows it |
 | `src/hero/heroAnimator.ts`, `src/config/heroAnimData.ts` | Which clip shows, at which second (tested). The fight sets the timing; clips are stretched to fit |
-| `src/hero/heroModel.ts`, `track.ts` | Loads the model, mixes clips, bends the bones. Upper and lower body can do different things |
+| `src/hero/heroModel.ts`, `track.ts` | Mixes clips, bends the bones. Upper and lower body can do different things |
 | `src/hero/weaponView.ts` | Blade and blaster in the hand, blade trail |
 | `src/hero/jumpAssist.ts` | Coyote time + jump buffer timers (no Babylon, unit-tested) |
 | `src/camera/chaseCamera.ts` | Over-the-shoulder camera, raycast wall collision |
-| `src/world/testLevel.ts` | Gray-box test range |
+| `src/world/miningTown.ts` | The planet Overtime: layout, decor per ending, gate |
+| `src/world/levelKit.ts` | Building blocks for levels; glues everything static into a few meshes; all signs share one picture |
+| `src/world/testLevel.ts` | Gray-box test range (`?range` in the address) |
+| `src/config/storyData.ts` | The quest as data: deeds, people, every line and choice |
+| `src/story/story.ts`, `conversation.ts`, `save.ts` | Rules of the story, walking through a conversation, the save file (all tested, no engine code) |
+| `src/story/director.ts` | Makes the story happen in the world: fights, camera, gate, music, the town's look |
+| `src/config/looks.ts` | What everyone looks like, as data |
+| `src/people/peopleModels.ts` | Turns a look into a person: body, build, painted skin and clothes |
+| `src/people/garment.ts` | Cuts loose clothes out of a body (tested) |
+| `src/people/townsperson.ts`, `crowd.ts` | What townspeople do all day, and playing recorded moves |
+| `src/ui/dialogueBox.ts`, `storyHud.ts`, `menus.ts` | Conversations; quest, markers and notes; title, pause and settings |
+| `src/fx/music.ts` | Music played from rules: calm, fight, smiling |
 | `src/config/combatData.ts` | Every weapon, enemy, wave and XP number |
 | `src/combat/*.ts` | Rules without engine code, each with unit tests: `blade`, `dodge`, `blasterHeat`, `health`, `timers`, `targeting`, `xp` |
 | `src/config/upgradeData.ts`, `src/combat/upgrades.ts`, `src/ui/upgradeMenu.ts` | What XP buys, the buying rules (tested), and the menu |
@@ -76,11 +88,17 @@ See `CLAUDE.md` and GDD §5. Not built yet: Deed event bus, save system, zone lo
 | 2026-12-23 | `scripts/combat-test.py` drives the real frame code without drawing | Exact timing checks on a machine with no graphics card |
 | 2026-12-24 | Touch is another input source in the same build, not a separate mobile version | One game to maintain; gameplay code never knows |
 | 2026-12-24 | Touch gets aim help (AIM turns to the nearest enemy, slower look on an enemy); mouse doesn't | A thumb is far less precise than a mouse |
+| 2026-12-24 | Two bodies on one skeleton + looks as data, instead of one model per person | A whole town for 3.4 MB, any outfit is a few colors, and new people need no artist |
+| 2026-12-24 | Clothes are computed from the body (offset, smoothed, straight hem) | They follow the bones, so every animation works without extra modeling |
+| 2026-12-24 | The save carries a version number and is checked field by field | Old or broken saves must never lock anyone out |
+| 2026-12-24 | Shadows only in a 52 m square around the hero | One picture of the whole town would be too coarse |
+| 2026-12-24 | Title, planet and test range are chosen when the page loads | Simplest thing that works with one planet |
 
 ## Known technical debt
 
 - Touch controls were only tested in an emulated phone (Chrome). Real frame rate and iOS Safari are unchecked.
 - Controller step-up (`maxStepHeight`) is unreliable at 60 Hz; use ramp colliders for stairs and avoid small ledges in level design until solved.
-- Single-file build is ~7.6 MB (Havok wasm inlined as base64); fine for now.
+- Single-file build is ~15 MB (physics and people inlined as base64); fine for now.
+- Going back to the title reloads the page, and a new planet will need zones that load and unload (M5).
 - Pathfinding ignores crates (enemies push through them) and never drops off ledges: enemies always walk back down the ramp.
 - Sparks and bolts are created and thrown away each time. Reuse them if big fights stutter.

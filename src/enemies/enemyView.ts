@@ -51,6 +51,12 @@ export class EnemyView {
   private step = Math.random();
   private ownMaterials: StandardMaterial[] = [];
 
+  /** Another coat of paint, over the model's own colors. */
+  repaint(color: Color3): void {
+    this.skin.diffuseColor = color;
+    this.skin.emissiveColor = color.scale(0.24);
+  }
+
   constructor(
     private readonly kind: EnemyKind,
     private readonly data: EnemyData,

@@ -1,6 +1,6 @@
 # Game Design Document — "Fable in Space" (working title)
 
-_Living document. Last updated: 2026-12-22. Owner: Anthony Hui. Lives in the repo at `docs/game-design-document.md` (moved from the "Game Building" Claude Project on 2026-12-19)._
+_Living document. Last updated: 2026-12-24. Owner: Anthony Hui. Lives in the repo at `docs/game-design-document.md` (moved from the "Game Building" Claude Project on 2026-12-19)._
 
 ## 1. Vision
 A cheeky, satirical, third-person 3D action RPG set in space. You start as a nobody and grow old and famous. Your choices visibly reshape your body, your reputation, and the galaxy's opinion of you. It's Fable's soul in a mock-corporate sci-fi galaxy, playable in a desktop browser.
@@ -40,7 +40,9 @@ When scope gets tight, cut from the bottom of this list first.
 | NPC interaction | Both: emotes/expressions for ambient play, dialogue choices for quests |
 | Ship | Walkable home base + full space combat (space combat is a late milestone) |
 | Death | Lasting scars: you survive, but defeats leave permanent marks or consequences |
-| Audio | Basic hit sounds in M1 (#10); fuller SFX and music from M3 |
+| Audio | Sounds and music made live by the browser, no files: hit sounds (M1), music for calm, fight and one uneasy ending (M3) |
+| Hero | One set hero, the player picks a name. Every character's look is data, so new people (also from photos) can be added (2026-12-24) |
+| Premise | The Cargo Hauler, first planet: a mining town on strike (2026-12-24). See the story bible |
 
 ## 4. Systems
 
@@ -73,7 +75,7 @@ The hero is a **modular character from day one**:
 - Aging stages tied to level/time (e.g. young → adult → veteran → elder).
 
 ### 4.5 Hero arc — aging + renown
-- Start as a nobody (premise TBD; e.g. a cargo hauler or a corporate temp).
+- Start as a nobody: a broke cargo hauler (decided 2026-12-24).
 - Renown grows with deeds; it unlocks titles, NPC recognition, and maybe statues/holo-billboards.
 - Visible aging over the course of the game.
 
@@ -153,7 +155,7 @@ Audio Designer and Level Designer join around M3. **Feature pipeline:** spec →
 | M0 ✅ | **Setup** (done 2026-12-18) | Repo + Vite/TS/Babylon/Havok running; capsule hero walks around a test plane; deployed to a shareable link |
 | M1 ✅ | **Hero & combat gray box** (done 2026-12-23) | Chase cam; move/sprint/dodge; blade combo; free-aim blaster; one psionic power; 2 enemy types; health and hit feedback **with basic hit sounds** |
 | M2 | **Combat polish** *(priority pillar)*, built 2026-12-24, awaiting playtest | **First, a small test: one hero model that animates, bulks up, ages and holds an attachment, before committing to it**; animated hero; combos and parry; enemy variety + mini-boss; XP pools earned by use; first upgrade trees |
-| M3 | **Vertical slice** | One small planet zone; one hub NPC with dialogue + emotes; one quest with a moral choice; alignment + 1–2 factions; save/load; scar-on-defeat; **settings menu with changeable key binds**; fuller SFX + first music |
+| M3 | **Vertical slice**, built 2026-12-24, awaiting playtest | One small planet zone; one hub NPC with dialogue + emotes; one quest with a moral choice; alignment + 1–2 factions; save/load; scar-on-defeat; **settings menu with changeable key binds**; fuller SFX + first music |
 | M4 | **Modular hero & transformation** | Morph targets for stats/age; morality look; scars/cybernetics; gear sockets; first aging stage change |
 | M5 | **Ship hub & travel** | Walkable ship interior; galaxy-map travel; second planet; more factions |
 | M6 | **Living world I** | Reactive townsfolk + gossip; jobs/side activities; property ownership |
@@ -164,10 +166,7 @@ Audio Designer and Level Designer join around M3. **Feature pipeline:** spec →
 
 ## 8. Open questions (next design round)
 - Working title
-- Story premise and who the hero starts as
-- Character creation (preset hero vs. customizable; gender/appearance options)
-- Factions: names, goals, satirical angle
-- First planet for the vertical slice
-- Main villain / central conflict
+- Main villain / central conflict (the parcel's sender?)
+- More factions than miners and company
 - Psionic powers list and blaster/blade variety
-- Detailed scar/defeat consequence rules
+- What scars change besides your looks and your wallet

@@ -27,6 +27,7 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 | 2026-12-22 | Key binds will be changeable in a settings menu (M3) |
 | 2026-12-24 | "Build the rest" (Anthony): parry on E as proposed; Compliance officer, Regional Manager and all enemy models are Claude's first version, to be judged by playing |
 | 2026-12-24 | The heavy is the only swing that breaks a shield |
+| 2026-12-24 | M3 in Just build it mode: story systems below are Claude's first version, to be judged by playing |
 | 2026-12-23 | Upgrade trees built in Just build it mode; the 12 upgrades, names and costs are Claude's first version. Air combo and plunge come from Anthony's idea of 2026-12-18 |
 | 2026-12-23 | Anthony, after playing: overheating no longer resets the heat to 0. It locks the blaster briefly, then you can shoot again while it's still hot |
 | 2026-12-23 | Anthony asked Claude to build the rest of M1. The health, enemy, Gravity Well, feedback and XP numbers below are Claude's first version, to be judged by playing |
@@ -297,7 +298,7 @@ Crates are pulled and thrown too. The dummy is bolted down. Walls block both the
 **Player fantasy:** the way you fight decides what you become, and every purchase changes how the next fight plays.
 
 - Press **U**. The game pauses. Each pool buys only from its own tree, some upgrades need an earlier one, and "Refund all" gives everything back so you can experiment.
-- XP and upgrades last until the page is reloaded. Saving comes with M3.
+- XP and upgrades are saved with the story (since M3). The test range starts fresh every time.
 - Costs, texts and numbers live in `src/config/upgradeData.ts`.
 
 | Tree | Upgrade | Cost | Needs | What it does |
@@ -318,6 +319,20 @@ Crates are pulled and thrown too. The dummy is bolted down. Walls block both the
 Wave 1 earns about 120 XP in total, so the first upgrade comes early and a whole tree (530 XP) takes a while.
 
 ---
+
+## Story systems (M3) · *built 2026-12-24, awaiting playtest*
+
+**Player fantasy:** the galaxy notices what you do, and has a comment.
+
+- **Deeds** (`DEEDS` in `storyData.ts`): every act that matters is one deed with its effect on good/evil (-100..100), miners, company, credits and renown. One table, so nothing can contradict itself. The player sees each deed as a small note.
+- **Conversations:** answers are marked good, evil or cheeky. The choice that decides the quest has nothing preselected: you can't make it by pressing on.
+- **Emotes** (1-4: nod, dance, mock, threaten): everyone nearby reacts. Each kind changes a person's opinion once, ever. At 3 or more, Nessa gives 20% off.
+- **Swinging a blade next to people** costs a little goodness.
+- **Yard fights:** one Rusher (a lesson: hints appear at his first red eye), two Rushers, then officer + Rusher + drone. You're healed before each. The gate closes until it's over. The last two robots get a marker when nobody has been hit for 7 s. After the quest you can ring for practice fights (15 credits each): the same waves as on the test range.
+- **Knocked out:** you wake up at the clinic, the fight starts over, Dr. Maybe takes 25 credits (never more than half of what you have) and leaves a mark: scar, red eye, metal arm, shoulder, jaw, antenna. After six she only charges. The second knockout earns a free Motivational Lunch (+15 health).
+- **Small deeds** (tips, threats) count for your morals only the first few times.
+- **Shop:** hard hat 30, moustache 60, lunch 80 (+15 health), warranty 150 (+25 health).
+- **Saves:** one save, written after every important moment and every 20 seconds. Never in the middle of a fight's progress: a reload starts the fight over.
 
 ## Still open for the playtest
 

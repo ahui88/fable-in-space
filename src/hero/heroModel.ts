@@ -1,20 +1,18 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// HERO MODEL — the character you see: loads the file and bends the bones.
+// HERO MODEL — the character you see: bends the bones.
 //
 // A model is a skin around a skeleton. Every bone turns inside its parent (the hand
 // follows the arm follows the back), so a pose is simply one rotation per bone.
 // heroAnimator.ts says which clips to show; here we read each bone's rotation from
 // them, mix them, and hand the result to the skeleton.
 //
-// To try another character: another file here, with its bone names in BONES.
+// The body itself, its face and its clothes come from people/peopleModels.ts.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import heroUrl from "../assets/models/hero-quaternius.glb?url";
 import { Quaternion, TransformNode, Vector3, type Scene, type ShadowGenerator } from "../core/babylon";
-import { ImportMeshAsync, PBRMaterial, type AnimationGroup } from "../core/babylonModels";
-import { TUNING } from "../config/tuning";
 import { HERO_ANIM, type Clip } from "../config/heroAnimData";
-import { urlOrBytes } from "../core/dataUrl";
+import { HERO_LOOK, type Extra, type Scar } from "../config/looks";
+import type { PeopleModels, Person } from "../people/peopleModels";
 import type { FighterPose, Layer, Shot } from "./heroAnimator";
 import { Track } from "./track";
 import { WeaponView } from "./weaponView";
@@ -52,6 +50,7 @@ export class HeroModel {
   private waist = 0;
   private clips = new Map<Clip, ClipTracks>();
   private weapons!: WeaponView;
+  private person!: Person;
   private key = "";
   private blendStart = -Infinity;
   private clock = 0;
@@ -62,33 +61,28 @@ export class HeroModel {
     this.root = new TransformNode("heroModel", scene);
   }
 
-  static async load(scene: Scene, shadows: ShadowGenerator): Promise<HeroModel> {
+  static create(scene: Scene, people: PeopleModels, shadows: ShadowGenerator): HeroModel {
     const model = new HeroModel(scene);
-    const loaded = await ImportMeshAsync(urlOrBytes(heroUrl), scene, { pluginExtension: ".glb" });
-    const holder = loaded.meshes[0];
-    const box = holder.getHierarchyBoundingVectors();
-    model.root.scaling.setAll(TUNING.hero.height / (box.max.y - box.min.y));
-    holder.parent = model.root;
-
-    for (const m of loaded.meshes) {
-      if (m.getTotalVertices() === 0) continue;
-      m.isPickable = false;
-      m.alwaysSelectAsActiveMesh = true; // its box doesn't follow the bones, so Babylon could think it's off screen
-      shadows.addShadowCaster(m);
-      if (m.material instanceof PBRMaterial) {
-        // A little self-illumination so the hero never disappears into shadow.
-        m.material.emissiveTexture = m.material.albedoTexture;
-        m.material.emissiveColor = m.material.albedoColor.scale(0.05);
-        m.material.directIntensity = 0.75; // a white suit in full sun would lose all its shape
-      }
-    }
-    model.readSkeleton(loaded.transformNodes);
-    for (const g of loaded.animationGroups) {
-      model.readClip(g);
-      g.dispose();
+    model.person = people.create(HERO_LOOK, "hero");
+    model.person.root.parent = model.root;
+    model.readSkeleton(model.person.bones);
+    for (const [name, clip] of people.clips) {
+      const tracks = (from: Map<string, Track>) => model.bones.map((b) => from.get(b.node.name) ?? null);
+      model.clips.set(name as Clip, { length: clip.length, turns: tracks(clip.turns), places: tracks(clip.places) });
     }
     model.weapons = new WeaponView(scene, model.bone(BONES.hand).node, shadows);
     return model;
+  }
+
+  addScar(scar: Scar): void {
+    this.person.addScar(scar);
+  }
+
+  private worn = new Map<Extra, { setEnabled(on: boolean): void }[]>();
+
+  wear(extra: Extra, on = true): void {
+    if (on && !this.worn.has(extra)) this.worn.set(extra, this.person.wear({ ...HERO_LOOK, extras: [extra] }));
+    for (const m of this.worn.get(extra) ?? []) m.setEnabled(on);
   }
 
   length(clip: Clip): number {
@@ -129,13 +123,15 @@ export class HeroModel {
     }
   }
 
-  showWeapons(p: FighterPose, aiming: boolean): void {
+  /** @param away nobody to fight: the weapons are put away */
+  showWeapons(p: FighterPose, aiming: boolean, away = false): void {
     const a = p.action;
     const swinging = a?.kind === "swing" && (a.phase === "active" || (a.phase === "windup" && a.progress > HERO_ANIM.trail.fromWindup));
     const hitting = swinging || p.action?.kind === "plunge" || (p.action?.kind === "slam" && p.action.seconds < 0.08);
     if (p.action?.kind !== this.lastPose?.kind) this.weapons.newMove();
     this.lastPose = p.action;
     this.weapons.show(p, aiming, hitting, this.clock);
+    if (away && !p.action && !aiming) this.weapons.putAway();
   }
 
   /**
@@ -235,23 +231,5 @@ export class HeroModel {
     }
     this.hips = this.bones.indexOf(this.bone(BONES.hips));
     this.waist = this.bones.indexOf(this.bone(BONES.waist));
-  }
-
-  /** Takes the recorded rotations out of a Babylon animation, so we can read them at any moment we like. */
-  private readClip(group: AnimationGroup): void {
-    const clip: ClipTracks = { length: 0, turns: this.bones.map(() => null), places: this.bones.map(() => null) };
-    for (const { target, animation } of group.targetedAnimations) {
-      const i = this.bones.findIndex((b) => b.node === target);
-      if (i < 0) continue;
-      const keys = animation.getKeys();
-      const times = Float32Array.from(keys, (k) => k.frame / animation.framePerSecond);
-      clip.length = Math.max(clip.length, times[times.length - 1]);
-      if (animation.targetProperty === "rotationQuaternion") {
-        clip.turns[i] = new Track(times, Float32Array.from(keys.flatMap(({ value: q }) => [q.x, q.y, q.z, q.w])), 4);
-      } else if (animation.targetProperty === "position") {
-        clip.places[i] = new Track(times, Float32Array.from(keys.flatMap(({ value: p }) => [p.x, p.y, p.z])), 3);
-      }
-    }
-    this.clips.set(group.name as Clip, clip);
   }
 }

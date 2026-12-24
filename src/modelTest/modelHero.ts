@@ -2,7 +2,7 @@
 
 import { Color3, MeshBuilder, Quaternion, StandardMaterial, TransformNode, Vector3, type Mesh, type Scene, type ShadowGenerator } from "../core/babylon";
 import { ImportMeshAsync, MorphTarget, MorphTargetManager, PBRMaterial, VertexBuffer, type AbstractMesh, type AnimationGroup } from "../core/babylonModels";
-import { reshape, SHAPES, shapeWeights, type BoneInfo, type Region } from "./bodyShape";
+import { reshape, SHAPES, shapeWeights, type BoneInfo, type Region } from "../people/bodyShape";
 
 export type Clip = "Idle" | "Walk" | "Run" | "Sprint" | "JumpStart" | "JumpLoop" | "JumpLand" | "Slash1" | "Slash2" | "Slash3" | "Aim" | "Shoot" | "Dodge" | "Cast" | "Hurt" | "Death" | "GetUp";
 

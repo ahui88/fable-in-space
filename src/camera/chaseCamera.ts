@@ -46,6 +46,13 @@ export class ChaseCamera {
   /** Turning toward a point by itself (touch only). */
   private turning: { at: Vector3; left: number } | null = null;
 
+  /** A fixed view for a conversation, and how far we've moved into it (0..1). */
+  private shot: { from: Vector3; to: Vector3 } | null = null;
+  private shotBlend = 0;
+  /** 1 = as designed. The player's own choice, from the settings. */
+  lookSpeed = 1;
+  invertY = false;
+
   constructor(private readonly scene: Scene) {
     this.rays = new WorldRays(scene);
     this.camera = new UniversalCamera("chaseCam", new Vector3(0, 3, -6), scene);
@@ -54,6 +61,14 @@ export class ChaseCamera {
     this.camera.fov = TUNING.camera.fov;
     this.camera.inputs.clear(); // we drive it ourselves — no built-in controls
   }
+
+  /** Glide to a fixed view, or back behind the hero with null. */
+  setShot(shot: { from: Vector3; to: Vector3 } | null, cut = false): void {
+    if (shot) this.shot = shot;
+    this.wantsShot = shot !== null;
+    if (cut) this.shotBlend = shot ? 1 : 0;
+  }
+  private wantsShot = false;
 
   /** Turn to look at a point, over a few frames. */
   turnTo(at: Vector3, seconds: number): void {
@@ -67,7 +82,7 @@ export class ChaseCamera {
   handleInput(input: Input, frameSeconds: number, slow = 1): void {
     const c = TUNING.camera;
     const { dx, dy } = input.consumeMouseDelta(frameSeconds);
-    const sensitivity = c.mouseSensitivity * lerp(1, c.aim.sensitivityMultiplier, this.aimBlend) * slow;
+    const sensitivity = c.mouseSensitivity * lerp(1, c.aim.sensitivityMultiplier, this.aimBlend) * slow * this.lookSpeed;
     if (dx !== 0 || dy !== 0) this.turning = null; // the player's own thumb always wins
     if (this.turning) {
       const t = this.turning;
@@ -81,7 +96,7 @@ export class ChaseCamera {
       if (t.left <= 0) this.turning = null;
     }
     this.yaw += dx * sensitivity;
-    this.pitch = clamp(this.pitch + dy * sensitivity, c.minPitch, c.maxPitch);
+    this.pitch = clamp(this.pitch + (this.invertY ? -dy : dy) * sensitivity, c.minPitch, c.maxPitch);
   }
 
   /** Shake the view: 0.1 is a nudge, 1 is an explosion. */
@@ -141,6 +156,13 @@ export class ChaseCamera {
     const fov = lerp(c.fov + this.sprintFov, c.aim.fov, aim);
     // A phone held upright: look wider, or you'd see only a thin slice of the world.
     const shape = this.scene.getEngine().getAspectRatio(this.camera);
+    this.shotBlend = moveToward(this.shotBlend, this.wantsShot ? 1 : 0, dt / 0.55);
+    if (this.shot && this.shotBlend > 0) {
+      const t = smoothstep(this.shotBlend);
+      const ahead = this.camera.position.add(this.lookDirection.scale(4));
+      Vector3.LerpToRef(this.camera.position, this.shot.from, t, this.camera.position);
+      this.camera.setTarget(Vector3.Lerp(ahead, this.shot.to, t));
+    }
     this.camera.fov = shape < 1 ? 2 * Math.atan(Math.tan(fov / 2) * Math.min(1.7, 1 / shape)) : fov;
   }
 

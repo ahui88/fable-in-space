@@ -13,7 +13,7 @@ import { TUNING } from "../config/tuning";
 import type { Action, Input } from "../core/input";
 import { readStick } from "../core/stick";
 
-type ButtonId = "attack" | "aim" | "dodge" | "parry" | "jump" | "power1" | "startWave" | "upgrades" | "mute" | "pause";
+type ButtonId = "attack" | "aim" | "dodge" | "parry" | "jump" | "power1" | "interact" | "upgrades" | "mute" | "pause" | "emotes" | "emote1" | "emote2" | "emote3" | "emote4";
 
 /** Everything that can change on the buttons while playing. */
 export interface TouchInfo {
@@ -21,8 +21,10 @@ export interface TouchInfo {
   /** 0..1 until the power is ready again. */
   powerWait: number;
   powerLeft: number;
-  fighting: boolean;
-  wave: number;
+  /** What the use button does right now, e.g. "TALK". Empty: nothing to use. */
+  use: string;
+  /** There are people to gesture at. */
+  hasEmotes: boolean;
   canUpgrade: boolean;
   muted: boolean;
 }
@@ -42,6 +44,7 @@ export class TouchControls {
   private fingers = new Map<number, Finger>();
   private parts = new Map<string, HTMLElement>();
   private last = "";
+  private emotesOpen = false;
 
   /** @param onTap something was tapped. Browsers allow sound and full screen only right then. */
   constructor(private readonly input: Input, private readonly onTap: () => void) {
@@ -61,6 +64,11 @@ export class TouchControls {
         #touch .fight button[data-id="parry"] { border-color: #ffcf5a; }
         #touch .fight button[data-id="power1"] { border-color: #b98cff; }
         #touch .top button { min-width: 44px; height: 40px; padding: 0 12px; border-radius: 8px; }
+        #touch .emotes { position: absolute; display: none; gap: 8px; top: calc(56px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); }
+        #touch .emotes.open { display: flex; }
+        #touch .emotes button { min-width: 44px; height: 40px; padding: 0 12px; border-radius: 8px; }
+        #touch .top button[data-id="interact"] { background: #ffb13d; border-color: #ffb13d; color: #2a1608; }
+        @media (orientation: portrait) { #touch .emotes { top: calc(156px + env(safe-area-inset-top)); } #touch .top button { padding: 0 9px; } #touch .top button[data-id="interact"] { position: absolute; right: 0; top: 330px; height: 50px; padding: 0 22px; font-size: 14px; } }
         #touch button.down { background: #3a78a8d0; }
         #touch button.on { background: #ff5a45c8; border-color: #ffd0c8; }
         #touch button.good { background: #ffcf5a; border-color: #ffcf5a; color: #1a1405; }
@@ -73,7 +81,8 @@ export class TouchControls {
       </style>
       <div class="stick resting"><i></i></div>
       <div class="fight">${button("attack", "BLADE")}${button("aim", "AIM")}${button("dodge", "DODGE")}${button("parry", "PARRY")}${button("jump", "JUMP")}${button("power1", "WELL")}</div>
-      <div class="top">${button("startWave", "START WAVE 1")}${button("upgrades", "UPGRADES")}${button("mute", "SOUND")}${button("pause", "PAUSE")}</div>`;
+      <div class="top">${button("interact", "")}${button("emotes", "EMOTE")}${button("upgrades", "UPGRADES")}${button("mute", "SOUND")}${button("pause", "PAUSE")}</div>
+      <div class="emotes">${button("emote1", "NOD")}${button("emote2", "DANCE")}${button("emote3", "MOCK")}${button("emote4", "THREATEN")}</div>`;
     document.body.append(this.root);
     for (const b of this.root.querySelectorAll<HTMLElement>("button")) this.parts.set(b.dataset.id as string, b);
     this.parts.set("stick", this.root.querySelector(".stick") as HTMLElement);
@@ -106,7 +115,7 @@ export class TouchControls {
   update(playing: boolean, t: TouchInfo): void {
     if (!playing && this.fingers.size > 0) this.letGo();
     const wait = Math.ceil(t.powerWait * 40) / 40;
-    const now = JSON.stringify([playing, t.aiming, wait, Math.ceil(t.powerLeft), t.fighting, t.wave, t.canUpgrade, t.muted]);
+    const now = JSON.stringify([playing, t.aiming, wait, Math.ceil(t.powerLeft), t.use, t.hasEmotes, this.emotesOpen, t.canUpgrade, t.muted]);
     if (now === this.last) return;
     this.last = now;
     this.root.classList.toggle("waiting", !playing);
@@ -115,8 +124,10 @@ export class TouchControls {
     this.label("power1", t.powerLeft > 0 ? String(Math.ceil(t.powerLeft)) : "WELL");
     this.part("power1").classList.toggle("waiting", t.powerLeft > 0);
     this.part("power1").style.background = t.powerLeft > 0 ? `conic-gradient(#5a3a99cc ${360 * (1 - wait)}deg, #1a0f33cc 0)` : "";
-    this.part("startWave").style.display = t.fighting ? "none" : "";
-    this.label("startWave", `START WAVE ${t.wave}`);
+    this.part("interact").style.display = t.use ? "" : "none";
+    this.label("interact", t.use);
+    this.part("emotes").style.display = t.hasEmotes ? "" : "none";
+    this.root.querySelector(".emotes")?.classList.toggle("open", this.emotesOpen && t.hasEmotes);
     this.part("upgrades").classList.toggle("good", t.canUpgrade);
     this.label("mute", t.muted ? "SOUND OFF" : "SOUND");
   }
@@ -139,7 +150,9 @@ export class TouchControls {
     } else if (role !== "look") {
       this.part(role).classList.add("down");
       if (role === "aim") this.input.toggleTouch("aim"); // one thumb can't hold aim and fire
+      else if (role === "emotes") this.emotesOpen = !this.emotesOpen;
       else if (role !== "pause") this.input.pressTouch(role as Action);
+      if (/^emote\d/.test(role)) this.emotesOpen = false;
     }
   }
 
@@ -171,7 +184,7 @@ export class TouchControls {
       this.part(f.role).classList.remove("down");
       if (f.role === "pause") {
         if (tapped) this.input.pauseTouch();
-      } else if (f.role !== "aim") this.input.releaseTouch(f.role as Action);
+      } else if (f.role !== "aim" && f.role !== "emotes") this.input.releaseTouch(f.role as Action);
     }
   }
 

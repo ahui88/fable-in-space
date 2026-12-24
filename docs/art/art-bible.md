@@ -74,6 +74,27 @@ Everyone who attacks you works for someone. All are modeled in Blender by `scrip
 - **Eyes are the warning light:** yellow calm, red can be parried, purple can't.
 - **No skeletons:** each robot is 7 to 14 rigid parts, turned by `src/enemies/enemyPose.ts`. Colors are painted onto the corners, so each needs one material and no textures. All four together are under 1 MB.
 
+### The people of Overtime (2026-12-24)
+
+- **Two bodies, one skeleton** (Quaternius man and woman). Skin tone, hair, beard, build, age, clothes and things to wear are choices in `src/config/looks.ts`. A new townsperson is about ten lines.
+- **Clothes:** loose shirts, trousers, boots, jackets, vests and aprons are cut out of the body by `garment.ts`: pushed outward and smoothed until the muscles are gone. The hero keeps his tight space suit, so he stands out.
+- **Small things** (hats, goggles, glasses, scars) are simple shapes on a bone, in `parts.ts`.
+
+### Adding a character from a photo
+
+Anthony's wish (2026-12-24). It works like a caricature artist, not like a scanner:
+
+1. Upload the picture in a chat with Claude and say who they should be in the game.
+2. Claude turns it into a look: skin tone, hair, beard, glasses, build, age, clothes. The result is a cartoon in our style that resembles them, not a copy of their face.
+3. **The photo never goes into the repository.** It's public, and so is the game.
+4. **Ask the person first.** They'll be in a game anyone with the link can play, and people in it get hit by robots.
+
+Limits today: two faces (man, woman), five hairstyles. More hairstyles and face shapes are the way to a better likeness.
+
+### Overtime, the look
+
+Dusty red rock, a pale evening sky, low sun. Shops in worn colors with false fronts and big signs; ConEv is the only clean blue. Pink belongs to the Morale Adjuster: when the town turns pink, something is wrong.
+
 ## Asset pipeline
 
 - Formats: glTF/GLB. Textures power-of-two, ≤ 2048 px.
@@ -83,4 +104,3 @@ Everyone who attacks you works for someone. All are modeled in Blender by `scrip
 ## Open questions
 
 - Reference images / mood board for the galaxy's look.
-- Hero base model: CC0 pack vs. custom Blender build.

@@ -23,6 +23,7 @@ import { lerpAngle } from "../core/math";
 import { LAYER } from "../core/physics";
 import { CombatInput, type CombatIntent } from "./combatInput";
 import { JumpAssist } from "./jumpAssist";
+import type { EmoteClip } from "../config/heroAnimData";
 import { HeroAnimator, type FighterPose } from "./heroAnimator";
 import type { HeroModel } from "./heroModel";
 
@@ -75,6 +76,12 @@ export class Hero {
   /** Horizontal speed in m/s (for the HUD). */
   speed = 0;
 
+  /** Among friends: weapons away, arms down. */
+  isCalm = false;
+  /** Set to turn on the spot toward something (a conversation). */
+  lookYaw: number | null = null;
+  private emote: { clip: EmoteClip; seconds: number; length: number } | null = null;
+
   private controller: PhysicsCharacterController;
   private body: TransformNode;
   private animator: HeroAnimator;
@@ -98,7 +105,7 @@ export class Hero {
   private prevFeet = new Vector3();
   private currFeet = new Vector3();
 
-  constructor(scene: Scene, spawn: Vector3, private readonly model: HeroModel) {
+  constructor(scene: Scene, spawn: Vector3, readonly model: HeroModel) {
     const h = TUNING.hero;
     this.spawn = spawn.clone();
     this.gravity = new Vector3(0, -TUNING.world.gravity, 0);
@@ -116,7 +123,7 @@ export class Hero {
     this.controller.maxAcceleration = 2000;
     this.controller.maxCharacterSpeedForSolver = 30; // rolls and lunges are faster than the default limit of 10
     this.controller.shape.filterMembershipMask = LAYER.fighter;
-    this.controller.shape.filterCollideMask = LAYER.world | LAYER.crate;
+    this.controller.shape.filterCollideMask = LAYER.world | LAYER.crate | LAYER.person;
     // How hard the hero shoves dynamic objects like crates.
     this.controller.characterStrength = 600;
 
@@ -144,6 +151,18 @@ export class Hero {
   /** A push from outside, such as being hit. */
   shove(velocity: Vector3): void {
     this.smoothedMove.addInPlace(velocity);
+  }
+
+  /** Play a gesture. Moving or fighting ends it. */
+  gesture(clip: EmoteClip, seconds: number): void {
+    if (this.state === "grounded") this.emote = { clip, seconds: 0, length: Math.max(seconds, this.model.length(clip) - 0.1) };
+  }
+
+  /** Put the hero somewhere, facing a way. He wakes up here from now on. */
+  placeAt(at: Vector3, yaw: number): void {
+    this.spawn.copyFrom(at);
+    this.facingYaw = this.prevYaw = yaw;
+    this.respawn();
   }
 
   /** True while the blaster is raised. */
@@ -261,6 +280,8 @@ export class Hero {
       // busy: keep facing the same way
     } else if (this.aiming) {
       this.facingYaw = lerpAngle(this.facingYaw, cameraYaw, 1 - Math.exp(-h.aimTurnSpeed * dt));
+    } else if (this.lookYaw !== null) {
+      this.facingYaw = lerpAngle(this.facingYaw, this.lookYaw, 1 - Math.exp(-h.turnSpeed * dt));
     } else if (moving) {
       const targetYaw = Math.atan2(moveDir.x, moveDir.z);
       this.facingYaw = lerpAngle(this.facingYaw, targetYaw, 1 - Math.exp(-h.turnSpeed * dt));
@@ -276,14 +297,21 @@ export class Hero {
     // 6. Which pose goes with all that? Steps follow the ground really covered, so nobody jogs into a wall.
     if (onGround && !jumpNow) this.hasJumped = false;
     const went = this.currFeet.subtract(this.prevFeet);
+    if (this.emote) {
+      this.emote.seconds += dt;
+      if (moving || jumpNow || !onGround || this.aiming || motion.velocity || motion.isDown || this.emote.seconds >= this.emote.length) this.emote = null;
+    }
     if (this.fighter) {
+      const pose = this.fighter.pose;
+      if (this.emote && !pose.action) pose.action = { kind: "emote", clip: this.emote.clip, seconds: this.emote.seconds };
       this.animator.tick(dt, {
         onGround: onGround && !jumpNow,
         jumped: this.hasJumped,
         aiming: this.aiming,
+        calm: this.isCalm,
         speed: Math.min(h.sprintSpeed, Math.hypot(went.x, went.z) / dt),
         direction: Math.atan2(went.x, went.z) - this.facingYaw,
-      }, this.fighter.pose);
+      }, pose);
     }
   }
 
@@ -304,7 +332,7 @@ export class Hero {
     this.body.rotationQuaternion = Quaternion.RotationAxis(UP, lerpAngle(this.prevYaw, this.facingYaw, alpha));
     if (this.fighter) {
       this.model.show(this.animator.between(alpha), pitch);
-      this.model.showWeapons(this.fighter.pose, this.aiming);
+      this.model.showWeapons(this.fighter.pose, this.aiming, this.isCalm || this.emote !== null);
     }
   }
 

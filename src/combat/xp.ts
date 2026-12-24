@@ -16,6 +16,19 @@ export class XpPools {
     return this.total[style] - this.spent[style];
   }
 
+  toJSON(): Record<Style, number> {
+    return { ...this.total };
+  }
+
+  /** From a save. What was spent follows from the upgrades owned. */
+  load(saved: unknown): void {
+    for (const style of ["strength", "skill", "will"] as const) {
+      const n = (saved as Record<string, unknown> | null)?.[style];
+      this.total[style] = typeof n === "number" && Number.isFinite(n) && n > 0 ? n : 0;
+      this.spent[style] = 0;
+    }
+  }
+
   /** A negative amount is a refund. */
   spend(style: Style, amount: number): void {
     this.spent[style] += amount;

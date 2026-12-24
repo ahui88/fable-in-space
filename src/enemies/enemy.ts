@@ -7,6 +7,7 @@ import {
   CharacterSupportedState,
   PhysicsCharacterController,
   Vector3,
+  type Color3,
   type GlowLayer,
   type Scene,
   type ShadowGenerator,
@@ -76,6 +77,10 @@ export class Enemy {
   private sinceShieldHit = Infinity;
   /** Seconds a charge has been stuck against something. */
   private blockedFor = 0;
+
+  repaint(color: Color3): void {
+    this.view.repaint(color);
+  }
 
   constructor(readonly kind: EnemyKind, scene: Scene, feet: Vector3, models: EnemyModels, shadows: ShadowGenerator, glow: GlowLayer) {
     this.data = ENEMIES[kind];
@@ -272,12 +277,19 @@ export class Enemy {
 
   /** Direction to go to get to the hero. */
   private approach(ctx: EnemyContext): Vector3 {
-    if (this.data.hover > 0) return this.steerAround(yawTo(this.position, ctx.heroFeet), ctx.rays);
+    let from = this.position;
+    if (this.data.hover > 0) {
+      const sees = ctx.rays.isClear(this.center, ctx.heroFeet.add(new Vector3(0, 1.2, 0)), LAYER.world);
+      if (sees) return this.steerAround(yawTo(this.position, ctx.heroFeet), ctx.rays);
+      // Something is in between: take the way a walker would, above the same floor.
+      const floor = ctx.rays.cast(this.center, this.center.add(new Vector3(0, -12, 0)), LAYER.world);
+      from = floor ? floor.point : this.position;
+    }
     // Finding a way costs some work, so do it a few times per second, not on every tick.
     const arrived = this.waypoint !== null && flatDistance(this.position, this.waypoint) < 0.5;
     if (this.untilReplan <= 0 || arrived || !this.waypoint) {
       const big = this.data.heavyweight === true;
-      this.waypoint = ctx.nav.next(this.position, ctx.heroFeet, big) ?? (big ? ctx.nav.next(this.position, ctx.heroFeet) : null) ?? ctx.heroFeet;
+      this.waypoint = ctx.nav.next(from, ctx.heroFeet, big) ?? (big ? ctx.nav.next(from, ctx.heroFeet) : null) ?? ctx.heroFeet;
       this.untilReplan = 0.3;
     }
     return heading(yawTo(this.position, this.waypoint));
@@ -288,7 +300,6 @@ export class Enemy {
    * getting anywhere, something is in the way: step around it, trying the other side next time.
    */
   private unstick(way: Vector3): Vector3 {
-    if (this.data.hover > 0) return way;
     if (this.untilProgressCheck <= 0) {
       if (flatDistance(this.position, this.lastProgress) < 0.4) {
         this.sidestepLeft = 0.5;

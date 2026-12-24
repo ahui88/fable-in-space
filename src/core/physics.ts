@@ -34,7 +34,7 @@ function havokSource(): { wasmBinary: ArrayBuffer } | { locateFile: () => string
  * with each other: a dodge can roll through an enemy, and nobody gets stuck on
  * anybody. Enemies keep apart by steering instead (enemies/enemy.ts).
  */
-export const LAYER = { world: 1, fighter: 2, crate: 4 } as const;
+export const LAYER = { world: 1, fighter: 2, crate: 4, person: 8 } as const;
 
 export interface RayHit {
   point: Vector3;

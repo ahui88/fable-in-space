@@ -4,8 +4,18 @@
 export class Health {
   private value: number;
 
-  constructor(readonly max: number) {
-    this.value = max;
+  constructor(private limit: number) {
+    this.value = limit;
+  }
+
+  get max(): number {
+    return this.limit;
+  }
+
+  /** More (or less) health from now on. What you gain, you get right away. */
+  setMax(max: number): void {
+    this.value = Math.min(max, this.value + Math.max(0, max - this.limit));
+    this.limit = max;
   }
 
   get current(): number {

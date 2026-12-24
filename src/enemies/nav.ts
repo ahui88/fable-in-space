@@ -29,13 +29,13 @@ const MAX_STEP = 0.3;
 export class Navigation {
   private nodes: Node[] = [];
 
-  constructor(private readonly rays: WorldRays, halfSize: number) {
+  constructor(private readonly rays: WorldRays, halfSize: number, center = Vector3.Zero()) {
     const byCell = new Map<string, number[]>();
     const n = Math.floor(halfSize / SPACING);
     for (let i = -n; i <= n; i++) {
       for (let k = -n; k <= n; k++) {
-        const x = i * SPACING;
-        const z = k * SPACING;
+        const x = center.x + i * SPACING;
+        const z = center.z + k * SPACING;
         const here: number[] = [];
         const top = this.floorBelow(new Vector3(x, 20, z), 40);
         if (top) here.push(this.addNode(top));

@@ -4,6 +4,24 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-24 — A planet, a town and a decision (Milestone 3)
+
+**Built** (mode: Just build it, story choices by Anthony)
+- **Overtime**, a mining town on strike, with eight people who have opinions about you.
+- **The first quest** with three endings. The town looks and sounds different after each.
+- **Morals, two factions, money, a shop, emotes**, and scars after every knockout.
+- **Saves**, a title screen, and **settings with changeable keys** (#15).
+- **Music** that switches from calm to fight on the beat.
+
+**Learned (concepts)**
+- *Rules apart from the stage:* the quest's rules have no graphics in them, so a test plays all endings in half a second.
+- *Content as data:* the whole story is one file of lines and choices. Changing it needs no programming.
+- *One body, many people:* a town doesn't need eight models. It needs one good one and eight descriptions.
+
+**Next:** Anthony's playtest of Milestones 2 and 3. Then Milestone 4: choices, age and strength change how the hero looks.
+
+---
+
 ## 2026-12-24 — Playable on a phone
 
 **Built** (mode: Just build it)

@@ -23,6 +23,8 @@ export type HeroAction =
   | { kind: "parry"; seconds: number }
   /** @param seconds since landing */
   | { kind: "slam"; seconds: number }
+  /** @param seconds since it began */
+  | { kind: "emote"; clip: Clip; seconds: number }
   /** @param seconds since the knockout */
   | { kind: "down"; seconds: number };
 
@@ -48,6 +50,8 @@ export interface MoveInfo {
   /** Going up because of a jump, not because of a slope. */
   jumped: boolean;
   aiming: boolean;
+  /** Not expecting a fight: stands with his arms down. */
+  calm?: boolean;
   /** Horizontal speed in m/s, and its direction in radians to the right of where the hero faces. */
   speed: number;
   direction: number;
@@ -208,6 +212,8 @@ export class HeroAnimator {
         const missedFor = a.seconds - PARRY.window;
         return this.shotOf("parry", A.blend.parry, this.one("Block", missedFor < 0 ? A.parry.up + a.seconds : A.parry.lower + missedFor));
       }
+      case "emote":
+        return this.shotOf(`emote ${a.clip}`, 0.25, this.one(a.clip, a.seconds % this.length(a.clip)));
       case "down":
         return this.shotOf("down", A.blend.down, this.one("Death", a.seconds));
     }
@@ -238,7 +244,8 @@ export class HeroAnimator {
   /** Standing, walking, running and sprinting. The steps follow the ground covered, so feet don't slide. */
   private move(m: MoveInfo, dt: number): Shot {
     const { idle, weights, stride } = gaitMix(m.speed);
-    this.idleTime = (this.idleTime + dt) % this.length("Idle");
+    const still: Clip = m.calm ? "Stand" : "Idle";
+    this.idleTime = (this.idleTime + dt) % (this.length(still) * 60);
 
     // Aiming: the hero looks at the crosshair while walking anywhere. Turn only the legs,
     // and walk backward when that's the shorter turn.
@@ -253,9 +260,9 @@ export class HeroAnimator {
 
     const forward = this.backward ? -1 : 1;
     this.step = (this.step + (forward * m.speed * dt) / stride + 1) % 1;
-    const body: Layer[] = [{ clip: m.aiming ? "Aim" : "Idle", time: m.aiming ? 0 : this.idleTime, weight: idle }];
+    const body: Layer[] = [{ clip: m.aiming ? "Aim" : still, time: m.aiming ? 0 : this.idleTime % this.length(still), weight: idle }];
     A.gaits.forEach((g, i) => body.push({ clip: g.clip, time: this.step * this.length(g.clip), weight: weights[i] }));
-    const shot = this.shotOf(m.aiming ? "aim" : "move", A.blend.move, body);
+    const shot = this.shotOf(m.aiming ? "aim" : m.calm ? "calm" : "move", m.calm ? 0.3 : A.blend.move, body);
     shot.legTurn = this.legTurn;
     return shot;
   }

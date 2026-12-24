@@ -82,6 +82,11 @@ export class WeaponView {
     if (dt > 0) this.trail.fade(clock);
   }
 
+  putAway(): void {
+    this.blade.setEnabled(false);
+    this.gun.setEnabled(false);
+  }
+
   newMove(): void {
     this.trail.clear();
   }

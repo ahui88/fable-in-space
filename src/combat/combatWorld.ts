@@ -17,7 +17,7 @@ import { Navigation } from "../enemies/nav";
 import type { Effects } from "../fx/effects";
 import type { SoundName, Sounds } from "../fx/sounds";
 import type { Hud } from "../ui/hud";
-import type { Level } from "../world/testLevel";
+import type { Level } from "../world/levelKit";
 import type { HeroFighter } from "./heroFighter";
 import { flatDistance, inSweep, lineHitsCapsule, yawTo } from "./targeting";
 import type { Style } from "./xp";
@@ -85,6 +85,9 @@ export class CombatWorld {
   /** Seconds the whole game stays frozen, so an impact can be felt. */
   hitStop = 0;
 
+  /** A fight that the story asked for is over. Null: waves, on the test range. */
+  onCleared: (() => void) | null = null;
+
   private bolts: Bolt[] = [];
   private wells: Well[] = [];
   private rays: WorldRays;
@@ -112,13 +115,13 @@ export class CombatWorld {
     readonly sounds: Sounds,
   ) {
     this.rays = new WorldRays(scene);
-    this.nav = new Navigation(this.rays, level.halfSize);
+    this.nav = new Navigation(this.rays, level.halfSize, level.navCenter);
     this.heroBoltMat = this.glow("heroBolt", CYAN);
     this.enemyBoltMat = this.glow("enemyBolt", RED);
     this.goldBoltMat = this.glow("goldBolt", new Color3(1, 0.8, 0.25));
     this.coreMat = this.glow("wellCore", new Color3(0.05, 0, 0.12));
     this.ringMat = this.glow("wellRing", VIOLET);
-    this.spawn("dummy", level.dummySpot);
+    if (level.dummySpot) this.spawn("dummy", level.dummySpot);
   }
 
   // ── Every tick ─────────────────────────────────────────────────────────────
@@ -136,9 +139,16 @@ export class CombatWorld {
     this.tickBolts(dt);
     if (this.isFighting && this.foesLeft === 0) {
       this.isFighting = false;
+      if (this.onCleared) {
+        this.sounds.play("cleared");
+        this.hud.clearAnnounce();
+        const done = this.onCleared;
+        this.onCleared = null;
+        return done();
+      }
       this.wave++;
       this.sounds.play("cleared");
-      this.hud.announce(`WAVE ${this.wave} CLEARED`, "Press F for the next one");
+      this.hud.announce(`WAVE ${this.wave} CLEARED`, "Ready when you are");
     }
   }
 
@@ -180,15 +190,30 @@ export class CombatWorld {
     if (this.isFighting || this.hero.isDown) return;
     this.isFighting = true;
     const kinds = waveList(this.wave);
+    this.enter(kinds);
+    this.sounds.play("wave");
+    this.hud.announce(`WAVE ${this.wave + 1}`, describe(kinds));
+  }
+
+  /** A fight for the story. @param paint makes them look like somebody else's robots */
+  startFight(kinds: EnemyKind[], title: string, detail: string, onCleared: () => void, paint?: Color3): void {
+    this.isFighting = true;
+    this.onCleared = onCleared;
+    this.enter(kinds, paint);
+    this.sounds.play("wave");
+    this.hud.announce(title, detail);
+  }
+
+  private enter(kinds: EnemyKind[], paint?: Color3): void {
     // Appear at the spots farthest from the hero.
     const spots = [...this.level.enemySpawns].sort((a, b) => flatDistance(b, this.heroFeet) - flatDistance(a, this.heroFeet));
     kinds.forEach((kind, i) => {
       const spot = spots[i % (spots.length - 1)].add(new Vector3(i >= spots.length - 1 ? 1.6 : 0, 0, 0));
-      this.spawn(kind, spot).brain.wake();
+      const e = this.spawn(kind, spot);
+      e.brain.wake();
+      if (paint) e.repaint(paint);
       this.fx.burst(spot.add(new Vector3(0, 1, 0)), ORANGE, 8, 5);
     });
-    this.sounds.play("wave");
-    this.hud.announce(`WAVE ${this.wave + 1}`, describe(kinds));
   }
 
   /** Remove the current wave (after a knockout). The same wave can then be tried again. */
@@ -196,6 +221,8 @@ export class CombatWorld {
     for (const e of [...this.enemies]) if (e.kind !== "dummy") this.remove(e);
     for (const b of this.bolts) b.mesh.dispose();
     this.bolts = [];
+    this.hud.clearAnnounce();
+    this.onCleared = null;
     this.isFighting = false;
   }
 

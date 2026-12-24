@@ -29,6 +29,20 @@ export class Upgrades {
     return true;
   }
 
+  toJSON(): UpgradeId[] {
+    return [...this.owned];
+  }
+
+  /** From a save: bought again in order, so prices and requirements are always right. */
+  load(saved: unknown): void {
+    this.owned.clear();
+    if (!Array.isArray(saved)) return;
+    for (let again = true; again; ) {
+      again = false;
+      for (const id of saved) if (!this.has(id) && this.buy(id)) again = true;
+    }
+  }
+
   /** Give everything back, to try something else. */
   refundAll(): void {
     for (const u of UPGRADES) if (this.owned.delete(u.id)) this.xp.spend(u.style, -u.cost);

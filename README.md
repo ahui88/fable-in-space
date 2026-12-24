@@ -14,7 +14,8 @@ npm install      # first time only
 npm run dev      # starts the game at http://localhost:5173 with hot reload
 ```
 
-Open the URL, click the game window, and play.
+Open the URL and choose New game. The game saves by itself, in your browser.
+Add `?range` to the address for the test range: endless waves of robots, no story.
 
 | Key | Action |
 |---|---|
@@ -27,10 +28,13 @@ Open the URL, click the game window, and play.
 | Left Alt | Dodge |
 | E | Parry |
 | Q | Gravity Well |
-| F | Start the next wave |
+| F | Talk, use (test range: start the next wave) |
+| 1 2 3 4 | Nod, dance, mock, threaten |
 | U | Upgrades |
 | M | Sound on/off |
-| ` (backtick) | Toggle debug readout |
+| ` (backtick) | List of keys and debug readout |
+
+Every key can be changed in Settings.
 
 ### On a phone or tablet
 

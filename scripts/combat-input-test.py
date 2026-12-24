@@ -25,7 +25,7 @@ async def open_game(browser, block_lock=False):
     page.on("pageerror", lambda e: check("no page errors", False, str(e)))
     if block_lock:
         await page.add_init_script("HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('blocked'))")
-    await page.goto(URL)
+    await page.goto(URL + "?range")
     await page.wait_for_selector("text=Click to play", timeout=60000)
     await page.evaluate(LOG)
     await page.mouse.click(640, 360)

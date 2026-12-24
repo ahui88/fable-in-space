@@ -2,7 +2,8 @@
 // Kept apart from babylon.ts so the game doesn't download it before it uses models.
 
 export { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
-export { ImportMeshAsync } from "@babylonjs/core/Loading/sceneLoader";
+export { ImportMeshAsync, LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
+export type { AssetContainer } from "@babylonjs/core/assetContainer";
 export { MorphTarget } from "@babylonjs/core/Morph/morphTarget";
 export { MorphTargetManager } from "@babylonjs/core/Morph/morphTargetManager";
 export { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";

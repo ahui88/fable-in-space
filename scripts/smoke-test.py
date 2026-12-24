@@ -13,7 +13,7 @@ async def main():
         logs=[]
         pg.on("console", lambda m: logs.append(f"{m.type}: {m.text}"))
         pg.on("pageerror", lambda e: logs.append(f"PAGEERROR: {e}"))
-        await pg.goto(URL)
+        await pg.goto(URL + "?range")
         await pg.wait_for_selector("text=Click to play", timeout=60000)
         await pg.wait_for_timeout(2500)
         pos = lambda: pg.evaluate("(()=>{const p=game.hero.position;return {x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2),state:game.hero.state,speed:+game.hero.speed.toFixed(2),fps:+game.engine.getFps().toFixed(0)}})()")

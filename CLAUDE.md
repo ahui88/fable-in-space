@@ -51,6 +51,7 @@ Anthony can switch modes mid-task. Small changes that skip the pipeline don't ne
 - **Game Design Document**: `docs/game-design-document.md`. The single overview: vision, pillars, decisions, roadmap. Discipline docs in `docs/` hold the detail.
 - `docs/design/`, `docs/tech/`, `docs/art/`, `docs/narrative/`, `docs/qa/`: each discipline's living doc.
 - `src/config/tuning.ts`: movement and camera feel. `src/config/combatData.ts`: weapons, enemies, waves, XP. `src/config/upgradeData.ts`: upgrades and what they cost. `src/config/heroAnimData.ts`: which moment of which clip fits which moment of a move.
+- `src/config/storyData.ts`: the quest, every line and choice. `src/config/looks.ts`: what everyone looks like (also how to add people, from a photo too: see the art bible; never commit the photo).
 - `src/enemies/enemyPose.ts`: how the robots move. `scripts/build-enemies.py`: their models (needs `pip install bpy`).
 - `DEVLOG.md`: session log. `CREDITS.md`: asset licenses.
 
@@ -69,7 +70,7 @@ npm run typecheck    # TypeScript check
 npm test             # unit tests (also run before every deploy)
 npm run build        # production build (dist/)
 npm run build:single # one shareable HTML file (dist-single/)
-# Browser tests, after `npm run preview`: smoke-test (movement), combat-input-test (mouse and keys), combat-test (the fight)
+# Browser tests, after `npm run preview`: smoke-test (movement), combat-input-test (mouse and keys), combat-test (the fight), story-test (the quest, all endings), touch-test (phones)
 python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots
 ```
 

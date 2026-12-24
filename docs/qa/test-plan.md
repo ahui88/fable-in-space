@@ -10,10 +10,11 @@ npm run build && npm run preview          # serves on http://localhost:4173
 python3 scripts/smoke-test.py http://localhost:4173/ /tmp/shots         # boots, moves, jumps, takes pictures
 python3 scripts/combat-input-test.py http://localhost:4173/ /tmp/shots  # stances, buttons, mouse capture (26 checks)
 python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (86 checks)
-python3 scripts/touch-test.py http://localhost:4173/ /tmp/shots         # touch controls on three phone shapes (40 checks)
+python3 scripts/touch-test.py http://localhost:4173/ /tmp/shots         # touch controls and the quest on phone shapes (48 checks)
+python3 scripts/story-test.py http://localhost:4173/ /tmp/shots         # title, saves, settings, quest with all endings (37 checks)
 ```
 
-The four browser scripts need Python Playwright and Chrome. The cloud workspace has no GPU (~6 fps), so they check behavior, not feel. `combat-test.py` stops the drawing and steps the game itself, so its timing is exact.
+The five browser scripts need Python Playwright and Chrome. The cloud workspace has no GPU (~6 fps), so they check behavior, not feel. `combat-test.py` stops the drawing and steps the game itself, so its timing is exact.
 
 **Before updating the Claude preview artifact:** open `dist-single/index.html` in the artifact viewer check, not just as a local file. The viewer has stricter rules; a local check missed a black page (fixed 2026-12-23).
 
@@ -31,7 +32,7 @@ The four browser scripts need Python Playwright and Chrome. The cloud workspace 
 | Physics | Walk into crates | Crates get pushed | 2026-12-22 |
 | Mouse look | Click, then move mouse | Camera turns; Esc releases | 2026-12-18 |
 | Builds | `typecheck`, `build`, `build:single` | All succeed | 2026-12-18 |
-| Unit tests | `npm test` | 110 pass | 2026-12-24 |
+| Unit tests | `npm test` | 138 pass | 2026-12-24 |
 | Smooth motion | Simulated 144 Hz walk at 5 m/s | Even 3.5 cm per frame | 2026-12-22 |
 
 ## Feature test sections
@@ -278,6 +279,27 @@ The boss takes 21-31 s with the blade. Wave 12 (boss and a Rusher): dodge wins 8
 - Meet the first officer with the blaster only. Do you work out what to do, or get annoyed?
 - Fight the boss without upgrades. How many tries, and did you know why you lost?
 - Lure him to the bridge and the ramps. Where does he get stuck?
+
+### Milestone 3: Overtime, the first quest, saves, settings (#15, #22-#27) · 2026-12-24 · **first pass failed, all findings fixed the same day, awaiting playtest**
+
+Separate QA pass. Four blockers, all fixed and covered by `story-test.py`:
+1. W, A, S and D couldn't be typed in the name box.
+2. Esc during the story cards locked the game.
+3. The planet had holes at the two north corners of the town.
+4. A corner behind the conveyor where no robot could reach you.
+
+Also fixed: drones stuck behind props, keys counting while paused, invisible tents after two endings, the parcel's explanation lost on a reload, morals that could be farmed, talk key on a digit, wrong small talk after the choice, lamps shining through people.
+
+**Bots without upgrades** (5 fights each, after the fixes): the yard is won by everyone who swings, 3 of 5 with blaster only from afar. The Regional Manager: dodging 4/5, parrying 2/5, only swinging 0/5. The robot picket line: blade 3-5 of 5, blaster alone 0/5 (shields).
+
+**Never verified here:** feel, sound and music by ear, frame rate on a real graphics card or phone, Firefox, Safari.
+
+**Playtest questions for Anthony**
+- Is the Regional Manager too hard for a first boss? How many tries?
+- Did you notice the red and purple eyes in time, and did the hints help?
+- Is the walk between places too long, or too short?
+- Which joke fell flat?
+- Did the evil ending make you a little uncomfortable? It should.
 
 ### Touch controls (phone testing version) · 2026-12-24 · **automated checks pass, awaiting a real phone**
 

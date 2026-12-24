@@ -5,6 +5,7 @@
 
 import type { Style } from "../combat/xp";
 import type { Vector3 } from "../core/babylon";
+import type { Bindings } from "../core/bindings";
 
 export interface CombatInfo {
   /** 0..1 */
@@ -43,6 +44,8 @@ export class Hud {
   private readonly $: (selector: string) => HTMLElement;
   private debugVisible = true;
   private isTouch = false;
+  private isStory = false;
+  private powerKey = "Q";
   private ready = false;
   private numbers: DamageNumber[] = [];
   private announceTimer = 0;
@@ -117,6 +120,10 @@ export class Hud {
           #hud.touch .wave { top: calc(62px + env(safe-area-inset-top)); left: 130px; }
           #hud.touch .boss { top: calc(84px + env(safe-area-inset-top)); left: auto; right: 12px; transform: none; width: 55vw; }
         }
+        #hud.quiet > *:not(.numbers):not(.prompt):not(.announce):not(.hurt) { visibility: hidden; }
+        #hud.story .help { top: 110px; background: #1a1210c0; padding: 8px 12px; border-radius: 8px; opacity: .9; }
+        #hud.story .pools { background: #1a121099; border-radius: 8px; padding: 4px 12px 10px; box-sizing: border-box; }
+        #hud.story.touch .pools { padding: 3px 8px 6px; width: 126px; }
         @media (max-width: 1000px) { #hud:not(.touch) .pools { bottom: 70px; } #hud .title { display: none; } }
       </style>
       <div class="hurt"></div>
@@ -125,20 +132,8 @@ export class Hud {
       <svg class="heat" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" stroke-dasharray="0 ${RING}"/></svg>
       <div class="overheated">OVERHEATED</div>
       <div class="boost">DOUBLE DAMAGE</div>
-      <div class="title"><b>FABLE IN SPACE</b> · M2 TEST RANGE</div>
-      <div class="help">WASD         move
-Shift        sprint
-Space        jump
-Left Alt     dodge
-E            parry (red eyes: yes, purple: dodge!)
-Left click   blade (keep holding: heavy)
-Right click  aim, then left click fires
-Q            Gravity Well
-F            start a wave
-U            upgrades
-M            sound on/off
-\`            show/hide this
-Esc          release the mouse</div>
+      <div class="title"><b>FABLE IN SPACE</b> · TEST RANGE</div>
+      <div class="help"></div>
       <div class="debug"></div>
       <div class="wave"></div>
       <div class="boss"><span></span><div class="track"><i></i></div></div>
@@ -157,6 +152,34 @@ Esc          release the mouse</div>
       if (!el) found.set(selector, (el = root.querySelector(selector) as HTMLElement));
       return el;
     };
+  }
+
+  /** Every hint on the screen names the player's own keys. */
+  setKeys(b: Bindings): void {
+    const move = (["moveForward", "moveLeft", "moveBack", "moveRight"] as const).map((a) => b.label(a)).join("");
+    const rows: [string, string][] = [
+      [move, "move"], [b.label("sprint"), "sprint"], [b.label("jump"), "jump"], [b.label("dodge"), "dodge"], [b.label("parry"), "parry (red eyes: yes, purple: dodge!)"],
+      [b.label("attack"), "blade (keep holding: heavy)"], [b.label("aim"), `aim, then ${b.label("attack").toLowerCase()} fires`], [b.label("power1"), "Gravity Well"],
+      [b.label("interact"), this.isStory ? "talk, use" : "start a wave"], [b.label("upgrades"), "upgrades"], [b.label("mute"), "sound on/off"],
+      ...(this.isStory ? [[["emote1", "emote2", "emote3", "emote4"].map((e) => b.label(e as "emote1")).join(" "), "nod, dance, mock, threaten"] as [string, string]] : []),
+      [b.label("toggleDebug"), "show/hide this"], ["Esc", "release the mouse"],
+    ];
+    this.$(".help").textContent = rows.map(([key, what]) => key.padEnd(13) + what).join("\n");
+    this.powerKey = b.label("power1");
+    this.text(".spend", `Press ${b.label("upgrades")} to upgrade`);
+  }
+
+  /** On a planet: no lists of keys and numbers in the corner, unless you ask for them. */
+  setStory(): void {
+    this.isStory = true;
+    this.root.classList.add("story");
+    this.debugVisible = false;
+    for (const s of [".debug", ".help", ".title"]) this.$(s).style.display = "none";
+  }
+
+  /** Everything off, for the title and for conversations. */
+  setHidden(hidden: boolean): void {
+    this.root.classList.toggle("quiet", hidden);
   }
 
   setReady(): void {
@@ -198,7 +221,7 @@ Esc          release the mouse</div>
 
     const waiting = c.powerLeft > 0;
     this.$(".power").classList.toggle("waiting", waiting);
-    this.text(".power", waiting ? String(Math.ceil(c.powerLeft)) : "Q");
+    this.text(".power", waiting ? String(Math.ceil(c.powerLeft)) : this.powerKey.slice(0, 3));
     this.$(".power").style.background = waiting
       ? `conic-gradient(#5a3a99cc ${360 * (1 - c.powerLeft / c.powerCooldown)}deg, #1a0f33cc 0)`
       : "";
@@ -226,6 +249,12 @@ Esc          release the mouse</div>
     this.$(".announce").style.opacity = "1";
     clearTimeout(this.announceTimer);
     this.announceTimer = window.setTimeout(() => (this.$(".announce").style.opacity = "0"), 2300);
+  }
+
+  /** The message in the middle is no longer true. */
+  clearAnnounce(): void {
+    clearTimeout(this.announceTimer);
+    this.$(".announce").style.opacity = "0";
   }
 
   /** Red edges for a moment. */
