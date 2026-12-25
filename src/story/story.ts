@@ -11,6 +11,7 @@ import { HOUSE_CARDS, HOUSE_ENDINGS, SLOT_PRICE, SLOT_RESULTS, TRIP_STAGES, type
 import { DIGS, isCrewId, type CrewId } from "../config/crewData";
 import { OWNER_PRICE, SHOP_IDS, SHOPS, STANDING, type ShopId } from "../config/workData";
 import { clamp } from "../core/math";
+import { Love } from "./love";
 import { Work } from "./work";
 
 const STAGES: Stage[] = ["deliver", "listen", "yard", "choose", "finale", "wrapup", "done"];
@@ -62,6 +63,10 @@ export class StoryState {
   hasLanded = true;
   /** Jobs, shifts and shops. */
   readonly work: Work = new Work(this);
+  /** Who likes you, and how much. */
+  readonly love: Love = new Love(this);
+  /** Planets where your statue has a moustache. */
+  scribbled = new Set<PlanetId>();
   /** How old he looks. Worked out from the upgrades, not saved. */
   years = 22;
 
@@ -87,6 +92,7 @@ export class StoryState {
     this.deeds.push(id);
     if (this.deeds.length > 200) this.deeds.shift();
     this.onDeed(d);
+    if (d.good) this.love.heard(d.good);
   }
 
   /** Something happened in a conversation. Out-of-order events change nothing. */
@@ -112,6 +118,9 @@ export class StoryState {
       if (this.work.buy(id)) this.onWork(e, -SHOPS[id].price);
     }
     else if (e.startsWith("join ")) this.join(e.slice(5));
+    else if (e.startsWith("heart ")) this.love.event(e);
+    else if (e === "moustache") this.scribbled.add(this.planet);
+    else if (e === "polish") this.scribbled.delete(this.planet);
     else if (this.stage === "choose" && (e === "choseCompany" || e === "choseMiners" || e === "choseBoth")) {
       this.ending = e === "choseCompany" ? "company" : e === "choseMiners" ? "miners" : "both";
       this.goTo("finale");
@@ -228,7 +237,7 @@ export class StoryState {
   }
 
   get extraHealth(): number {
-    return (this.items.has("warranty") ? 25 : 0) + (this.items.has("lunch") ? 15 : 0) + (this.fed ? 20 : 0);
+    return (this.items.has("warranty") ? 25 : 0) + (this.items.has("lunch") ? 15 : 0) + (this.fed ? 20 : 0) + this.love.health;
   }
 
   /** What people call you. */
@@ -250,8 +259,8 @@ export class StoryState {
   }
 
   toJSON(): Record<string, unknown> {
-    const { name, stage, ending, good, factions, credits, renown, scars, deeds, items, worn, opinions, gestured, heardParcel, trip, house, heardHouse, planet, aboard, crew, fed, dug, hasLanded, work } = this;
-    return { name, stage, ending, good, factions, credits, renown, scars, deeds, items: [...items], worn: [...worn], opinions, gestured: [...gestured], heardParcel, trip, house, heardHouse, planet, aboard, crew: [...crew], fed, dug: [...dug], hasLanded, work };
+    const { name, stage, ending, good, factions, credits, renown, scars, deeds, items, worn, opinions, gestured, heardParcel, trip, house, heardHouse, planet, aboard, crew, fed, dug, hasLanded, work, love, scribbled } = this;
+    return { name, stage, ending, good, factions, credits, renown, scars, deeds, items: [...items], worn: [...worn], opinions, gestured: [...gestured], heardParcel, trip, house, heardHouse, planet, aboard, crew: [...crew], fed, dug: [...dug], hasLanded, work, love, scribbled: [...scribbled] };
   }
 
   /** Reads a save. Anything missing or strange keeps its starting value. */
@@ -294,6 +303,8 @@ export class StoryState {
     s.fed = v.fed === true;
     s.hasLanded = v.hasLanded !== false;
     s.work.load(v.work);
+    s.love.load(v.love);
+    if (Array.isArray(v.scribbled)) s.scribbled = new Set(v.scribbled.filter((p): p is PlanetId => p === "overtime" || p === "casino"));
     if (Array.isArray(v.dug)) s.dug = new Set(v.dug.filter((d): d is string => typeof d === "string").slice(0, 50));
     return s;
   }

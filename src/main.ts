@@ -108,7 +108,7 @@ async function start(): Promise<void> {
   let untilSave = SAVE_EVERY;
   const save = () => {
     untilSave = SAVE_EVERY;
-    if (director) writeSave(director.story, fighter.xp, fighter.upgrades, played);
+    if (director && !director.isOut) writeSave(director.story, fighter.xp, fighter.upgrades, played);
   };
 
   // ── What he has become (Milestone 4) ─────────────────────────────────────

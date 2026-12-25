@@ -24,6 +24,7 @@ export function buildShipInterior(scene: Scene, { shadows, glow }: Lighting): Pl
     buildBunks(kit);
     buildBack(kit);
     buildTrophies(kit);
+    buildJust(kit);
   });
   kit.finish();
   const outside = buildSpace(scene);
@@ -49,6 +50,9 @@ export function buildShipInterior(scene: Scene, { shadows, glow }: Lighting): Pl
       tilly: spot(-3.3, -3.3, east),
       pip: spot(-3.3, 1.4, east),
       vesper: spot(-3.2, 5.3, east + 0.4),
+      nessa: spot(3.3, 6.6, west - 0.4),
+      doc: spot(3.3, 6.6, west - 0.4),
+      ferris: spot(3.3, 6.6, west - 0.4),
     },
     usables: [
       { id: "outside", at: place(0, -8.3), reach: 2.1 },
@@ -225,6 +229,27 @@ function buildBack(kit: LevelKit): void {
   kit.tube([1.3, 0.16, 1.15], [4.3, 0.08, -7.75], "#8c3f3a", undefined, 16);
   kit.tube([1.0, 0.1, 1.0], [4.3, 0.15, -7.75], CREAM, undefined, 16);
   kit.sign("RECEIPT", 0.8, 0.2, [5.32, 0.8, -7.75], NOTE, [0, Math.PI / 2, 0]);
+}
+
+/** Just married: bunting, a joint sign, and one chair too many. */
+function buildJust(kit: LevelKit): void {
+  kit.only("married", () => {
+    for (const z of [-4, 1, 6]) for (let i = 0; i < 11; i++) {
+      const x = -4.5 + i * 0.9;
+      kit.box([0.34, 0.4, 0.03], [x, 4.15 - 0.45 * (1 - (x / 4.6) ** 2), z], ["#e85f8a", "#ffd166", "#f4ecd8"][i % 3], [0, 0, Math.PI / 4]);
+    }
+    kit.sign("OUR SHIP (CREDITORS PERMITTING)", 2.3, 0.36, [-5.32, 3.1, 4.6], NOTE, [0, -Math.PI / 2, 0]);
+  });
+  // Dinner for two, by the big window
+  kit.only("dinner", () => kit.at(1.75, 0, 9.5, 0, () => {
+    kit.tube([0.85, 0.06, 0.85], [0, 0.78, 0], CREAM, undefined, 16);
+    kit.tube([0.4, 0.78, 0.14], [0, 0.39, 0], DARK);
+    for (const s of [-1, 1]) kit.tube([0.22, 0.07, 0.3], [0, 0.85, s * 0.22], "#ffffff");
+    for (const s of [-1, 1]) {
+      kit.tube([0.05, 0.26, 0.05], [s * 0.2, 0.94, 0], "#f4ecd8");
+      kit.light([0.04, 0.08, 0.04], [s * 0.2, 1.11, 0], "#ffd166");
+    }
+  }));
 }
 
 /** A shelf that remembers what you did. */

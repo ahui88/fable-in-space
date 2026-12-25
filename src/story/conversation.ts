@@ -1,6 +1,7 @@
 // CONVERSATION — walks through the lines in config/storyData.ts. Knows nothing about the screen.
 
 import { ITEMS, LINES, VARIANTS, type Choice, type Line } from "../config/storyData";
+import { GIFTS } from "../config/loveData";
 import type { StoryState } from "./story";
 
 export class Conversation {
@@ -30,6 +31,7 @@ export class Conversation {
     const c = this.choices[index];
     if (!c) return;
     if (c.buy && !this.story.buy(c.buy)) return this.leaveFor(`${ITEMS[c.buy].shop} poor`);
+    if (c.gift && !this.story.love.buy(c.gift)) return this.leaveFor(`${GIFTS[c.gift].shop} poor`);
     if (c.deed) this.story.deed(c.deed);
     if (c.event) this.story.event(c.event);
     this.leaveFor(c.to);

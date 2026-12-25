@@ -65,6 +65,21 @@ Every line people say is in `src/config/`: `workData.ts` (jobs, shops, rumors), 
 | Odette | Exit Through the Gift Shop | Sells you the souvenir of being robbed |
 | Flo and Moss | Guests | Too happy; too forgetful |
 
+### The four you can court
+
+What they want to hear is who they are.
+
+| Who | Under the joke |
+|---|---|
+| Nessa | Sold spoons off a blanket when she was eight. Trusts people who haggle, because they say what they want |
+| Vesper | Born in Mud Lane. The accent is an act, the moustache isn't. Afraid of leaving a door open |
+| Dr. Maybe | Not a doctor. Curious where others are careful. Can't believe anyone would visit unhurt |
+| Ferris | Thirty years of people on their way out. Saves the third part of his sandwich so there's something in the afternoon |
+
+- **Dinner** is always by the ship's big window. Nan cooks, and isn't listening.
+- **Nan marries people.** Eleven couples so far, two of them on purpose. It's the onions.
+- Whoever you marry moves in and commutes. Nobody asks how.
+
 ### Work and gossip
 
 - **The board** is run by nobody. Posters appear overnight.
@@ -112,6 +127,8 @@ Nan has mail: your debt of 9,000 was sold to a casino → fly there → Vesper �
 |---|---|
 | 2026-12-24 | Cargo Hauler premise, mining town, one named hero (Anthony) |
 | 2026-12-24 | Casino resort; dog, relative and recruited friends on the ship; all invented (Anthony) |
+| 2026-12-25 | Nessa, Vesper, Dr. Maybe and Ferris can be courted and married; fame shows as statues and billboards (Anthony) |
+| 2026-12-25 | *Proposed by Claude, Anthony to confirm:* the backgrounds of those four, and Nan performing weddings |
 | 2026-12-24 | *Proposed by Claude, Anthony to confirm:* the job boards, customs and everyone on the posters |
 | 2026-12-24 | *Proposed by Claude, Anthony to confirm:* Nan, Receipt, Aunt Lou, the House and quest 2 |
 | 2026-12-24 | *Proposed by Claude, Anthony to confirm:* everything under "The world so far" and quest 1 |

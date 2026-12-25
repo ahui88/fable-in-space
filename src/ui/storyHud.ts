@@ -157,6 +157,12 @@ export class StoryHud {
     this.bubbles.set(who, { el, at, left: seconds });
   }
 
+  /** Somewhere else, nobody is still saying what they said here. */
+  hush(): void {
+    for (const { el } of this.bubbles.values()) el.remove();
+    this.bubbles.clear();
+  }
+
   isSaying(who: string): boolean {
     return this.bubbles.has(who);
   }

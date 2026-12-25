@@ -33,6 +33,8 @@
 | `src/camera/chaseCamera.ts` | Over-the-shoulder camera, raycast wall collision |
 | `src/world/place.ts` | What a place is; building, entering and leaving places; shared light and shadows |
 | `src/world/casino.ts`, `src/world/shipInterior.ts` | The Golden Exit; the inside of the ship |
+| `src/config/loveData.ts`, `src/story/love.ts` | Courting and marriage: words, and rules as a small state machine (tested) |
+| `src/config/fameData.ts`, `src/world/statue.ts` | Billboards and statues: when, which pose, and casting the hero in bronze |
 | `src/config/workData.ts`, `src/story/work.ts` | Jobs, shops, paydays: data and rules (tested) |
 | `src/story/shifts.ts`, `src/ui/shiftScreens.ts` | The bar and the vein: rules (tested) and screens |
 | `src/story/gossip.ts` | What people could be saying about you right now |

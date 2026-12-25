@@ -34,13 +34,24 @@ export function buildMiningTown(scene: Scene, { shadows, glow }: Lighting): Plac
   kit.at(6.6, 0, -23.5, 0.35, () => post(kit, "WELCOME TO OVERTIME\nPOPULATION: CONTRACTUALLY OBLIGED", 4.4, 1.2, COMPANY));
   kit.at(-4.6, 0, -31, -0.2, () => barrels(kit));
   kit.at(-5.4, 0, -23.6, -0.3, () => jobBoard(kit, { ink: "#ffe2a0", paper: "#7a2f1c" }));
+  // On the clinic's roof, where nobody can miss it
+  kit.at(-12.2, 7.1, -15.2, 0, () => {
+    const ad = (group: string, lines: [string, string], style: SignStyle, mood: "plain" | "good" | "evil") => kit.only(group, () => {
+      for (const s of [-1, 1]) kit.box([0.2, 3.6, 0.2], [s * 2.6, -2.2, 0.35], WOOD, [0.12, 0, 0]);
+      billboard(kit, lines, style, mood);
+    });
+    ad("ad0", ["SEEN THIS COURIER?", "HE HAS OUR PARCEL"], SHOP, "plain");
+    ad("ad1", ["THE COURIER!", "WE MET HIM. ONCE. BRIEFLY"], SHOP, "plain");
+    ad("ad2", ["HE DRINKS SOUP", "WHAT'S YOUR EXCUSE?"], { ink: "#1f5c3a", paper: "#fdf3cf" }, "good");
+    ad("ad2evil", ["HE KNOWS WHERE YOU LIVE", "HE DELIVERS"], ANGRY, "evil");
+  });
   buildVein(kit);
   buildStreet(kit);
   buildSquare(kit);
   buildYard(kit);
   buildDecor(kit);
   kit.finish();
-  for (const g of ["won", "smiling", "joking"]) kit.show(g, false);
+  for (const g of ["won", "smiling", "joking", "ad0", "ad1", "ad2", "ad2evil", "statue miners", "statue both", "statue company"]) kit.show(g, false);
   for (const m of buildSky(scene)) glow.addExcludedMesh(m);
 
   const crates = buildCrates(scene, shadows);
@@ -59,7 +70,8 @@ export function buildMiningTown(scene: Scene, { shadows, glow }: Lighting): Plac
       sky: { strength: 0.75, color: [0.86, 0.88, 1], ground: [0.42, 0.24, 0.2] },
       sun: { strength: 1.9, color: [1, 0.82, 0.6], direction: [0.62, -0.78, 0.42] },
     },
-    usables: [{ id: "ship", at: new Vector3(0, 0, -32.4), reach: 2.3 }, { id: "board", at: new Vector3(-5.2, 0, -24.5), reach: 2 }, { id: "vein", at: new Vector3(13.2, 0, 16), reach: 2.3 }],
+    usables: [{ id: "ship", at: new Vector3(0, 0, -32.4), reach: 2.3 }, { id: "board", at: new Vector3(-5.2, 0, -24.5), reach: 2 }, { id: "vein", at: new Vector3(13.2, 0, 16), reach: 2.3 }, { id: "statue", at: new Vector3(1.6, 0, 1), reach: 2.4 }],
+    statueSpot: (ending) => ({ at: ending === "company" ? new Vector3(3.6, 1.55, 2.5) : new Vector3(0, 1.55, 2.5), yaw: Math.PI }),
     door: { at: new Vector3(0, 1.2, -27.6), yaw: 0 },
     digs: [new Vector3(-17.5, 0, -30), new Vector3(16.8, 0, -4.4), new Vector3(-16.4, 0, 16.5)],
     spawnPoint: new Vector3(0, 1.2, -27.6),
@@ -278,8 +290,50 @@ function buildSquare(kit: LevelKit): void {
   // An empty pedestal says more than a statue.
   kit.block([2, 0.5, 2], [0, 0.25, 2.5], "#8d857c");
   kit.block([1.4, 1.1, 1.4], [0, 1, 2.5], "#a39b90");
-  kit.sign("EMPLOYEE OF THE MONTH", 1.3, 0.34, [0, 1.15, 1.77], { ink: "#3b2f1c", paper: GOLD });
-  for (const s of [-1, 1]) kit.ball([0.24, 0.12, 0.42], [s * 0.2, 1.6, 2.5], "#7a736a"); // only his shoes are left
+  const brass: SignStyle = { ink: "#3b2f1c", paper: GOLD };
+  kit.only("shoes", () => {
+    kit.sign("EMPLOYEE OF THE MONTH", 1.3, 0.34, [0, 1.15, 1.77], brass);
+    for (const s of [-1, 1]) kit.ball([0.24, 0.12, 0.42], [s * 0.2, 1.6, 2.5], "#7a736a"); // only his shoes are left
+  });
+  // Your statue: on the old pedestal, or beside it, if that's taken.
+  kit.only("statue miners", () => kit.sign("DELIVERED, EVENTUALLY", 1.3, 0.34, [0, 1.15, 1.77], brass));
+  kit.only("statue both", () => kit.sign("STILL OWES US A BATTERY", 1.3, 0.34, [0, 1.15, 1.77], brass));
+  kit.only("statue company", () => plinth(kit, 3.6, 2.5, "SMILE BACK", HAPPY));
+}
+
+/** Something to stand on, for somebody important. */
+export function plinth(kit: LevelKit, x: number, z: number, words: string, style: SignStyle, color = "#a39b90"): void {
+  kit.at(x, 0, z, 0, () => {
+    kit.block([1.8, 0.4, 1.8], [0, 0.2, 0], color);
+    kit.block([1.3, 1.15, 1.3], [0, 0.98, 0], color);
+    kit.sign(words, 1.25, 0.34, [0, 1.12, -0.7], style);
+  });
+}
+
+/** The courier, by someone who has had him described. The board faces -z. */
+export function billboard(kit: LevelKit, lines: [string, string], style: SignStyle, mood: "plain" | "good" | "evil"): void {
+  kit.box([7.6, 2.9, 0.16], [0, 0, 0.12], style.paper);
+  for (const s of [-1, 1]) kit.box([0.16, 3.1, 0.24], [s * 3.8, 0, 0.1], DARK);
+  for (const s of [-1, 1]) kit.box([7.76, 0.14, 0.26], [0, s * 1.5, 0.1], DARK);
+  kit.sign(lines[0], 4.9, 1.05, [1.2, 0.62, -0.02], style);
+  kit.sign(lines[1], 4.9, 0.72, [1.2, -0.62, -0.02], style);
+  kit.at(-2.55, -0.1, 0, 0, () => {
+    kit.box([1.5, 0.7, 0.06], [0, -1.0, 0], "#e1e4ec");
+    kit.box([0.5, 0.3, 0.08], [0, -0.62, -0.01], "#c98f6b");
+    kit.box([0.95, 1.15, 0.08], [0, 0.05, -0.03], "#c98f6b");
+    kit.box([1.05, 0.34, 0.1], [0, 0.62, -0.04], "#5c3a28");
+    for (const s of [-1, 1]) {
+      kit.box([0.12, 0.5, 0.1], [s * 0.5, 0.36, -0.03], "#5c3a28");
+      kit.box([0.22, 0.13, 0.04], [s * 0.22, 0.12, -0.08], "#ffffff");
+      if (mood === "evil") kit.light([0.12, 0.12, 0.04], [s * 0.2, 0.12, -0.11], "#ff2a1a");
+      else kit.box([0.09, 0.11, 0.04], [s * 0.2, 0.12, -0.11], "#2a1a14");
+      kit.box([0.28, 0.06, 0.04], [s * 0.22, 0.3, -0.09], "#4a2c1c", [0, 0, s * (mood === "evil" ? 0.35 : -0.08)]);
+      if (mood === "evil") kit.tube([0.2, 0.42, 0.02], [s * 0.36, 0.93, -0.02], "#3a1a1a", [0, 0, s * -0.35], 6);
+    }
+    kit.box([0.14, 0.26, 0.08], [0, -0.06, -0.1], "#b97e5b");
+    kit.box([0.44, 0.07, 0.04], [0.03, -0.32, -0.08], "#7a3a30", [0, 0, mood === "plain" ? 0 : 0.12]);
+    if (mood === "good") kit.ring(0.8, 0.07, [0.05, 0.98, -0.05], "#ffe28a", [-0.35, 0, 0.12]);
+  });
 }
 
 function buildDecor(kit: LevelKit): void {

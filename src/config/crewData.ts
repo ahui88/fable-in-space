@@ -5,6 +5,7 @@
 // the words are here.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { heartChoice, SUITORS } from "./loveData";
 import type { Choice, Line, PersonId, PersonInfo } from "./storyData";
 
 /** People who can move in, and what it does for you. */
@@ -42,6 +43,9 @@ export const SHIP_BARKS: Partial<Record<PersonId, string[]>> = {
   tilly: ["There's a THIRD vegetable. It's purple!", "I've never been up before. Only down.", "Nan let me stir!"],
   pip: ["I've alphabetized the airlock.", "Is there a dress code? I've brought one.", "The dog ate a form. He handled it better than most."],
   lou: ["A window that opens! Oh. No. It doesn't. Good.", "Nobody's offered me a free breakfast all day. Heaven.", "I'll be out of your hair by the weekend, pet."],
+  nessa: SUITORS.nessa.barks,
+  doc: SUITORS.doc.barks,
+  ferris: SUITORS.ferris.barks,
   vesper: ["Charming little place. Have you considered a cover charge?", "I've put a mint on your pillow. That's two credits.", "Your grandmother frightens me. I mean that as a compliment."],
 };
 
@@ -93,8 +97,8 @@ export const CREW_LINES: Record<string, Line> = {
   "lou join": { who: "lou", text: "Still here, pet. Force of habit. I got to the door and queued for it. Any room on that ship of yours?", choices: join("lou", "Come on, Lou. Nan's made stew.", "Let me ask Nan first.") },
   "lou joins": { who: "lou", text: "Lovely. I'm packed. I packed eleven years ago. I'll only stay the weekend.", to: null },
   "lou ship": { who: "lou", text: "I've watched those slot machines for eleven years, pet. Pull the lever like you're not bothered. They can smell hope.", to: null },
-  "vesper join": { who: "vesper", text: "My employer has checked itself in and left a one-star review. I find myself between positions. Any openings on that ship? I can fold a napkin into a contract.", choices: join("vesper", "You start today.", "I'd count my spoons.") },
-  "vesper join partner": { who: "vesper", text: "Partner! Between us, I'd love to get out more. I've never seen outside. We sold the windows. Do you have room for someone with no principles and excellent posture?", choices: join("vesper", "You'll fit right in.", "I have enough problems.") },
+  "vesper join": { who: "vesper", text: "My employer has checked itself in and left a one-star review. I find myself between positions. Any openings on that ship? I can fold a napkin into a contract.", choices: [...join("vesper", "You start today.", "I'd count my spoons."), heartChoice("vesper", "Never mind the ship. Got a minute?")] },
+  "vesper join partner": { who: "vesper", text: "Partner! Between us, I'd love to get out more. I've never seen outside. We sold the windows. Do you have room for someone with no principles and excellent posture?", choices: [...join("vesper", "You'll fit right in.", "I have enough problems."), heartChoice("vesper", "Never mind the ship. Got a minute?")] },
   "vesper joins": { who: "vesper", text: "Splendid. I shall bring my own chandelier. No? A smaller one, then.", to: null },
-  "vesper ship": { who: "vesper", text: "I've had a word with your shopkeepers. They'd like to give you ten percent off, and they'd like me to stop calling them.", to: null },
+  "vesper ship": { who: "vesper", text: "I've had a word with your shopkeepers. They'd like to give you ten percent off, and they'd like me to stop calling them.", choices: [heartChoice("vesper"), { text: "Keep calling them.", to: null }] },
 };

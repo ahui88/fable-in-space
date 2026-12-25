@@ -338,6 +338,30 @@ Wave 1 earns about 120 XP in total, so the first upgrade comes early and a whole
 - **Shop:** hard hat 30, moustache 60, lunch 80 (+15 health), warranty 150 (+25 health).
 - **Saves:** one save, written after every important moment and every 20 seconds. Never in the middle of a fight's progress: a reload starts the fight over.
 
+## Love and fame (M7) · *built 2026-12-25, awaiting playtest*
+
+**Player fantasy:** somebody in this galaxy likes you, and everybody knows your face.
+
+Numbers are in `LOVE` (`src/config/loveData.ts`) and `src/config/fameData.ts`; the rules are in `src/story/love.ts` and tested.
+
+- **Who:** Nessa and Dr. Maybe once Overtime's quest is over, Vesper and Ferris once the casino's is.
+- **How fond they are** is one number, 0 to 100, shown as five hearts. Once a day (a payday, 2 minutes) each has time for one talk, one present and one dinner.
+- **Talks and dinners** are questions with three answers. The best answer is the one that fits who they are, not the nicest one.
+- **Presents:** everyone loves one and dislikes one. Clues are in the notes (J).
+- **Dinner** from 30 hearts, **the ring question** from 75 and three dinners. Everyone wants one thing first:
+
+| Who | Wants | Brings |
+|---|---|---|
+| Nessa | You own a shop | Shops earn 20% more |
+| Vesper | You're no saint (good at most 40) | Bounties and cargo pay 35% more |
+| Dr. Maybe | To have patched you up once | +30 health |
+| Ferris | You're no scoundrel (good at least -45) | Customs never stops you |
+
+- **Two at once:** the other one hears about it.
+- **Marriage** needs a little attention but never dies of neglect. Threats, and things they can't stand, can end it. They leave with half your credits, 500 at most. You can win them back.
+
+**Fame** comes from renown. Billboards change at 40, 120 and 190. From 80, each planet whose quest is over puts up a bronze statue: your body as it is now, in a pose that depends on what you did.
+
 ## Work, shops and rumors (M6) · *built 2026-12-24, awaiting playtest*
 
 **Player fantasy:** the galaxy has work for you, and an opinion about how you do it.

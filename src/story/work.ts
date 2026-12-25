@@ -68,7 +68,11 @@ export class Work {
   }
 
   bountyPay(id: BountyId): number {
-    return Math.round(BOUNTIES[id].pay * (this.beaten[id] ? REPEAT_PAY : 1));
+    return Math.round(BOUNTIES[id].pay * (this.beaten[id] ? REPEAT_PAY : 1) * this.s.love.jobFactor);
+  }
+
+  cargoPay(id: CargoId): number {
+    return Math.round(CARGO[id].pay * this.s.love.jobFactor);
   }
 
   /** @param luck 0..1 */
@@ -99,7 +103,7 @@ export class Work {
   /** Something happened to the box. @returns credits earned */
   box(what: "delivered" | "kept" | "seized"): number {
     if (this.job?.kind !== "cargo") return 0;
-    const pay = CARGO[this.job.id].pay + (what === "delivered" && !this.job.peeked ? SEAL_TIP : 0);
+    const pay = this.cargoPay(this.job.id) + (what === "delivered" && !this.job.peeked ? SEAL_TIP : 0);
     this.job = null;
     if (what === "seized") return 0;
     const earned = what === "kept" ? Math.round(pay * KEEP_PAY) : pay;
@@ -112,13 +116,13 @@ export class Work {
   /** Buyers wait where the box was going, not where it came from. And customs comes first. */
   get canSell(): boolean {
     const { job, s } = this;
-    return job?.kind === "cargo" && s.planet !== CARGO[job.id].from && (job.checked || !this.isSneaky(job.id));
+    return job?.kind === "cargo" && s.planet !== CARGO[job.id].from && (job.checked || !this.isSneaky(job.id) || s.love.skipsCustoms);
   }
 
   /** Customs wants a word: you've landed with something you shouldn't have. */
   get customsWaits(): boolean {
     const { job, s } = this;
-    return job?.kind === "cargo" && this.isSneaky(job.id) && !job.checked && !s.aboard && s.planet !== CARGO[job.id].from;
+    return job?.kind === "cargo" && this.isSneaky(job.id) && !job.checked && !s.aboard && s.planet !== CARGO[job.id].from && !s.love.skipsCustoms;
   }
 
   // ── Shifts ────────────────────────────────────────────────────────────────
@@ -159,7 +163,7 @@ export class Work {
   }
 
   rent(id: ShopId, level: PriceLevel = this.shops[id] ?? 1): number {
-    return Math.round(SHOPS[id].rent * PRICE_LEVELS[level].rent);
+    return Math.round(SHOPS[id].rent * PRICE_LEVELS[level].rent * this.s.love.rentFactor);
   }
 
   /** Per payday, from everything you own. */
@@ -173,6 +177,7 @@ export class Work {
     if (this.clock < PAYDAY) return null;
     this.clock -= PAYDAY;
     this.shifts = 0;
+    this.s.love.newDay();
     const owned = SHOP_IDS.filter((id) => this.owns(id));
     if (owned.length === 0) return null;
     const rent = this.income;

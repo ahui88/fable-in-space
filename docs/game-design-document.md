@@ -90,7 +90,7 @@ The hero is a **modular character from day one**:
 - Own property & businesses (station shops, cantinas, homes; rent; pricing)
 - Jobs & side activities (bounties, cargo runs, smuggling, mini-games)
 - Reactive townsfolk + gossip that spreads between planets
-- Relationships & romance
+- **Decided 2026-12-25 (Anthony):** you can court Nessa, Vesper, Dr. Maybe and Ferris, up to marriage (no children). Fame shows as statues and billboards. Not chosen: picking your own title, fans, rivals.
 
 ### 4.8 Ship
 - **Decided 2026-12-24 (Anthony):** a dog-like companion, a relative and recruited friends live on board; the second planet is a casino resort.
@@ -162,7 +162,7 @@ Audio Designer and Level Designer join around M3. **Feature pipeline:** spec →
 | M4 | **Modular hero & transformation**, built 2026-12-24, awaiting playtest | Morph targets for stats/age; morality look; scars/cybernetics; gear sockets; first aging stage change |
 | M5 | **Ship hub & travel**, built 2026-12-24, awaiting playtest | Walkable ship interior; galaxy-map travel; second planet; more factions |
 | M6 | **Living world I**, built 2026-12-25, awaiting playtest | Reactive townsfolk + gossip; jobs/side activities; property ownership |
-| M7 | **Living world II** | Relationships & romance; renown titles; more aging stages |
+| M7 | **Living world II**, built 2026-12-25, awaiting playtest | Four people to court and marry; statues and billboards |
 | M8+ | **Space combat** | Piloted ship combat between planets |
 
 **M1 build order (decided 2026-12-22): reach a real fight as early as possible.** Aim & input (#3) → blade (#4) → health (#6) → Rusher bot with its stats and damage numbers (#8, #9) → dodge (#12) → hit feedback and sounds (#10) → *playtest: is this fight fun?* → blaster (#5) → Hover drone → Gravity Well (#7) → XP pools (#11).

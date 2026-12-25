@@ -3,6 +3,7 @@
 
 import type { PlanetId } from "../config/storyData";
 import { BOUNTIES, CARGO, PAYDAY, PRICE_LEVELS, PRICE_TALK, SHOP_IDS, SHOPS, type PriceLevel, type ShopId } from "../config/workData";
+import { GIFT_IDS, GIFTS, SUITOR_IDS, SUITORS } from "../config/loveData";
 import { PEOPLE } from "../config/storyData";
 import type { StoryState } from "../story/story";
 import type { Job } from "../story/work";
@@ -71,11 +72,13 @@ export class WorkBook {
   private draw(focus: string): void {
     const s = this.story();
     if (!s) return;
-    const { work } = s;
+    const { work, love } = s;
+    const friends = SUITOR_IDS.filter((id) => love.isOpen(id));
+    const pocket = GIFT_IDS.filter((id) => love.gifts[id]).map((id) => `${GIFTS[id].name.replace(/[,(].*/, "").trim().toLowerCase()}${(love.gifts[id] ?? 0) > 1 ? ` (${love.gifts[id]})` : ""}`).join(", ");
     const here = s.planet;
     const offers = [
       ...work.bounties(here).map((id) => ({ take: `bounty ${id}`, tag: work.beaten[id] ? "Bounty, again" : "Bounty", title: BOUNTIES[id].name, text: BOUNTIES[id].wanted, pay: work.bountyPay(id) })),
-      ...work.cargo(here).map((id) => ({ take: `cargo ${id}`, tag: work.isSneaky(id) ? "Cargo, no questions asked" : "Cargo", title: `“${CARGO[id].label}”`, text: `For ${PEOPLE[CARGO[id].to].name} at ${PLANETS[here === "overtime" ? "casino" : "overtime"]}.${work.isSneaky(id) ? " Customs may have a question or two." : ""}`, pay: CARGO[id].pay })),
+      ...work.cargo(here).map((id) => ({ take: `cargo ${id}`, tag: work.isSneaky(id) ? "Cargo, no questions asked" : "Cargo", title: `“${CARGO[id].label}”`, text: `For ${PEOPLE[CARGO[id].to].name} at ${PLANETS[here === "overtime" ? "casino" : "overtime"]}.${work.isSneaky(id) ? " Customs may have a question or two." : ""}`, pay: work.cargoPay(id) })),
     ];
     const nothing = !work.isOpen("overtime") ? "Only one note: “COURIER. FINISH WHAT YOU STARTED.” It's in Pip's handwriting." : "The board is empty. Finish your business on this planet, then people will trust you with theirs.";
     const minutes = (n: number) => (n < 1 ? "under a minute" : `${Math.round(n)} minutes`);
@@ -94,8 +97,10 @@ export class WorkBook {
       </style>
       <div class="page">
         <header><h1>${this.atBoard ? "Help wanted" : "Jobs and shops"}</h1><button type="button" data-do="close">Back</button></header>
-        ${work.job ? `<h2>Your job</h2><div class="card"><p>${jobWords(work.job, s)}.</p><footer><span>${work.job.kind === "bounty" ? work.bountyPay(work.job.id) : CARGO[work.job.id].pay} credits</span><button type="button" data-do="drop" ${this.isFighting() ? "disabled" : ""}>${this.isFighting() ? "Too late now" : "Give it up"}</button></footer></div>` : ""}
+        ${work.job ? `<h2>Your job</h2><div class="card"><p>${jobWords(work.job, s)}.</p><footer><span>${work.job.kind === "bounty" ? work.bountyPay(work.job.id) : work.cargoPay(work.job.id)} credits</span><button type="button" data-do="drop" ${this.isFighting() ? "disabled" : ""}>${this.isFighting() ? "Too late now" : "Give it up"}</button></footer></div>` : ""}
         ${this.atBoard ? `<h2>On the board</h2>${offers.length ? `<div class="grid">${offers.map((o) => `<div class="card poster"><span class="tag">${o.tag}</span><h3>${o.title}</h3><p>${o.text}</p><footer><span>${o.pay} credits</span><button type="button" data-take="${o.take}" ${work.job ? "disabled" : ""}>Take it</button></footer></div>`).join("")}</div>${work.job ? "<p>One job at a time. You're not a manager.</p>" : ""}` : `<p>${nothing}</p>`}` : work.job ? "" : "<h2>Your job</h2><p>None. There's a board near every landing pad. Gus always needs a hand, and the staff vein is behind the ConEv office.</p>"}
+        ${friends.length && !this.atBoard ? `<h2>Matters of the heart</h2>${pocket ? `<p>In your pocket: ${pocket}.</p>` : ""}
+        <div class="grid" style="margin-top:10px">${friends.map((id) => `<div class="card"><h3>${PEOPLE[id].name} <span class="tag" role="img" aria-label="${love.fullHearts(id)} of 5 hearts">${love.heartsOf(id)}</span></h3><p>${love.isMarried(id) ? SUITORS[id].perk : SUITORS[id].clue}</p><span class="tag">${love.nextStep(id)}</span></div>`).join("")}</div>` : ""}
         <h2>Your shops</h2>
         ${work.income ? `<p>${work.income} credits every payday. The next one is in ${Math.max(1, Math.round(PAYDAY - work.clock))} seconds.</p>` : "<p>You don't own any. Once the trouble on a planet is over, ask the shopkeepers.</p>"}
         <div class="grid" style="margin-top:10px">${SHOP_IDS.map((id) => {

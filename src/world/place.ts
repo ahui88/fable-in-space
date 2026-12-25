@@ -17,7 +17,7 @@ export interface Spot {
 }
 
 /** What you can use, besides people. */
-export type UseId = "ship" | "outside" | "map" | "mirror" | "slots" | "house" | "board" | "vein" | "box";
+export type UseId = "ship" | "outside" | "map" | "mirror" | "slots" | "house" | "board" | "vein" | "box" | "statue";
 export interface Usable {
   id: UseId;
   at: Vector3;
@@ -37,6 +37,8 @@ export interface Place extends Level {
   digs: Vector3[];
   air: Air;
   gateSpot: Vector3;
+  /** Where your statue goes, by how things ended here. */
+  statueSpot?: (ending: string) => Spot;
   isInYard: (p: Vector3) => boolean;
   setGate: (open: boolean) => void;
   show: (group: string, visible: boolean) => void;

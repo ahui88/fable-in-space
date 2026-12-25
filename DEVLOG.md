@@ -4,6 +4,23 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-25 — Love and fame (Milestone 7)
+
+**Built** (mode: Just build it; who, how far and how fame shows chosen by Anthony)
+- **Four people to court,** each with questions, a favorite present and something they want before they marry you.
+- **Dinner** on the ship, a **wedding** by Nan, and a spouse who moves in and helps.
+- **It can go wrong:** jealousy, threats, half your credits.
+- **Billboards and bronze statues** that show the body and the horns you have now. You can draw a moustache on them.
+
+**Learned (concepts)**
+- *State machine:* strangers, dating, married, over. Writing down which state can lead to which makes "can I marry two people?" a rule instead of a bug.
+- *Quiz as character:* the best answer is the one that fits the person. So reading someone well is the skill.
+- *Reuse:* a statue is the hero's own model with one bronze material, frozen in the middle of a move.
+
+**Next:** Anthony's playtest of Milestones 2 to 7. Then Milestone 8: flying and fighting in space.
+
+---
+
 ## 2026-12-25 — Work, shops and rumors (Milestone 6)
 
 **Built** (mode: Just build it; jobs, property and reactions chosen by Anthony)

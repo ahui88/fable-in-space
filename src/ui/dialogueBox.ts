@@ -2,6 +2,7 @@
 // Works with mouse, keys (1-4, up/down, Enter) and fingers.
 
 import { CREW, isCrewId } from "../config/crewData";
+import { GIFTS } from "../config/loveData";
 import { PEOPLE, VOICES, type Choice, type PersonId } from "../config/storyData";
 import type { Conversation } from "../story/conversation";
 import type { StoryState } from "../story/story";
@@ -155,9 +156,10 @@ export class DialogueBox {
     }
     const heading = this.root.querySelector("h2") as HTMLElement;
     const person = line.who in VOICES ? null : PEOPLE[line.who as PersonId];
+    const note = line.note?.(this.story);
     heading.textContent = person ? person.name : line.who === "you" ? this.story.name : VOICES[line.who].name;
     const job = document.createElement("small");
-    job.textContent = (this.story.aboard && isCrewId(line.who) ? CREW[line.who].job : person?.job) ?? "";
+    job.textContent = note ?? (this.story.aboard && isCrewId(line.who) ? CREW[line.who].job : person?.job) ?? "";
     heading.append(job);
     (this.root.querySelector(".answers") as HTMLElement).replaceChildren(...this.choices.map((c, i) => {
       const b = document.createElement("button");
@@ -170,7 +172,7 @@ export class DialogueBox {
       words.textContent = c.text;
       b.append(number, words);
       const note = document.createElement("em");
-      note.textContent = c.buy ? `${this.story.price(c.buy)} credits` : c.tone ? { good: "good", evil: "evil", funny: "cheeky" }[c.tone] : "";
+      note.textContent = c.buy ? `${this.story.price(c.buy)} credits` : c.gift ? `${GIFTS[c.gift].price} credits` : c.tone ? { good: "good", evil: "evil", funny: "cheeky" }[c.tone] : "";
       b.append(note);
       return b;
     }));

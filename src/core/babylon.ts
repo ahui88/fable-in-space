@@ -22,6 +22,7 @@ export { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 export { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 export { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 export { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
+export type { Skeleton } from "@babylonjs/core/Bones/skeleton";
 export { GlowLayer } from "@babylonjs/core/Layers/glowLayer";
 export { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 export { Texture } from "@babylonjs/core/Materials/Textures/texture";

@@ -5,6 +5,7 @@
 // and rumors. Rules are in story/work.ts and story/shifts.ts. Change the numbers here.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { statueOn } from "./fameData";
 import type { StoryState } from "../story/story";
 import type { HouseRule } from "./casinoData";
 import type { Choice, Line, PersonId, PlanetId } from "./storyData";
@@ -135,6 +136,14 @@ export const RUMORS: Rumor[] = [
   { on: "casino", if: (s) => s.good >= 40, lines: ["Is that a halo? They charge extra for those here.", "I heard he pays for things. With MONEY."] },
   { on: "overtime", if: (s) => s.work.count("bounty") >= 2, lines: ["He took down another one off the board. I'd put MY boss up there, but who'd pay?", "I heard he does robots, weddings and light plumbing."] },
   { on: "casino", if: (s) => s.work.count("bounty") >= 2, lines: ["That's the bounty fellow. Stand up straight.", "I heard he only hunts robots. I've been rolling my R's, to be safe."] },
+  { on: "overtime", if: (s) => s.love.dating.length === 1, lines: ["That courier's courting. They were seen going up to his ship. His NAN was there.", "I heard it's serious. I heard there was stew."] },
+  { on: "casino", if: (s) => s.love.dating.length === 1, lines: ["He's sweet on someone. You can tell. He tipped a plant.", "I heard he took somebody to dinner. In ORBIT. Show-off."] },
+  { on: "overtime", if: (s) => s.love.dating.length > 1, lines: ["He's seeing two people at once. Neither of them knows. We all know."] },
+  { on: "casino", if: (s) => s.love.dating.length > 1, lines: ["Two at once! He'll be wanting a loyalty card."] },
+  { on: "overtime", if: (s) => s.love.spouse !== null, lines: ["He's MARRIED now. In orbit. You can't even throw rice up there, it just stays.", "I heard a cook did the ceremony. I heard she cried in the stew."] },
+  { on: "casino", if: (s) => s.love.spouse !== null, lines: ["That's the married one. Somebody got a bargain.", "Three people are wearing black today. I'm not saying it's about him."] },
+  { on: "overtime", if: (s) => statueOn("overtime", s) !== null, lines: ["Have you seen the statue? The nose is wrong. It's better.", "My lad wants to be a courier now. We've hidden his shoes."] },
+  { on: "casino", if: (s) => statueOn("casino", s) !== null, lines: ["That statue's been tipped more than I have.", "He's shorter than his statue. They always are."] },
   { on: "overtime", if: (s) => s.work.count("kept") >= 1, lines: ["I wouldn't give HIM my post.", "He delivers, they say. Eventually. Some of it."] },
 ];
 /** What customers mutter about the prices you set. */

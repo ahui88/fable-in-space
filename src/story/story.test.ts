@@ -188,7 +188,7 @@ describe("the second quest", () => {
       for (const who of Object.keys(PEOPLE) as PersonId[]) {
         if (aboard && !["nan", "tilly", "pip", "lou", "vesper"].includes(who)) continue;
         const key = openingLine(who, s);
-        if (key !== null) expect(LINES, `${who} ${trip} ${house} ${aboard}`).toHaveProperty([key]);
+        if (key !== null && !(key in VARIANTS)) expect(LINES, `${who} ${trip} ${house} ${aboard}`).toHaveProperty([key]);
       }
       const key = houseLine(s);
       if (key !== null) expect(LINES).toHaveProperty([key]);

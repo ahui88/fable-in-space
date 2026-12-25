@@ -10,6 +10,8 @@
 import type { StoryState } from "../story/story";
 import { CASINO_LINES, CASINO_PEOPLE, HOUSE_NAME, type CasinoPersonId, type HouseEnding } from "./casinoData";
 import { CARGO, shopChoices, WORK_LINES, type ShopId } from "./workData";
+import { FAME_LINES } from "./fameData";
+import { heartChoice, isSuitor, LOVE_LINES, LOVE_VARIANTS, presentChoice, type GiftId, type LoveEvent } from "./loveData";
 import { CREW_LINES, isCrewId, NAN, type CrewId } from "./crewData";
 
 /** Planets you can fly to. */
@@ -60,6 +62,7 @@ export const DEEDS = {
   bribed: { title: "Bribed a customs drone", good: -2, credits: -40, counts: 5 },
   honest: { title: "Told customs the truth", good: 4, counts: 2 },
   tippedGus: { title: "Tipped the barkeep", good: 2, miners: 2, credits: -10, counts: 2 },
+  married: { title: "Got married, in orbit", renown: 15, counts: 1 },
   scaredSomeone: { title: "Threatened a bystander", good: -1, counts: 5 },
 } satisfies Record<string, Deed>;
 export type DeedId = keyof typeof DEEDS;
@@ -196,7 +199,7 @@ export const VOICES: Record<string, { name: string; pitch: number }> = { parcel:
 
 /** Things a conversation can set in motion. */
 export type StoryEvent = "metPip" | "metDot" | "choseCompany" | "choseMiners" | "choseBoth" | "wrappedUp"
-  | "gotMail" | "metVesper" | "metLou" | "choseOpen" | "chosePartner" | "choseSwindle" | "houseDone" | "ate" | "barShift" | "delivered" | "kept" | "seized" | `own ${ShopId}` | `join ${CrewId}`;
+  | "gotMail" | "metVesper" | "metLou" | "choseOpen" | "chosePartner" | "choseSwindle" | "houseDone" | "ate" | "barShift" | "delivered" | "kept" | "seized" | `own ${ShopId}` | `join ${CrewId}` | LoveEvent | "polish" | "moustache";
 
 export interface Choice {
   text: string;
@@ -205,6 +208,8 @@ export interface Choice {
   deed?: DeedId;
   event?: StoryEvent;
   buy?: ItemId;
+  /** A present for someone. */
+  gift?: GiftId;
   /** What kind of choice this is, for the little label. */
   tone?: "good" | "evil" | "funny";
 }
@@ -216,6 +221,8 @@ export interface Line {
   choices?: Choice[];
   deed?: DeedId;
   event?: StoryEvent;
+  /** Shown next to the name. */
+  note?: (s: StoryState) => string;
 }
 
 export type ItemId = "hardHat" | "moustache" | "warranty" | "lunch" | "shades" | "tuxedo" | "topHat" | "monocle" | "goldSuit" | "dogBow";
@@ -251,8 +258,11 @@ export const LINES: Record<string, Line> = {
   ...CASINO_LINES,
   ...CREW_LINES,
   ...WORK_LINES,
+  ...LOVE_LINES,
+  ...FAME_LINES,
   "odette hello": { ...CASINO_LINES["odette hello"], choices: [
     { text: "Something to wear.", to: "odette wear", if: (s) => WEARABLE.some((id) => ITEMS[id].shop === "odette" && !s.items.has(id)) },
+    presentChoice("odette"),
     ...shopChoices("gifts"),
     { text: "Just looking.", to: "odette bye" },
   ] },
@@ -354,12 +364,13 @@ export const LINES: Record<string, Line> = {
   "doc hello": { who: "doc", text: "Welcome to the Walk-It-Off Clinic. If you fall over out there, you'll wake up in here, slightly improved.", choices: [
     { text: "Improved how?", to: "doc how" },
     { text: "Are you a real doctor?", to: "doc real", tone: "funny" },
+    heartChoice("doc"),
     ...shopChoices("clinic"),
     { text: "Just browsing.", to: null },
   ] },
   "doc how": { who: "doc", text: "Oh, I replace whatever came loose with whatever's in the drawer. You keep the scar and I keep the leftovers. There's a bill. There's always a bill.", to: null },
   "doc real": { who: "doc", text: "Who's to say? A judge, twice. But who else?", to: null },
-  "doc scarred": { who: "doc", text: "There's my best customer! How's the new part? If it hums, that's normal. If it stops humming, come back quickly.", choices: [...shopChoices("clinic"), { text: "It hums a bit.", to: null }] },
+  "doc scarred": { who: "doc", text: "There's my best customer! How's the new part? If it hums, that's normal. If it stops humming, come back quickly.", choices: [heartChoice("doc"), ...shopChoices("clinic"), { text: "It hums a bit.", to: null }] },
 
   // ── Gus ──
   "gus hello": { who: "gus", text: "What'll it be? We've got brown, and we've got clear.", choices: [
@@ -376,7 +387,8 @@ export const LINES: Record<string, Line> = {
   // ── The shop ──
   "nessa hello": { who: "nessa", text: "Company Store! Everything you need, at prices you'll remember. What can I sell you?", choices: [
     { text: "Something to wear.", to: "nessa wear", if: (s) => WEARABLE.some((id) => ITEMS[id].shop === "nessa" && !s.items.has(id)) },
-    { text: "Something for my health.", to: "nessa health", if: (s) => !s.items.has("lunch") || !s.items.has("warranty") },
+    { text: "Something that isn't clothes.", to: "nessa health", if: (s) => !s.items.has("lunch") || !s.items.has("warranty") || s.work.isOpen("overtime") },
+    heartChoice("nessa"),
     ...shopChoices("store"),
     { text: "Just looking.", to: "nessa bye" },
   ] },
@@ -385,7 +397,7 @@ export const LINES: Record<string, Line> = {
     { text: "On second thought, no.", to: "nessa bye" },
   ] },
   "nessa health": { who: "nessa", text: "Smart. Your health is our most popular product. We're always running low.", choices: [
-    buy("lunch"), buy("warranty"),
+    buy("lunch"), buy("warranty"), presentChoice("nessa"),
     { text: "On second thought, no.", to: "nessa bye" },
   ] },
   "nessa bye": { who: "nessa", text: "Looking's two credits. I'm joking! It's three.", to: null },
@@ -405,6 +417,7 @@ export const LINES: Record<string, Line> = {
 
 /** Lines that depend on you. Everything else in LINES is what it is. */
 export const VARIANTS: Record<string, (s: StoryState) => string> = {
+  ...LOVE_VARIANTS,
   "nan looks": (s) => (s.good <= -30 ? "nan looks evil" : s.years >= 50 ? "nan looks old" : s.good >= 30 ? "nan looks good" : "nan looks plain"),
   "customs lie": (s) => (s.work.job?.kind === "cargo" && s.work.job.smooth ? "customs fooled" : "customs caught"),
   ...Object.fromEntries((["bar", "clinic", "store", "gifts"] as const).map((id) => [`${id} business`, (s: StoryState) => `${id} business ${s.work.shops[id] ?? 1}`])),
@@ -412,7 +425,7 @@ export const VARIANTS: Record<string, (s: StoryState) => string> = {
 
 /** Who asks to move in, and with which words. Null: nobody, or they already did. */
 export function joinLine(who: PersonId, s: StoryState): string | null {
-  if (!isCrewId(who) || s.crew.has(who)) return null;
+  if (!isCrewId(who) || s.crew.has(who) || who === s.love.spouse) return null;
   if (who === "tilly") return s.stage === "done" && s.ending !== "company" ? "tilly join" : null;
   if (who === "pip") return s.stage !== "done" || s.ending === "miners" ? null : s.ending === "both" ? "pip join both" : "pip join";
   if (s.trip !== "done") return null;
@@ -428,12 +441,13 @@ export function openingLine(who: PersonId, s: StoryState): string | null {
     if (s.trip !== "done") return s.house !== null ? "nan hello" : s.planet === "casino" ? "nan there" : "nan go";
     return s.house === "open" && !s.crew.has("lou") ? "nan after open waiting" : `nan after ${s.house}`;
   }
-  if (s.aboard) return `${who} ship`;
+  if (s.aboard) return isSuitor(who) && !(who === "vesper" && s.love.mood(who) === 0) ? `${who} heart` : `${who} ship`;
   const { job } = s.work;
   if (job?.kind === "cargo" && CARGO[job.id].to === who) return `cargo ${job.id}${s.ending === "company" && ["marl", "bo"].includes(who) ? " happy" : ""}`;
   if (isCrewId(who) && s.crew.has(who)) return `${who} joins`; // not on board yet
   const asks = joinLine(who, s);
   if (asks) return asks;
+  if (who === "vesper" && s.love.isMarried(who)) return "vesper heart";
   if (who in CASINO_PEOPLE) return casinoLine(who as CasinoPersonId, s);
   return townLine(who, s);
 }
@@ -469,6 +483,7 @@ function casinoLine(who: CasinoPersonId, s: StoryState): string | null {
     return house === "partner" ? "lou after partner" : null;
   }
   if (who === "odette") return "odette hello";
+  if (who === "ferris" && s.love.isOpen(who)) return "ferris heart";
   return house !== null ? null : `${who} hello`;
 }
 

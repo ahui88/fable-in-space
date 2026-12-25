@@ -60,10 +60,11 @@ export class LevelKit {
   private paint: StandardMaterial;
   private signMat: StandardMaterial;
 
-  constructor(private readonly scene: Scene, private readonly shadows: ShadowGenerator) {
+  /** @param rows shelves for signs: more words need a bigger picture */
+  constructor(private readonly scene: Scene, private readonly shadows: ShadowGenerator, private readonly rows = 16) {
     this.paint = new StandardMaterial("paint", scene);
     this.paint.specularColor = new Color3(0.05, 0.05, 0.05);
-    this.atlas = new DynamicTexture("signs", ATLAS, scene, true);
+    this.atlas = new DynamicTexture("signs", { width: ATLAS, height: rows * ROW }, scene, true);
     this.atlas.anisotropicFilteringLevel = 8;
     this.signMat = new StandardMaterial("signs", scene);
     this.signMat.diffuseTexture = this.atlas;
@@ -135,7 +136,8 @@ export class LevelKit {
     const w = Math.min(ATLAS, Math.round((h * width) / height));
     if (this.shelf.x + w > ATLAS) this.shelf = { x: 0, y: this.shelf.y + ROW };
     const { x, y } = this.shelf;
-    if (y + ROW > ATLAS) throw new Error("No room left for signs");
+    const tall = this.rows * ROW;
+    if (y + ROW > tall) throw new Error("No room left for signs");
     this.shelf.x += w;
     ctx.fillStyle = style.paper;
     ctx.fillRect(x, y, w, h);
@@ -155,7 +157,7 @@ export class LevelKit {
       ctx.fillText(line, x + w / 2, y + 15 + each * (i + 0.54));
     });
     const plane = MeshBuilder.CreatePlane("sign", { width, height }, this.scene);
-    const [u0, u1, v0, v1] = [(x + 2) / ATLAS, (x + w - 2) / ATLAS, 1 - (y + h - 2) / ATLAS, 1 - (y + 2) / ATLAS];
+    const [u0, u1, v0, v1] = [(x + 2) / ATLAS, (x + w - 2) / ATLAS, 1 - (y + h - 2) / tall, 1 - (y + 2) / tall];
     const uv = plane.getVerticesData(VertexBuffer.UVKind) as Float32Array;
     for (let i = 0; i < uv.length; i += 2) {
       uv[i] = uv[i] < 0.5 ? u0 : u1;

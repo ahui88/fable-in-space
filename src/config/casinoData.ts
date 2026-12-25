@@ -4,6 +4,7 @@
 // Your debt was sold to a casino that nobody can leave. Canon: docs/narrative/story-bible.md.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { heartChoice } from "./loveData";
 import type { Fight, Line, PersonInfo } from "./storyData";
 
 export type TripStage = "none" | "mail" | "fly" | "host" | "guest" | "pit" | "choose" | "finale" | "wrapup" | "done";
@@ -137,8 +138,8 @@ export const CASINO_LINES: Record<string, Line> = {
   ] },
   "vesper deal": { who: "vesper", text: "Everywhere! Lovely. One small matter: the guests heard us. They've armed their luggage and they're storming the Pit. It's adorable. Please stop it.", to: null },
   "vesper nudge": { who: "vesper", text: "The Pit, partner. Do hurry. They're being very rude to the carpet.", to: null },
-  "vesper after open": { who: "vesper", text: "You've let them all go. Do you know what a casino is without guests? It's a very expensive lamp.", to: null },
-  "vesper after": { who: "vesper", text: "My employer is in the queue. I offered it a mint, and it asked me who I work for. Do you know, I couldn't say.", to: null },
+  "vesper after open": { who: "vesper", text: "You've let them all go. Do you know what a casino is without guests? It's a very expensive lamp.", choices: [heartChoice("vesper"), { text: "Good day.", to: null }] },
+  "vesper after": { who: "vesper", text: "My employer is in the queue. I offered it a mint, and it asked me who I work for. Do you know, I couldn't say.", choices: [heartChoice("vesper"), { text: "Good day.", to: null }] },
 
   // ── Aunt Lou ──
   "lou early": { who: "lou", text: "Shh, pet, I'm in a queue. If you want the manager, he's the one by the entrance who looks like a curtain.", to: null },

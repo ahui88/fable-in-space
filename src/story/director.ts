@@ -18,6 +18,10 @@ import {
   CASINO_PEOPLE, HOUSE_CARDS, HOUSE_FINALES, HOUSE_RULES, PIT_FIGHTS, SLOT_PRICE, TRIP_NAME, TRIP_OBJECTIVES, type TripStage,
 } from "../config/casinoData";
 import { BOUNTIES, boxLine, CARGO, PRICE_LEVELS, SHOPS, type ShopId } from "../config/workData";
+import { FAME_AT, FAME_NEWS, statueOn } from "../config/fameData";
+import { SUITORS, type SuitorId } from "../config/loveData";
+import type { LoveNews } from "./love";
+import { Statue } from "../world/statue";
 import { CREW, DOG_NAME, isCrewId, PETS, PETS_EVIL, type CrewId } from "../config/crewData";
 import type { EmoteClip } from "../config/heroAnimData";
 import { Color3, Vector3, type Scene } from "../core/babylon";
@@ -93,6 +97,16 @@ export class Director {
   /** Everyone you've met so far, wherever they are now. */
   private everyone = new Map<PersonId, Townsperson>();
   private crowd: Bystander[] | null = null;
+  private statue: Statue;
+  /** Who came to dinner, and is standing by the window. */
+  private guest: SuitorId | null = null;
+  /** What happens once this conversation is over. */
+  private afterTalk: (() => void) | null = null;
+  /** Where you were before dinner. */
+  private cameFrom: { id: PlaceId; at: Spot } | null = null;
+  /** Out for the evening. Nothing is saved until you're back, so a reload starts it over. */
+  isOut = false;
+  private fame = 0;
   private customs: CustomsDrone;
   private customsTalk = false;
   private isMoving = false;
@@ -123,6 +137,8 @@ export class Director {
   constructor(private readonly s: Stage3D, readonly story: StoryState) {
     this.rays = new WorldRays(s.scene);
     this.customs = new CustomsDrone(s.scene);
+    this.statue = new Statue(s.scene, s.places.lighting.shadows, s.people);
+    this.fame = this.fameNow;
     this.dog = new Dog(s.scene, s.places.lighting.shadows);
     this.box = new DialogueBox(story, (pitch) => s.sounds.mumble(pitch), () => s.sounds.play("click"), (who) => this.onLine(who));
     // A click on a card also takes the mouse back, if Esc or another window had let go of it.
@@ -135,6 +151,7 @@ export class Director {
     story.onTrip = (stage) => this.tripReached(stage);
     story.onJoin = (who) => this.joined(who);
     story.onWork = (what, credits) => this.workDone(what, credits);
+    story.love.onNews = (what, who, credits) => this.loveNews(what, who, credits);
     s.fighter.health.setMax(100 + story.extraHealth);
     for (const scar of SCARS.slice(0, story.scars)) s.hero.model.addScar(scar);
     const id = story.aboard ? "ship" : story.planet;
@@ -158,6 +175,7 @@ export class Director {
   /** The hero is somewhere else, from one moment to the next. */
   private arrive(id: PlaceId, at?: Spot): void {
     const { places, world, hero, cam, sounds } = this.s;
+    this.s.hud.hush();
     const place = places.enter(id);
     this.story.aboard = id === "ship";
     if (id !== "ship") {
@@ -187,10 +205,12 @@ export class Director {
     this.folk.clear();
     for (const [id, home] of Object.entries(place.people) as [PersonId, Spot][]) {
       const isCrew = isCrewId(id) && story.crew.has(id);
-      if (place.id === "ship" ? !isCrew && id !== "nan" : isCrew) continue;
+      // Whoever you marry lives on the ship and still goes to work. They commute.
+      if (place.id === "ship" ? !isCrew && id !== "nan" && id !== story.love.spouse && id !== this.guest : isCrew) continue;
+      const spot = id === this.guest && place.id === "ship" ? dinnerSpot(place) : home;
       let p = this.everyone.get(id);
-      if (p) p.moveTo(home);
-      else this.everyone.set(id, (p = new Townsperson(id, scene, people, home)));
+      if (p) p.moveTo(spot);
+      else this.everyone.set(id, (p = new Townsperson(id, scene, people, spot)));
       this.folk.set(id, p);
     }
     for (const [id, p] of this.everyone) if (!this.folk.has(id)) p.moveTo(null);
@@ -198,7 +218,7 @@ export class Director {
   }
 
   /** Through a door, or across the galaxy. */
-  private travel(title: string, text: string, isFlight: boolean, go: () => void): void {
+  private travel(title: string, text: string, isFlight: boolean, go: () => void, then: () => void = () => {}): void {
     const { hud, input, save } = this.s;
     if (this.isMoving) return;
     this.isMoving = true;
@@ -209,7 +229,7 @@ export class Director {
       this.isMoving = false;
       input.listen(null);
       save();
-    });
+    }).then(then);
   }
 
   board(): void {
@@ -428,6 +448,10 @@ export class Director {
         this.talk(null, boxLine(job.id));
       } } : null;
     }
+    if (u.id === "statue") {
+      const variant = statueOn(story.planet, story);
+      return variant ? { words: "Admire the statue", short: "LOOK", act: () => this.talk(null, `statue ${variant}`) } : null;
+    }
     if (u.id === "slots") return story.credits < SLOT_PRICE ? { words: "Not enough credits to lose", short: "NO", act: () => {} } : { words: `Play the slots (${SLOT_PRICE} credits)`, short: "PLAY", act: () => this.playSlots() };
     const line = houseLine(story);
     return line ? { words: "Talk to the House", short: "TALK", act: () => this.talk(null, line) } : null;
@@ -519,6 +543,10 @@ export class Director {
       this.showParcel();
       save();
       if (this.cards.length > 0) this.cards.shift()?.();
+      const next = this.afterTalk;
+      this.afterTalk = null;
+      if (next) return next();
+      this.dressPlace(); // someone may have drawn on something
       const panel = this.panelAfterTalk;
       this.panelAfterTalk = null;
       if (panel) this.s.openPanel(panel);
@@ -541,6 +569,16 @@ export class Director {
       const [x, z] = [at.x - h.x, at.z - h.z];
       cam.setShot({ from: h.add(new Vector3(-x * 0.75 + z * 0.42, 1.75, -z * 0.75 - x * 0.42)), to: at.add(new Vector3(0, -0.3, 0)) });
       return;
+    }
+    const statue = who === "you" && !this.talkingTo && this.place.statueSpot?.(statueOn(this.story.planet, this.story) ?? "");
+    if (statue) {
+      this.showFame(); // whatever you just did to it
+      cam.setShot({ from: statue.at.add(new Vector3(-1.9, 0.5, -4.3)), to: statue.at.add(new Vector3(0, 0.75, 0)) });
+      return;
+    }
+    if (who === "nan" && this.guest && this.talkingTo !== "nan") {
+      const nan = this.folk.get("nan");
+      if (nan) return cam.setShot({ from: nan.at.add(new Vector3(-0.9, 1.7, 1.9)), to: nan.at.add(new Vector3(0, 1.25, 0)) });
     }
     if (who === "parcel" || !p) {
       // From behind: that's where the parcel sits.
@@ -577,6 +615,7 @@ export class Director {
       if (this.story.gestured.has(once)) return; // nobody can be nodded into friendship
       this.story.gestured.add(once);
       this.story.changeOpinion(p.id, e.opinion);
+      if (e.kind === "threaten") this.story.love.hurt(p.id);
       if (e.kind === "threaten" && i === 0) this.story.deed("scaredSomeone");
     }, 450 + i * 500));
   }
@@ -590,6 +629,7 @@ export class Director {
       p.react("Hurt");
       this.say(p, ["Oi! Watch it!", "That's my FACE!", "Put that away!", "We have a process for violence!"][Math.floor(Math.random() * 4)]);
       this.story.changeOpinion(p.id, -1);
+      this.story.love.hurt(p.id);
       this.story.deed("scaredSomeone");
       return;
     }
@@ -661,6 +701,81 @@ export class Director {
     this.dressPlace();
   }
   private panelAfterTalk: PanelName | null = null;
+
+  // ── Love ──────────────────────────────────────────────────────────────────
+
+  private loveNews(what: LoveNews, who: SuitorId, credits: number): void {
+    const { hud, sounds, fx, hero, fighter } = this.s;
+    const { name } = PEOPLE[who];
+    const pink = "#ff8fb8";
+    if (what === "date") this.afterTalk = () => this.dinner(who, "Dinner for two", "Nan has found the good tablecloth. She says she isn't listening.", this.story.love.dateLine(who));
+    else if (what === "engaged") this.afterTalk = () => this.dinner(who, "One small ceremony", "Nan has married eleven couples. Two of them on purpose.", `${who} wedding`);
+    else if (what === "home") {
+      this.afterTalk = () => this.goHome();
+      if (this.story.love.dating.includes(who)) hud.toast(`An evening with ${name}`, this.story.love.nextStep(who), pink);
+    } else if (what === "married") {
+      this.isOut = false; // this one counts, whatever happens next
+      sounds.play("quest");
+      fx.burst(hero.feet.add(new Vector3(0, 2.2, 0)), new Color3(1, 0.5, 0.7), 60, 6);
+      fighter.health.setMax(100 + this.story.extraHealth);
+      this.cards.push(() => this.showCards([["Just married", `${name} has moved in${who === "vesper" ? "" : ", and commutes to work"}. ${SUITORS[who].perk}`]], () => this.goHome()));
+    } else if (what === "split" || what === "left") {
+      sounds.play("deedEvil");
+      hud.toast(what === "left" ? `${name} has left you` : `You and ${name} are over`, `${credits > 0 ? `Half of it goes along: −${credits} credits. ` : ""}${what === "left" ? "There was a note. It had points one to nine." : "The bunting stays in a box."}`, "#ff6a5a");
+      fighter.health.setMax(100 + this.story.extraHealth);
+      // Out of the ship at once, unless they're in the middle of saying goodbye.
+      const leave = () => {
+        this.cast();
+        this.dressPlace();
+      };
+      if (this.box.isOpen) this.afterTalk = leave;
+      else leave();
+    } else if (what === "upset") hud.toast(`${name} is upset with you`, "Talk, bring something, or go out together. Soon.", "#ff6a5a");
+    else hud.toast(what === "jealous" ? `${name} heard who you were with` : `${name} heard about that`, what === "jealous" ? "From three people. With gestures." : who === "vesper" ? "“How... decent of you.”" : "“I've had to write it in the file.”", pink, `${what} ${who}`);
+  }
+
+  /** An evening by the big window. */
+  private dinner(who: SuitorId, title: string, joke: string, line: string): void {
+    const { hero } = this.s;
+    if (!this.cameFrom) this.cameFrom = { id: this.place.id, at: { at: hero.feet.add(new Vector3(0, 1.2, 0)), yaw: this.s.cam.yaw } };
+    this.isOut = true;
+    this.travel(title, joke, false, () => {
+      this.guest = who;
+      const table = this.s.places.enter("ship"); // so that we know where the window is
+      this.arrive("ship", { at: table.door.at.add(new Vector3(1.35, 0, 14.6)), yaw: 0.2 });
+      if (line.endsWith("wedding")) this.folk.get("nan")?.moveTo({ at: table.door.at.add(new Vector3(0.1, -1.2, 16)), yaw: 2.4 });
+    }, () => this.talk(who, line));
+  }
+
+  private goHome(): void {
+    const from = this.cameFrom;
+    this.cameFrom = null;
+    this.travel(from?.id === "ship" ? "Later that evening" : "The way back", "Nobody says anything. It's a nice sort of nothing.", false, () => {
+      this.guest = null;
+      this.isOut = false;
+      if (from) this.arrive(from.id, from.at);
+      else this.arrive(this.story.planet);
+    });
+  }
+
+  // ── Fame ──────────────────────────────────────────────────────────────────
+
+  private get fameNow(): number {
+    return FAME_AT.filter((at) => this.story.renown >= at).length;
+  }
+
+  /** New billboards, and later a statue. */
+  private showFame(): void {
+    const { place, story } = this;
+    if (!place.statueSpot) return this.statue.show(null, null, this.s.body(), false);
+    const evil = story.good <= -25;
+    for (const [group, on] of Object.entries({ ad0: this.fameNow === 1, ad1: this.fameNow === 2, ad2: this.fameNow === 3 && !evil, ad2evil: this.fameNow === 3 && evil })) place.show(group, on);
+    const variant = statueOn(story.planet, story);
+    const all = place.id === "overtime" ? ["miners", "both", "company"] : ["open", "partner", "swindle"];
+    for (const v of all) place.show(`statue ${v}`, v === variant);
+    if (place.id === "overtime") place.show("shoes", variant === null || variant === "company");
+    this.statue.show(variant, variant && place.statueSpot(variant), this.s.body(), story.scribbled.has(story.planet));
+  }
 
   private beginFights(): void {
     this.fightsLeft = this.fights.length;
@@ -817,7 +932,7 @@ export class Director {
     this.dressPlace();
     if (stage === "done" && this.story.ending) {
       const end = ENDINGS[this.story.ending];
-      this.cards.push(() => this.showCards([[end.title, end.text]]));
+      this.cards.push(() => this.showCards([[end.title, end.text]], () => this.unveil()));
     }
     if (stage === "yard") hud.hint(this.fightHint, 10);
     this.s.save();
@@ -830,9 +945,14 @@ export class Director {
     this.dressPlace();
     if (trip === "done" && this.story.house) {
       const end = HOUSE_CARDS[this.story.house];
-      this.cards.push(() => this.showCards([[end.title, end.text]]));
+      this.cards.push(() => this.showCards([[end.title, end.text]], () => this.unveil()));
     }
     this.s.save();
+  }
+
+  private unveil(): void {
+    const { planet } = this.story;
+    if (statueOn(planet, this.story)) this.s.hud.toast("They've put up a statue of you", planet === "casino" ? "Outside, by the red carpet. It's looking at the ships." : "In the square. The rock was left over.", "#ffd166");
   }
 
   private joined(who: CrewId): void {
@@ -856,6 +976,11 @@ export class Director {
     if (d.credits) parts.push(`${d.credits > 0 ? "+" : "−"}${Math.abs(d.credits)} credits`);
     if (d.renown) parts.push(`+${d.renown} renown`);
     hud.toast(d.title, parts.join(" · "), (d.good ?? 0) > 0 ? "#6fe0a8" : (d.good ?? 0) < 0 ? "#ff5a4a" : "#ffb866");
+    if (this.fameNow > this.fame) {
+      this.fame = this.fameNow;
+      hud.toast(FAME_NEWS[this.fame - 1].title, FAME_NEWS[this.fame - 1].text, "#ffd166");
+    }
+    if (d.renown) this.showFame();
     if (Math.abs(d.good ?? 0) >= 10) sounds.play((d.good ?? 0) > 0 ? "deedGood" : "deedEvil");
     else if ((d.credits ?? 0) > 0) sounds.play("coins");
   }
@@ -906,10 +1031,11 @@ export class Director {
     } else {
       const e = story.stage === "done" ? story.ending : null;
       const h = story.trip === "done" ? story.house : null;
-      show({ miners: e === "miners", company: e === "company", both: e === "both", open: h === "open", partner: h === "partner", swindle: h === "swindle", overtime: story.planet === "overtime", casino: story.planet === "casino", box: story.work.job?.kind === "cargo" });
+      show({ miners: e === "miners", company: e === "company", both: e === "both", open: h === "open", partner: h === "partner", swindle: h === "swindle", overtime: story.planet === "overtime", casino: story.planet === "casino", married: story.love.spouse !== null, dinner: this.guest !== null, box: story.work.job?.kind === "cargo" });
     }
     for (const b of this.crowd ?? []) b.show(place.id === "casino" && this.houseInTown !== "open" && this.houseInTown !== "swindle");
     if (!this.s.world.isFighting) place.setGate(this.gateIsOpen);
+    this.showFame();
     this.showParcel();
   }
 
@@ -996,6 +1122,11 @@ export class Director {
   get isInFight(): boolean {
     return this.fightsLeft > 0 || this.isPracticing;
   }
+}
+
+/** By the big window, looking at whoever paid for dinner. */
+function dinnerSpot(ship: Place): Spot {
+  return { at: ship.door.at.add(new Vector3(1.1, -1.2, 16.9)), yaw: Math.PI };
 }
 
 /** Seen from above: how far a place is from the line between two others. */

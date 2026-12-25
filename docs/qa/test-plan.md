@@ -12,6 +12,7 @@ python3 scripts/combat-input-test.py http://localhost:4173/ /tmp/shots  # stance
 python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (86 checks)
 python3 scripts/touch-test.py http://localhost:4173/ /tmp/shots         # touch controls and the quest on phone shapes (50 checks)
 python3 scripts/work-test.py http://localhost:4173/ /tmp/shots          # job boards, bounties, cargo, customs, bar, vein, shops, rumors (25 checks)
+python3 scripts/love-test.py http://localhost:4173/ /tmp/shots          # courting, presents, dinners, weddings, break-ups, statues, billboards (23 checks)
 python3 scripts/ship-test.py http://localhost:4173/ /tmp/shots          # ship, flying, casino quest with all endings, crew, dog, slots, house rules (35 checks)
 python3 scripts/story-test.py http://localhost:4173/ /tmp/shots         # title, saves, settings, quest with all endings, body and wardrobe (46 checks)
 ```
@@ -34,7 +35,7 @@ The five browser scripts need Python Playwright and Chrome. The cloud workspace 
 | Physics | Walk into crates | Crates get pushed | 2026-12-22 |
 | Mouse look | Click, then move mouse | Camera turns; Esc releases | 2026-12-18 |
 | Builds | `typecheck`, `build`, `build:single` | All succeed | 2026-12-18 |
-| Unit tests | `npm test` | 182 pass | 2026-12-25 |
+| Unit tests | `npm test` | 200 pass | 2026-12-25 |
 | Smooth motion | Simulated 144 Hz walk at 5 m/s | Even 3.5 cm per frame | 2026-12-22 |
 
 ## Feature test sections
@@ -341,6 +342,28 @@ Known and accepted: the antenna scar pokes through the hard hat. One change of l
 - Does paying with years make you think twice about an upgrade?
 - Do you notice a hitch when a deed changes your look?
 - As evil with all of Will: does the glow distract from the robots' red eyes?
+
+### Milestone 7: love and fame (#38-#40) · 2026-12-25 · **automated checks pass, awaiting playtest**
+
+Covered by `love-test.py` (23 checks), the unit tests in `love.test.ts`, and a separate QA pass.
+
+Found and fixed:
+- **Medium-high:** after both wicked endings, Ferris could never be married: there wasn't enough good left to do.
+- Every new statue left its bones and pictures in memory.
+- Dr. Maybe spoke of patching up a hero who had never been hurt. Now she wants one knockout before dinner.
+- Vesper asked his own husband for a room, and was offended by his own wedding.
+- Reloading during dinner cost you the evening. Now it starts over.
+- A courtship was over after two dinners, before you'd seen most of the writing. Now it takes three.
+- The best answer was the longest one in 26 of 40 questions. Now in fewer than 18.
+
+Known and accepted: swinging a blade next to your spouse seven times ends a happy marriage. Casting a statue takes 50-110 ms on a slow machine without a graphics card.
+
+**Playtest questions for Anthony**
+- Did the courtship feel earned, or over before it began?
+- Could you guess the best answers from who they are?
+- Did you notice what your spouse does for you?
+- Did the statue make you laugh, and did you stop for it unprompted?
+- If someone left you: did it feel fair?
 
 ### Milestone 6: work, shops and rumors (#34-#37) · 2026-12-25 · **automated checks pass, awaiting playtest**
 

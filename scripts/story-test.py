@@ -156,7 +156,7 @@ async def main():
 
         # ── The evil way, with shopping ──
         await new_game("Rex"); await skip_intro()
-        await ev("S().credits = 200"); await talk("nessa", "to wear", "Hard Hat"); await talk("nessa", "to wear", "Moustache"); await talk("nessa", "health", "Lunch"); await talk("nessa", "health", "Warranty")
+        await ev("S().credits = 200"); await talk("nessa", "to wear", "Hard Hat"); await talk("nessa", "to wear", "Moustache"); await talk("nessa", "isn't clothes", "Lunch"); await talk("nessa", "isn't clothes", "Warranty")
         s = await ev("[S().credits, [...S().items], game.fighter.health.max]")
         check("the shop: buy, wear, and get turned away without money", s == [30, ["hardHat", "moustache", "lunch"], 115], s)
         await ev("T.put(0, -11, 2.4); game.cam.yaw = 2.4 + Math.PI; T.run(0.3)"); await shot("hat")

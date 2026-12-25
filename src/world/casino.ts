@@ -14,7 +14,7 @@ import {
   type PhysicsBody, type Scene, type ShadowGenerator,
 } from "../core/babylon";
 import { LevelKit, makeCrate, type SignStyle } from "./levelKit";
-import { buildCliffs, buildGate, jobBoard } from "./miningTown";
+import { billboard, buildCliffs, buildGate, jobBoard, plinth } from "./miningTown";
 import { parkedShip } from "./parkedShip";
 import { random, type Lighting, type Place } from "./place";
 
@@ -38,7 +38,7 @@ export interface Casino extends Place {
 }
 
 export function buildCasino(scene: Scene, { shadows, glow }: Lighting): Casino {
-  const kit = new LevelKit(scene, shadows);
+  const kit = new LevelKit(scene, shadows, 24);
   const w = (x: number, z: number, y = 0) => ORIGIN.add(new Vector3(x, y, z));
   kit.at(ORIGIN.x, 0, ORIGIN.z, 0, () => {
     kit.solid([140, 1, 140], [0, -0.5, 0]);
@@ -49,8 +49,10 @@ export function buildCasino(scene: Scene, { shadows, glow }: Lighting): Casino {
     buildFloor(kit);
     buildPit(kit);
     buildDecor(kit);
+    buildFame(kit);
   });
   kit.finish();
+  for (const g of ["ad0", "ad1", "ad2", "ad2evil", "statue open", "statue partner", "statue swindle"]) kit.show(g, false);
   buildGrounds(scene);
   for (const m of buildNight(scene)) glow.addExcludedMesh(m);
   const gate = buildGate(scene, glow, ORIGIN.x, 22, new Color3(1, 0.78, 0.25));
@@ -93,7 +95,9 @@ export function buildCasino(scene: Scene, { shadows, glow }: Lighting): Casino {
       { id: "slots", at: w(-10.3, -9.4), reach: 1.6 }, { id: "slots", at: w(-10.3, -6.6), reach: 1.6 }, { id: "slots", at: w(-10.3, -3.8), reach: 1.6 },
       { id: "board", at: w(-5.4, -24.3), reach: 2 },
       { id: "house", at: w(0, 42.6), reach: 3.6 },
+      { id: "statue", at: w(6, -26.4), reach: 2.2 },
     ],
+    statueSpot: () => spotAt(w(6, -24.6, 1.55)),
     door: { at: w(0, -27.6, 1.2), yaw: 0 },
     wake: { at: w(6.6, -20.5, 1.2), yaw: -0.8 },
     digs: [w(-17.6, -28), w(16, -34), w(14.6, 18.6)],
@@ -369,6 +373,30 @@ function buildPit(kit: LevelKit): void {
   kit.at(11.4, 0, 45, 0.2, () => {
     chips(kit, 0, 0, 12, GOLD, 2.4);
     chips(kit, 2.3, -0.8, 8, "#6a3a9a", 2);
+  });
+}
+
+const spotAt = (at: Vector3) => ({ at, yaw: Math.PI });
+
+/** Your face, on things. */
+function buildFame(kit: LevelKit): void {
+  kit.at(11.2, 8.1, -16.2, 0, () => {
+    const ad = (group: string, lines: [string, string], style: SignStyle, mood: "plain" | "good" | "evil") => kit.only(group, () => {
+      for (const s of [-1, 1]) kit.box([0.2, 1.4, 0.2], [s * 2.6, -1.6, 0.3], GOLD);
+      billboard(kit, lines, style, mood);
+    });
+    ad("ad0", ["WELCOME, 9,000 CREDITS!", "(YOU KNOW WHO YOU ARE)"], POSH, "plain");
+    ad("ad1", ["HE CAME. HE OWED.", "COULD YOU OWE MORE?"], POSH, "plain");
+    ad("ad2", ["EVEN HEROES LOSE HERE", "PLAY LIKE THE COURIER"], BLUE, "good");
+    ad("ad2evil", ["LOSE LIKE A VILLAIN", "HE'D WANT YOU TO"], NEON, "evil");
+  });
+  for (const [ending, words] of [["open", "HE HELD THE DOOR"], ["partner", "TEN PERCENT OF THIS IS HIS"], ["swindle", "PLEASE TAKE A NUMBER"]] as const) kit.only(`statue ${ending}`, () => {
+    plinth(kit, 6, -24.6, words, POSH, CREAM);
+    kit.at(6, 0, -24.6, 0, () => {
+      if (ending === "open") for (let i = 0; i < 5; i++) kit.ball([0.16, 0.16, 0.16], [-0.5 + i * 0.2, 0.52, -0.78], [PINK, "#ffd166", "#ffffff"][i % 3]);
+      if (ending === "partner") kit.box([0.14, 0.12, 0.34], [0.55, 0.47, -0.76], "#3a2a22", [0, 0.6, 0.3]);
+      if (ending === "swindle") kit.box([0.22, 0.01, 0.14], [0.2, 0.42, -0.78], CREAM, [0, 0.4, 0]);
+    });
   });
 }
 
