@@ -219,7 +219,7 @@ async def main():
         for _ in range(3): await ev("T.run(4)"); await key("Enter")
         await pg.wait_for_timeout(420); await key("Enter")
         check("Freelance Consultant", (await state())["stage"] == "done", await state())
-        await ev("game.settings.bindings.set('interact', 'Digit1')"); await ev("T.near('gus')"); await key("Digit1"); opened = await ev("D().box.isOpen"); await ev("T.run(4)"); await key("Digit3"); await ev("T.run(5)"); await key("Digit1"); await ev("T.run(0.1)")
+        await ev("game.settings.bindings.set('interact', 'Digit1')"); await ev("T.near('gus')"); await key("Digit1"); opened = await ev("D().box.isOpen"); await ev("T.run(4)"); await key("Digit2"); await ev("T.run(4)"); await key("Digit2"); await ev("T.run(5)"); await key("Digit1"); await ev("T.run(0.1)")
         check("talk works on any key, and the same key goes on", opened and not await ev("D().box.isOpen"), opened)
         check("no page errors", not errors, errors[:3])
         await b.close()

@@ -4,6 +4,24 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-25 — Work, shops and rumors (Milestone 6)
+
+**Built** (mode: Just build it; jobs, property and reactions chosen by Anthony)
+- **Job boards** on both planets: six named robots to hunt, six boxes to carry, and a customs drone.
+- **Two small games:** pouring drinks at Gus's and digging at the staff vein.
+- **Four shops** to buy, with prices you set. Greed pays, and people notice.
+- **Rumors** that travel to the other planet and get worse on the way.
+
+**Learned (concepts)**
+- *Payback time* is the whole design of a shop. Price divided by income says how long until it's worth it. We tuned that one number, not eight separate ones.
+- *Diminishing returns* beat a ban: a tired hero earns less per shift, so variety pays better than grinding, and nothing is forbidden.
+- *Money machines hide in the gaps between rules.* Selling a box and flying with a box were each fine. Nobody had asked whether you could sell it without flying.
+- *Variation as data:* six new opponents without a new model or a new line of fight code.
+
+**Next:** Anthony's playtest of Milestones 2 to 6. Then Milestone 7: relationships, titles and fame.
+
+---
+
 ## 2026-12-24 — A ship, a dog and a casino (Milestone 5)
 
 **Built** (mode: Just build it; planet and crew chosen by Anthony)

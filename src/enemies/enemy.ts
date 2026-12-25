@@ -3,6 +3,7 @@
 // Its Brain decides what it wants; this carries it out.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { EnemyMod } from "../config/workData";
 import {
   CharacterSupportedState,
   PhysicsCharacterController,
@@ -82,8 +83,8 @@ export class Enemy {
     this.view.repaint(color);
   }
 
-  constructor(readonly kind: EnemyKind, scene: Scene, feet: Vector3, models: EnemyModels, shadows: ShadowGenerator, glow: GlowLayer) {
-    this.data = ENEMIES[kind];
+  constructor(readonly kind: EnemyKind, scene: Scene, feet: Vector3, models: EnemyModels, shadows: ShadowGenerator, glow: GlowLayer, mod: EnemyMod = {}) {
+    this.data = modified(ENEMIES[kind], mod);
     this.health = new Health(this.data.health);
     this.brain = new Brain(this.data);
     this.controller = new PhysicsCharacterController(
@@ -95,7 +96,7 @@ export class Enemy {
     this.controller.shape.filterCollideMask = LAYER.world | LAYER.crate;
     this.controller.maxCharacterSpeedForSolver = 30;
     this.controller.characterStrength = this.data.heavyweight ? 4000 : 300;
-    this.view = new EnemyView(kind, this.data, scene, models, shadows, glow);
+    this.view = new EnemyView(kind, ENEMIES[kind], scene, models, shadows, glow, mod.size);
     this.readPosition();
     this.prev.copyFrom(this.position);
   }
@@ -354,4 +355,14 @@ export class Enemy {
 
 function heading(yaw: number): Vector3 {
   return new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+}
+
+/** The same robot, but bigger, faster, tougher... for bounties. */
+export function modified(d: EnemyData, { health = 1, size = 1, speed = 1, damage = 1 }: EnemyMod): EnemyData {
+  if (health === 1 && size === 1 && speed === 1 && damage === 1) return d;
+  return {
+    ...d,
+    health: d.health * health, radius: d.radius * size, height: d.height * size, speed: d.speed * speed,
+    attacks: d.attacks.map((a) => ({ ...a, damage: a.damage * damage, reach: a.reach > 0 ? a.reach + d.radius * (size - 1) * 1.5 : a.reach })),
+  };
 }

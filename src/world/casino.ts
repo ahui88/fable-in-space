@@ -14,7 +14,7 @@ import {
   type PhysicsBody, type Scene, type ShadowGenerator,
 } from "../core/babylon";
 import { LevelKit, makeCrate, type SignStyle } from "./levelKit";
-import { buildCliffs, buildGate } from "./miningTown";
+import { buildCliffs, buildGate, jobBoard } from "./miningTown";
 import { parkedShip } from "./parkedShip";
 import { random, type Lighting, type Place } from "./place";
 
@@ -91,6 +91,7 @@ export function buildCasino(scene: Scene, { shadows, glow }: Lighting): Casino {
       { id: "ship", at: w(0, -32.4), reach: 2.3 },
       { id: "slots", at: w(10.3, -8), reach: 1.6 }, { id: "slots", at: w(10.3, -2.4), reach: 1.6 }, { id: "slots", at: w(10.3, 0.4), reach: 1.6 },
       { id: "slots", at: w(-10.3, -9.4), reach: 1.6 }, { id: "slots", at: w(-10.3, -6.6), reach: 1.6 }, { id: "slots", at: w(-10.3, -3.8), reach: 1.6 },
+      { id: "board", at: w(-5.4, -24.3), reach: 2 },
       { id: "house", at: w(0, 42.6), reach: 3.6 },
     ],
     door: { at: w(0, -27.6, 1.2), yaw: 0 },
@@ -134,6 +135,7 @@ function buildWay(kit: LevelKit): void {
     // A fountain each side. The water is decorative, the coins are the point.
     kit.at(s * 11.5, 0, -24.5, 0, () => fountain(kit, 2.4));
   }
+  kit.at(-5.6, 0, -23.4, -0.3, () => jobBoard(kit, NEON));
   kit.at(6.6, 0, -18.8, 0, () => {
     // The clinic has opened a branch. It's a tent.
     for (const s of [-1, 1]) kit.box([0.06, 2.5, 2.6], [s * 0.85, 1.05, 0], "#f1efe8", [0, 0, s * 0.62]);

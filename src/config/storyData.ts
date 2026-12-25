@@ -9,6 +9,7 @@
 
 import type { StoryState } from "../story/story";
 import { CASINO_LINES, CASINO_PEOPLE, HOUSE_NAME, type CasinoPersonId, type HouseEnding } from "./casinoData";
+import { CARGO, shopChoices, WORK_LINES, type ShopId } from "./workData";
 import { CREW_LINES, isCrewId, NAN, type CrewId } from "./crewData";
 
 /** Planets you can fly to. */
@@ -53,6 +54,11 @@ export const DEEDS = {
   finaleOpen: { title: "Beat the Pit Boss", guests: 10, renown: 40 },
   finalePartner: { title: "Stopped the check-out rush", company: 10, credits: 120, renown: 40 },
   finaleSwindle: { title: "Beat the Pit Boss", renown: 40, credits: 60 },
+  bountyDone: { title: "Bounty collected", renown: 5 },
+  deliveredCargo: { title: "Delivered, unopened", good: 1, renown: 2, counts: 5 },
+  keptCargo: { title: "Kept somebody's parcel", good: -6 },
+  bribed: { title: "Bribed a customs drone", good: -2, credits: -40, counts: 5 },
+  honest: { title: "Told customs the truth", good: 4, counts: 2 },
   tippedGus: { title: "Tipped the barkeep", good: 2, miners: 2, credits: -10, counts: 2 },
   scaredSomeone: { title: "Threatened a bystander", good: -1, counts: 5 },
 } satisfies Record<string, Deed>;
@@ -184,13 +190,13 @@ export const PEOPLE: Record<PersonId, PersonInfo> = {
 /** Lines of the parcel itself. It wakes up when the yard is clear. */
 export const PARCEL_NAME = "The parcel";
 /** Voices without a body. */
-export const VOICES: Record<string, { name: string; pitch: number }> = { parcel: { name: PARCEL_NAME, pitch: 480 }, house: { name: HOUSE_NAME, pitch: 72 }, you: { name: "You", pitch: 150 } };
+export const VOICES: Record<string, { name: string; pitch: number }> = { parcel: { name: PARCEL_NAME, pitch: 480 }, house: { name: HOUSE_NAME, pitch: 72 }, you: { name: "You", pitch: 150 }, customs: { name: "Customs", pitch: 620 }, box: { name: "The box", pitch: 60 } };
 
 // ── Conversations ────────────────────────────────────────────────────────────
 
 /** Things a conversation can set in motion. */
 export type StoryEvent = "metPip" | "metDot" | "choseCompany" | "choseMiners" | "choseBoth" | "wrappedUp"
-  | "gotMail" | "metVesper" | "metLou" | "choseOpen" | "chosePartner" | "choseSwindle" | "houseDone" | "ate" | `join ${CrewId}`;
+  | "gotMail" | "metVesper" | "metLou" | "choseOpen" | "chosePartner" | "choseSwindle" | "houseDone" | "ate" | "barShift" | "delivered" | "kept" | "seized" | `own ${ShopId}` | `join ${CrewId}`;
 
 export interface Choice {
   text: string;
@@ -204,7 +210,7 @@ export interface Choice {
 }
 
 export interface Line {
-  who: PersonId | "parcel" | "house" | "you";
+  who: PersonId | "parcel" | "house" | "customs" | "box" | "you";
   text: string;
   to?: string | null;
   choices?: Choice[];
@@ -244,7 +250,13 @@ const buy = (id: ItemId): Choice => ({ text: ITEMS[id].name, to: `bought ${id}`,
 export const LINES: Record<string, Line> = {
   ...CASINO_LINES,
   ...CREW_LINES,
-  "odette hello": { ...CASINO_LINES["odette hello"], choices: [buy("topHat"), buy("monocle"), buy("goldSuit"), buy("dogBow"), { text: "Just looking.", to: "odette bye" }] },
+  ...WORK_LINES,
+  "odette hello": { ...CASINO_LINES["odette hello"], choices: [
+    { text: "Something to wear.", to: "odette wear", if: (s) => WEARABLE.some((id) => ITEMS[id].shop === "odette" && !s.items.has(id)) },
+    ...shopChoices("gifts"),
+    { text: "Just looking.", to: "odette bye" },
+  ] },
+  "odette wear": { who: "odette", text: "Everything a winner wears! And everything a loser wears. It's the same rack.", choices: [buy("topHat"), buy("monocle"), buy("goldSuit"), buy("dogBow"), { text: "On second thought, no.", to: "odette bye" }] },
   // ── Pip: the parcel's owner, more or less ──
   "pip hello": { who: "pip", text: "Welcome to Overtime, a Consolidated Everything community! Is that our parcel? Is it... still humming? Good. That's good. Probably.", choices: [
     { text: "One parcel. Sign here.", to: "pip sign" },
@@ -342,17 +354,19 @@ export const LINES: Record<string, Line> = {
   "doc hello": { who: "doc", text: "Welcome to the Walk-It-Off Clinic. If you fall over out there, you'll wake up in here, slightly improved.", choices: [
     { text: "Improved how?", to: "doc how" },
     { text: "Are you a real doctor?", to: "doc real", tone: "funny" },
+    ...shopChoices("clinic"),
     { text: "Just browsing.", to: null },
   ] },
   "doc how": { who: "doc", text: "Oh, I replace whatever came loose with whatever's in the drawer. You keep the scar and I keep the leftovers. There's a bill. There's always a bill.", to: null },
   "doc real": { who: "doc", text: "Who's to say? A judge, twice. But who else?", to: null },
-  "doc scarred": { who: "doc", text: "There's my best customer! How's the new part? If it hums, that's normal. If it stops humming, come back quickly.", to: null },
+  "doc scarred": { who: "doc", text: "There's my best customer! How's the new part? If it hums, that's normal. If it stops humming, come back quickly.", choices: [...shopChoices("clinic"), { text: "It hums a bit.", to: null }] },
 
   // ── Gus ──
   "gus hello": { who: "gus", text: "What'll it be? We've got brown, and we've got clear.", choices: [
     { text: "Brown. (10 credits)", to: "gus brown", deed: "tippedGus", if: (s) => s.credits >= 10 },
-    { text: "What do you make of the strike?", to: "gus strike" },
-    { text: "Tell me about the Regional Manager.", to: "gus boss" },
+    { text: "Got a minute to talk?", to: "gus chat" },
+    { text: "Need a hand behind the bar?", to: "gus shift" },
+    ...shopChoices("bar"),
     { text: "Nothing, thanks.", to: null },
   ] },
   "gus brown": { who: "gus", text: "Good choice. The clear one's for engines.", to: null },
@@ -363,6 +377,7 @@ export const LINES: Record<string, Line> = {
   "nessa hello": { who: "nessa", text: "Company Store! Everything you need, at prices you'll remember. What can I sell you?", choices: [
     { text: "Something to wear.", to: "nessa wear", if: (s) => WEARABLE.some((id) => ITEMS[id].shop === "nessa" && !s.items.has(id)) },
     { text: "Something for my health.", to: "nessa health", if: (s) => !s.items.has("lunch") || !s.items.has("warranty") },
+    ...shopChoices("store"),
     { text: "Just looking.", to: "nessa bye" },
   ] },
   "nessa wear": { who: "nessa", text: "Fashion! One size fits most, and most fits badly. You can change in the mirror whenever you like.", choices: [
@@ -391,6 +406,8 @@ export const LINES: Record<string, Line> = {
 /** Lines that depend on you. Everything else in LINES is what it is. */
 export const VARIANTS: Record<string, (s: StoryState) => string> = {
   "nan looks": (s) => (s.good <= -30 ? "nan looks evil" : s.years >= 50 ? "nan looks old" : s.good >= 30 ? "nan looks good" : "nan looks plain"),
+  "customs lie": (s) => (s.work.job?.kind === "cargo" && s.work.job.smooth ? "customs fooled" : "customs caught"),
+  ...Object.fromEntries((["bar", "clinic", "store", "gifts"] as const).map((id) => [`${id} business`, (s: StoryState) => `${id} business ${s.work.shops[id] ?? 1}`])),
 };
 
 /** Who asks to move in, and with which words. Null: nobody, or they already did. */
@@ -412,6 +429,8 @@ export function openingLine(who: PersonId, s: StoryState): string | null {
     return s.house === "open" && !s.crew.has("lou") ? "nan after open waiting" : `nan after ${s.house}`;
   }
   if (s.aboard) return `${who} ship`;
+  const { job } = s.work;
+  if (job?.kind === "cargo" && CARGO[job.id].to === who) return `cargo ${job.id}${s.ending === "company" && ["marl", "bo"].includes(who) ? " happy" : ""}`;
   if (isCrewId(who) && s.crew.has(who)) return `${who} joins`; // not on board yet
   const asks = joinLine(who, s);
   if (asks) return asks;

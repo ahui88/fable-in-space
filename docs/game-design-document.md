@@ -86,6 +86,7 @@ The hero is a **modular character from day one**:
 - NPCs remember the hero's deeds and react (cheer, flee, comment).
 
 ### 4.7 Living world (roadmap)
+- **Decided 2026-12-24 (Anthony):** four kinds of work (bounties, cargo runs, bartending, mining), shops you buy and set prices for, and *subtle* reactions: different remarks and prices, nobody cheers or runs away.
 - Own property & businesses (station shops, cantinas, homes; rent; pricing)
 - Jobs & side activities (bounties, cargo runs, smuggling, mini-games)
 - Reactive townsfolk + gossip that spreads between planets
@@ -160,7 +161,7 @@ Audio Designer and Level Designer join around M3. **Feature pipeline:** spec →
 | M3 | **Vertical slice**, built 2026-12-24, awaiting playtest | One small planet zone; one hub NPC with dialogue + emotes; one quest with a moral choice; alignment + 1–2 factions; save/load; scar-on-defeat; **settings menu with changeable key binds**; fuller SFX + first music |
 | M4 | **Modular hero & transformation**, built 2026-12-24, awaiting playtest | Morph targets for stats/age; morality look; scars/cybernetics; gear sockets; first aging stage change |
 | M5 | **Ship hub & travel**, built 2026-12-24, awaiting playtest | Walkable ship interior; galaxy-map travel; second planet; more factions |
-| M6 | **Living world I** | Reactive townsfolk + gossip; jobs/side activities; property ownership |
+| M6 | **Living world I**, built 2026-12-25, awaiting playtest | Reactive townsfolk + gossip; jobs/side activities; property ownership |
 | M7 | **Living world II** | Relationships & romance; renown titles; more aging stages |
 | M8+ | **Space combat** | Piloted ship combat between planets |
 

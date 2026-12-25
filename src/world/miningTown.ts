@@ -33,6 +33,8 @@ export function buildMiningTown(scene: Scene, { shadows, glow }: Lighting): Plac
   parkedShip(kit, -39);
   kit.at(6.6, 0, -23.5, 0.35, () => post(kit, "WELCOME TO OVERTIME\nPOPULATION: CONTRACTUALLY OBLIGED", 4.4, 1.2, COMPANY));
   kit.at(-4.6, 0, -31, -0.2, () => barrels(kit));
+  kit.at(-5.4, 0, -23.6, -0.3, () => jobBoard(kit, { ink: "#ffe2a0", paper: "#7a2f1c" }));
+  buildVein(kit);
   buildStreet(kit);
   buildSquare(kit);
   buildYard(kit);
@@ -57,7 +59,7 @@ export function buildMiningTown(scene: Scene, { shadows, glow }: Lighting): Plac
       sky: { strength: 0.75, color: [0.86, 0.88, 1], ground: [0.42, 0.24, 0.2] },
       sun: { strength: 1.9, color: [1, 0.82, 0.6], direction: [0.62, -0.78, 0.42] },
     },
-    usables: [{ id: "ship", at: new Vector3(0, 0, -32.4), reach: 2.3 }],
+    usables: [{ id: "ship", at: new Vector3(0, 0, -32.4), reach: 2.3 }, { id: "board", at: new Vector3(-5.2, 0, -24.5), reach: 2 }, { id: "vein", at: new Vector3(13.2, 0, 16), reach: 2.3 }],
     door: { at: new Vector3(0, 1.2, -27.6), yaw: 0 },
     digs: [new Vector3(-17.5, 0, -30), new Vector3(16.8, 0, -4.4), new Vector3(-16.4, 0, 16.5)],
     spawnPoint: new Vector3(0, 1.2, -27.6),
@@ -404,6 +406,20 @@ function buildYard(kit: LevelKit): void {
   for (const [x, z] of [[-16.5, 26], [16.5, 34.5], [-16.8, 31]]) lampPost(kit, x, z, Math.sign(x));
 }
 
+/** Behind the office: dig your own wages. */
+function buildVein(kit: LevelKit): void {
+  kit.at(13.6, 0, 17.4, 0, () => {
+    kit.rock([5.6, 4.6, 4.2], [0.4, 1.4, 1.2], "#6f5560", 12);
+    kit.rock([2.6, 2, 2.2], [-2, 0.5, 0.5], "#7d6070", 31);
+    const rand = random(41);
+    for (let i = 0; i < 11; i++) kit.light([0.16, 0.42, 0.16], [-1.4 + rand() * 2.6, 0.5 + rand() * 1.7, -0.75 + rand() * 0.35], i % 3 ? "#ffd166" : "#ffb13d", [rand() * 2, rand() * 3, rand() * 2]);
+    kit.solid([5.2, 4, 3.2], [0.2, 2, 1.1]);
+    kit.at(2.6, 0, -1.6, -0.25, () => post(kit, "STAFF VEIN\nDIG YOUR OWN WAGES", 2.4, 0.8, COMPANY));
+    kit.box([0.07, 1.3, 0.07], [-1.5, 0.6, -0.85], WOOD, [0.3, 0, 0.12]);
+    kit.box([0.7, 0.09, 0.09], [-1.42, 1.2, -1.02], STEEL, [0.3, 0, 0.12]);
+  });
+}
+
 // ── Small things ────────────────────────────────────────────────────────────
 
 function post(kit: LevelKit, words: string, w: number, h: number, style: SignStyle): void {
@@ -417,6 +433,21 @@ function post(kit: LevelKit, words: string, w: number, h: number, style: SignSty
 function banner(kit: LevelKit, z: number, words: string, style: SignStyle): void {
   for (const s of [-1, 1]) kit.box([0.18, 5.6, 0.18], [s * 5.2, 2.8, z], WOOD);
   kit.sign(words, 9.6, 1.1, [0, 4.8, z - 0.05], style);
+}
+
+/** HELP WANTED. Every landing pad has one. */
+export function jobBoard(kit: LevelKit, style: SignStyle): void {
+  for (const s of [-1, 1]) kit.box([0.16, 2.7, 0.16], [s * 1.25, 1.35, 0.1], WOOD);
+  kit.box([2.9, 0.12, 0.6], [0, 2.75, 0.05], RUST, [0.18, 0, 0]);
+  kit.box([2.5, 1.5, 0.08], [0, 1.55, 0.1], "#5a4030");
+  kit.sign("HELP WANTED", 2.2, 0.36, [0, 2.45, 0], style);
+  const rand = random(23);
+  for (let i = 0; i < 9; i++) {
+    const [x, y, r] = [-0.95 + (i % 5) * 0.47 + rand() * 0.06, 1.95 - Math.floor(i / 5) * 0.66, (rand() - 0.5) * 0.3];
+    kit.box([0.36, 0.48, 0.02], [x, y, 0.045], ["#f0dfb4", "#f4ecd8", "#e8d0a0"][i % 3], [0, 0, r]);
+    kit.box([0.2, 0.17, 0.02], [x, y + 0.06, 0.032], ["#a3261c", "#3a3a42", "#24507a"][i % 3], [0, 0, r]);
+  }
+  kit.solid([2.7, 2.6, 0.3], [0, 1.3, 0.1]);
 }
 
 function lampPost(kit: LevelKit, x: number, z: number, side: number): void {

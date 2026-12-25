@@ -212,6 +212,8 @@ export const ENEMIES: Record<EnemyKind, EnemyData> = {
 
 /** At most this many walkers attack at the same time; the rest circle and wait their turn. The boss doesn't wait. */
 export const MELEE_ATTACKERS_AT_ONCE = 2;
+/** The same for drones: seven shots at once would be no fight, but a firing squad. */
+export const SHOOTERS_AT_ONCE = 3;
 
 /** Each wave is a list of enemies. After the last one, waves keep growing, and every sixth is a boss again. */
 export const WAVES: EnemyKind[][] = [

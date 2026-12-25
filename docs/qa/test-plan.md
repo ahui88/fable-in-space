@@ -11,6 +11,7 @@ python3 scripts/smoke-test.py http://localhost:4173/ /tmp/shots         # boots,
 python3 scripts/combat-input-test.py http://localhost:4173/ /tmp/shots  # stances, buttons, mouse capture (26 checks)
 python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (86 checks)
 python3 scripts/touch-test.py http://localhost:4173/ /tmp/shots         # touch controls and the quest on phone shapes (50 checks)
+python3 scripts/work-test.py http://localhost:4173/ /tmp/shots          # job boards, bounties, cargo, customs, bar, vein, shops, rumors (25 checks)
 python3 scripts/ship-test.py http://localhost:4173/ /tmp/shots          # ship, flying, casino quest with all endings, crew, dog, slots, house rules (35 checks)
 python3 scripts/story-test.py http://localhost:4173/ /tmp/shots         # title, saves, settings, quest with all endings, body and wardrobe (46 checks)
 ```
@@ -33,7 +34,7 @@ The five browser scripts need Python Playwright and Chrome. The cloud workspace 
 | Physics | Walk into crates | Crates get pushed | 2026-12-22 |
 | Mouse look | Click, then move mouse | Camera turns; Esc releases | 2026-12-18 |
 | Builds | `typecheck`, `build`, `build:single` | All succeed | 2026-12-18 |
-| Unit tests | `npm test` | 167 pass | 2026-12-24 |
+| Unit tests | `npm test` | 182 pass | 2026-12-25 |
 | Smooth motion | Simulated 144 Hz walk at 5 m/s | Even 3.5 cm per frame | 2026-12-22 |
 
 ## Feature test sections
@@ -340,6 +341,32 @@ Known and accepted: the antenna scar pokes through the hard hat. One change of l
 - Does paying with years make you think twice about an upgrade?
 - Do you notice a hitch when a deed changes your look?
 - As evil with all of Will: does the glow distract from the robots' red eyes?
+
+### Milestone 6: work, shops and rumors (#34-#37) · 2026-12-25 · **automated checks pass, awaiting playtest**
+
+Covered by `work-test.py` (25 checks) and a separate QA pass with bots and simulated shifts.
+
+Found and fixed:
+- **High:** a box could be sold on the ship before flying anywhere. Endless free money.
+- Giving up a job left the box behind, and a bounty could be given up in the middle of its fight.
+- Reloading while customs was talking skipped customs.
+- Shopkeepers complained about their own shop, and about shops you don't own.
+- Seven drones could all shoot at once. Now three at most, in every fight.
+- Shops took 35 minutes to pay back. Now about 17.
+- The vein paid two to three times as much per second as the bar.
+- One extra tap closed the result of a shift unread.
+- On phones the quest box covered the target's health bar. It hides during fights.
+
+Bots without upgrades (100 health): Lucky Seven 17 of 24 won, Tiny 12 of 12, the Former Employee about as hard as the Regional Manager.
+
+Known and accepted: with the casino empty after the "open" ending, its gift shop still earns.
+
+**Playtest questions for Anthony**
+- Does the gold zone at the vein still feel fair after ten hits in a row?
+- Do you ever have to remember a drink, or can you always finish while the recipe shows?
+- Is Lucky Seven chaotic and fun, or just unfair?
+- Lie to customs, then bribe them next time. Which one do you want to do again?
+- Is waiting for payday exciting at all?
 
 ### Touch controls (phone testing version) · 2026-12-24 · **automated checks pass, awaiting a real phone**
 

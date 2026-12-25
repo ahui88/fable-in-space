@@ -17,7 +17,7 @@ export interface Spot {
 }
 
 /** What you can use, besides people. */
-export type UseId = "ship" | "outside" | "map" | "mirror" | "slots" | "house";
+export type UseId = "ship" | "outside" | "map" | "mirror" | "slots" | "house" | "board" | "vein" | "box";
 export interface Usable {
   id: UseId;
   at: Vector3;

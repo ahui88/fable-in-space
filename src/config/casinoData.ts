@@ -22,7 +22,7 @@ export const TRIP_OBJECTIVES: Record<TripStage, string> = {
   choose: "Decide who gets the master key: Lou, Vesper, or the House",
   finale: "Trouble in the High Roller Pit",
   wrapup: "Tell them how it went",
-  done: "Quest complete. Go where you like",
+  done: "Nothing urgent. The job boards have work",
 };
 
 export const PIT_FIGHTS: Fight[] = [

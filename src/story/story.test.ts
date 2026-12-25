@@ -91,7 +91,7 @@ describe("the script", () => {
       for (const to of [line.to, ...(line.choices ?? []).map((c) => c.to)]) if (to && !(to in VARIANTS)) expect(LINES, `${key} -> ${to}`).toHaveProperty([to]);
       // Without money or items there must still be a way out.
       if (line.choices) expect(line.choices.some((c) => !c.if || c.if(new StoryState())), key).toBe(true);
-      expect(line.choices?.length ?? 0, key).toBeLessThanOrEqual(5);
+      for (const s of [new StoryState(), secondQuest(), tycoon()]) expect((line.choices ?? []).filter((c) => !c.if || c.if(s)).length, key).toBeLessThanOrEqual(5);
       expect(line.text.length, key).toBeLessThan(330);
     }
   });
@@ -129,6 +129,15 @@ function upToHouse(): StoryState {
   talk(s, "vesper", "aunt Lou");
   talk(s, "lou", "Nan wants");
   s.wonRound();
+  return s;
+}
+
+/** Everything done, everything bought. */
+function tycoon(): StoryState {
+  const s = secondQuest();
+  Object.assign(s, { trip: "done", house: "open", credits: 9999 });
+  for (const id of ["bar", "clinic", "store", "gifts"] as const) s.work.buy(id);
+  s.credits = 9999;
   return s;
 }
 
@@ -270,7 +279,7 @@ describe("the slot machines", () => {
 describe("old saves", () => {
   it("from before the ship: the second quest is waiting", () => {
     const s = JSON.parse(JSON.stringify(secondQuest()));
-    for (const k of ["trip", "house", "heardHouse", "planet", "aboard", "crew", "fed", "dug", "hasLanded"]) delete s[k];
+    for (const k of ["trip", "house", "heardHouse", "planet", "aboard", "crew", "fed", "dug", "hasLanded", "work"]) delete s[k];
     delete s.factions.guests;
     const back = StoryState.from(s);
     expect([back.trip, back.planet, back.aboard, back.crew.size, back.factions.guests]).toEqual(["mail", "overtime", false, 0, 0]);

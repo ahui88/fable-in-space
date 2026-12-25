@@ -33,6 +33,10 @@
 | `src/camera/chaseCamera.ts` | Over-the-shoulder camera, raycast wall collision |
 | `src/world/place.ts` | What a place is; building, entering and leaving places; shared light and shadows |
 | `src/world/casino.ts`, `src/world/shipInterior.ts` | The Golden Exit; the inside of the ship |
+| `src/config/workData.ts`, `src/story/work.ts` | Jobs, shops, paydays: data and rules (tested) |
+| `src/story/shifts.ts`, `src/ui/shiftScreens.ts` | The bar and the vein: rules (tested) and screens |
+| `src/story/gossip.ts` | What people could be saying about you right now |
+| `src/ui/workBook.ts` | The job board, your job, your shops and their prices |
 | `src/people/dog.ts` | The dog: follows your trail of crumbs, moved by code |
 | `src/ui/galaxyMap.ts` | Where to fly |
 | `src/world/miningTown.ts` | The planet Overtime: layout, decor per ending, gate |
@@ -105,6 +109,8 @@ See `CLAUDE.md` and GDD §5. Not built yet: Deed event bus, save system, zone lo
 | 2026-12-24 | A new look repaints and reshapes the body once (~50 ms here), nothing per frame | Changes are rare; frames are not |
 | 2026-12-24 | All places share one world, 600 m apart. Built on first visit, switched off when you leave | No loading and unloading to get wrong, and a place stays as you left it. Costs memory per place: fine for a handful |
 | 2026-12-24 | The save got new fields, but no new version | A missing field gets its starting value; old saves simply start the second quest |
+| 2026-12-24 | The small games are flat screens over a paused world | Works the same with keys, mouse and fingers, and can't break the 3D game |
+| 2026-12-24 | A bounty is an ordinary robot with multipliers for size, speed, health and damage | A new opponent is one line of data |
 
 ## Known technical debt
 

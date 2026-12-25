@@ -9,7 +9,9 @@
 import { DEEDS, FRIEND_PRICE, ITEMS, type Deed, type DeedId, type Ending, type Faction, type ItemId, type PersonId, type Stage, type PlanetId, type StoryEvent } from "../config/storyData";
 import { HOUSE_CARDS, HOUSE_ENDINGS, SLOT_PRICE, SLOT_RESULTS, TRIP_STAGES, type HouseEnding, type TripStage } from "../config/casinoData";
 import { DIGS, isCrewId, type CrewId } from "../config/crewData";
+import { OWNER_PRICE, SHOP_IDS, SHOPS, STANDING, type ShopId } from "../config/workData";
 import { clamp } from "../core/math";
+import { Work } from "./work";
 
 const STAGES: Stage[] = ["deliver", "listen", "yard", "choose", "finale", "wrapup", "done"];
 const ENDINGS: (Ending | null)[] = [null, "miners", "company", "both"];
@@ -58,6 +60,8 @@ export class StoryState {
   dug = new Set<string>();
   /** Has been outside since the last flight. Circling in orbit fills no cargo bay. */
   hasLanded = true;
+  /** Jobs, shifts and shops. */
+  readonly work: Work = new Work(this);
   /** How old he looks. Worked out from the upgrades, not saved. */
   years = 22;
 
@@ -66,6 +70,8 @@ export class StoryState {
   onStage: (stage: Stage) => void = () => {};
   onTrip: (stage: TripStage) => void = () => {};
   onJoin: (who: CrewId) => void = () => {};
+  /** Something about work: a shift to start, a box gone, a shop bought. */
+  onWork: (what: StoryEvent, credits: number) => void = () => {};
 
   deed(id: DeedId): void {
     const known: Deed = DEEDS[id];
@@ -98,6 +104,13 @@ export class StoryState {
       this.house = e === "choseOpen" ? "open" : e === "chosePartner" ? "partner" : "swindle";
       this.travelTo("finale");
     } else if (e === "ate") this.fed = true;
+    else if (e === "barShift") this.onWork(e, 0);
+    else if (e === "delivered" || e === "kept" || e === "seized") {
+      if (this.work.job?.kind === "cargo") this.onWork(e, this.work.box(e));
+    } else if (e.startsWith("own ")) {
+      const id = e.slice(4) as ShopId;
+      if (this.work.buy(id)) this.onWork(e, -SHOPS[id].price);
+    }
     else if (e.startsWith("join ")) this.join(e.slice(5));
     else if (this.stage === "choose" && (e === "choseCompany" || e === "choseMiners" || e === "choseBoth")) {
       this.ending = e === "choseCompany" ? "company" : e === "choseMiners" ? "miners" : "both";
@@ -188,7 +201,14 @@ export class StoryState {
 
   price(id: ItemId): number {
     const friend = this.opinion(ITEMS[id].shop) >= FRIEND_PRICE.opinion ? FRIEND_PRICE.factor : 1;
-    return Math.round(ITEMS[id].price * friend * (this.crew.has("vesper") ? 0.9 : 1));
+    if (SHOP_IDS.some((s) => SHOPS[s].keeper === ITEMS[id].shop && this.work.owns(s))) return Math.round(ITEMS[id].price * OWNER_PRICE);
+    return Math.round(ITEMS[id].price * friend * this.standing(ITEMS[id].shop) * (this.crew.has("vesper") ? 0.9 : 1));
+  }
+
+  /** Shopkeepers listen to what their side says about you. */
+  standing(shop: "nessa" | "odette"): number {
+    const view = shop === "nessa" ? this.factions.miners : this.factions.guests;
+    return view >= STANDING.liked ? STANDING.discount : view <= STANDING.hated ? STANDING.extra : 1;
   }
 
   buy(id: ItemId): boolean {
@@ -230,8 +250,8 @@ export class StoryState {
   }
 
   toJSON(): Record<string, unknown> {
-    const { name, stage, ending, good, factions, credits, renown, scars, deeds, items, worn, opinions, gestured, heardParcel, trip, house, heardHouse, planet, aboard, crew, fed, dug, hasLanded } = this;
-    return { name, stage, ending, good, factions, credits, renown, scars, deeds, items: [...items], worn: [...worn], opinions, gestured: [...gestured], heardParcel, trip, house, heardHouse, planet, aboard, crew: [...crew], fed, dug: [...dug], hasLanded };
+    const { name, stage, ending, good, factions, credits, renown, scars, deeds, items, worn, opinions, gestured, heardParcel, trip, house, heardHouse, planet, aboard, crew, fed, dug, hasLanded, work } = this;
+    return { name, stage, ending, good, factions, credits, renown, scars, deeds, items: [...items], worn: [...worn], opinions, gestured: [...gestured], heardParcel, trip, house, heardHouse, planet, aboard, crew: [...crew], fed, dug: [...dug], hasLanded, work };
   }
 
   /** Reads a save. Anything missing or strange keeps its starting value. */
@@ -273,6 +293,7 @@ export class StoryState {
     if (Array.isArray(v.crew)) s.crew = new Set(v.crew.filter(isCrewId));
     s.fed = v.fed === true;
     s.hasLanded = v.hasLanded !== false;
+    s.work.load(v.work);
     if (Array.isArray(v.dug)) s.dug = new Set(v.dug.filter((d): d is string => typeof d === "string").slice(0, 50));
     return s;
   }

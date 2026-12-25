@@ -6,6 +6,9 @@ import type { ToScreen } from "./hud";
 export interface StoryInfo {
   quest: string;
   objective: string;
+  /** The main quest, while a job is in the way. */
+  also: string;
+  fighting: boolean;
   credits: number;
   title: string;
   /** -100..100 */
@@ -39,6 +42,8 @@ export class StoryHud {
         #story .quest { left: calc(18px + env(safe-area-inset-left)); top: calc(16px + env(safe-area-inset-top)); max-width: 300px; padding: 9px 14px 10px; background: #1a121099; border-radius: 8px; border-left: 3px solid #ffb13d; }
         #story .quest b { display: block; color: #ffc880; font-size: 13px; }
         #story .quest span { font-size: 16px; font-weight: 600; }
+        #story .quest em { display: block; font-style: normal; font-size: 13px; color: #e2cfb4; margin-top: 3px; } #story .quest em:empty { display: none; }
+        #story.touch.fighting .quest { display: none; }
         #story .quest i { display: block; font-style: normal; margin-top: 6px; color: #ffe3ae; }
         #story .use { left: 0; right: 0; bottom: 74px; text-align: center; }
         #story .use span { display: inline-block; background: #1a1210e0; border: 1px solid #c98a4a; border-radius: 8px; padding: 7px 16px; font-weight: 600; text-shadow: none; }
@@ -72,7 +77,7 @@ export class StoryHud {
         @media (prefers-reduced-motion: reduce) { #story .curtain.fly::before { animation: none; } }
         @media (prefers-reduced-motion: reduce) { #story .toast { animation-timing-function: step-end; } }
       </style>
-      <div class="bubbles"></div><div class="quest"><b></b><span></span><i></i></div><div class="use"></div><div class="hint"><span></span></div><div class="toasts" role="status"></div><div class="card"><div></div></div><div class="curtain"><div><h2></h2><p></p></div></div>`;
+      <div class="bubbles"></div><div class="quest"><b></b><span></span><em></em><i></i></div><div class="use"></div><div class="hint"><span></span></div><div class="toasts" role="status"></div><div class="card"><div></div></div><div class="curtain"><div><h2></h2><p></p></div></div>`;
     document.body.append(this.root);
   }
 
@@ -85,11 +90,13 @@ export class StoryHud {
   }
 
   update(info: StoryInfo, dt: number, toScreen: ToScreen): void {
-    const now = JSON.stringify([info.quest, info.objective, info.credits, info.title, info.good, info.use, info.hidden]);
+    const now = JSON.stringify([info.quest, info.objective, info.also, info.fighting, info.credits, info.title, info.good, info.use, info.hidden]);
     if (now !== this.last) {
       this.last = now;
       this.text(".quest b", info.quest);
       this.text(".quest span", info.objective);
+      this.text(".quest em", info.also);
+      this.root.classList.toggle("fighting", info.fighting);
       const morals = info.good >= 25 ? "Good" : info.good <= -25 ? "Wicked" : "Undecided";
       this.text(".quest i", `${info.credits} credits · ${info.title} · ${morals}`);
       this.root.classList.toggle("hidden", info.hidden);

@@ -12,11 +12,12 @@ import type { HeroFighter } from "../combat/heroFighter";
 import { SCAR_NEWS, SCARS } from "../config/looks";
 import {
   ENDINGS, FINALES, houseLine, INTRO, OBJECTIVES, openingLine, PEOPLE, QUEST_NAME, YARD_FIGHTS,
-  type Deed, type Fight, type PersonId, type PlaceId, type PlanetId, type Stage,
+  type Deed, type Fight, type PersonId, type PlaceId, type PlanetId, type Stage, type StoryEvent,
 } from "../config/storyData";
 import {
   CASINO_PEOPLE, HOUSE_CARDS, HOUSE_FINALES, HOUSE_RULES, PIT_FIGHTS, SLOT_PRICE, TRIP_NAME, TRIP_OBJECTIVES, type TripStage,
 } from "../config/casinoData";
+import { BOUNTIES, boxLine, CARGO, PRICE_LEVELS, SHOPS, type ShopId } from "../config/workData";
 import { CREW, DOG_NAME, isCrewId, PETS, PETS_EVIL, type CrewId } from "../config/crewData";
 import type { EmoteClip } from "../config/heroAnimData";
 import { Color3, Vector3, type Scene } from "../core/babylon";
@@ -30,10 +31,13 @@ import { Dog, SMELLS } from "../people/dog";
 import { Bystander, Townsperson, type Mood } from "../people/townsperson";
 import { DialogueBox } from "../ui/dialogueBox";
 import type { StoryHud, StoryInfo } from "../ui/storyHud";
+import { jobWords } from "../ui/workBook";
 import type { Casino } from "../world/casino";
+import { CustomsDrone } from "../world/customsDrone";
 import type { Place, Places, Spot, Usable } from "../world/place";
 import { Conversation } from "./conversation";
 import { CARGO_FINDS, type StoryState } from "./story";
+import { gossipHere } from "./gossip";
 import { traits, type Transformation } from "./transformation";
 import { LOOK_BARKS } from "../config/transformData";
 
@@ -68,8 +72,11 @@ export interface Stage3D {
   body: () => Transformation;
   /** The hero's body and clothes, and the people's opinion of them, are up to date. */
   showBody: () => void;
-  openPanel: (panel: "map" | "mirror") => void;
+  openPanel: (panel: PanelName) => void;
 }
+
+/** Screens that something in the world can open. */
+export type PanelName = "map" | "mirror" | "board" | "bar" | "mine";
 
 /** What the use button would do. */
 export interface Use {
@@ -86,6 +93,8 @@ export class Director {
   /** Everyone you've met so far, wherever they are now. */
   private everyone = new Map<PersonId, Townsperson>();
   private crowd: Bystander[] | null = null;
+  private customs: CustomsDrone;
+  private customsTalk = false;
   private isMoving = false;
   private nearSmell: string | null = null;
   private rays: WorldRays;
@@ -113,6 +122,7 @@ export class Director {
 
   constructor(private readonly s: Stage3D, readonly story: StoryState) {
     this.rays = new WorldRays(s.scene);
+    this.customs = new CustomsDrone(s.scene);
     this.dog = new Dog(s.scene, s.places.lighting.shadows);
     this.box = new DialogueBox(story, (pitch) => s.sounds.mumble(pitch), () => s.sounds.play("click"), (who) => this.onLine(who));
     // A click on a card also takes the mouse back, if Esc or another window had let go of it.
@@ -124,17 +134,19 @@ export class Director {
     story.onStage = (stage) => this.stageReached(stage);
     story.onTrip = (stage) => this.tripReached(stage);
     story.onJoin = (who) => this.joined(who);
+    story.onWork = (what, credits) => this.workDone(what, credits);
     s.fighter.health.setMax(100 + story.extraHealth);
     for (const scar of SCARS.slice(0, story.scars)) s.hero.model.addScar(scar);
     const id = story.aboard ? "ship" : story.planet;
     this.arrive(id, id !== "overtime" ? undefined : { at: story.stage === "deliver" && story.scars === 0 ? new Vector3(0, 1.2, -27.6) : new Vector3(0, 1.2, -6), yaw: 0 });
   }
 
-  /** The parcel or the House still has to introduce itself, and you're where it can. */
-  private get voiceIsDue(): boolean {
-    const { stage, trip, heardParcel, heardHouse } = this.story;
-    if (this.place.id === "casino") return trip === "choose" && !heardHouse;
-    return stage === "choose" && !heardParcel; // the parcel is on your back, wherever you go
+  /** Somebody without a body wants to speak up: the parcel, the House, or customs. */
+  private get voiceLine(): string | null {
+    const { stage, trip, heardParcel, heardHouse, work } = this.story;
+    if (work.customsWaits) return "customs hello";
+    if (this.place.id === "casino") return trip === "choose" && !heardHouse ? "house hello" : null;
+    return stage === "choose" && !heardParcel ? "parcel hello" : null; // the parcel is on your back, wherever you go
   }
 
   // ── Places ────────────────────────────────────────────────────────────────
@@ -164,7 +176,7 @@ export class Director {
     this.dressPlace();
     this.dog.come(hero.feet, spot.yaw);
     this.untilBark = 2.5;
-    this.voiceIn = this.voiceIsDue ? 2 : -1;
+    this.voiceIn = this.voiceLine ? 2 : -1;
     sounds.music.play(this.mood);
   }
 
@@ -225,7 +237,7 @@ export class Director {
   // ── Every tick ────────────────────────────────────────────────────────────
 
   tick(dt: number): void {
-    const { hero, fighter, world, input } = this.s;
+    const { hero, fighter, world, input, cam } = this.s;
     const { place } = this;
     this.sinceFight = world.isFighting ? 0 : this.sinceFight + dt;
     const isBusy = fighter.pose.action !== null || hero.isAiming;
@@ -250,12 +262,20 @@ export class Director {
     if (fighter.blade.phase === "active" && this.startled === 0) this.startle();
 
     if (this.fights.length > 0 && !world.isFighting && this.fightsLeft === 0 && !fighter.isDown && place.isInYard(hero.feet)) this.beginFights();
+    else if (this.bountyHere && !world.isFighting && this.fightsLeft === 0 && !fighter.isDown && place.isInYard(hero.feet)) this.beginBounty();
     if (this.voiceIn > 0 && !fighter.isDown) {
       this.voiceIn -= dt;
       if (this.voiceIn <= 0) {
-        if (place.id === "casino") this.story.heardHouse = true;
-        else this.story.heardParcel = true;
-        this.talk(null, place.id === "casino" ? "house hello" : "parcel hello");
+        const line = this.voiceLine;
+        const { job } = this.story.work;
+        if (line === "customs hello" && job?.kind === "cargo") {
+          this.customsTalk = true;
+          this.customs.come(hero.feet, cam.yaw);
+          hero.lookYaw = cam.yaw;
+        }
+        if (line === "house hello") this.story.heardHouse = true;
+        if (line === "parcel hello") this.story.heardParcel = true;
+        if (line) this.talk(null, line);
       }
     }
   }
@@ -278,7 +298,9 @@ export class Director {
     for (const p of this.folk.values()) p.update(dt, hero.position);
     if (this.place.id === "casino") for (const b of this.crowd ?? []) b.update(dt, hero.position);
     this.walkDog(dt);
+    this.passTime(dt);
     this.box.update(dt);
+    this.customs.update(dt);
     sounds.music.play(world.isFighting || this.wheelLeft > 0 ? "fight" : this.mood);
     this.untilBark -= dt;
     if (this.untilBark <= 0 && !this.isBusyTalking && !world.isFighting) {
@@ -289,12 +311,20 @@ export class Director {
     }
   }
 
+  /** The clock that brings paydays. It also runs while you work a shift. */
+  passTime(dt: number): void {
+    const payday = this.story.work.tick(dt);
+    if (payday) this.s.hud.toast(`Payday: +${payday.rent} credits`, payday.good > 0 ? "From your shops. People say you're kind. +1 good" : payday.good < 0 ? "From your shops. People say other things. +1 wicked" : "From your shops.", "#ffd166", "payday");
+  }
+
   /** Now and then people comment on what you've become. */
   private remark(who: PersonId): string | null {
     const { story } = this;
     if (this.s.fighter.isDown || ["finale", "wrapup"].includes(story.stage) || ["finale", "wrapup"].includes(story.trip)) return null; // not now
     // Who has been made to smile only has one thing to say.
     if (this.isSmiling(who)) return null;
+    const gossip = gossipHere(this.story.planet, story, who);
+    if (gossip.length > 0 && Math.random() < 0.35 && this.place.id !== "ship" && !isCrewId(who)) return gossip[Math.floor(Math.random() * gossip.length)];
     const seen = traits(this.s.body()).filter((t) => t === "evil" || (story.opinions[who] ?? 0) >= 0);
     if (seen.length === 0 || Math.random() > 0.4) return null;
     const lines = LOOK_BARKS[seen[Math.floor(Math.random() * seen.length)]];
@@ -337,11 +367,15 @@ export class Director {
     const { hero, world, isTouch, input } = this.s;
     const { story } = this;
     const here = hero.position;
+    const { job } = story.work;
+    const main = story.trip === "none" ? OBJECTIVES[story.stage].text : TRIP_OBJECTIVES[story.trip];
     const key = input.bindings.label("interact");
     const use = this.usable();
     return {
-      quest: story.trip === "none" ? QUEST_NAME : TRIP_NAME,
-      objective: story.trip === "none" ? OBJECTIVES[story.stage].text : TRIP_OBJECTIVES[story.trip],
+      quest: job ? (job.kind === "bounty" ? "Bounty" : "Cargo") : story.trip === "none" ? QUEST_NAME : story.trip === "done" ? "Free time" : TRIP_NAME,
+      objective: job ? jobWords(job, story) : main,
+      also: job && story.trip !== "done" ? `Also: ${main}` : "",
+      fighting: world.isFighting,
       credits: story.credits,
       title: story.title,
       good: story.good,
@@ -385,6 +419,15 @@ export class Director {
     if (u.id === "outside") return { words: `Step out: ${PLANET_NAMES[story.planet]}`, short: "LEAVE", act: () => this.stepOut() };
     if (u.id === "map") return { words: "Look at the galaxy map", short: "MAP", act: () => this.s.openPanel("map") };
     if (u.id === "mirror") return { words: "Look in the mirror", short: "LOOK", act: () => this.s.openPanel("mirror") };
+    if (u.id === "board") return { words: "Read the job board", short: "READ", act: () => this.s.openPanel("board") };
+    if (u.id === "vein") return { words: "Work a shift at the vein", short: "DIG", act: () => this.s.openPanel("mine") };
+    if (u.id === "box") {
+      const { job } = story.work;
+      return job?.kind === "cargo" ? { words: "Look inside the box", short: "PEEK", act: () => {
+        job.peeked = true;
+        this.talk(null, boxLine(job.id));
+      } } : null;
+    }
     if (u.id === "slots") return story.credits < SLOT_PRICE ? { words: "Not enough credits to lose", short: "NO", act: () => {} } : { words: `Play the slots (${SLOT_PRICE} credits)`, short: "PLAY", act: () => this.playSlots() };
     const line = houseLine(story);
     return line ? { words: "Talk to the House", short: "TALK", act: () => this.talk(null, line) } : null;
@@ -466,11 +509,19 @@ export class Director {
       hero.lookYaw = null;
       for (const p of this.folk.values()) p.isTalking = false;
       this.talkingTo = null;
+      this.customs.leave();
+      const { job } = this.story.work;
+      // Only now: whoever closes the game in the middle of the talk will meet the drone again.
+      if (this.customsTalk && job?.kind === "cargo") job.checked = true;
+      this.customsTalk = false;
       input.listen(null);
       fighter.health.setMax(100 + this.story.extraHealth);
       this.showParcel();
       save();
       if (this.cards.length > 0) this.cards.shift()?.();
+      const panel = this.panelAfterTalk;
+      this.panelAfterTalk = null;
+      if (panel) this.s.openPanel(panel);
       return;
     }
     const h = hero.feet;
@@ -483,6 +534,12 @@ export class Director {
     if (who === "parcel" && this.endingInTown) {
       // It's on the office roof now.
       cam.setShot({ from: new Vector3(1.5, 5.4, 1.5), to: new Vector3(8.6, 6.9, 5) });
+      return;
+    }
+    if (who === "customs") {
+      const at = this.customs.at;
+      const [x, z] = [at.x - h.x, at.z - h.z];
+      cam.setShot({ from: h.add(new Vector3(-x * 0.75 + z * 0.42, 1.75, -z * 0.75 - x * 0.42)), to: at.add(new Vector3(0, -0.3, 0)) });
       return;
     }
     if (who === "parcel" || !p) {
@@ -547,6 +604,63 @@ export class Director {
     if (this.place.id === "casino") return trip === "pit" ? PIT_FIGHTS : trip === "finale" && house ? HOUSE_FINALES[house] : [];
     return [];
   }
+
+  /** Someone from the board is waiting in the arena here. */
+  private get bountyHere() {
+    const { job } = this.story.work;
+    return job?.kind === "bounty" && this.fights.length === 0 && BOUNTIES[job.id].planet === this.place.id ? BOUNTIES[job.id] : null;
+  }
+
+  private beginBounty(): void {
+    const b = this.bountyHere;
+    if (!b) return;
+    const { world, hud, fighter } = this.s;
+    this.fightsLeft = 1;
+    this.sinceContact = 0;
+    this.closeGate(true);
+    fighter.health.refill();
+    world.startFight(b.robots, b.name.toUpperCase(), b.wanted, () => {
+      this.fightsLeft = 0;
+      this.closeGate(false);
+      const pay = this.story.work.wonBounty();
+      hud.toast(`${b.name}: done`, `+${pay} credits. The poster has been taken down. The nail is still there.`, "#ffd166");
+      this.s.sounds.play("coins");
+      this.s.save();
+    }, Color3.FromHexString(b.paint), b.name, null, { name: b.name, mod: b.mod, all: "all" in b });
+  }
+
+  /** From the board. The first steps, in one line. */
+  jobTaken(): void {
+    const { job } = this.story.work;
+    if (!job) return;
+    this.dressPlace();
+    this.s.hud.toast("You've got a job", `${jobWords(job, this.story)}.`);
+    this.s.save();
+  }
+
+  jobDropped(): void {
+    this.dressPlace();
+    this.s.save();
+  }
+
+  private workDone(what: StoryEvent, credits: number): void {
+    const { hud, sounds } = this.s;
+    if (what === "barShift") {
+      this.panelAfterTalk = "bar";
+      return;
+    }
+    if (what === "delivered" || what === "kept") {
+      hud.toast(what === "delivered" ? `Delivered: +${credits} credits` : `Sold: +${credits} credits`, what === "delivered" ? "And nobody asked what it was." : "Somebody is still waiting for that.", "#ffd166");
+      sounds.play("coins");
+    } else if (what === "seized") hud.toast("The box is gone", "Customs keeps the cargo. No cargo, no pay.", "#ff6a5a");
+    else {
+      const shop = SHOPS[what.slice(4) as ShopId];
+      hud.toast(`You own ${shop.name.replace(/^The /, "the ")}`, `It pays every two minutes. Set the prices: ${PRICE_LEVELS.map((l) => l.name.toLowerCase()).join(", ")}${this.s.isTouch() ? "" : ` (${this.s.input.bindings.label("work")})`}.`, "#8ff0a4");
+      sounds.play("quest");
+    }
+    this.dressPlace();
+  }
+  private panelAfterTalk: PanelName | null = null;
 
   private beginFights(): void {
     this.fightsLeft = this.fights.length;
@@ -792,7 +906,7 @@ export class Director {
     } else {
       const e = story.stage === "done" ? story.ending : null;
       const h = story.trip === "done" ? story.house : null;
-      show({ miners: e === "miners", company: e === "company", both: e === "both", open: h === "open", partner: h === "partner", swindle: h === "swindle", overtime: story.planet === "overtime", casino: story.planet === "casino" });
+      show({ miners: e === "miners", company: e === "company", both: e === "both", open: h === "open", partner: h === "partner", swindle: h === "swindle", overtime: story.planet === "overtime", casino: story.planet === "casino", box: story.work.job?.kind === "cargo" });
     }
     for (const b of this.crowd ?? []) b.show(place.id === "casino" && this.houseInTown !== "open" && this.houseInTown !== "swindle");
     if (!this.s.world.isFighting) place.setGate(this.gateIsOpen);
@@ -800,7 +914,7 @@ export class Director {
   }
 
   private showParcel(): void {
-    this.s.hero.model.wear("parcel", ["deliver", "listen", "yard", "choose"].includes(this.story.stage));
+    this.s.hero.model.wear("parcel", ["deliver", "listen", "yard", "choose"].includes(this.story.stage) || (this.story.work.job?.kind === "cargo" && this.place.id !== "ship"));
   }
 
   /** Where the orange markers point. If it's somewhere else, they point to the way there. */
@@ -809,6 +923,13 @@ export class Director {
     const use = (id: Usable["id"]) => place.usables.filter((u) => u.id === id).map((u) => u.at);
     const person = (...ids: PersonId[]) => ids.flatMap((id) => this.folk.get(id)?.at ?? []);
     const { stage, ending, trip, house } = story;
+    const { job } = story.work;
+    if (job) {
+      const planet = job.kind === "bounty" ? BOUNTIES[job.id].planet : CARGO[job.id].from === "overtime" ? "casino" : "overtime";
+      if (place.id === "ship") return use(story.planet === planet ? "outside" : "map");
+      if (place.id !== planet) return use("ship");
+      return job.kind === "bounty" ? [place.gateSpot] : person(CARGO[job.id].to);
+    }
     if (trip === "none") {
       if (place.id === "ship") return use("outside");
       let at = OBJECTIVES[stage].at;

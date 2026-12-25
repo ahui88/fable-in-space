@@ -53,6 +53,7 @@ export function buildShipInterior(scene: Scene, { shadows, glow }: Lighting): Pl
     usables: [
       { id: "outside", at: place(0, -8.3), reach: 2.1 },
       { id: "map", at: place(0, 10.6), reach: 2.3 },
+      { id: "box", at: place(2.75, -4.4), reach: 2.1 },
       { id: "mirror", at: place(-4.6, 7.25), reach: 1.9 },
     ],
     door: { at: ORIGIN.add(new Vector3(0, 1.2, -6.4)), yaw: 0 },
@@ -175,6 +176,11 @@ function buildGalley(kit: LevelKit): void {
     kit.tube([0.1, 0.24, 0.08], [0, 0.94, -0.35], TEAL);
     kit.ball([0.2, 0.2, 0.2], [0, 1.12, -0.35], "#e85f8a");
     kit.solid([1.2, 0.9, 1.2], [0, 0.45, 0]);
+    kit.only("box", () => {
+      kit.box([0.6, 0.46, 0.46], [-0.1, 1.05, 0.1], "#b98a5a", [0, 0.3, 0]);
+      kit.box([0.62, 0.05, 0.12], [-0.1, 1.27, 0.1], "#e8dcc2", [0, 0.3, 0]);
+      kit.sign("FRAGILE-ISH", 0.4, 0.12, [-0.03, 1.08, -0.14], NOTE, [0, 0.3, 0]);
+    });
   });
 }
 

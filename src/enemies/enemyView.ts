@@ -64,8 +64,10 @@ export class EnemyView {
     models: EnemyModels,
     private readonly shadows: ShadowGenerator,
     private readonly glow: GlowLayer,
+    size = 1,
   ) {
     this.root = new TransformNode(kind, scene);
+    this.root.scaling.setAll(size);
     this.turner = new TransformNode(`${kind}Turner`, scene);
     this.turner.parent = this.root;
     this.eye = this.material("eye", CALM_EYE, CALM_EYE);

@@ -23,6 +23,8 @@ export class UpgradeMenu {
     private readonly onBuy: () => void,
     private readonly onMirror: () => void,
     private readonly age: () => number,
+    /** Null: on the test range there's nothing to do but fight. */
+    private readonly onWork: (() => void) | null,
   ) {
     this.root.id = "upgrades";
     this.root.setAttribute("role", "dialog");
@@ -37,6 +39,7 @@ export class UpgradeMenu {
       } else if (button.dataset.do === "refund") this.upgrades.refundAll();
       else if (button.dataset.do === "close") return this.onClose();
       else if (button.dataset.do === "mirror") return this.onMirror();
+      else if (button.dataset.do === "work") return this.onWork?.();
       this.draw(button.dataset.buy ?? button.dataset.do);
     });
     window.addEventListener("keydown", (e) => {
@@ -82,7 +85,7 @@ export class UpgradeMenu {
         #upgrades article.affordable button { background: var(--c); border-color: var(--c); color: #0a0e18; }
       </style>
       <div class="page">
-        <header><h1>Upgrades</h1><button data-do="mirror">Your hero</button><button data-do="refund">Refund all</button><button data-do="close">Back to the fight</button></header>
+        <header><h1>Upgrades</h1><button data-do="mirror">Your hero</button>${this.onWork ? '<button data-do="work">Jobs and shops</button>' : ""}<button data-do="refund">Refund all</button><button data-do="close">Back to the fight</button></header>
         <p class="from">You are ${this.age()}. Power costs years: every upgrade makes you older, and shows on your body. A refund gives the years back.</p>
         <div class="trees">${TREES.map(
           (t) => `<section style="--c:${t.color}">

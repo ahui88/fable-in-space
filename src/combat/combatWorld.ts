@@ -6,8 +6,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { HouseRule } from "../config/casinoData";
+import type { EnemyMod } from "../config/workData";
 import type { ChaseCamera } from "../camera/chaseCamera";
-import { BLASTER, ENDLESS_WAVE, ENEMIES, GRAVITY_WELL, MELEE_ATTACKERS_AT_ONCE, PARRY, WAVES, XP, type AttackData, type EnemyKind, type SwingData } from "../config/combatData";
+import { BLASTER, ENDLESS_WAVE, ENEMIES, GRAVITY_WELL, MELEE_ATTACKERS_AT_ONCE, PARRY, SHOOTERS_AT_ONCE, WAVES, XP, type AttackData, type EnemyKind, type SwingData } from "../config/combatData";
 import { TUNING } from "../config/tuning";
 import { UPGRADE_VALUES as UP } from "../config/upgradeData";
 import { Color3, MeshBuilder, StandardMaterial, Vector3, type Mesh, type PhysicsBody, type Scene } from "../core/babylon";
@@ -78,6 +79,14 @@ interface Hit {
 
 const heading = (yaw: number) => new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
 
+/** Somebody from the job board. */
+export interface Wanted {
+  name: string;
+  mod: EnemyMod;
+  /** All of them are the target, not only the first. */
+  all: boolean;
+}
+
 export class CombatWorld {
   readonly enemies: Enemy[] = [];
   /** Waves cleared so far. The next one is number wave + 1. */
@@ -104,6 +113,8 @@ export class CombatWorld {
     this.hero.wellWait = rule?.wellWait ?? 1;
   }
   private houseRule: HouseRule | null = null;
+  private wanted: Wanted | null = null;
+  private wantedOnes: Enemy[] = [];
   /** What the boss is called this time. */
   bossName = ENEMIES.boss.name;
   private heroFeet = new Vector3();
@@ -175,6 +186,7 @@ export class CombatWorld {
         const done = this.onCleared;
         this.onCleared = null;
         this.rule = null;
+        this.wanted = null;
         return done();
       }
       this.wave++;
@@ -185,6 +197,15 @@ export class CombatWorld {
 
   get foesLeft(): number {
     return this.enemies.filter((e) => e.kind !== "dummy").length;
+  }
+
+  /** Who the bar at the top is about: a boss, or whoever is on the poster. */
+  get headliner(): { name: string; health: number; raging: boolean } | null {
+    if (this.wanted && this.isFighting) {
+      const [now, full] = [this.wantedOnes.reduce((n, e) => n + e.health.current, 0), this.wantedOnes.reduce((n, e) => n + e.health.max, 0)];
+      return now > 0 ? { name: this.wanted.name, health: now / full, raging: this.boss?.brain.phase === 2 } : null;
+    }
+    return this.boss && { name: this.bossName, health: this.boss.health.fraction, raging: this.boss.brain.phase === 2 };
   }
 
   /** The boss, while there is one. */
@@ -227,10 +248,12 @@ export class CombatWorld {
   }
 
   /** A fight for the story. @param paint makes them look like somebody else's robots */
-  startFight(kinds: EnemyKind[], title: string, detail: string, onCleared: () => void, paint?: Color3, bossName = ENEMIES.boss.name, rule: HouseRule | null = null): void {
+  startFight(kinds: EnemyKind[], title: string, detail: string, onCleared: () => void, paint?: Color3, bossName = ENEMIES.boss.name, rule: HouseRule | null = null, wanted: Wanted | null = null): void {
     this.isFighting = true;
     this.bossName = bossName;
     this.rule = rule;
+    this.wanted = wanted;
+    this.wantedOnes = [];
     this.onCleared = onCleared;
     this.enter(kinds, paint);
     this.sounds.play("wave");
@@ -242,7 +265,9 @@ export class CombatWorld {
     const spots = [...this.level.enemySpawns].sort((a, b) => flatDistance(b, this.heroFeet) - flatDistance(a, this.heroFeet));
     kinds.forEach((kind, i) => {
       const spot = spots[i % (spots.length - 1)].add(new Vector3(i >= spots.length - 1 ? 1.6 : 0, 0, 0));
-      const e = this.spawn(kind, spot);
+      const isTarget = this.wanted !== null && (this.wanted.all || i === 0);
+      const e = this.spawn(kind, spot, isTarget ? this.wanted?.mod : undefined);
+      if (isTarget) this.wantedOnes.push(e);
       e.brain.wake();
       if (paint) e.repaint(paint);
       this.fx.burst(spot.add(new Vector3(0, 1, 0)), ORANGE, 8, 5);
@@ -258,6 +283,8 @@ export class CombatWorld {
     this.onCleared = null;
     this.isFighting = false;
     this.rule = null;
+    this.wanted = null;
+    this.wantedOnes = [];
   }
 
   // ── The hero's attacks ─────────────────────────────────────────────────────
@@ -439,6 +466,7 @@ export class CombatWorld {
 
   private tickEnemies(dt: number): void {
     let attackers = this.enemies.filter((e) => e.brain.isAttackingUpClose && !e.data.heavyweight).length;
+    let shooters = this.enemies.filter((e) => e.data.hover > 0 && (e.brain.state === "windup" || e.brain.state === "attack")).length;
     for (const e of [...this.enemies]) {
       if (!this.enemies.includes(e)) continue; // gone since this loop began (Golden Parachute)
       const before = e.brain.state;
@@ -447,7 +475,7 @@ export class CombatWorld {
         heroVelocity: this.heroVelocity,
         heroOnGround: this.heroOnGround,
         heroIsDown: this.hero.isDown,
-        mayAttack: e.data.heavyweight === true || attackers < MELEE_ATTACKERS_AT_ONCE,
+        mayAttack: e.data.heavyweight === true || (e.data.hover > 0 ? shooters < SHOOTERS_AT_ONCE : attackers < MELEE_ATTACKERS_AT_ONCE),
         others: this.enemies,
         nav: this.nav,
         rays: this.rays,
@@ -455,6 +483,7 @@ export class CombatWorld {
       const { attack } = e.brain;
       if (attack && before !== "windup" && e.brain.state === "windup") {
         if (e.brain.isAttackingUpClose && !e.data.heavyweight) attackers++;
+        if (e.data.hover > 0) shooters++;
         this.sounds.play(attack.canParry ? "warning" : "danger");
       }
       if (attack && e.brain.attackStarted) {
@@ -778,8 +807,8 @@ export class CombatWorld {
     return bolt;
   }
 
-  private spawn(kind: EnemyKind, at: Vector3): Enemy {
-    const e = new Enemy(kind, this.scene, at, this.models, this.level.shadows, this.level.glow);
+  private spawn(kind: EnemyKind, at: Vector3, mod?: EnemyMod): Enemy {
+    const e = new Enemy(kind, this.scene, at, this.models, this.level.shadows, this.level.glow, mod);
     e.facing = yawTo(at, this.heroFeet);
     this.enemies.push(e);
     return e;

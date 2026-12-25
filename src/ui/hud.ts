@@ -93,7 +93,7 @@ export class Hud {
         #hud .pools .track i { display: block; height: 100%; transform-origin: left; }
         #hud .announce { left: 0; right: 0; top: 22%; text-align: center; opacity: 0; transition: opacity .25s; text-shadow: 0 2px 10px #000; }
         #hud .announce b { display: block; font-size: 34px; letter-spacing: .1em; color: #ffb066; }
-        #hud .announce span { font-size: 15px; }
+        #hud .announce span { font-size: 15px; display: block; max-width: min(560px, 84vw); margin: 0 auto; line-height: 1.4; }
         #hud .hurt { inset: 0; opacity: 0; box-shadow: inset 0 0 140px 30px #ff2a18; }
         #hud .number { left: 0; top: 0; font-size: 18px; font-weight: 700; color: #fff; text-shadow: 0 0 3px #000, 0 1px 4px #000; will-change: transform; }
         #hud .number.word { font-size: 15px; letter-spacing: .1em; color: #dff1ff; }
@@ -160,7 +160,7 @@ export class Hud {
     const rows: [string, string][] = [
       [move, "move"], [b.label("sprint"), "sprint"], [b.label("jump"), "jump"], [b.label("dodge"), "dodge"], [b.label("parry"), "parry (red eyes: yes, purple: dodge!)"],
       [b.label("attack"), "blade (keep holding: heavy)"], [b.label("aim"), `aim, then ${b.label("attack").toLowerCase()} fires`], [b.label("power1"), "Gravity Well"],
-      [b.label("interact"), this.isStory ? "talk, use" : "start a wave"], [b.label("upgrades"), "upgrades"], [b.label("mirror"), "look at your hero"], [b.label("mute"), "sound on/off"],
+      [b.label("interact"), this.isStory ? "talk, use" : "start a wave"], [b.label("upgrades"), "upgrades"], [b.label("mirror"), "look at your hero"], ...(this.isStory ? [[b.label("work"), "jobs and shops"] as [string, string]] : []), [b.label("mute"), "sound on/off"],
       ...(this.isStory ? [[["emote1", "emote2", "emote3", "emote4"].map((e) => b.label(e as "emote1")).join(" "), "nod, dance, mock, threaten"] as [string, string]] : []),
       [b.label("toggleDebug"), "show/hide this"], ["Esc", "release the mouse"],
     ];

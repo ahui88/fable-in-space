@@ -39,6 +39,7 @@ import { HeroModel } from "./hero/heroModel";
 import { PeopleModels } from "./people/peopleModels";
 import { Director } from "./story/director";
 import { readSave, writeSave } from "./story/save";
+import type { PanelName } from "./story/director";
 import { StoryState } from "./story/story";
 import { transform, type Transformation } from "./story/transformation";
 import { LOOK_NEWS } from "./config/transformData";
@@ -48,8 +49,10 @@ import { GalaxyMap } from "./ui/galaxyMap";
 import { Hud } from "./ui/hud";
 import { Menus } from "./ui/menus";
 import { StoryHud } from "./ui/storyHud";
+import { ShiftScreens } from "./ui/shiftScreens";
 import { TouchControls, wantsTouch } from "./ui/touchControls";
 import { UpgradeMenu } from "./ui/upgradeMenu";
+import { WorkBook } from "./ui/workBook";
 import type { Level } from "./world/levelKit";
 import { buildCasino } from "./world/casino";
 import { buildMiningTown } from "./world/miningTown";
@@ -139,15 +142,19 @@ async function start(): Promise<void> {
   };
 
   // The mouse is free while a menu is open, and the game waits.
-  type Panel = "upgrades" | "mirror" | "map" | null;
+  type Panel = "upgrades" | "work" | PanelName | null;
   const setPanel = (panel: Panel) => {
     menu.close();
     mirror.close();
     map.close();
+    book.close();
+    shift.close();
     director?.clearView(null);
     if (panel === null) showBody();
     if (panel === "upgrades") menu.open();
     if (panel === "map") map.open();
+    if (panel === "work" || panel === "board") book.open(panel === "board");
+    if (panel === "bar" || panel === "mine") shift.open(panel);
     if (panel === "mirror") {
       mirror.open();
       showBody();
@@ -158,19 +165,25 @@ async function start(): Promise<void> {
     refreshPrompt();
     if (panel === null) save();
   };
-  const isPanelOpen = () => menu.isOpen || mirror.isOpen || map.isOpen;
-  const menu = new UpgradeMenu(fighter.upgrades, fighter.xp, () => setPanel(null), () => sounds.play("buy"), () => setPanel("mirror"), () => body().years);
+  const isPanelOpen = () => menu.isOpen || mirror.isOpen || map.isOpen || book.isOpen || shift.isOpen;
+  const menu = new UpgradeMenu(fighter.upgrades, fighter.xp, () => setPanel(null), () => sounds.play("buy"), () => setPanel("mirror"), () => body().years, isRange ? null : () => setPanel("work"));
   const mirror = new Mirror(body, () => director?.story ?? null, showBody, () => setPanel(null));
   const map = new GalaxyMap(() => director?.story ?? null, (to) => {
     setPanel(null);
     director?.fly(to);
   }, () => setPanel(null));
+  const book = new WorkBook(() => director?.story ?? null, () => {
+    sounds.play("quest");
+    setPanel(null);
+    director?.jobTaken();
+  }, () => director?.jobDropped(), () => world.isFighting, () => setPanel(null));
+  const shift = new ShiftScreens(() => director?.story ?? null, (sound) => sounds.play(sound), () => setPanel(null));
   const rays = new WorldRays(scene);
   window.addEventListener("keydown", (e) => {
     const action = input.bindings.actionFor(e.code);
-    if (isPanelOpen() && !e.repeat && (action === "upgrades" || action === "mirror")) {
+    if (isPanelOpen() && !e.repeat && (action === "upgrades" || action === "mirror" || action === "work") && !shift.isOpen && !map.isOpen) {
       e.stopImmediatePropagation(); // or the same press would open it again
-      const same = action === "upgrades" ? menu.isOpen : mirror.isOpen;
+      const same = action === "upgrades" ? menu.isOpen : action === "work" ? book.isOpen : mirror.isOpen;
       setPanel(same ? null : action);
     }
   }, true);
@@ -292,6 +305,7 @@ async function start(): Promise<void> {
     if (input.wasPressed("toggleDebug")) hud.toggleDebug();
     if (input.wasPressed("upgrades")) setPanel(menu.isOpen ? null : "upgrades");
     if (input.wasPressed("mirror")) setPanel(mirror.isOpen ? null : "mirror");
+    if (input.wasPressed("work") && director) setPanel(book.isOpen ? null : "work");
     if (input.wasPressed("mute")) sounds.muted = !sounds.muted;
 
     // Run however many gameplay ticks this frame's time pays for.
@@ -311,6 +325,8 @@ async function start(): Promise<void> {
     fx.update(paused ? 0 : step);
 
     heroLook.update(isWaiting ? 0 : step);
+    shift.update(step);
+    if (shift.isOpen) director?.passTime(step); // paydays don't wait for the end of a shift
     if (mirror.isOpen) lookInMirror();
     cam.follow(hero.position, step, hero.isSprinting && hero.speed > 6, hero.isAiming);
     if (menus.isTitleOpen) showTown((titleTime += step));
@@ -334,7 +350,7 @@ async function start(): Promise<void> {
     if (director) {
       const { info } = director;
       storyHud.update({ ...info, hidden: info.hidden || isPanelOpen() }, isWaiting ? 0 : step, toScreen);
-      hud.setHidden(info.hidden || mirror.isOpen || map.isOpen);
+      hud.setHidden(info.hidden || mirror.isOpen || map.isOpen || shift.isOpen);
       if (!info.hidden && !isWaiting) showBody(); // cheap: it only does something after a change
     } else if (isRange) hud.setHidden(mirror.isOpen);
     const waveKey = input.bindings.label("interact");
@@ -350,7 +366,7 @@ async function start(): Promise<void> {
       canUpgrade: fighter.upgrades.canBuySomething,
       boosted: fighter.isBoosted,
       wave: !isRange ? (world.rule && !(input.isTouch && canvas.clientWidth < canvas.clientHeight) ? `House rule: ${world.rule.title}` : "") : world.isFighting ? `Wave ${world.wave + 1}  ·  ${world.foesLeft} left` : input.isTouch ? "" : `Press ${waveKey} to start wave ${world.wave + 1}`,
-      boss: world.boss && { name: world.bossName, health: world.boss.health.fraction, raging: world.boss.brain.phase === 2 },
+      boss: world.headliner,
       muted: sounds.muted,
     });
     if (input.isTouch) {
@@ -479,7 +495,7 @@ async function start(): Promise<void> {
   }
 
   // Handy for poking at things from the browser console: `game.hero`, `game.scene`, ...
-  const game: Record<string, unknown> = { engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, storyHud, director };
+  const game: Record<string, unknown> = { engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, storyHud, director };
   (window as unknown as { game: unknown }).game = game;
 
   engine.runRenderLoop(() => scene.render());

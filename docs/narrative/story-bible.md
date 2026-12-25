@@ -2,7 +2,7 @@
 
 **Owner:** Narrative Designer · **Approver:** Anthony
 
-Every line people say is in `src/config/`: `storyData.ts` (Overtime), `casinoData.ts` (the Golden Exit), `crewData.ts` (life on the ship). This document holds what must stay true across all of them.
+Every line people say is in `src/config/`: `workData.ts` (jobs, shops, rumors), `storyData.ts` (Overtime), `casinoData.ts` (the Golden Exit), `crewData.ts` (life on the ship). This document holds what must stay true across all of them.
 
 ## Decided
 
@@ -65,6 +65,13 @@ Every line people say is in `src/config/`: `storyData.ts` (Overtime), `casinoDat
 | Odette | Exit Through the Gift Shop | Sells you the souvenir of being robbed |
 | Flo and Moss | Guests | Too happy; too forgetful |
 
+### Work and gossip
+
+- **The board** is run by nobody. Posters appear overnight.
+- **Customs** is one very small drone with a very large stamp. Honest to the core, easily insulted, easily bribed.
+- **On the posters:** the Unpaid Intern, the Kevins, Gary from Accounting, Lucky Seven, Tiny, the Former Employee of the Month. All robots, all victims of the same company.
+- **Rumors** always start with something true. By the third person it's about the wrong planet, a spoon, or an eleven-foot man.
+
 ## Quest 1: Handle With Care
 
 Deliver the parcel → hear both sides → clear the yard → the parcel wakes up → **choose** → a last fight → tell them how it went.
@@ -105,5 +112,6 @@ Nan has mail: your debt of 9,000 was sold to a casino → fly there → Vesper �
 |---|---|
 | 2026-12-24 | Cargo Hauler premise, mining town, one named hero (Anthony) |
 | 2026-12-24 | Casino resort; dog, relative and recruited friends on the ship; all invented (Anthony) |
+| 2026-12-24 | *Proposed by Claude, Anthony to confirm:* the job boards, customs and everyone on the posters |
 | 2026-12-24 | *Proposed by Claude, Anthony to confirm:* Nan, Receipt, Aunt Lou, the House and quest 2 |
 | 2026-12-24 | *Proposed by Claude, Anthony to confirm:* everything under "The world so far" and quest 1 |

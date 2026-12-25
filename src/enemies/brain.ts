@@ -82,7 +82,7 @@ export class Brain {
           return "stay";
         }
         const fits = this.data.attacks.filter((x) => this.fits(x, s));
-        const allowed = fits.filter((x) => x.boltSpeed > 0 || s.mayAttack);
+        const allowed = s.mayAttack ? fits : []; // the fight says whose turn it is
         if (allowed.length > 0 && this.cooldown <= ALMOST_ZERO) {
           // Usually something else than last time, sometimes the same again, never three in a row.
           const fresh = allowed.filter((x) => x !== this.attack);

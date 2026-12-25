@@ -28,6 +28,7 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 | 2026-12-24 | "Build the rest" (Anthony): parry on E as proposed; Compliance officer, Regional Manager and all enemy models are Claude's first version, to be judged by playing |
 | 2026-12-24 | The heavy is the only swing that breaks a shield |
 | 2026-12-24 | M3 in Just build it mode: story systems below are Claude's first version, to be judged by playing |
+| 2026-12-24 | M6 (Anthony): bounties, cargo, bartending, mining; buy shops and set prices; subtle reactions |
 | 2026-12-24 | M5 (Anthony): casino planet; dog, relative and recruited friends on the ship |
 | 2026-12-24 | M4 (Anthony): **buying upgrades makes you older**; morality look **bold, like Fable** |
 | 2026-12-24 | The transformation is only looks: reach, speed, health and hitboxes never depend on it |
@@ -336,6 +337,41 @@ Wave 1 earns about 120 XP in total, so the first upgrade comes early and a whole
 - **Small deeds** (tips, threats) count for your morals only the first few times.
 - **Shop:** hard hat 30, moustache 60, lunch 80 (+15 health), warranty 150 (+25 health).
 - **Saves:** one save, written after every important moment and every 20 seconds. Never in the middle of a fight's progress: a reload starts the fight over.
+
+## Work, shops and rumors (M6) · *built 2026-12-24, awaiting playtest*
+
+**Player fantasy:** the galaxy has work for you, and an opinion about how you do it.
+
+All numbers are in `src/config/workData.ts` and `src/story/shifts.ts`; the rules are in `src/story/work.ts` and tested.
+
+| Work | What you do | Pays |
+|---|---|---|
+| Bounty | Fight one named robot with a twist, in that planet's arena | 60 to 220, half when repeated |
+| Cargo | Carry a box to someone on the other planet | 60 to 65, plus 15 if you never looked inside |
+| Cargo, no questions asked | The same, but customs may ask | 140, plus 15 |
+| Bar | Pour drinks in the right order, 40 seconds. From the fifth on, the recipe disappears | about 50 to 90, more if you're very quick |
+| Vein | Swing while the mark is on the gold, 22 times, about 20 seconds | about 30 to 60 |
+
+- **Boards open when the planet's quest is over.** The bar and the vein are open from the start.
+- **Any box can be opened** on the ship. On the *other* planet, past customs, it can be sold for 1.25 times the fee, which makes you more wicked every time. (Until QA it could be sold before you left: endless free money.)
+- **Customs:** lie (works 70% of the time, decided when you take the job), bribe (60 credits, always works), or tell the truth.
+- **Drones take turns** (all fights): at most three shoot at once.
+- **Tired:** each shift pays 70% of the one before, until the next payday. So nobody has to grind.
+
+**Shops**
+
+| Shop | Price | Income per payday (generous / fair / greedy) |
+|---|---|---|
+| The Last Straw | 600 | 36 / 72 / 122 |
+| Walk-It-Off Clinic | 750 | 44 / 88 / 150 |
+| Company Store | 900 | 52 / 104 / 177 |
+| Gift Shop | 1200 | 68 / 136 / 231 |
+
+- A payday is every 2 minutes of playing. At fair prices a shop pays for itself in about 17 minutes, at greedy ones in about 10.
+- Prices shift your morals by 1 per payday, and never by more than 25 in total. They're a nudge, not a substitute for deeds.
+- Owners pay half in their own shop. Otherwise the miners' view of you moves Nessa's prices, and the guests' view moves Odette's.
+
+**Rumors** travel to the *other* planet, and some of them are wrong.
 
 ## Ship, crew and casino (M5) · *built 2026-12-24, awaiting playtest*
 
