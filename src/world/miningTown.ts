@@ -6,23 +6,14 @@
 // x goes right (east), z goes up the street (north). Numbers are meters.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { PersonId } from "../config/storyData";
 import {
-  Color3, Color4, DirectionalLight, DynamicTexture, HemisphericLight, Mesh, MeshBuilder, ShadowGenerator, StandardMaterial, Texture, TransformNode, Vector3,
-  type GlowLayer, type PhysicsBody, type Scene,
+  Color3, DynamicTexture, Mesh, MeshBuilder, StandardMaterial, Texture, TransformNode, Vector3,
+  type GlowLayer, type PhysicsBody, type Scene, type ShadowGenerator,
 } from "../core/babylon";
 import { LAYER } from "../core/physics";
-import { LevelKit, makeCrate, makeGlow, makeStatic, type Level, type SignStyle } from "./levelKit";
-
-export interface Town extends Level {
-  people: Record<PersonId, { at: Vector3; yaw: number }>;
-  /** Where the hero wakes up after a knockout. */
-  clinic: { at: Vector3; yaw: number };
-  gateSpot: Vector3;
-  isInYard: (p: Vector3) => boolean;
-  setGate: (open: boolean) => void;
-  show: (group: Decor, visible: boolean) => void;
-}
+import { LevelKit, makeCrate, makeStatic, type SignStyle } from "./levelKit";
+import { parkedShip } from "./parkedShip";
+import { random, type Lighting, type Place } from "./place";
 
 /** Things that are only there at some points of the story. */
 export type Decor = "strike" | "won" | "smiling" | "joking";
@@ -34,37 +25,14 @@ const COMPANY: SignStyle = { ink: "#eaf6ff", paper: "#24507a" };
 const ANGRY: SignStyle = { ink: "#a3261c", paper: "#f4ecd8" };
 const HAPPY: SignStyle = { ink: "#ffffff", paper: "#ff5fa2" };
 
-export function buildMiningTown(scene: Scene): Town {
-  scene.clearColor = new Color4(0.86, 0.55, 0.38, 1);
-  scene.ambientColor = new Color3(0.3, 0.26, 0.26);
-  scene.fogMode = 2;
-  scene.fogDensity = 0.0075;
-  scene.fogColor = new Color3(0.93, 0.68, 0.52);
-
-  const sky = new HemisphericLight("skyLight", new Vector3(0.1, 1, -0.2), scene);
-  sky.intensity = 0.75;
-  sky.diffuse = new Color3(0.86, 0.88, 1);
-  sky.groundColor = new Color3(0.42, 0.24, 0.2);
-  const sun = new DirectionalLight("sun", new Vector3(0.62, -0.78, 0.42).normalize(), scene);
-  sun.intensity = 1.9;
-  sun.diffuse = new Color3(1, 0.82, 0.6);
-  // Shadows only around the hero: a picture of the whole town would be far too coarse.
-  sun.autoUpdateExtends = false;
-  sun.autoCalcShadowZBounds = false;
-  [sun.orthoLeft, sun.orthoRight, sun.orthoTop, sun.orthoBottom] = [-26, 26, 26, -26];
-  sun.shadowMinZ = 1;
-  sun.shadowMaxZ = 110;
-  const shadows = new ShadowGenerator(2048, sun);
-  shadows.usePercentageCloserFiltering = true;
-  shadows.bias = 0.002;
-  shadows.normalBias = 0.03;
-  const glow = makeGlow(scene, 0.55);
-
+export function buildMiningTown(scene: Scene, { shadows, glow }: Lighting): Place {
   const kit = new LevelKit(scene, shadows);
   buildGround(scene);
   kit.solid([140, 1, 140], [0, -0.5, 0]);
   buildCliffs(kit);
-  buildShip(kit);
+  parkedShip(kit, -39);
+  kit.at(6.6, 0, -23.5, 0.35, () => post(kit, "WELCOME TO OVERTIME\nPOPULATION: CONTRACTUALLY OBLIGED", 4.4, 1.2, COMPANY));
+  kit.at(-4.6, 0, -31, -0.2, () => barrels(kit));
   buildStreet(kit);
   buildSquare(kit);
   buildYard(kit);
@@ -82,7 +50,17 @@ export function buildMiningTown(scene: Scene): Town {
 
   const east = -Math.PI / 2; // people on the east side look west, across the street
   return {
-    spawnPoint: new Vector3(0, 1.2, -29),
+    id: "overtime",
+    air: {
+      background: [0.86, 0.55, 0.38],
+      fog: { density: 0.0075, color: [0.93, 0.68, 0.52] },
+      sky: { strength: 0.75, color: [0.86, 0.88, 1], ground: [0.42, 0.24, 0.2] },
+      sun: { strength: 1.9, color: [1, 0.82, 0.6], direction: [0.62, -0.78, 0.42] },
+    },
+    usables: [{ id: "ship", at: new Vector3(0, 0, -32.4), reach: 2.3 }],
+    door: { at: new Vector3(0, 1.2, -27.6), yaw: 0 },
+    digs: [new Vector3(-17.5, 0, -30), new Vector3(16.8, 0, -4.4), new Vector3(-16.4, 0, 16.5)],
+    spawnPoint: new Vector3(0, 1.2, -27.6),
     shadows, glow, crates,
     halfSize: 18,
     navCenter: new Vector3(0, 0, 34),
@@ -98,7 +76,7 @@ export function buildMiningTown(scene: Scene): Town {
       gus: { at: new Vector3(-6.9, 0, -2), yaw: -east },
       nessa: { at: new Vector3(6.9, 0, -11), yaw: east },
     },
-    clinic: { at: new Vector3(-5.4, 1.2, -12.2), yaw: Math.PI / 2 },
+    wake: { at: new Vector3(-5.4, 1.2, -12.2), yaw: Math.PI / 2 },
     gateSpot: new Vector3(0, 0, 25.5),
     isInYard: (p) => p.z > 24.2 && p.z < 47 && Math.abs(p.x) < 18,
     setGate: gate,
@@ -108,7 +86,6 @@ export function buildMiningTown(scene: Scene): Town {
       wheel.rotation.x = time * 0.35;
       dust.position.set(hero.x, 0, hero.z);
       dust.rotation.y = time * 0.02;
-      sun.position.set(hero.x - sun.direction.x * 55, hero.y - sun.direction.y * 55, hero.z - sun.direction.z * 55);
     },
   };
 }
@@ -155,7 +132,8 @@ function buildGround(scene: Scene): void {
 }
 
 /** Red rock all around, so nobody walks off the planet. */
-function buildCliffs(kit: LevelKit): void {
+/** @param north how much farther back the rocks behind the arena stand */
+export function buildCliffs(kit: LevelKit, light = ROCK, dark = ROCK_DARK, north = 0): void {
   const rand = random(5);
   const wall = (x0: number, z0: number, x1: number, z1: number, away: [number, number]) => {
     const length = Math.hypot(x1 - x0, z1 - z0);
@@ -164,9 +142,9 @@ function buildCliffs(kit: LevelKit): void {
       const t = i / count;
       const h = 9 + rand() * 9;
       const w = 9 + rand() * 4;
-      const out = 3 + rand() * 1.5;
+      const out = 3 + rand() * 1.5 + (z0 > 40 && z1 > 40 ? north : 0);
       const [x, z] = [x0 + (x1 - x0) * t + away[0] * out, z0 + (z1 - z0) * t + away[1] * out];
-      kit.rock([w, h, w], [x, h * 0.32, z], rand() < 0.5 ? ROCK : ROCK_DARK, rand() * 50);
+      kit.rock([w, h, w], [x, h * 0.32, z], rand() < 0.5 ? light : dark, rand() * 50);
       // The rocks bulge into the town, so they need to be solid themselves. Two boxes make a rough circle.
       if (z0 < 22) for (const turn of [0, Math.PI / 4]) kit.solid([w * 0.72, 12, w * 0.72], [x, 6, z], [0, turn, 0]);
     }
@@ -187,54 +165,15 @@ function buildCliffs(kit: LevelKit): void {
     const a = (i / 16) * Math.PI * 2 + rand() * 0.25;
     const far = 78 + rand() * 26;
     const h = 22 + rand() * 24;
-    kit.rock([26 + rand() * 16, h, 24 + rand() * 14], [Math.cos(a) * far, h * 0.35, Math.sin(a) * far], ROCK_DARK, rand() * 50);
+    kit.rock([26 + rand() * 16, h, 24 + rand() * 14], [Math.cos(a) * far, h * 0.35, Math.sin(a) * far], dark, rand() * 50);
   }
   for (let i = 0; i < 26; i++) {
     const side = rand() < 0.5 ? -1 : 1;
     const s = 0.5 + rand() * 1.3;
     const at = [side * (18.5 + rand() * 4), s * 0.25, -43 + rand() * 62] as const;
-    kit.rock([s * 1.5, s, s * 1.3], [...at], ROCK, rand() * 50);
+    kit.rock([s * 1.5, s, s * 1.3], [...at], light, rand() * 50);
     kit.solid([s * 1.1, s * 1.3, s * 0.95], [...at]);
   }
-}
-
-// ── Your ship ───────────────────────────────────────────────────────────────
-
-function buildShip(kit: LevelKit): void {
-  kit.tube([15, 0.12, 15], [0, 0.03, -38], "#8a7f78", undefined, 8);
-  kit.tube([11, 0.14, 11], [0, 0.035, -38], "#777078", undefined, 8);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    kit.light([0.35, 0.18, 0.35], [Math.cos(a) * 6.7, 0.14, -38 + Math.sin(a) * 6.7], "#ffcf6a");
-  }
-  kit.at(0, 0, -39, 0, () => {
-    const hull = "#d8d2c4", stripe = "#e07b39", dark = "#4a4f5c";
-    kit.box([4.4, 2.4, 7.5], [0, 2.7, -0.5], hull);
-    kit.box([4.7, 0.5, 7], [0, 2.1, -0.5], stripe);
-    kit.box([3.4, 0.5, 6.4], [0, 4.05, -0.8], dark);
-    kit.box([3, 1.7, 2.6], [0, 2.75, 4.1], hull);
-    kit.box([2.6, 0.9, 1.3], [0, 2.4, 5.5], hull);
-    kit.box([2.5, 0.75, 0.9], [0, 3.35, 5.05], "#27506a", [0.5, 0, 0]);
-    for (const s of [-1, 1]) {
-      kit.tube([1.7, 4.4, 1.5], [s * 3.1, 2.8, -2.2], dark, [Math.PI / 2, 0, 0]);
-      kit.tube([1.5, 0.5, 1.9], [s * 3.1, 2.8, -4.6], "#2b2d36", [Math.PI / 2, 0, 0]);
-      kit.light([0.9, 0.9, 0.1], [s * 3.1, 2.8, -4.86], "#6fd8ff");
-      kit.box([1.4, 0.25, 2.4], [s * 2.6, 3.2, -1.6], stripe);
-      for (const z of [-3.3, 3]) {
-        kit.box([0.3, 1.7, 0.3], [s * 1.7, 0.95, z], dark, [0, 0, s * 0.2]);
-        kit.tube([1, 0.16, 0.8], [s * 1.85, 0.2, z], "#2b2d36");
-      }
-    }
-    // Patches. A lot of patches.
-    kit.box([1.1, 0.8, 0.05], [1.2, 3.1, 3.28], "#b9a98a", [0, 0, 0.12]);
-    kit.box([0.06, 0.9, 1.3], [2.22, 3.1, -0.4], "#b9a98a", [0.1, 0, 0]);
-    kit.box([0.06, 0.6, 0.8], [2.23, 2.9, 1.6], "#8fa0a8");
-    kit.box([2, 0.1, 3], [0, 0.75, 3.4 + 2.2], dark, [0.32, 0, 0]);
-    kit.solid([6.4, 4.2, 10.5], [0, 2.1, 0.4]);
-  });
-  kit.at(0, 0, -39, 0, () => kit.sign("SECOND NOTICE", 2.9, 0.42, [-2.27, 2.95, -0.3], { ink: "#7a2f1c", paper: "#d8d2c4" }, [0, Math.PI / 2, 0]));
-  kit.at(6.6, 0, -23.5, 0.35, () => post(kit, "WELCOME TO OVERTIME\nPOPULATION: CONTRACTUALLY OBLIGED", 4.4, 1.2, COMPANY));
-  kit.at(-4.6, 0, -31, -0.2, () => barrels(kit));
 }
 
 // ── The street ──────────────────────────────────────────────────────────────
@@ -557,22 +496,22 @@ function buildCrates(scene: Scene, shadows: ShadowGenerator): PhysicsBody[] {
   });
 }
 
-function buildGate(scene: Scene, glow: GlowLayer): (open: boolean) => void {
+export function buildGate(scene: Scene, glow: GlowLayer, x = 0, z = 22, color = new Color3(1, 0.35, 0.2)): (open: boolean) => void {
   const mat = new StandardMaterial("gate", scene);
   mat.disableLighting = true;
-  mat.emissiveColor = new Color3(1, 0.35, 0.2);
+  mat.emissiveColor = color;
   mat.alpha = 0.5;
   mat.backFaceCulling = false;
   const bars = Array.from({ length: 7 }, (_, i) => {
     const b = MeshBuilder.CreateBox("gateBar", { width: 6.4, height: 0.12, depth: 0.08 }, scene);
-    b.position.set(0, 0.5 + i * 0.6, 22);
+    b.position.set(x, 0.5 + i * 0.6, z);
     b.material = mat;
     b.isPickable = false;
     return b;
   });
   void glow;
   const wall = MeshBuilder.CreateBox("gate", { width: 6.6, height: 6, depth: 0.5 }, scene);
-  wall.position.set(0, 3, 22);
+  wall.position.set(x, 3, z);
   wall.isVisible = false;
   const solid = makeStatic(wall, scene);
   return (open) => {
@@ -676,10 +615,4 @@ function buildSky(scene: Scene): Mesh[] {
   small.material = far("smallMoon", "#9ab0b0", "#3a4650");
   for (const m of [dome, moon, small]) m.isPickable = false;
   return [dome, moon, small];
-}
-
-/** The same "random" numbers every time, so the town looks the same on every visit. */
-function random(seed: number): () => number {
-  let s = seed * 7919;
-  return () => (s = (s * 16807) % 2147483647) / 2147483647;
 }

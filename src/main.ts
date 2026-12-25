@@ -20,6 +20,7 @@ import { CombatWorld } from "./combat/combatWorld";
 import { GRAVITY_WELL_NAME, HeroFighter } from "./combat/heroFighter";
 import type { Style } from "./combat/xp";
 import { BLASTER } from "./config/combatData";
+import { TRIP_OBJECTIVES } from "./config/casinoData";
 import { OBJECTIVES } from "./config/storyData";
 import { TUNING } from "./config/tuning";
 import { Engine, Matrix, Scene, Vector3 } from "./core/babylon";
@@ -43,13 +44,17 @@ import { transform, type Transformation } from "./story/transformation";
 import { LOOK_NEWS } from "./config/transformData";
 import { WorldRays } from "./core/physics";
 import { Mirror } from "./ui/mirror";
+import { GalaxyMap } from "./ui/galaxyMap";
 import { Hud } from "./ui/hud";
 import { Menus } from "./ui/menus";
 import { StoryHud } from "./ui/storyHud";
 import { TouchControls, wantsTouch } from "./ui/touchControls";
 import { UpgradeMenu } from "./ui/upgradeMenu";
 import type { Level } from "./world/levelKit";
-import { buildMiningTown, type Town } from "./world/miningTown";
+import { buildCasino } from "./world/casino";
+import { buildMiningTown } from "./world/miningTown";
+import { Lighting, Places } from "./world/place";
+import { buildShipInterior } from "./world/shipInterior";
 import { buildTestLevel } from "./world/testLevel";
 
 /** Seconds between automatic saves. Important moments save right away. */
@@ -71,8 +76,8 @@ async function start(): Promise<void> {
   await enablePhysics(scene);
 
   const input = new Input(canvas, settings.bindings);
-  const town: Town | null = isRange ? null : buildMiningTown(scene);
-  const level: Level = town ?? buildTestLevel(scene);
+  const places = isRange ? null : new Places(scene, new Lighting(scene), { overtime: buildMiningTown, casino: buildCasino, ship: buildShipInterior });
+  const level: Level = places?.enter("overtime") ?? buildTestLevel(scene);
   const [people, enemyModels] = await Promise.all([PeopleModels.load(scene, level.shadows), EnemyModels.load(scene)]);
   const hero = new Hero(scene, level.spawnPoint, HeroModel.create(scene, people, level.shadows));
   const cam = new ChaseCamera(scene);
@@ -111,10 +116,14 @@ async function start(): Promise<void> {
   /** Rebuilds the hero if anything changed, and tells the player about the big moments. */
   const showBody = () => {
     const t = body();
+    if (director) director.story.years = t.years;
     const worn = director?.story.worn;
     const hat = worn?.has("hardHat") ?? false;
-    heroLook.apply(t, worn?.has("tuxedo") ? "tuxedo" : null, hat);
+    heroLook.apply(t, worn?.has("tuxedo") ? "tuxedo" : worn?.has("goldSuit") ? "goldSuit" : null, hat || (worn?.has("topHat") ?? false));
     hero.model.wear("hardHat", hat);
+    hero.model.wear("topHat", worn?.has("topHat") ?? false);
+    hero.model.wear("monocle", worn?.has("monocle") ?? false);
+    director?.dog.dress(t.good > 0.25 ? "good" : t.evil > 0.25 ? "evil" : "neutral", worn?.has("dogBow") ?? false);
     hero.model.wear("shades", worn?.has("shades") ?? false);
     hero.model.wear("moustache", (worn?.has("moustache") ?? false) && !t.beard); // the beard brings its own
     if (isPanelOpen()) return; // the news would be hidden behind it
@@ -130,13 +139,15 @@ async function start(): Promise<void> {
   };
 
   // The mouse is free while a menu is open, and the game waits.
-  type Panel = "upgrades" | "mirror" | null;
+  type Panel = "upgrades" | "mirror" | "map" | null;
   const setPanel = (panel: Panel) => {
     menu.close();
     mirror.close();
+    map.close();
     director?.clearView(null);
     if (panel === null) showBody();
     if (panel === "upgrades") menu.open();
+    if (panel === "map") map.open();
     if (panel === "mirror") {
       mirror.open();
       showBody();
@@ -147,9 +158,13 @@ async function start(): Promise<void> {
     refreshPrompt();
     if (panel === null) save();
   };
-  const isPanelOpen = () => menu.isOpen || mirror.isOpen;
+  const isPanelOpen = () => menu.isOpen || mirror.isOpen || map.isOpen;
   const menu = new UpgradeMenu(fighter.upgrades, fighter.xp, () => setPanel(null), () => sounds.play("buy"), () => setPanel("mirror"), () => body().years);
   const mirror = new Mirror(body, () => director?.story ?? null, showBody, () => setPanel(null));
+  const map = new GalaxyMap(() => director?.story ?? null, (to) => {
+    setPanel(null);
+    director?.fly(to);
+  }, () => setPanel(null));
   const rays = new WorldRays(scene);
   window.addEventListener("keydown", (e) => {
     const action = input.bindings.actionFor(e.code);
@@ -197,7 +212,7 @@ async function start(): Promise<void> {
     storyHud.setTouch(on);
     if (on) quality ??= new Quality(engine, scene);
   };
-  if (town) hud.setStory();
+  if (places) hud.setStory();
   setTouch(wantsTouch());
   applySettings();
   // A laptop with a touchscreen: the first finger switches, a mouse click switches back.
@@ -299,7 +314,9 @@ async function start(): Promise<void> {
     if (mirror.isOpen) lookInMirror();
     cam.follow(hero.position, step, hero.isSprinting && hero.speed > 6, hero.isAiming);
     if (menus.isTitleOpen) showTown((titleTime += step));
-    level.update?.(isWaiting ? 0 : step, menus.isTitleOpen ? new Vector3(0, 0, -8) : hero.position);
+    const center = menus.isTitleOpen ? new Vector3(0, 0, -8) : hero.position;
+    (places?.here ?? level).update?.(isWaiting ? 0 : step, center);
+    places?.lighting.follow(center);
     director?.box.setPaused(isWaiting);
     if (director && !isWaiting) director.frame(step);
     else if (!isRange && !director) sounds.music.play("calm");
@@ -317,7 +334,7 @@ async function start(): Promise<void> {
     if (director) {
       const { info } = director;
       storyHud.update({ ...info, hidden: info.hidden || isPanelOpen() }, isWaiting ? 0 : step, toScreen);
-      hud.setHidden(info.hidden || mirror.isOpen);
+      hud.setHidden(info.hidden || mirror.isOpen || map.isOpen);
       if (!info.hidden && !isWaiting) showBody(); // cheap: it only does something after a change
     } else if (isRange) hud.setHidden(mirror.isOpen);
     const waveKey = input.bindings.label("interact");
@@ -332,18 +349,18 @@ async function start(): Promise<void> {
       xp: { strength: pool("strength"), skill: pool("skill"), will: pool("will") },
       canUpgrade: fighter.upgrades.canBuySomething,
       boosted: fighter.isBoosted,
-      wave: !isRange ? "" : world.isFighting ? `Wave ${world.wave + 1}  ·  ${world.foesLeft} left` : input.isTouch ? "" : `Press ${waveKey} to start wave ${world.wave + 1}`,
-      boss: world.boss && { name: world.boss.data.name, health: world.boss.health.fraction, raging: world.boss.brain.phase === 2 },
+      wave: !isRange ? (world.rule && !(input.isTouch && canvas.clientWidth < canvas.clientHeight) ? `House rule: ${world.rule.title}` : "") : world.isFighting ? `Wave ${world.wave + 1}  ·  ${world.foesLeft} left` : input.isTouch ? "" : `Press ${waveKey} to start wave ${world.wave + 1}`,
+      boss: world.boss && { name: world.bossName, health: world.boss.health.fraction, raging: world.boss.brain.phase === 2 },
       muted: sounds.muted,
     });
     if (input.isTouch) {
       const powerLeft = fighter.cooldowns.secondsLeft(GRAVITY_WELL_NAME);
-      const use = director?.usable()?.words ?? "";
+      const use = director?.usable()?.short ?? "";
       touch.update(input.hasMouse && !input.isListening, {
         aiming: input.isHeld("aim"),
         powerLeft,
         powerWait: powerLeft / fighter.wellCooldown,
-        use: isRange ? (world.isFighting ? "" : `START WAVE ${world.wave + 1}`) : use.startsWith("Talk") ? "TALK" : use && "RING",
+        use: isRange ? (world.isFighting ? "" : `START WAVE ${world.wave + 1}`) : use,
         hasEmotes: !isRange && !world.isFighting,
         canUpgrade: fighter.upgrades.canBuySomething,
         muted: sounds.muted,
@@ -426,22 +443,21 @@ async function start(): Promise<void> {
     cam.setShot(null, true);
     storyHud.setVisible(true);
     hud.setHidden(false);
-    director = new Director({ scene, town: town as Town, hero, fighter, world, cam, input, sounds, hud: storyHud, people, isTouch: () => input.isTouch, save, body }, story);
-    cam.yaw = 0;
+    director = new Director({ scene, places: places as Places, hero, fighter, world, cam, input, sounds, fx, hud: storyHud, people, isTouch: () => input.isTouch, save, body, showBody, openPanel: setPanel }, story);
     begin();
     showBody();
     if (isNew) director.intro();
     save();
     game.director = director;
   };
-  if (town) {
+  if (places) {
     hud.setHidden(true);
     input.isAtTitle = true;
     hud.setPlaying(true, false);
     const saved = readSave();
     const old = saved && StoryState.from(saved.story);
     menus.showTitle({
-      saved: old && { name: old.name, detail: `${OBJECTIVES[old.stage].text} · ${Math.max(1, Math.round((saved?.played ?? 0) / 60))} min` },
+      saved: old && { name: old.name, detail: `${old.trip === "none" ? OBJECTIVES[old.stage].text : TRIP_OBJECTIVES[old.trip]} · ${Math.max(1, Math.round((saved?.played ?? 0) / 60))} min` },
       canStore: writeNote("fable-in-space.test", 1),
       onContinue: () => {
         fighter.xp.load(saved?.xp);
@@ -463,7 +479,7 @@ async function start(): Promise<void> {
   }
 
   // Handy for poking at things from the browser console: `game.hero`, `game.scene`, ...
-  const game: Record<string, unknown> = { engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, town, storyHud, director };
+  const game: Record<string, unknown> = { engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, storyHud, director };
   (window as unknown as { game: unknown }).game = game;
 
   engine.runRenderLoop(() => scene.render());

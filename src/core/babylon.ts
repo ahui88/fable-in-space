@@ -14,6 +14,8 @@ export { Scene } from "@babylonjs/core/scene";
 export { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 export { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 export { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+export { Vector4 } from "@babylonjs/core/Maths/math.vector";
+export type { Node } from "@babylonjs/core/node";
 export { Mesh } from "@babylonjs/core/Meshes/mesh";
 export { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 export { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";

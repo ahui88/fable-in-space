@@ -12,7 +12,7 @@ import type { PersonId } from "./storyData";
 
 export type HairStyle = "parted" | "buzzed" | "long" | "buns" | "bald";
 export type Extra =
-  | "hardHat" | "cap" | "goggles" | "glasses" | "moustache" | "tie" | "apron" | "hammer" | "tablet" | "stethoscope" | "backpack" | "kerchief" | "parcel" | "bowTie" | "cummerbund" | "shades" | "shards" | "horns";
+  | "hardHat" | "cap" | "goggles" | "glasses" | "moustache" | "tie" | "apron" | "hammer" | "tablet" | "stethoscope" | "backpack" | "kerchief" | "parcel" | "bowTie" | "cummerbund" | "shades" | "shards" | "horns" | "topHat" | "monocle";
 
 export interface Look {
   body: "man" | "woman";
@@ -82,6 +82,36 @@ export const LOOKS: Record<PersonId, Look> = {
   bo: {
     loose: true, body: "man", skin: "#5d3a28", hair: "buzzed", hairColor: "#17110f", build: 0.8, age: 0,
     shirt: "#c7713a", sleeves: null, trousers: "#4a4f5a", gloves: "#3a322a", boots: "#2b2520", trim: "#d9a441", extras: ["hardHat"],
+  },
+  // The Second Notice
+  nan: {
+    loose: true, body: "woman", skin: "#d2a07c", hair: "buns", hairColor: "#eeece6", build: -0.55, age: 1, tall: 0.92,
+    shirt: "#7a8fb8", trousers: "#5a4a5e", gloves: null, boots: "#8c3f3a", trim: "#e8dcc2", jacket: { color: "#b8576a", sleeves: false }, extras: ["glasses", "kerchief"],
+  },
+  // The Golden Exit
+  vesper: {
+    loose: true, body: "man", skin: "#dcb79c", hair: "parted", hairColor: "#17131c", build: -0.85, age: 0.25, tall: 1.05,
+    shirt: "#f3f1ea", trousers: "#1d1626", gloves: "#f3f1ea", boots: "#101116", trim: "#e0b03a", jacket: { color: "#8a1f4a", sleeves: true }, extras: ["bowTie", "moustache"],
+  },
+  lou: {
+    loose: true, body: "woman", skin: "#cf9a76", hair: "long", hairColor: "#c9a06a", build: -0.35, age: 0.6,
+    shirt: "#f28c5a", trousers: "#3f8f8a", gloves: null, boots: "#d9cbb0", trim: "#ffd166", jacket: { color: "#d94a7a", sleeves: false }, extras: ["shades", "backpack"],
+  },
+  ferris: {
+    loose: true, body: "man", skin: "#b98a68", hair: "bald", hairColor: "#8a8a8a", build: -0.7, age: 0.7,
+    shirt: "#c9d4dc", trousers: "#3a4a5e", gloves: null, boots: "#22262e", trim: "#22262e", jacket: { color: "#4a5a72", sleeves: false }, extras: ["glasses", "tie"],
+  },
+  odette: {
+    loose: true, body: "woman", skin: "#8a5a3c", hair: "buns", hairColor: "#2a1a2a", build: -0.6, age: 0,
+    shirt: "#ffd166", trousers: "#7a2a50", gloves: null, boots: "#4a1a34", trim: "#7a2a50", extras: ["kerchief"],
+  },
+  flo: {
+    loose: true, body: "woman", skin: "#efc9ae", hair: "long", hairColor: "#e0502e", build: -0.8, age: 0.15,
+    shirt: "#8a5ad0", trousers: "#e85f9a", gloves: null, boots: "#f0e2c8", trim: "#ffd166", extras: ["shades"],
+  },
+  moss: {
+    loose: true, body: "man", skin: "#c98f6b", hair: "buzzed", hairColor: "#8a7a62", beard: true, build: -0.3, age: 0.5,
+    shirt: "#3f9f7a", trousers: "#d9c9a3", gloves: null, boots: "#6b4a34", trim: "#6b4a34", extras: ["cap"],
   },
 };
 

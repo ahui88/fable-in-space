@@ -4,6 +4,24 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-24 — A ship, a dog and a casino (Milestone 5)
+
+**Built** (mode: Just build it; planet and crew chosen by Anthony)
+- **The Second Notice** has an inside: galley, bunks, cockpit, a shelf for memories.
+- **Galaxy map and flying** between two planets.
+- **The Golden Exit**, a casino nobody can leave, with a second quest and three endings.
+- **Receipt the dog**, Nan, and four friends who can move in depending on your choices.
+- **House rules:** a wheel changes the rules of every fight in the casino.
+
+**Learned (concepts)**
+- *Breadcrumbs:* the dog needs no route planning. He walks where you walked, so there's always a way.
+- *Reuse before new:* the casino has no new enemy. Five rules make the old ones feel different, for a tenth of the work.
+- *Lazy building:* a place is built the first time you go there. The title screen stays as fast as before.
+
+**Next:** Anthony's playtest of Milestones 2 to 5. Then Milestone 6: a world that gossips, jobs, and property.
+
+---
+
 ## 2026-12-24 — Your hero changes with you (Milestone 4)
 
 **Built** (mode: Just build it, the two big decisions by Anthony)

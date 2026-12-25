@@ -64,9 +64,15 @@ export class StoryHud {
         #story.touch .hint { bottom: 56px; font-size: 13px; }
         #story.touch .card h2 { font-size: 24px; } #story.touch .card p { font-size: 16px; }
         @media (orientation: portrait) { #story.touch .quest { top: calc(56px + env(safe-area-inset-top)); max-width: 220px; } #story.touch .toasts { top: 206px; } #story.touch .hint { bottom: 280px; } }
+        #story .curtain { z-index: 2; inset: 0; display: grid; place-items: center; text-align: center; background: #07050b; opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; padding: 24px; }
+        #story .curtain.on { opacity: 1; visibility: visible; transition: opacity .3s; }
+        #story .curtain h2 { margin: 0 0 8px; font-size: 30px; color: #ffc880; line-height: 1.15; } #story .curtain p { margin: 0; max-width: 520px; font: 18px/1.5 Georgia, serif; } #story .curtain div { position: relative; }
+        #story .curtain.fly::before { content: ""; position: absolute; inset: -60%; background: repeating-conic-gradient(from 0deg, #fff0 0 2.4deg, #bcd8ff55 2.6deg 2.8deg, #fff0 3deg 5.5deg, #ffd9a044 5.6deg 5.8deg, #fff0 6deg 9deg); -webkit-mask: radial-gradient(circle, #0000 12%, #000 60%); mask: radial-gradient(circle, #0000 12%, #000 60%); animation: warp 2.4s linear infinite; }
+        @keyframes warp { from { transform: scale(.7) rotate(0); } to { transform: scale(1.5) rotate(3deg); } }
+        @media (prefers-reduced-motion: reduce) { #story .curtain.fly::before { animation: none; } }
         @media (prefers-reduced-motion: reduce) { #story .toast { animation-timing-function: step-end; } }
       </style>
-      <div class="bubbles"></div><div class="quest"><b></b><span></span><i></i></div><div class="use"></div><div class="hint"><span></span></div><div class="toasts" role="status"></div><div class="card"><div></div></div>`;
+      <div class="bubbles"></div><div class="quest"><b></b><span></span><i></i></div><div class="use"></div><div class="hint"><span></span></div><div class="toasts" role="status"></div><div class="card"><div></div></div><div class="curtain"><div><h2></h2><p></p></div></div>`;
     document.body.append(this.root);
   }
 
@@ -148,10 +154,15 @@ export class StoryHud {
     return this.bubbles.has(who);
   }
 
-  toast(title: string, detail: string, color = "#ffb866"): void {
+  /** @param kind a new message of this kind replaces the old one */
+  toast(title: string, detail: string, color = "#ffb866", kind = ""): void {
     const box = this.root.querySelector(".toasts") as HTMLElement;
     const el = document.createElement("div");
     el.className = "toast";
+    if (kind) {
+      for (const old of box.querySelectorAll(`[data-kind="${kind}"]`)) old.remove();
+      el.dataset.kind = kind;
+    }
     el.style.setProperty("--c", color);
     el.textContent = title;
     if (detail) {
@@ -181,6 +192,20 @@ export class StoryHud {
     if (title) inner.append(Object.assign(document.createElement("h2"), { textContent: title }));
     inner.append(Object.assign(document.createElement("p"), { textContent: text }), Object.assign(document.createElement("small"), { textContent: more }));
     box.style.display = "grid";
+  }
+
+  /** Everything goes dark, `work` happens where nobody can see it, and the light comes back. */
+  async curtain(title: string, text: string, isFlight: boolean, work: () => void): Promise<void> {
+    const el = this.root.querySelector(".curtain") as HTMLElement;
+    this.text(".curtain h2", title);
+    this.text(".curtain p", text);
+    el.classList.toggle("fly", isFlight);
+    el.classList.add("on");
+    const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    await wait(isFlight ? 2600 : 420);
+    work();
+    await wait(isFlight ? 300 : 350); // the first pictures of a new place are slow
+    el.classList.remove("on");
   }
 
   closeCard(): void {

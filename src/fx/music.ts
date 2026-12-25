@@ -6,7 +6,7 @@
 // turn one down and the other up, so the change always lands on the beat.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type Mood = "calm" | "fight" | "smiling" | "off";
+export type Mood = "calm" | "fight" | "smiling" | "home" | "lounge" | "off";
 
 const BEATS_PER_MINUTE = 100;
 const STEP = 60 / BEATS_PER_MINUTE / 4; // a sixteenth note
@@ -16,6 +16,9 @@ const BAR = 16;
 const hz = (note: number) => 220 * 2 ** (note / 12);
 /** One chord per bar: its root and whether it's a sad (minor) one. */
 const DUSTY = [[-7, true], [-7, true], [-4, false], [-9, false], [-7, true], [-2, false], [-9, false], [-7, true]] as const;
+const HOMELY = [[-9, false], [0, true], [-4, false], [-2, false], [-9, false], [-5, true], [-4, false], [-2, false]] as const;
+const SMOKY = [[-7, true], [-2, false], [-9, false], [0, false]] as const;
+const VIBES = [[0, 19, 3], [6, 17, 2], [10, 15, 4], [16, 14, 2], [22, 17, 6], [34, 15, 3], [38, 12, 2], [42, 14, 6], [52, 19, 2], [56, 20, 2], [58, 19, 6]] as const;
 const CHEERFUL = [[-9, false], [-2, false], [0, true], [-4, false]] as const;
 /** The whistle: [step within 4 bars, note, length in steps]. */
 const WHISTLE = [[4, 17, 6], [10, 20, 2], [12, 22, 10], [26, 20, 3], [29, 17, 3], [32, 15, 12], [48, 12, 4], [52, 15, 4], [56, 17, 14]] as const;
@@ -39,7 +42,7 @@ export class Music {
     this.master = ctx.createGain();
     this.master.gain.value = this.level * 0.5;
     this.master.connect(ctx.destination);
-    for (const m of ["calm", "fight", "smiling"] as const) {
+    for (const m of ["calm", "fight", "smiling", "home", "lounge"] as const) {
       const g = ctx.createGain();
       g.gain.value = this.mood === m ? 1 : 0;
       g.connect(this.master);
@@ -93,6 +96,24 @@ export class Music {
         if (inBar % 2 === 0) this.hiss(to, at, 0.035, 7500, inBar % 4 === 2 ? 0.15 : 0.08);
         if ([0, 3, 6, 10, 13].includes(inBar)) this.pluck(to, hz(root + chord[(inBar + bar) % 5]), at, 0.35, 0.2);
       }
+    } else if (this.mood === "home") {
+      // A music box and a slow hum: supper's nearly ready.
+      const to = this.bands.get("home") as GainNode;
+      const [root, sad] = HOMELY[bar % HOMELY.length];
+      const chord = [0, sad ? 3 : 4, 7, 12, 14];
+      if (inBar === 0) this.whistle(to, hz(root - 12), at, STEP * 15, 0.05);
+      const pick = [0, null, null, 2, null, null, 3, null, 1, null, null, 4, null, 2, null, null][inBar];
+      if (pick !== null && (step * 5) % 13 > 1) this.pluck(to, hz(root + 12 + chord[pick]), at, 1.1, 0.12);
+      if (inBar === 8 && bar % 2 === 1) this.bell(to, hz(root + 19), at, 1.2, 0.035);
+    } else if (this.mood === "lounge") {
+      // Walking bass, brushes, and a vibraphone that never goes home.
+      const to = this.bands.get("lounge") as GainNode;
+      const [root, sad] = SMOKY[bar % SMOKY.length];
+      const swing = inBar % 4 === 2 ? STEP * 0.6 : 0;
+      if (inBar % 4 === 0) this.pluck(to, hz(root - 24 + [0, sad ? 3 : 4, 7, 9][inBar / 4]), at, 0.55, 0.42);
+      if (inBar % 4 === 0 || (inBar % 8 === 6)) this.hiss(to, at + swing, 0.09, 6000, inBar % 8 === 4 ? 0.13 : 0.06);
+      if (inBar === 6 || inBar === 14) for (const n of [sad ? 3 : 4, 7, 10]) this.pluck(to, hz(root + n), at + swing, 0.22, 0.09);
+      for (const [s, note, length] of VIBES) if (s === step % (BAR * 4)) this.bell(to, hz(note), at, length * STEP + 0.5, 0.055);
     } else if (this.mood === "smiling") {
       const to = this.bands.get("smiling") as GainNode;
       const [root, sad] = CHEERFUL[bar % CHEERFUL.length];

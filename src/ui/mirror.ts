@@ -102,7 +102,7 @@ export class Mirror {
         <h2>What you've trained</h2>
         ${bar("Strength", t.trees.strength, "#ff8a4a")}${bar("Skill", t.trees.skill, "#5fd8ff")}${bar("Will", t.trees.will, "#b98cff")}
         ${s ? `<h2>What you've done</h2>${scale("Morals", s.good, "Wicked", "Good")}
-        <h2>What they think of you</h2><div class="sides">${scale("Miners", s.factions.miners, "Miners", "")}${scale("Company", s.factions.company, "Company", "")}</div>
+        <h2>What they think of you</h2><div class="sides">${scale("Miners", s.factions.miners, "Miners", "")}${scale("Company", s.factions.company, "Company", "")}${s.factions.guests ? scale("Guests", s.factions.guests, "Guests", "") : ""}</div>
         <p>${s.scars === 0 ? "No scars yet." : `Knocked out ${s.scars === 1 ? "once" : `${s.scars} times`}. Dr. Maybe sends her regards.`}</p>
         <h2>Wardrobe</h2><div class="buttons">${owned.length ? owned.map((id) => `<button type="button" data-wear="${id}" aria-pressed="${s.worn.has(id)}">${escape(ITEMS[id].name.replace(/ \(.*/, ""))}</button>`).join("") : "<p>One space suit. Nessa sells more at the Company Store.</p>"}</div>` : ""}
       </div>`;

@@ -164,7 +164,7 @@ export class LevelKit {
     plane.setVerticesData(VertexBuffer.UVKind, uv);
     this.place(plane, at, turn);
     this.keep(this.signs, plane);
-    this.at(0, 0, 0, 0, () => this.box([width + 0.12, height + 0.12, 0.08], [at[0], at[1], at[2] + 0.055], "#2a2624", turn));
+    this.at(0, 0, 0, 0, () => this.box([width + 0.12, height + 0.12, 0.08], [at[0] + Math.sin(turn?.[1] ?? 0) * 0.055, at[1], at[2] + Math.cos(turn?.[1] ?? 0) * 0.055], "#2a2624", turn));
   }
 
   /** Something to bump into. Invisible: draw it with the others. */

@@ -72,6 +72,26 @@ const RECIPES = {
     { type: "square", from: 520, to: 48, length: 0.34, volume: 0.2 },
     { type: "noise", from: 4000, to: 180, length: 0.36, volume: 0.45 },
   ],
+  bark: [
+    { type: "sawtooth", from: 420, to: 210, length: 0.09, volume: 0.22 },
+    { type: "noise", from: 1500, to: 600, length: 0.07, volume: 0.25 },
+    { type: "sawtooth", from: 460, to: 200, length: 0.1, volume: 0.2, delay: 0.17 },
+  ],
+  dig: [
+    { type: "noise", from: 900, to: 300, length: 0.14, volume: 0.35 },
+    { type: "noise", from: 1000, to: 280, length: 0.14, volume: 0.35, delay: 0.2 },
+    { type: "triangle", from: 900, to: 1500, length: 0.25, volume: 0.25, delay: 0.42 },
+  ],
+  slots: [
+    { type: "square", from: 660, to: 700, length: 0.06, volume: 0.08 },
+    { type: "square", from: 780, to: 820, length: 0.06, volume: 0.08, delay: 0.1 },
+    { type: "square", from: 920, to: 980, length: 0.1, volume: 0.08, delay: 0.2 },
+  ],
+  engine: [
+    { type: "sawtooth", from: 50, to: 170, length: 2.2, volume: 0.28 },
+    { type: "noise", from: 200, to: 2600, length: 2.4, volume: 0.3 },
+  ],
+  door: [{ type: "noise", from: 2600, to: 500, length: 0.35, volume: 0.25 }, { type: "triangle", from: 180, to: 90, length: 0.2, volume: 0.3, delay: 0.25 }],
   throwWell: [{ type: "sine", from: 190, to: 520, length: 0.24, volume: 0.35 }],
   well: [{ type: "sine", from: 62, to: 190, length: 2, volume: 0.55 }],
   pop: [

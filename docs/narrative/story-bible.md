@@ -2,7 +2,7 @@
 
 **Owner:** Narrative Designer · **Approver:** Anthony
 
-Every line people say is in `src/config/storyData.ts`. This document holds what must stay true across all of them.
+Every line people say is in `src/config/`: `storyData.ts` (Overtime), `casinoData.ts` (the Golden Exit), `crewData.ts` (life on the ship). This document holds what must stay true across all of them.
 
 ## Decided
 
@@ -11,6 +11,8 @@ Every line people say is in `src/config/storyData.ts`. This document holds what 
 - **Premise (Anthony, 2026-12-24): the Cargo Hauler.** You're a broke delivery pilot whose last parcel turns out to be a weapon. The company wants it back, and others want it first.
 - **Hero (Anthony, 2026-12-24):** one set hero; you choose a name. Choices shape how he looks later. **Photos:** Anthony wants to be able to give a picture and get that person as a character. See "Adding a character from a photo" in the art bible.
 - **First planet (Anthony, 2026-12-24):** a frontier mining town on strike.
+- **Second planet (Anthony, 2026-12-24):** a casino resort.
+- **On the ship (Anthony, 2026-12-24):** a dog-like companion, a family member, and friends you recruit. All invented, nobody real.
 - **Hero arc:** start as a nobody, grow old and famous (aging + renown, titles).
 - **Morality:** personal good/evil axis + per-faction reputation; choices visibly change the hero.
 - **NPC interaction:** emotes for ambient reactions, dialogue choices for quests.
@@ -36,6 +38,33 @@ Every line people say is in `src/config/storyData.ts`. This document holds what 
 | Old Marl | Miner, retired nine years ago on paper | Everything was better and worse before |
 | Bo | Miner, guards the big sign | Kind, very literal |
 
+### The Second Notice
+
+- **Nan** is the hero's grandmother. She moved in for a week, six years ago. She runs the galley and moves the ship to orbit whenever he comes in, because parking is charged by the minute (that's why the window shows space).
+- **Receipt** is the dog. He came with a delivery that nobody signed for. He smells buried things, sits out fights, and slowly starts to look like his owner: golden or red-eyed.
+- **Friends** can move in, and each is useful:
+
+| Who | When they ask | What they do |
+|---|---|---|
+| Tilly | The strike was won, or both sides were cheated | Finds 25 credits on every trip to a new planet |
+| Pip | The town was made to smile, or both sides were cheated | Disputes clinic bills |
+| Aunt Lou | The casino's doors opened, or the House was tricked | Better odds at the slot machines |
+| Vesper | You became a partner, or tricked the House | 10% off in every shop |
+
+### The Golden Exit
+
+- A casino resort. The name is the only exit. 211 guests can't check out, because their tab grows while they queue.
+- **The House** runs it: a polite machine that has never lost, because it never lets a game end. It believes that's kind. Not evil, just wrong.
+- Its slot machines pay out in feelings. The technology comes from ConEv, like the parcel. *Second piece of the main plot.*
+
+| Person | Who | Voice |
+|---|---|---|
+| Vesper Vale | Director of Hospitality | Velvet over a trapdoor |
+| Aunt Lou | The hero's aunt, a weekend guest in year eleven | Warm, brazen, calls you "pet" |
+| Ferris | The check-out desk | Four forms and no hurry |
+| Odette | Exit Through the Gift Shop | Sells you the souvenir of being robbed |
+| Flo and Moss | Guests | Too happy; too forgetful |
+
 ## Quest 1: Handle With Care
 
 Deliver the parcel → hear both sides → clear the yard → the parcel wakes up → **choose** → a last fight → tell them how it went.
@@ -45,6 +74,16 @@ Deliver the parcel → hear both sides → clear the yard → the parcel wakes u
 | Good | give it to Dot | The Regional Manager | Eight-hour days, bunting, soup | Friend of the Working Person |
 | Evil | hand it to Pip, 500 credits | The miners' own robots, twice | Everyone smiles and dances and can't stop | Employee of the Month |
 | Cheeky | sell the box to one and the battery to the other | The Regional Manager, as an auditor | Still on strike, both sides angry, the box tells jokes on the roof | Freelance Consultant |
+
+## Quest 2: The House Always Wins
+
+Nan has mail: your debt of 9,000 was sold to a casino → fly there → Vesper → Aunt Lou → three rounds in the High Roller Pit → the House introduces itself → **choose** → a last fight → tell them how it went.
+
+| Ending | You... | Last fight | The casino afterwards | Title |
+|---|---|---|---|---|
+| Good | give Lou the master key | The Pit Boss | Empty. Everyone went home | Opener of Doors |
+| Evil | become Vesper's partner, 600 credits | The guests' armed luggage, twice | The queue never ends. You own 10% | Valued Partner |
+| Cheeky | bet the House that you can check out first | The Pit Boss | The House is a guest, stuck in its own queue | Winner, Technically |
 
 ## Tone guide
 
@@ -58,7 +97,6 @@ Deliver the parcel → hear both sides → clear the yard → the parcel wakes u
 
 - Working title
 - Where does the parcel's sender fit in, and who at ConEv is the real villain?
-- Second planet (M5)
 - What do faction standings do beyond this town?
 
 ## Canon log
@@ -66,4 +104,6 @@ Deliver the parcel → hear both sides → clear the yard → the parcel wakes u
 | Date | Canon decision |
 |---|---|
 | 2026-12-24 | Cargo Hauler premise, mining town, one named hero (Anthony) |
+| 2026-12-24 | Casino resort; dog, relative and recruited friends on the ship; all invented (Anthony) |
+| 2026-12-24 | *Proposed by Claude, Anthony to confirm:* Nan, Receipt, Aunt Lou, the House and quest 2 |
 | 2026-12-24 | *Proposed by Claude, Anthony to confirm:* everything under "The world so far" and quest 1 |

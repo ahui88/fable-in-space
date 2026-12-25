@@ -15,7 +15,9 @@ import { mixColor, type Transformation } from "../story/transformation";
 import type { HeroModel } from "./heroModel";
 
 /** Clothes that replace the space suit. */
-export const OUTFITS: Record<"tuxedo", Partial<Look>> = {
+export type Outfit = "tuxedo" | "goldSuit";
+export const OUTFITS: Record<Outfit, Partial<Look>> = {
+  goldSuit: { loose: true, shirt: "#e8bd4a", trousers: "#c9982e", gloves: null, boots: "#4a1a34", trim: "#4a1a34", jacket: { color: "#f0c85a", sleeves: true }, extras: [] },
   tuxedo: { loose: true, shirt: "#f3f1ea", trousers: "#16171d", gloves: null, boots: "#101116", trim: "#16171d", extras: ["cummerbund"] },
 };
 
@@ -46,7 +48,7 @@ export class HeroLook {
    * @param outfit clothes instead of the space suit
    * @param hat there's no room for horns
    */
-  apply(t: Transformation, outfit: keyof typeof OUTFITS | null, hat: boolean): void {
+  apply(t: Transformation, outfit: Outfit | null, hat: boolean): void {
     // Coarse steps, so a small good deed doesn't rebuild the whole body.
     const steps = (n: number) => Math.round(n * 10) / 10;
     const key = JSON.stringify([steps(t.build), t.years, steps(t.good), steps(t.evil), t.good > 0.25, t.evil > 0.25, t.evil > 0.4, steps(t.trees.will), steps(t.trees.skill), outfit, hat]);
@@ -77,7 +79,7 @@ export class HeroLook {
     this.model.person.restyle(look, marks);
     this.model.wear("shards", t.evil > 0.4);
     this.model.wear("horns", t.evil > 0.4 && !hat);
-    this.model.wear("bowTie", outfit === "tuxedo");
+    this.model.wear("bowTie", outfit !== null);
     this.lightEyes(t);
     this.halo.setEnabled(t.good > 0.25);
   }

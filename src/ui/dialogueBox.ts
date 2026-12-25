@@ -1,7 +1,8 @@
 // DIALOGUE BOX — shows a conversation: who speaks, the words appearing one by one, your answers.
 // Works with mouse, keys (1-4, up/down, Enter) and fingers.
 
-import { PARCEL_NAME, PEOPLE, type Choice } from "../config/storyData";
+import { CREW, isCrewId } from "../config/crewData";
+import { PEOPLE, VOICES, type Choice, type PersonId } from "../config/storyData";
 import type { Conversation } from "../story/conversation";
 import type { StoryState } from "../story/story";
 
@@ -101,7 +102,7 @@ export class DialogueBox {
     const before = Math.floor(this.shown);
     this.shown = Math.min(text.length, this.shown + SPEED * dt);
     const now = Math.floor(this.shown);
-    if (Math.floor(before / 4) !== Math.floor(now / 4) && /\w/.test(text[now - 1] ?? "")) this.mumble(who === "parcel" ? 480 : who === "you" ? 150 : PEOPLE[who].voice);
+    if (Math.floor(before / 4) !== Math.floor(now / 4) && /\w/.test(text[now - 1] ?? "")) this.mumble(VOICES[who]?.pitch ?? PEOPLE[who as PersonId].voice);
     this.reveal();
   }
 
@@ -153,10 +154,10 @@ export class DialogueBox {
       this.picked = this.choices.some((c) => c.event) ? -1 : 0;
     }
     const heading = this.root.querySelector("h2") as HTMLElement;
-    const person = line.who === "parcel" || line.who === "you" ? null : PEOPLE[line.who];
-    heading.textContent = person ? person.name : line.who === "you" ? this.story.name : PARCEL_NAME;
+    const person = line.who in VOICES ? null : PEOPLE[line.who as PersonId];
+    heading.textContent = person ? person.name : line.who === "you" ? this.story.name : VOICES[line.who].name;
     const job = document.createElement("small");
-    job.textContent = person?.job ?? "";
+    job.textContent = (this.story.aboard && isCrewId(line.who) ? CREW[line.who].job : person?.job) ?? "";
     heading.append(job);
     (this.root.querySelector(".answers") as HTMLElement).replaceChildren(...this.choices.map((c, i) => {
       const b = document.createElement("button");

@@ -81,8 +81,11 @@ export class HeroFighter implements Fighter {
     return BLASTER.damage * (this.isBoosted ? UP.perfectDodge.damage : 1);
   }
 
+  /** The casino's house rules can shorten the wait. */
+  wellWait = 1;
+
   get wellCooldown(): number {
-    return this.upgrades.has("quickWell") ? UP.quickWell.cooldown : GRAVITY_WELL.cooldown;
+    return this.wellWait * (this.upgrades.has("quickWell") ? UP.quickWell.cooldown : GRAVITY_WELL.cooldown);
   }
 
   /** An enemy went down. */

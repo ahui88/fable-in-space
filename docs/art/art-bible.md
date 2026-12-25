@@ -91,6 +91,13 @@ Anthony's wish (2026-12-24). It works like a caricature artist, not like a scann
 
 **Face shapes (2026-12-24):** `face` in a look reshapes the face the body comes with: `round`, `smile`, `nose`, `eyes`, `brows`, `shaven`. `src/people/face.ts` does it like pushing clay. Limits today: five hairstyles, brown eyes, no open smile.
 
+### The ship and the Golden Exit (M5, 2026-12-24)
+
+- **Three palettes, so you always know where you are:** Overtime is rust and dust; the ship is dark metal with warm lamps, wood and Nan's red runner; the casino is wine red, gold and pink neon under a violet night.
+- **Everything is still built from code** with the level kit. The carpet, the wheel and the roulette floor are drawn on a canvas.
+- **The dog** is about thirty soft shapes in nine parts, moved by sine waves. Three coats: brown, golden (good), dark with red eyes and spikes (evil).
+- **The House** is only two eyes and a mouth on a wall of bulbs. It blinks. Nothing more is needed.
+
 ### How the hero changes (M4, 2026-12-24)
 
 - **Same tools as the townspeople.** The hero is a look too, so changing him means giving the same body a new description. `src/hero/heroLook.ts` does it.

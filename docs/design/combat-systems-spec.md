@@ -28,6 +28,7 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 | 2026-12-24 | "Build the rest" (Anthony): parry on E as proposed; Compliance officer, Regional Manager and all enemy models are Claude's first version, to be judged by playing |
 | 2026-12-24 | The heavy is the only swing that breaks a shield |
 | 2026-12-24 | M3 in Just build it mode: story systems below are Claude's first version, to be judged by playing |
+| 2026-12-24 | M5 (Anthony): casino planet; dog, relative and recruited friends on the ship |
 | 2026-12-24 | M4 (Anthony): **buying upgrades makes you older**; morality look **bold, like Fable** |
 | 2026-12-24 | The transformation is only looks: reach, speed, health and hitboxes never depend on it |
 | 2026-12-23 | Upgrade trees built in Just build it mode; the 12 upgrades, names and costs are Claude's first version. Air combo and plunge come from Anthony's idea of 2026-12-18 |
@@ -335,6 +336,29 @@ Wave 1 earns about 120 XP in total, so the first upgrade comes early and a whole
 - **Small deeds** (tips, threats) count for your morals only the first few times.
 - **Shop:** hard hat 30, moustache 60, lunch 80 (+15 health), warranty 150 (+25 health).
 - **Saves:** one save, written after every important moment and every 20 seconds. Never in the middle of a fight's progress: a reload starts the fight over.
+
+## Ship, crew and casino (M5) · *built 2026-12-24, awaiting playtest*
+
+**Player fantasy:** you have a home, and it fills up with people because of what you did.
+
+- **Travel:** the ship's door leads to the planet you're at; the map at the front flies to another one. The casino appears on the map once Nan has read you the letter.
+- **Nan's stew:** +20 health until the next knockout.
+- **The dog** follows you everywhere, sits out fights at the gate, and finds three buried things on each planet (15 to 40 credits). You can pet him.
+- **Crew perks:** see the story bible. Rules in `src/story/story.ts`, all tested.
+- **Slot machines:** 5 credits a pull, and on average you get back about 90% of it.
+- **Shelf on the ship:** something to remember each quest by.
+
+**House rules.** Before every fight in the High Roller Pit, a wheel picks one rule (never the same twice in a row). Numbers are in `HOUSE_RULES`, `src/config/casinoData.ts`.
+
+| Rule | Effect | Why |
+|---|---|---|
+| Glass Jaws | You deal ×2, they deal ×1.5 | Fast and risky |
+| Bouncy Castle | Knockback ×2.6 | Silly, and buys room |
+| Double Tips | XP ×2 | A lucky break |
+| Happy Hour | They're 20% faster, you deal ×1.6 | Reaction test |
+| Free Refills | Gravity Well waits half as long | Makes you use the power |
+
+Every rule either helps you or cuts both ways. A rule that's only bad would feel like the game cheating, even in a casino.
 
 ## Transformation & wardrobe (M4) · *built 2026-12-24, awaiting playtest*
 

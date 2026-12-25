@@ -11,6 +11,7 @@ python3 scripts/smoke-test.py http://localhost:4173/ /tmp/shots         # boots,
 python3 scripts/combat-input-test.py http://localhost:4173/ /tmp/shots  # stances, buttons, mouse capture (26 checks)
 python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (86 checks)
 python3 scripts/touch-test.py http://localhost:4173/ /tmp/shots         # touch controls and the quest on phone shapes (50 checks)
+python3 scripts/ship-test.py http://localhost:4173/ /tmp/shots          # ship, flying, casino quest with all endings, crew, dog, slots, house rules (35 checks)
 python3 scripts/story-test.py http://localhost:4173/ /tmp/shots         # title, saves, settings, quest with all endings, body and wardrobe (46 checks)
 ```
 
@@ -32,7 +33,7 @@ The five browser scripts need Python Playwright and Chrome. The cloud workspace 
 | Physics | Walk into crates | Crates get pushed | 2026-12-22 |
 | Mouse look | Click, then move mouse | Camera turns; Esc releases | 2026-12-18 |
 | Builds | `typecheck`, `build`, `build:single` | All succeed | 2026-12-18 |
-| Unit tests | `npm test` | 152 pass | 2026-12-24 |
+| Unit tests | `npm test` | 167 pass | 2026-12-24 |
 | Smooth motion | Simulated 144 Hz walk at 5 m/s | Even 3.5 cm per frame | 2026-12-22 |
 
 ## Feature test sections
@@ -300,6 +301,25 @@ Also fixed: drones stuck behind props, keys counting while paused, invisible ten
 - Is the walk between places too long, or too short?
 - Which joke fell flat?
 - Did the evil ending make you a little uncomfortable? It should.
+
+### Milestone 5: ship, flying, casino quest, crew, dog (#31-#33) · 2026-12-24 · **pass with notes, findings fixed the same day, awaiting playtest**
+
+Separate QA pass: no dead ends in 74 combinations of stage, ending and place; seven real saves from Milestone 4 load. Fixed afterwards:
+- With Aunt Lou on board, the slot machines paid out more than they took, without limit.
+- You could squeeze out through a corner of the ship. The walls are thick now, and there's a safety net.
+- The parcel spoke up in place of the House, and the House could miss its introduction.
+- The first view after stepping out had the ship's nose in it.
+- Slot messages covered the phone's buttons. Tilly's credits could be farmed in orbit.
+- Lines and job titles that didn't fit what had happened.
+- The first round in the Pit was too easy (now with a drone), and the rule went by too fast (now 1.3 s to read it).
+
+Known and accepted: the dog walks through things you jump over. The first visit to the casino takes about 2 s behind the travel screen, longer on slow machines. Simple bots without upgrades mostly lose to the Pit Boss.
+
+**Playtest questions for Anthony**
+- Is the first view of the casino exciting?
+- Do you notice the house rule while fighting?
+- The Pit Boss: tense or tedious?
+- Does the ship feel like home, and is the flight still fun the fifth time?
 
 ### Milestone 4: the hero changes, wardrobe, "Your hero" screen (#28-#30) · 2026-12-24 · **pass with notes, findings fixed the same day, awaiting playtest**
 

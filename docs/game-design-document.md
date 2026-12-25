@@ -92,6 +92,7 @@ The hero is a **modular character from day one**:
 - Relationships & romance
 
 ### 4.8 Ship
+- **Decided 2026-12-24 (Anthony):** a dog-like companion, a relative and recruited friends live on board; the second planet is a casino resort.
 - **Walkable interior** = the "Fable house": decorate it, crew hangs out there. Travel via galaxy map.
 - **Full space combat** = effectively a second game; scheduled late (M8+).
 
@@ -158,7 +159,7 @@ Audio Designer and Level Designer join around M3. **Feature pipeline:** spec →
 | M2 | **Combat polish** *(priority pillar)*, built 2026-12-24, awaiting playtest | **First, a small test: one hero model that animates, bulks up, ages and holds an attachment, before committing to it**; animated hero; combos and parry; enemy variety + mini-boss; XP pools earned by use; first upgrade trees |
 | M3 | **Vertical slice**, built 2026-12-24, awaiting playtest | One small planet zone; one hub NPC with dialogue + emotes; one quest with a moral choice; alignment + 1–2 factions; save/load; scar-on-defeat; **settings menu with changeable key binds**; fuller SFX + first music |
 | M4 | **Modular hero & transformation**, built 2026-12-24, awaiting playtest | Morph targets for stats/age; morality look; scars/cybernetics; gear sockets; first aging stage change |
-| M5 | **Ship hub & travel** | Walkable ship interior; galaxy-map travel; second planet; more factions |
+| M5 | **Ship hub & travel**, built 2026-12-24, awaiting playtest | Walkable ship interior; galaxy-map travel; second planet; more factions |
 | M6 | **Living world I** | Reactive townsfolk + gossip; jobs/side activities; property ownership |
 | M7 | **Living world II** | Relationships & romance; renown titles; more aging stages |
 | M8+ | **Space combat** | Piloted ship combat between planets |

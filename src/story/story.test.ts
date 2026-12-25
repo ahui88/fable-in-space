@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { Upgrades } from "../combat/upgrades";
 import { XpPools } from "../combat/xp";
-import { LINES, OBJECTIVES, openingLine, PEOPLE, type PersonId, type Stage } from "../config/storyData";
+import { HOUSE_ENDINGS, SLOT_PRICE, SLOT_RESULTS, TRIP_STAGES } from "../config/casinoData";
+import { houseLine, LINES, OBJECTIVES, openingLine, PEOPLE, VARIANTS, type PersonId, type Stage } from "../config/storyData";
 import { Conversation } from "./conversation";
 import { readSave, SAVE_VERSION } from "./save";
 import { StoryState } from "./story";
 
 /** Talk to someone, always giving the answer whose text contains the next word. */
 function talk(s: StoryState, who: PersonId, ...answers: string[]): string[] {
-  const c = new Conversation(openingLine(who, s) as string, s);
+  return hear(s, openingLine(who, s) as string, ...answers);
+}
+
+function hear(s: StoryState, first: string, ...answers: string[]): string[] {
+  const c = new Conversation(first, s);
   const heard: string[] = [];
   for (let i = 0; c.line && i < 50; i++) {
     heard.push(c.line.text);
@@ -83,7 +88,7 @@ describe("the quest", () => {
 describe("the script", () => {
   it("every line leads somewhere, and nobody is stuck", () => {
     for (const [key, line] of Object.entries(LINES)) {
-      for (const to of [line.to, ...(line.choices ?? []).map((c) => c.to)]) if (to) expect(LINES, `${key} -> ${to}`).toHaveProperty([to]);
+      for (const to of [line.to, ...(line.choices ?? []).map((c) => c.to)]) if (to && !(to in VARIANTS)) expect(LINES, `${key} -> ${to}`).toHaveProperty([to]);
       // Without money or items there must still be a way out.
       if (line.choices) expect(line.choices.some((c) => !c.if || c.if(new StoryState())), key).toBe(true);
       expect(line.choices?.length ?? 0, key).toBeLessThanOrEqual(5);
@@ -103,6 +108,177 @@ describe("the script", () => {
         }
       }
     }
+  });
+});
+
+/** The first quest done, one way or the other. */
+function secondQuest(first: "Take it" | "Hand over" = "Take it"): StoryState {
+  const s = upTo("choose");
+  talk(s, first === "Take it" ? "dot" : "pip", first);
+  s.wonFight();
+  talk(s, first === "Take it" ? "dot" : "pip");
+  return s;
+}
+
+function upToHouse(): StoryState {
+  const s = secondQuest();
+  s.aboard = true;
+  talk(s, "nan", "bring her home");
+  s.fly("casino");
+  s.aboard = false;
+  talk(s, "vesper", "aunt Lou");
+  talk(s, "lou", "Nan wants");
+  s.wonRound();
+  return s;
+}
+
+describe("the second quest", () => {
+  it("starts with mail, once the first one is done", () => {
+    expect(new StoryState().trip).toBe("none");
+    const s = secondQuest();
+    expect([s.stage, s.trip]).toEqual(["done", "mail"]);
+    s.aboard = true;
+    expect(openingLine("nan", s)).toBe("nan mail");
+    talk(s, "nan");
+    expect(s.trip).toBe("fly");
+    s.fly("casino");
+    expect([s.trip, s.planet]).toEqual(["host", "casino"]);
+  });
+
+  it.each([
+    ["lou", "Open the doors", "open", "lou"],
+    ["vesper", "Where do I sign", "partner", "vesper"],
+    ["house", "First one to check out", "swindle", "house"],
+  ] as const)("can be finished with %s: %s", (who, answer, house, last) => {
+    const s = upToHouse();
+    expect(s.trip).toBe("choose");
+    const line = who === "house" ? houseLine(s) : openingLine(who, s);
+    hear(s, line as string, answer);
+    expect([s.trip, s.house]).toEqual(["finale", house]);
+    s.wonRound();
+    expect(s.trip).toBe("wrapup");
+    hear(s, (last === "house" ? houseLine(s) : openingLine(last, s)) as string);
+    expect(s.trip).toBe("done");
+    expect(["Opener of Doors", "Valued Partner", "Winner, Technically"]).toContain(s.title);
+  });
+
+  it("the choice is good, evil or neither", () => {
+    const morals = (["lou", "vesper"] as const).map((who) => {
+      const s = upToHouse();
+      const before = s.good;
+      talk(s, who, who === "lou" ? "Open" : "sign");
+      return s.good - before;
+    });
+    expect(morals).toEqual([40, -40]);
+  });
+
+  it("every stage has something to say, or only a bark", () => {
+    for (const trip of TRIP_STAGES) for (const house of HOUSE_ENDINGS) for (const ending of ["miners", "company", "both"] as const) for (const aboard of [true, false]) {
+      const s = new StoryState();
+      Object.assign(s, { stage: "done", ending, trip, aboard, house: ["finale", "wrapup", "done"].includes(trip) ? house : null });
+      for (const who of Object.keys(PEOPLE) as PersonId[]) {
+        if (aboard && !["nan", "tilly", "pip", "lou", "vesper"].includes(who)) continue;
+        const key = openingLine(who, s);
+        if (key !== null) expect(LINES, `${who} ${trip} ${house} ${aboard}`).toHaveProperty([key]);
+      }
+      const key = houseLine(s);
+      if (key !== null) expect(LINES).toHaveProperty([key]);
+    }
+  });
+
+  it("Nan notices what became of you", () => {
+    const s = new StoryState();
+    const looks = VARIANTS["nan looks"];
+    expect(looks(s)).toBe("nan looks plain");
+    s.years = 60;
+    expect(looks(s)).toBe("nan looks old");
+    s.good = -50;
+    expect(looks(s)).toBe("nan looks evil");
+  });
+});
+
+describe("the crew", () => {
+  it("moves in when asked, does something useful, and stays after a reload", () => {
+    const s = secondQuest();
+    expect(openingLine("tilly", s)).toBe("tilly join");
+    talk(s, "tilly", "Not this time");
+    expect(s.crew.size).toBe(0);
+    talk(s, "tilly", "Get your things");
+    expect([...s.crew]).toEqual(["tilly"]);
+    const money = s.credits;
+    expect(s.fly("overtime")).toBe(0); // already there
+    s.fly("casino");
+    expect(s.credits).toBe(money + 25);
+    s.fly("overtime"); // without getting out: nothing
+    s.fly("casino");
+    expect(s.credits).toBe(money + 25);
+    expect([...StoryState.from(JSON.parse(JSON.stringify(s))).crew]).toEqual(["tilly"]);
+  });
+  it("who can come depends on what you did", () => {
+    const good = secondQuest();
+    const evil = secondQuest("Hand over");
+    expect([openingLine("tilly", good), openingLine("pip", good)]).toEqual(["tilly join", "pip after miners"]);
+    expect([openingLine("tilly", evil), openingLine("pip", evil)]).toEqual([null, "pip join"]);
+  });
+  it("Pip disputes bills, Vesper lowers prices, Nan feeds you", () => {
+    const s = new StoryState();
+    s.credits = 500;
+    const price = s.price("tuxedo");
+    s.crew.add("vesper");
+    expect(s.price("tuxedo")).toBeLessThan(price);
+    s.event("ate");
+    expect(s.extraHealth).toBe(20);
+    s.crew.add("pip");
+    expect(s.knockedOut()).toBe(0);
+    expect(s.extraHealth).toBe(0);
+  });
+  it("the dog digs up every spot once", () => {
+    const s = new StoryState();
+    expect(s.dig("overtime 0")?.credits).toBeGreaterThan(0);
+    expect(s.dig("overtime 0")).toBeNull();
+  });
+});
+
+describe("the slot machines", () => {
+  const pays = (lou: boolean) => {
+    const s = new StoryState();
+    if (lou) s.crew.add("lou");
+    let back = 0;
+    const n = 100;
+    for (let i = 0; i < n; i++) for (let k = 0; k < 10; k++) {
+      s.credits = 100;
+      s.playSlots((i + 0.5) / n, (k + 0.5) / 10);
+      back += s.credits - 95;
+    }
+    return back / (n * 10 * SLOT_PRICE);
+  };
+  it("take more than they give, and Aunt Lou tips the scale", () => {
+    expect(SLOT_RESULTS.reduce((sum, r) => sum + r.chance, 0)).toBeCloseTo(1);
+    expect(pays(false)).toBeGreaterThan(0.7);
+    expect(pays(false)).toBeLessThan(1);
+    expect(pays(true)).toBeGreaterThan(pays(false) + 0.04);
+    expect(pays(true)).toBeLessThanOrEqual(1);
+  });
+  it("don't play on credit", () => {
+    const s = new StoryState();
+    s.credits = SLOT_PRICE - 1;
+    expect(s.playSlots(0.99, 0)).toBeNull();
+    expect(s.credits).toBe(SLOT_PRICE - 1);
+  });
+});
+
+describe("old saves", () => {
+  it("from before the ship: the second quest is waiting", () => {
+    const s = JSON.parse(JSON.stringify(secondQuest()));
+    for (const k of ["trip", "house", "heardHouse", "planet", "aboard", "crew", "fed", "dug", "hasLanded"]) delete s[k];
+    delete s.factions.guests;
+    const back = StoryState.from(s);
+    expect([back.trip, back.planet, back.aboard, back.crew.size, back.factions.guests]).toEqual(["mail", "overtime", false, 0, 0]);
+  });
+  it("a decision without an answer goes back to the decision", () => {
+    const s = JSON.parse(JSON.stringify(upToHouse()));
+    expect(StoryState.from({ ...s, trip: "finale", house: null }).trip).toBe("choose");
+    expect(StoryState.from({ ...s, stage: "yard", trip: "pit" }).trip).toBe("none");
   });
 });
 

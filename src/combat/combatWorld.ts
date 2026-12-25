@@ -5,6 +5,7 @@
 // single place where a hit turns into lost health, XP, numbers, sound and shake.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { HouseRule } from "../config/casinoData";
 import type { ChaseCamera } from "../camera/chaseCamera";
 import { BLASTER, ENDLESS_WAVE, ENEMIES, GRAVITY_WELL, MELEE_ATTACKERS_AT_ONCE, PARRY, WAVES, XP, type AttackData, type EnemyKind, type SwingData } from "../config/combatData";
 import { TUNING } from "../config/tuning";
@@ -92,7 +93,19 @@ export class CombatWorld {
   private wells: Well[] = [];
   private rays: WorldRays;
   private sweptCrates = { swing: -1, crates: new Set<PhysicsBody>() };
-  private nav: Navigation;
+  private nav!: Navigation;
+  private navs = new Map<Level, Navigation>();
+  /** One of the casino's rules, for this fight. */
+  get rule(): HouseRule | null {
+    return this.houseRule;
+  }
+  set rule(rule: HouseRule | null) {
+    this.houseRule = rule;
+    this.hero.wellWait = rule?.wellWait ?? 1;
+  }
+  private houseRule: HouseRule | null = null;
+  /** What the boss is called this time. */
+  bossName = ENEMIES.boss.name;
   private heroFeet = new Vector3();
   private heroVelocity = new Vector3();
   private heroOnGround = true;
@@ -106,7 +119,7 @@ export class CombatWorld {
 
   constructor(
     private readonly scene: Scene,
-    private readonly level: Level,
+    private level: Level,
     private readonly models: EnemyModels,
     private readonly hero: HeroFighter,
     private readonly cam: ChaseCamera,
@@ -115,13 +128,30 @@ export class CombatWorld {
     readonly sounds: Sounds,
   ) {
     this.rays = new WorldRays(scene);
-    this.nav = new Navigation(this.rays, level.halfSize, level.navCenter);
+    this.setLevel(level);
     this.heroBoltMat = this.glow("heroBolt", CYAN);
     this.enemyBoltMat = this.glow("enemyBolt", RED);
     this.goldBoltMat = this.glow("goldBolt", new Color3(1, 0.8, 0.25));
     this.coreMat = this.glow("wellCore", new Color3(0.05, 0, 0.12));
     this.ringMat = this.glow("wellRing", VIOLET);
     if (level.dummySpot) this.spawn("dummy", level.dummySpot);
+  }
+
+  /** The hero has gone somewhere else. */
+  setLevel(level: Level): void {
+    this.clearWave();
+    this.level = level;
+    let nav = this.navs.get(level);
+    if (!nav) this.navs.set(level, (nav = new Navigation(this.rays, level.halfSize, level.navCenter)));
+    this.nav = nav;
+  }
+
+  private earn(style: Style, xp: number): void {
+    this.hero.xp.earn(style, xp * (this.rule?.xp ?? 1));
+  }
+
+  private hurtHero(damage: number, from: Vector3, canParry: boolean) {
+    return this.hero.hurt(damage * (this.rule?.taken ?? 1), from, this.heroFeet, canParry);
   }
 
   // ── Every tick ─────────────────────────────────────────────────────────────
@@ -144,6 +174,7 @@ export class CombatWorld {
         this.hud.clearAnnounce();
         const done = this.onCleared;
         this.onCleared = null;
+        this.rule = null;
         return done();
       }
       this.wave++;
@@ -196,8 +227,10 @@ export class CombatWorld {
   }
 
   /** A fight for the story. @param paint makes them look like somebody else's robots */
-  startFight(kinds: EnemyKind[], title: string, detail: string, onCleared: () => void, paint?: Color3): void {
+  startFight(kinds: EnemyKind[], title: string, detail: string, onCleared: () => void, paint?: Color3, bossName = ENEMIES.boss.name, rule: HouseRule | null = null): void {
     this.isFighting = true;
+    this.bossName = bossName;
+    this.rule = rule;
     this.onCleared = onCleared;
     this.enter(kinds, paint);
     this.sounds.play("wave");
@@ -224,6 +257,7 @@ export class CombatWorld {
     this.hud.clearAnnounce();
     this.onCleared = null;
     this.isFighting = false;
+    this.rule = null;
   }
 
   // ── The hero's attacks ─────────────────────────────────────────────────────
@@ -408,7 +442,7 @@ export class CombatWorld {
     for (const e of [...this.enemies]) {
       if (!this.enemies.includes(e)) continue; // gone since this loop began (Golden Parachute)
       const before = e.brain.state;
-      e.tick(dt, {
+      e.tick(dt * (this.rule?.speed ?? 1), {
         heroFeet: this.heroFeet,
         heroVelocity: this.heroVelocity,
         heroOnGround: this.heroOnGround,
@@ -442,7 +476,7 @@ export class CombatWorld {
     if (!e.reachesHeight(this.heroFeet.y, this.heroOnGround)) return;
     if (!inSweep(e.position, e.facing, a.reach, a.arc, this.heroFeet, TUNING.hero.radius)) return;
     if (!this.rays.isClear(e.center, this.heroFeet.add(new Vector3(0, 1.2, 0)), LAYER.world)) return;
-    const result = this.hero.hurt(a.damage, e.position, this.heroFeet, a.canParry);
+    const result = this.hurtHero(a.damage, e.position, a.canParry);
     if (result !== "missed") e.attackLanded = true;
     if (result === "parried") {
       e.brain.stagger(e.data.parriedTime);
@@ -463,7 +497,7 @@ export class CombatWorld {
     const above = this.heroFeet.y - e.position.y;
     if (flatDistance(e.position, this.heroFeet) > radius || above > (this.heroOnGround ? 2 : 0.35) || above < -1.2) return;
     if (!this.rays.isClear(e.center, this.heroFeet.add(new Vector3(0, 1.2, 0)), LAYER.world)) return;
-    this.hero.hurt(a.damage, e.position, this.heroFeet, a.canParry);
+    this.hurtHero(a.damage, e.position, a.canParry);
   }
 
   private enemyShoots(e: Enemy, a: AttackData): void {
@@ -518,7 +552,7 @@ export class CombatWorld {
           if (result === "blocked" || b.pierce-- <= 0) return this.endBolt(b, hit.point);
         }
       } else if (lineHitsCapsule(b.position, end, this.heroFeet, TUNING.hero.height, TUNING.hero.radius) !== null) {
-        const result = this.hero.hurt(b.enemyDamage, b.position.subtract(b.velocity.scale(0.1)), this.heroFeet, true);
+        const result = this.hurtHero(b.enemyDamage, b.position.subtract(b.velocity.scale(0.1)), true);
         if (result === "hit") return this.endBolt(b, end);
         if (result === "parried") {
           this.sendBack(b);
@@ -575,7 +609,7 @@ export class CombatWorld {
         if (!w.caught.has(e)) {
           w.caught.add(e);
           e.brain.hurt(true);
-          this.hero.xp.earn("will", XP.perCatch);
+          this.earn("will", XP.perCatch);
         }
       }
       for (const crate of this.level.crates) {
@@ -648,16 +682,16 @@ export class CombatWorld {
     // Nobody skips the second phase, however hard the hit.
     const two = e.brain.phase === 1 ? e.data.phaseTwo : undefined;
     const most = two ? e.health.current - e.health.max * two.at : Infinity;
-    const dealt = e.health.damage(Math.min(hit.damage * bonus * share, most));
+    const dealt = e.health.damage(Math.min(hit.damage * bonus * share * (this.rule?.dealt ?? 1), most));
     if (dealt === 0) return "hit";
     const isDummy = e.kind === "dummy";
-    if (!isDummy) this.hero.xp.earn(hit.style, dealt * XP.perDamage);
+    if (!isDummy) this.earn(hit.style, dealt * XP.perDamage);
 
     if (two && dealt >= most - 1e-6) this.startPhaseTwo(e, two.helpers);
     else e.brain.hurt(hit.staggers);
     // Enemies standing exactly on the center still need a direction to fly in.
     const away = flatDistance(hit.from, e.position) > 0.05 ? yawTo(hit.from, e.position) : Math.random() * Math.PI * 2;
-    e.push(heading(away).scale(hit.knockback));
+    e.push(heading(away).scale(hit.knockback * (this.rule?.knockback ?? 1)));
     e.flash();
 
     this.hud.showDamage(top, dealt, hit.staggers);
@@ -671,7 +705,7 @@ export class CombatWorld {
       e.health.refill(); // a dummy never complains
       return "hit";
     }
-    this.hero.xp.earn(hit.style, e.data.killXp);
+    this.earn(hit.style, e.data.killXp);
     this.hero.onKill(hit.style);
     this.fx.burst(e.center, ORANGE, 18, 9);
     this.fx.blast(e.center, 1.4, ORANGE);
@@ -694,7 +728,7 @@ export class CombatWorld {
   /** Half health: the boss pauses, pushes everyone back and calls for help. */
   private startPhaseTwo(e: Enemy, helpers: EnemyKind[]): void {
     e.brain.enrage();
-    this.hud.announce("RESTRUCTURING", "The Regional Manager is bringing in contractors.");
+    this.hud.announce("RESTRUCTURING", `${this.bossName} is bringing in contractors.`);
     this.fx.blast(e.center, 6, RED);
     this.cam.addShake(0.8);
     this.sounds.play("rage");

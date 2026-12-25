@@ -6,7 +6,7 @@ import { VertexBuffer } from "../core/babylonModels";
 import type { Extra, Look, Scar } from "../config/looks";
 
 /** Places are in meters on a man 1.8 m tall, standing at the middle, looking along +z. His right is +x. */
-interface Shape {
+export interface Shape {
   bone: string;
   kind: "box" | "ball" | "tube" | "ring" | "dome";
   size: [number, number, number];
@@ -80,6 +80,15 @@ const EXTRAS: Record<Extra, (look: Look) => Shape[]> = {
       { bone: "Head", kind: "box", size: [0.004, 0.007, 0.1], at: [s * 0.07, EYE.y + 0.01, 0.052], color: "#0c0d12" },
     ]),
     { bone: "Head", kind: "box", size: [0.02, 0.006, 0.006], at: [0, EYE.y + 0.01, 0.11], color: "#0c0d12" },
+  ],
+  topHat: () => [
+    { bone: "Head", kind: "tube", size: [0.225, 0.2, 0.245], at: [0, 1.875, -0.012], color: "#17141c", taper: 0.94 },
+    { bone: "Head", kind: "tube", size: [0.33, 0.014, 0.35], at: [0, 1.772, -0.008], turn: [-0.04, 0, 0], color: "#17141c" },
+    { bone: "Head", kind: "tube", size: [0.226, 0.04, 0.246], at: [0, 1.8, -0.012], color: "#e0b03a" },
+  ],
+  monocle: () => [
+    { bone: "Head", kind: "ring", size: [0.05, 0.007, 0.05], at: [0.034, EYE.y, 0.112], turn: [Math.PI / 2, 0, 0], color: "#e0b03a" },
+    { bone: "Head", kind: "box", size: [0.003, 0.13, 0.003], at: [0.062, 1.625, 0.092], turn: [0.25, 0, 0.12], color: "#e0b03a" },
   ],
   // Corrupted tech that grows out of someone who has done bad things.
   shards: () => [-1, 1].flatMap((s): Shape[] => [

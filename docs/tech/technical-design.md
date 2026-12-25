@@ -31,6 +31,10 @@
 | `src/hero/weaponView.ts` | Blade and blaster in the hand, blade trail |
 | `src/hero/jumpAssist.ts` | Coyote time + jump buffer timers (no Babylon, unit-tested) |
 | `src/camera/chaseCamera.ts` | Over-the-shoulder camera, raycast wall collision |
+| `src/world/place.ts` | What a place is; building, entering and leaving places; shared light and shadows |
+| `src/world/casino.ts`, `src/world/shipInterior.ts` | The Golden Exit; the inside of the ship |
+| `src/people/dog.ts` | The dog: follows your trail of crumbs, moved by code |
+| `src/ui/galaxyMap.ts` | Where to fly |
 | `src/world/miningTown.ts` | The planet Overtime: layout, decor per ending, gate |
 | `src/world/levelKit.ts` | Building blocks for levels; glues everything static into a few meshes; all signs share one picture |
 | `src/world/testLevel.ts` | Gray-box test range (`?range` in the address) |
@@ -99,12 +103,14 @@ See `CLAUDE.md` and GDD §5. Not built yet: Deed event bus, save system, zone lo
 | 2026-12-24 | Title, planet and test range are chosen when the page loads | Simplest thing that works with one planet |
 | 2026-12-24 | The hero's look is computed from upgrades and morals, never saved | One source of truth: a refund or an old save can't leave a wrong body behind |
 | 2026-12-24 | A new look repaints and reshapes the body once (~50 ms here), nothing per frame | Changes are rare; frames are not |
+| 2026-12-24 | All places share one world, 600 m apart. Built on first visit, switched off when you leave | No loading and unloading to get wrong, and a place stays as you left it. Costs memory per place: fine for a handful |
+| 2026-12-24 | The save got new fields, but no new version | A missing field gets its starting value; old saves simply start the second quest |
 
 ## Known technical debt
 
 - Touch controls were only tested in an emulated phone (Chrome). Real frame rate and iOS Safari are unchecked.
 - Controller step-up (`maxStepHeight`) is unreliable at 60 Hz; use ramp colliders for stairs and avoid small ledges in level design until solved.
 - Single-file build is ~15 MB (physics and people inlined as base64); fine for now.
-- Going back to the title reloads the page, and a new planet will need zones that load and unload (M5).
+- Going back to the title reloads the page. Places are never unloaded: from about six planets on, unload the ones you left long ago.
 - Pathfinding ignores crates (enemies push through them) and never drops off ledges: enemies always walk back down the ramp.
 - Sparks and bolts are created and thrown away each time. Reuse them if big fights stutter.

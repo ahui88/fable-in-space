@@ -70,6 +70,13 @@ export class ChaseCamera {
   }
   private wantsShot = false;
 
+  /** The hero is suddenly somewhere else: be there too, don't glide. */
+  jump(yaw: number): void {
+    this.yaw = yaw;
+    this.pitch = 0.12;
+    this.hasPivot = false;
+  }
+
   /** Turn to look at a point, over a few frames. */
   turnTo(at: Vector3, seconds: number): void {
     this.turning = { at: at.clone(), left: seconds };
