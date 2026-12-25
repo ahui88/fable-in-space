@@ -127,7 +127,8 @@ export interface Rumor {
 const landed = (s: StoryState) => s.trip !== "none" && !["mail", "fly"].includes(s.trip);
 export const RUMORS: Rumor[] = [
   { on: "casino", if: (s) => s.ending === "miners", lines: ["Some courier gave a whole planet weekends. We've never met one. A weekend, I mean.", "I heard he beat a manager with a spoon. For soup!", "They say he freed the miners. Or the minors. It was loud when I heard it."] },
-  { on: "casino", if: (s) => s.ending === "company", lines: ["That mining town got ever so cheerful. Nobody's complained since. Nobody's done anything since.", "I heard a courier delivered happiness. Express. You had to sign for it.", "My cousin's on Overtime. He writes every day now. It's just smiles. Pages of smiles."] },
+  { on: "casino", if: (s) => s.ending === "company" && !s.isFreed, lines: ["That mining town got ever so cheerful. Nobody's complained since. Nobody's done anything since.", "I heard a courier delivered happiness. Express. You had to sign for it.", "My cousin's on Overtime. He writes every day now. It's just smiles. Pages of smiles."] },
+  { on: "casino", if: (s) => s.isFreed, lines: ["That cheerful mining town has started complaining again. Isn't it lovely?", "My cousin on Overtime wrote. No smiles. Four pages about his back. I cried."] },
   { on: "casino", if: (s) => s.ending === "both", lines: ["Somebody sold the same box twice. TWICE! That's the most casino thing I ever heard.", "I heard a parcel does stand-up now. Better reviews than ours.", "They say he's eleven feet tall and owes everybody."] },
   { on: "overtime", if: (s) => landed(s) && s.trip === "done" && s.house === "open", lines: ["Somebody opened a casino. No, OPENED it. As in, the doors.", "211 people went home at once. The trains were awful.", "I heard he punched a building until it apologized."] },
   { on: "overtime", if: (s) => s.trip === "done" && s.house === "partner", lines: ["That courier owns a casino now. Funny how the money finds them.", "My aunt went to the Golden Exit. She writes that she's nearly out.", "I heard he's got a queue named after him."] },
@@ -144,6 +145,14 @@ export const RUMORS: Rumor[] = [
   { on: "casino", if: (s) => s.love.spouse !== null, lines: ["That's the married one. Somebody got a bargain.", "Three people are wearing black today. I'm not saying it's about him."] },
   { on: "overtime", if: (s) => statueOn("overtime", s) !== null, lines: ["Have you seen the statue? The nose is wrong. It's better.", "My lad wants to be a courier now. We've hidden his shoes."] },
   { on: "casino", if: (s) => statueOn("casino", s) !== null, lines: ["That statue's been tipped more than I have.", "He's shorter than his statue. They always are."] },
+  { on: "overtime", if: (s) => s.final === "done" && s.verdict === "close", lines: ["Head Office has closed. We got a letter. It just said 'go home'. I thought that WAS a threat.", "He turned the company off. At the wall, I heard."] },
+  { on: "casino", if: (s) => s.final === "done" && s.verdict === "close", lines: ["The company's gone. Who's going to tell us what we want now?", "I heard he beat a chair. Fair fight, they say. It was sitting down."] },
+  { on: "overtime", if: (s) => s.final === "done" && s.verdict === "chair", lines: ["Don't say anything about the new boss. That's him. Hello, sir!", "New memo: smiling is now optional, and we've all opted in. Haven't we?"] },
+  { on: "casino", if: (s) => s.final === "done" && s.verdict === "chair", lines: ["That's the new CEO. Look busy. Look HAPPY and busy.", "I heard the chair fits him. That's what worries me."] },
+  { on: "overtime", if: (s) => s.final === "done" && s.verdict === "loop", lines: ["Head Office hasn't sent a memo in weeks. I sent THEM one. I got nine hundred back.", "They say it's writing to itself. My uncle did that."] },
+  { on: "casino", if: (s) => s.final === "done" && s.verdict === "loop", lines: ["Kind regards! It's what everyone says now. Nobody knows why.", "I heard he asked a company a question, and it's still answering."] },
+  { on: "overtime", if: (s) => s.final === "done" && s.verdict === "nan", lines: ["Somebody's nan runs the galaxy now. We've all had socks.", "New rule: nobody goes down the mine without a proper breakfast."] },
+  { on: "casino", if: (s) => s.final === "done" && s.verdict === "nan", lines: ["She came by. She looked at the carpet. She said 'hm'. It's being replaced.", "I heard she made a building apologize. Not him. HER."] },
   { on: "overtime", if: (s) => s.work.count("kept") >= 1, lines: ["I wouldn't give HIM my post.", "He delivers, they say. Eventually. Some of it."] },
 ];
 /** What customers mutter about the prices you set. */

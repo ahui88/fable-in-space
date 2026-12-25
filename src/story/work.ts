@@ -44,7 +44,7 @@ export class Work {
 
   /** The quest on this planet is over, so there's room for other work (and for buying things). */
   isOpen(planet: PlanetId): boolean {
-    return planet === "overtime" ? this.s.stage === "done" : this.s.trip === "done";
+    return planet === "overtime" ? this.s.stage === "done" : planet === "casino" ? this.s.trip === "done" : this.s.final === "done";
   }
 
   get canShip(): boolean {
@@ -60,6 +60,7 @@ export class Work {
     if (!this.canShip) return [];
     const here = (Object.keys(CARGO) as CargoId[]).filter((id) => CARGO[id].from === planet);
     const plain = here.filter((id) => !this.isSneaky(id));
+    if (plain.length === 0) return []; // nobody ships anything from Head Office but memos
     return [plain[(this.count("cargo") + this.count("kept")) % plain.length], ...here.filter((id) => this.isSneaky(id))];
   }
 

@@ -186,7 +186,7 @@ export class Enemy {
     this.blockedFor = stun && (edge || (this.brain.seconds > 0.15 && went < Math.hypot(want.x, want.z) * 0.3)) ? this.blockedFor + dt : 0;
     if (stun && this.blockedFor > 0.05) {
       this.blockedFor = 0;
-      this.brain.stagger(stun);
+      this.brain.hitWall(stun);
       this.hitWall = true;
     }
   }

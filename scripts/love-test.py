@@ -8,7 +8,7 @@ URL, OUT = sys.argv[1], sys.argv[2]
 ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 failures = 0
 HELPERS = """() => { const g = game, V = g.hero.feet.constructor; g.engine.stopRenderLoop(); g.engine.getDeltaTime = () => 1000 / 60;
-  window.D = () => g.director; window.S = () => g.director.story;
+  window.D = () => g.director; if (g.director) g.director.quiet = true; window.S = () => g.director.story;
   window.T = { V, run(n) { for (let i = 0; i < n * 60; i++) { g.scene.onBeforeRenderObservable.notifyObservers(g.scene); g.input.endFrame(); } },
     put(x, z, yaw) { g.hero.placeAt(new V(x, 1.2, z), yaw); g.cam.yaw = yaw; g.cam.hasPivot = false; T.run(0.5); },
     near(id) { const p = D().folk.get(id).at, w = D().place.people[id].yaw; T.put(p.x + Math.sin(w) * 1.9, p.z + Math.cos(w) * 1.9, w + Math.PI); },

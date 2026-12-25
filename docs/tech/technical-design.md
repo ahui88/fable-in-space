@@ -33,6 +33,9 @@
 | `src/camera/chaseCamera.ts` | Over-the-shoulder camera, raycast wall collision |
 | `src/world/place.ts` | What a place is; building, entering and leaving places; shared light and shadows |
 | `src/world/casino.ts`, `src/world/shipInterior.ts` | The Golden Exit; the inside of the ship |
+| `src/config/flightData.ts`, `src/flight/dogfight.ts`, `src/story/fleet.ts` | Space combat: numbers, the battle as pure rules, and the ship's parts (tested with a bot) |
+| `src/flight/flight.ts`, `flightView.ts`, `craftModels.ts`, `src/ui/flightHud.ts` | Keys, camera, models and screen for a battle. While it runs, the world on foot sleeps |
+| `src/config/officeData.ts`, `src/world/headOffice.ts` | The final chapter: every word, the epilogue, and the place |
 | `src/config/loveData.ts`, `src/story/love.ts` | Courting and marriage: words, and rules as a small state machine (tested) |
 | `src/config/fameData.ts`, `src/world/statue.ts` | Billboards and statues: when, which pose, and casting the hero in bronze |
 | `src/config/workData.ts`, `src/story/work.ts` | Jobs, shops, paydays: data and rules (tested) |

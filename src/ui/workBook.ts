@@ -8,13 +8,13 @@ import { PEOPLE } from "../config/storyData";
 import type { StoryState } from "../story/story";
 import type { Job } from "../story/work";
 
-const PLANETS: Record<PlanetId, string> = { overtime: "Overtime", casino: "the Golden Exit" };
+const PLANETS: Record<PlanetId, string> = { overtime: "Overtime", casino: "the Golden Exit", office: "Head Office" };
 
 /** One line about the job, for the corner of the screen. */
 export function jobWords(job: Job, s: StoryState): string {
   if (job.kind === "bounty") {
     const b = BOUNTIES[job.id];
-    return `${b.name} is waiting in the ${b.planet === "overtime" ? "loading yard on Overtime" : "High Roller Pit"}`;
+    return `${b.name} ${b.name === "The Kevins" ? "are" : "is"} waiting in the ${b.planet === "overtime" ? "loading yard on Overtime" : "High Roller Pit"}`;
   }
   const c = CARGO[job.id];
   const { planet } = SHOPS[c.from === "overtime" ? "gifts" : "bar"];

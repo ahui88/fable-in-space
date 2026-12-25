@@ -13,6 +13,9 @@ python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the wh
 python3 scripts/touch-test.py http://localhost:4173/ /tmp/shots         # touch controls and the quest on phone shapes (50 checks)
 python3 scripts/work-test.py http://localhost:4173/ /tmp/shots          # job boards, bounties, cargo, customs, bar, vein, shops, rumors (25 checks)
 python3 scripts/love-test.py http://localhost:4173/ /tmp/shots          # courting, presents, dinners, weddings, break-ups, statues, billboards (23 checks)
+python3 scripts/flight-test.py http://localhost:4173/ /tmp/shots        # company on the way, flying, paying, being towed, workbench (17 checks)
+python3 scripts/final-test.py http://localhost:4173/ /tmp/shots         # the letter, Head Office, all four endings, epilogue (14 checks)
+python3 scripts/full-test.py http://localhost:4173/ /tmp/shots          # one whole game in one go, from New game to the credits (9 checks)
 python3 scripts/ship-test.py http://localhost:4173/ /tmp/shots          # ship, flying, casino quest with all endings, crew, dog, slots, house rules (35 checks)
 python3 scripts/story-test.py http://localhost:4173/ /tmp/shots         # title, saves, settings, quest with all endings, body and wardrobe (46 checks)
 ```
@@ -35,7 +38,7 @@ The five browser scripts need Python Playwright and Chrome. The cloud workspace 
 | Physics | Walk into crates | Crates get pushed | 2026-12-22 |
 | Mouse look | Click, then move mouse | Camera turns; Esc releases | 2026-12-18 |
 | Builds | `typecheck`, `build`, `build:single` | All succeed | 2026-12-18 |
-| Unit tests | `npm test` | 200 pass | 2026-12-25 |
+| Unit tests | `npm test` | 220 pass | 2026-12-25 |
 | Smooth motion | Simulated 144 Hz walk at 5 m/s | Even 3.5 cm per frame | 2026-12-22 |
 
 ## Feature test sections
@@ -343,6 +346,27 @@ Known and accepted: the antenna scar pokes through the hard hat. One change of l
 - Do you notice a hitch when a deed changes your look?
 - As evil with all of Will: does the glow distract from the robots' red eyes?
 
+### Milestones 8 and 9: space combat and the end · 2026-12-25 · **automated checks pass, awaiting the full review**
+
+Covered by `flight-test.py`, `final-test.py`, `full-test.py` (one continuous game), the unit tests, and a separate QA pass over the whole game.
+
+Found and fixed:
+- **High:** you could walk around the boardroom and out of Head Office.
+- **High:** the Chair could run into the same table forever. After hitting a wall it now walks for a while.
+- Turning back made the next flight free. Whoever waits out there now waits until you fight or pay.
+- The blockade was a wall for beginners (3% with a novice bot). Now what you shoot down stays down, and Nan adds hull after every second loss.
+- Company escorts were too hard, too early. They come after three wins.
+- After the ending nobody on the ship mentioned it. Now Nan and all four friends do.
+- Escorts kept coming after the company had closed, with no explanation.
+- Flying into a rock held you there until you were scrap.
+
+**For the full review, Anthony:**
+- Flick the mouse behind you in a space fight: weighty or sluggish?
+- The blockade without upgrades: tense or annoying?
+- Ten ordinary flights: too many interruptions?
+- Is the Chair a good last boss, or a joke that goes on too long?
+- Which ending did you pick, and did the epilogue feel like yours?
+
 ### Milestone 7: love and fame (#38-#40) · 2026-12-25 · **automated checks pass, awaiting playtest**
 
 Covered by `love-test.py` (23 checks), the unit tests in `love.test.ts`, and a separate QA pass.
@@ -403,4 +427,4 @@ Try on a phone:
 
 ## Known issues
 
-- Single-file build is 13.3 MB (was ~7.6), so it takes a few seconds to load. It holds the physics engine and the hero model twice each, about 4.9 MB of waste.
+- Single-file build is 15.2 MB (was ~7.6), so it takes a few seconds to load. It holds the physics engine and the hero model twice each, about 4.9 MB of waste.

@@ -338,6 +338,32 @@ Wave 1 earns about 120 XP in total, so the first upgrade comes early and a whole
 - **Shop:** hard hat 30, moustache 60, lunch 80 (+15 health), warranty 150 (+25 health).
 - **Saves:** one save, written after every important moment and every 20 seconds. Never in the middle of a fight's progress: a reload starts the fight over.
 
+## Space combat (M8) · *built 2026-12-25, awaiting playtest*
+
+**Player fantasy:** a delivery van in a dogfight, with your grandmother on the radio.
+
+Numbers are in `src/config/flightData.ts`. The fight itself is `src/flight/dogfight.ts`: rules only, so a test pilot can fly hundreds of battles without a screen.
+
+- **Steering:** you look somewhere, the ship turns to follow. It always flies forward. Slide, slow down, speed up, boost.
+- **Guns** bend a little toward whatever is near the crosshair, and overheat. The **junk launcher** follows its target. A **roll** makes shots miss. **Dumping the trash** clears everything close by.
+- **Shield** comes back after 3.5 seconds of peace, the hull doesn't.
+- **At most two enemies shoot at once**, and they aim ahead of you, but not perfectly.
+
+| Enemy | What it does | Answer |
+|---|---|---|
+| Friendly Reminder (envelope) | Swoops, shoots, turns away | Shoot it as it leaves |
+| Final Notice (paper plane) | Rams | Roll, or shoot it first |
+| Collections Agent (filing cabinet) | Keeps its distance, shoots fans | Junk |
+| The Fine Print (contract) | Sealed until its four subclauses are gone | Subclauses first, then the signature |
+
+- **Company on the way:** always on the first flight, then 45% of the time, never twice in a row. Fight, pay, or turn back (they'll wait). Company escorts only after three wins.
+- **Losing** costs 40 credits, never progress. At the blockade, waves you've beaten stay beaten, and Nan adds 40 hull after every second loss (twice at most).
+- **Workbench:** hull, engine, guns, junk launcher, three levels each: 150, 350, 700.
+
+## The Chair (M9) · *built 2026-12-25, awaiting playtest*
+
+The Regional Manager's body with an office chair on its back: it charges from the start, its shock wave is wider, and in the second half its memos come five at a time.
+
 ## Love and fame (M7) · *built 2026-12-25, awaiting playtest*
 
 **Player fantasy:** somebody in this galaxy likes you, and everybody knows your face.

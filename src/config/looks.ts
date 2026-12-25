@@ -113,6 +113,23 @@ export const LOOKS: Record<PersonId, Look> = {
     loose: true, body: "man", skin: "#c98f6b", hair: "buzzed", hairColor: "#8a7a62", beard: true, build: -0.3, age: 0.5,
     shirt: "#3f9f7a", trousers: "#d9c9a3", gloves: null, boots: "#6b4a34", trim: "#6b4a34", extras: ["cap"],
   },
+  // Head Office
+  wren: {
+    loose: true, body: "woman", skin: "#e8bfa0", hair: "buns", hairColor: "#6a4a8a", build: -0.7, age: 0.15,
+    shirt: "#eef1f5", trousers: "#2c3550", gloves: null, boots: "#1b1f2c", trim: "#24507a", jacket: { color: "#3f6fa0", sleeves: true }, extras: ["glasses", "kerchief"],
+  },
+  barnaby: {
+    loose: true, body: "man", skin: "#d9ab88", hair: "parted", hairColor: "#c9c6c2", build: -0.9, age: 0.75,
+    shirt: "#f0e6d2", trousers: "#5a4a3a", gloves: null, boots: "#2b2118", trim: "#2b2118", jacket: { color: "#8a6a4a", sleeves: false }, extras: ["glasses", "bowTie", "moustache"],
+  },
+  ottoline: {
+    loose: true, body: "woman", skin: "#8a5a3c", hair: "long", hairColor: "#1d1716", build: -0.6, age: 0.3,
+    shirt: "#ff8fc0", trousers: "#5b6470", gloves: "#f4f7fa", boots: "#3a3f48", trim: "#ff5fa2", jacket: { color: "#f4f7fa", sleeves: true }, extras: ["tablet"],
+  },
+  hollis: {
+    loose: true, body: "man", skin: "#5d3a28", hair: "buzzed", hairColor: "#dcdad4", beard: true, build: -0.35, age: 0.8,
+    shirt: "#5f7a6a", trousers: "#3f4f48", gloves: "#e0b03a", boots: "#2a2622", trim: "#2a2622", extras: ["cap"],
+  },
 };
 
 /** What the clinic leaves you with, one knockout after the other. */

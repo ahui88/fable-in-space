@@ -6,11 +6,13 @@
 // good or evil, reputation, money and renown, so those can never disagree.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { DEEDS, FRIEND_PRICE, ITEMS, type Deed, type DeedId, type Ending, type Faction, type ItemId, type PersonId, type Stage, type PlanetId, type StoryEvent } from "../config/storyData";
+import { DEEDS, FRIEND_PRICE, ITEMS, PLANET_IDS, type Deed, type DeedId, type Ending, type Faction, type ItemId, type PersonId, type Stage, type PlanetId, type StoryEvent } from "../config/storyData";
 import { HOUSE_CARDS, HOUSE_ENDINGS, SLOT_PRICE, SLOT_RESULTS, TRIP_STAGES, type HouseEnding, type TripStage } from "../config/casinoData";
+import { FINAL_STAGES, VERDICT_CARDS, VERDICTS, type FinalStage, type Verdict } from "../config/officeData";
 import { DIGS, isCrewId, type CrewId } from "../config/crewData";
 import { OWNER_PRICE, SHOP_IDS, SHOPS, STANDING, type ShopId } from "../config/workData";
 import { clamp } from "../core/math";
+import { Fleet } from "./fleet";
 import { Love } from "./love";
 import { Work } from "./work";
 
@@ -50,6 +52,9 @@ export class StoryState {
   house: HouseEnding | null = null;
   /** The House has introduced itself. */
   heardHouse = false;
+  /** The last chapter: Performance Review. */
+  final: FinalStage = "none";
+  verdict: Verdict | null = null;
   /** Which planet the ship is at, and whether he's inside it. */
   planet: PlanetId = "overtime";
   aboard = false;
@@ -65,6 +70,8 @@ export class StoryState {
   readonly work: Work = new Work(this);
   /** Who likes you, and how much. */
   readonly love: Love = new Love(this);
+  /** The ship, in a fight. */
+  readonly fleet: Fleet = new Fleet(this);
   /** Planets where your statue has a moustache. */
   scribbled = new Set<PlanetId>();
   /** How old he looks. Worked out from the upgrades, not saved. */
@@ -74,9 +81,12 @@ export class StoryState {
   onDeed: (deed: Deed) => void = () => {};
   onStage: (stage: Stage) => void = () => {};
   onTrip: (stage: TripStage) => void = () => {};
+  onFinal: (stage: FinalStage) => void = () => {};
   onJoin: (who: CrewId) => void = () => {};
   /** Something about work: a shift to start, a box gone, a shop bought. */
   onWork: (what: StoryEvent, credits: number) => void = () => {};
+  /** What you decided about whoever is out there. */
+  onSky: (what: "fight" | "pay") => void = () => {};
 
   deed(id: DeedId): void {
     const known: Deed = DEEDS[id];
@@ -119,6 +129,16 @@ export class StoryState {
     }
     else if (e.startsWith("join ")) this.join(e.slice(5));
     else if (e.startsWith("heart ")) this.love.event(e);
+    else if (e === "sky fight" || e === "sky pay") this.onSky(e === "sky fight" ? "fight" : "pay");
+    else if (e === "gotReview" && this.final === "mail") this.reviewTo("fly");
+    else if (e === "metWren" && this.final === "lobby") this.reviewTo("memos");
+    else if (e === "metBarnaby" && this.final === "memos") this.reviewTo("review");
+    else if (e === "heardCompany" && this.final === "desk") this.reviewTo("choose");
+    else if (e === "reviewDone" && this.final === "wrapup") this.reviewTo("done");
+    else if (e.startsWith("verdict ") && this.final === "choose") {
+      this.verdict = e.slice(8) as Verdict;
+      this.reviewTo("finale");
+    }
     else if (e === "moustache") this.scribbled.add(this.planet);
     else if (e === "polish") this.scribbled.delete(this.planet);
     else if (this.stage === "choose" && (e === "choseCompany" || e === "choseMiners" || e === "choseBoth")) {
@@ -149,6 +169,22 @@ export class StoryState {
     }
   }
 
+  /** The boardroom is quiet. */
+  wonReview(): void {
+    if (this.final === "review") {
+      this.deed("passedReview");
+      this.reviewTo("desk");
+    } else if (this.final === "finale") {
+      this.deed("beatTheChair");
+      this.reviewTo("wrapup");
+    }
+  }
+
+  /** The company has stopped making people smile. */
+  get isFreed(): boolean {
+    return this.ending === "company" && (this.final === "wrapup" || this.final === "done") && (this.verdict === "close" || this.verdict === "nan");
+  }
+
   private join(who: string): void {
     if (!isCrewId(who) || this.crew.has(who)) return;
     this.crew.add(who);
@@ -160,6 +196,7 @@ export class StoryState {
     if (to === this.planet) return 0;
     this.planet = to;
     if (to === "casino" && this.trip === "fly") this.travelTo("host");
+    if (to === "office" && this.final === "fly") this.reviewTo("lobby");
     const found = this.crew.has("tilly") && this.hasLanded ? CARGO_FINDS : 0;
     this.hasLanded = false;
     this.credits += found;
@@ -244,6 +281,7 @@ export class StoryState {
   get title(): string {
     if (this.renown < 10) return "Nobody";
     if (this.stage !== "done") return "Somebody";
+    if (this.final === "done" && this.verdict) return VERDICT_CARDS[this.verdict].title;
     if (this.trip === "done" && this.house) return HOUSE_CARDS[this.house].title;
     return this.ending === "miners" ? "Friend of the Working Person" : this.ending === "company" ? "Employee of the Month" : "Freelance Consultant";
   }
@@ -256,11 +294,17 @@ export class StoryState {
   private travelTo(trip: TripStage): void {
     this.trip = trip;
     this.onTrip(trip);
+    if (trip === "done" && this.final === "none") this.reviewTo("mail");
+  }
+
+  private reviewTo(stage: FinalStage): void {
+    this.final = stage;
+    this.onFinal(stage);
   }
 
   toJSON(): Record<string, unknown> {
-    const { name, stage, ending, good, factions, credits, renown, scars, deeds, items, worn, opinions, gestured, heardParcel, trip, house, heardHouse, planet, aboard, crew, fed, dug, hasLanded, work, love, scribbled } = this;
-    return { name, stage, ending, good, factions, credits, renown, scars, deeds, items: [...items], worn: [...worn], opinions, gestured: [...gestured], heardParcel, trip, house, heardHouse, planet, aboard, crew: [...crew], fed, dug: [...dug], hasLanded, work, love, scribbled: [...scribbled] };
+    const { name, stage, ending, good, factions, credits, renown, scars, deeds, items, worn, opinions, gestured, heardParcel, trip, house, heardHouse, planet, aboard, crew, fed, dug, hasLanded, work, love, fleet, scribbled, final, verdict } = this;
+    return { name, stage, ending, good, factions, credits, renown, scars, deeds, items: [...items], worn: [...worn], opinions, gestured: [...gestured], heardParcel, trip, house, heardHouse, planet, aboard, crew: [...crew], fed, dug: [...dug], hasLanded, work, love, fleet, scribbled: [...scribbled], final, verdict };
   }
 
   /** Reads a save. Anything missing or strange keeps its starting value. */
@@ -297,14 +341,23 @@ export class StoryState {
     if (isDecided && !s.house) s.trip = "choose";
     if (!isDecided) s.house = null;
     s.heardHouse = v.heardHouse === true;
-    if (v.planet === "casino") s.planet = "casino";
+    // The last chapter. Saves from before it find the letter waiting.
+    if (FINAL_STAGES.includes(v.final as FinalStage)) s.final = v.final as FinalStage;
+    if (VERDICTS.includes(v.verdict as Verdict)) s.verdict = v.verdict as Verdict;
+    if (s.trip !== "done") s.final = "none";
+    else if (s.final === "none") s.final = "mail";
+    const isJudged = ["finale", "wrapup", "done"].includes(s.final);
+    if (isJudged && !s.verdict) s.final = "choose";
+    if (!isJudged) s.verdict = null;
+    if (v.planet === "casino" || (v.planet === "office" && !["none", "mail", "fly"].includes(s.final))) s.planet = v.planet;
     s.aboard = v.aboard === true;
     if (Array.isArray(v.crew)) s.crew = new Set(v.crew.filter(isCrewId));
     s.fed = v.fed === true;
     s.hasLanded = v.hasLanded !== false;
     s.work.load(v.work);
     s.love.load(v.love);
-    if (Array.isArray(v.scribbled)) s.scribbled = new Set(v.scribbled.filter((p): p is PlanetId => p === "overtime" || p === "casino"));
+    s.fleet.load(v.fleet);
+    if (Array.isArray(v.scribbled)) s.scribbled = new Set(v.scribbled.filter((p): p is PlanetId => PLANET_IDS.includes(p as PlanetId)));
     if (Array.isArray(v.dug)) s.dug = new Set(v.dug.filter((d): d is string => typeof d === "string").slice(0, 50));
     return s;
   }

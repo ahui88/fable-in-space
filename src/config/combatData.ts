@@ -113,7 +113,7 @@ export const PARRY = {
   returned: { damage: 25, speed: 2 },
 };
 
-export type EnemyKind = "dummy" | "rusher" | "drone" | "shield" | "boss";
+export type EnemyKind = "dummy" | "rusher" | "drone" | "shield" | "boss" | "chair";
 
 export interface AttackData {
   name: string;
@@ -207,6 +207,18 @@ export const ENEMIES: Record<EnemyKind, EnemyData> = {
     ],
     staggerTime: 0.6, parriedTime: 1.8, killXp: 100, heavyweight: true,
     phaseTwo: { at: 0.5, pause: 1.8, pace: 0.8, helpers: ["drone", "drone"] },
+  },
+  // The last one. It rolls, so it charges from the start, and its memos come in bundles.
+  chair: {
+    name: "The Chair", health: 560, radius: 0.95, height: 3, hover: 0, speed: 4.2, turnSpeed: 3.2, noticeRange: 60, keepBetween: [0, 3.4],
+    attacks: [
+      { ...MELEE, name: "sweep", to: 4.4, windup: 0.65, active: 0.2, recovery: 0.75, cooldown: 0.45, damage: 20, lungeSpeed: 8, reach: 3.1, arc: 190, leadTime: 0.2 },
+      { ...MELEE, name: "slam", to: 5.5, windup: 0.95, active: 0.1, recovery: 1.2, cooldown: 0.6, damage: 28, canParry: false, lungeSpeed: 0, reach: 0, arc: 0, leadTime: 0, shockwave: 6.2 },
+      { ...MELEE, name: "charge", from: 5, to: 20, windup: 0.85, active: 1, recovery: 0.8, cooldown: 0.8, damage: 24, canParry: false, lungeSpeed: 17, reach: 1.5, arc: 140, leadTime: 0.4, wallStun: 2.4 },
+      { name: "volley", from: 6, to: 30, windup: 0.75, active: 0.1, recovery: 0.6, cooldown: 1.1, damage: 9, canParry: true, lungeSpeed: 0, reach: 0, arc: 0, leadTime: 0, boltSpeed: 15, bolts: 5, spread: 11, phaseTwo: true },
+    ],
+    staggerTime: 0.6, parriedTime: 1.8, killXp: 150, heavyweight: true,
+    phaseTwo: { at: 0.5, pause: 1.8, pace: 0.78, helpers: ["rusher", "drone"] },
   },
 };
 

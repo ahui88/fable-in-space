@@ -10,12 +10,15 @@
 import type { StoryState } from "../story/story";
 import { CASINO_LINES, CASINO_PEOPLE, HOUSE_NAME, type CasinoPersonId, type HouseEnding } from "./casinoData";
 import { CARGO, shopChoices, WORK_LINES, type ShopId } from "./workData";
+import { COMPANY_NAME, HOME_LINES, NAN_AFTER, OFFICE_LINES, OFFICE_PEOPLE, type OfficePersonId, type Verdict } from "./officeData";
+import { FLIGHT_LINES } from "./flightData";
 import { FAME_LINES } from "./fameData";
 import { heartChoice, isSuitor, LOVE_LINES, LOVE_VARIANTS, presentChoice, type GiftId, type LoveEvent } from "./loveData";
 import { CREW_LINES, isCrewId, NAN, type CrewId } from "./crewData";
 
 /** Planets you can fly to. */
-export type PlanetId = "overtime" | "casino";
+export type PlanetId = "overtime" | "casino" | "office";
+export const PLANET_IDS: PlanetId[] = ["overtime", "casino", "office"];
 export type PlaceId = PlanetId | "ship";
 
 // ── Deeds: everything the galaxy has an opinion about ────────────────────────
@@ -62,6 +65,13 @@ export const DEEDS = {
   bribed: { title: "Bribed a customs drone", good: -2, credits: -40, counts: 5 },
   honest: { title: "Told customs the truth", good: 4, counts: 2 },
   tippedGus: { title: "Tipped the barkeep", good: 2, miners: 2, credits: -10, counts: 2 },
+  verdictClose: { title: "Closed the company", good: 45, miners: 20, company: -100, guests: 20, renown: 60 },
+  verdictChair: { title: "Took the chair", good: -50, miners: -30, company: 100, guests: -30, renown: 60, credits: 5000 },
+  verdictLoop: { title: "Asked a company to confirm", good: 8, company: -40, renown: 60 },
+  verdictNan: { title: "Asked your grandmother", good: 25, miners: 20, company: 20, guests: 20, renown: 60 },
+  beatTheChair: { title: "Beat the Chair", renown: 60, credits: 300 },
+  passedReview: { title: "Passed your performance review", renown: 20, credits: 100 },
+  wonDogfight: { title: "Won a fight in space", renown: 4, counts: 12 },
   married: { title: "Got married, in orbit", renown: 15, counts: 1 },
   scaredSomeone: { title: "Threatened a bystander", good: -1, counts: 5 },
 } satisfies Record<string, Deed>;
@@ -88,9 +98,9 @@ export const OBJECTIVES: Record<Stage, { text: string; at: Place[] }> = {
 export interface Fight {
   title: string;
   detail: string;
-  robots: ("rusher" | "drone" | "shield" | "boss")[];
+  robots: ("rusher" | "drone" | "shield" | "boss" | "chair")[];
   /** Somebody else's robots, in their colors. */
-  paint?: "union" | "luggage";
+  paint?: "union" | "luggage" | "gold";
   /** What this boss is called. */
   boss?: string;
 }
@@ -122,7 +132,7 @@ export const ENDINGS: Record<Ending, { title: string; text: string }> = {
 
 // ── People ───────────────────────────────────────────────────────────────────
 
-export type PersonId = "pip" | "dot" | "doc" | "gus" | "nessa" | "tilly" | "marl" | "bo" | "nan" | CasinoPersonId;
+export type PersonId = "pip" | "dot" | "doc" | "gus" | "nessa" | "tilly" | "marl" | "bo" | "nan" | CasinoPersonId | OfficePersonId;
 
 export interface PersonInfo {
   name: string;
@@ -131,7 +141,7 @@ export interface PersonInfo {
   voice: number;
   /** Said to passersby. By the ending of the quest on their planet, once there is one. */
   barks: string[];
-  after: Partial<Record<Ending | HouseEnding, string[]>>;
+  after: Partial<Record<Ending | HouseEnding | Verdict | "freed", string[]>>;
   emotes: { nod: string; dance: string; mock: string; threaten: string };
 }
 
@@ -188,18 +198,31 @@ export const PEOPLE: Record<PersonId, PersonInfo> = {
   },
   nan: NAN,
   ...CASINO_PEOPLE,
+  ...OFFICE_PEOPLE,
 };
+/** On Overtime, once the happiness has been switched off. */
+const FREED: Partial<Record<PersonId, string[]>> = {
+  dot: ["My cheeks hurt. I'm not talking to you. My cheeks HURT.", "I've got my list of demands back. It's longer."],
+  tilly: ["I couldn't stop dancing. I don't even LIKE dancing.", "I was happy for weeks. I hated it."],
+  marl: ["Best weeks of my life. Never do that again.", "I smiled at a shovel. Forty years, and I smiled at a shovel."],
+  bo: ["Dot says you fixed it. Dot says you broke it, too.", "I'm a normal amount of happy now. It's better."],
+  pip: ["They all looked at me at once. I've handed in my tie.", "I said sorry to everybody. It took a day. I did it alphabetically."],
+  doc: ["Complaints! Lovely, moaning complaints! I'm BACK.", "I've prescribed frowning. Twice a day."],
+  gus: ["They asked for a drink. An actual drink. I cried in the brown.", "Shouting's back. Nice."],
+  nessa: ["They want their money back for the smiles. I've given it. ME.", "Sold nine axes this morning. I'd go round the back, love."],
+};
+for (const [who, lines] of Object.entries(FREED)) PEOPLE[who as PersonId].after.freed = lines;
 
 /** Lines of the parcel itself. It wakes up when the yard is clear. */
 export const PARCEL_NAME = "The parcel";
 /** Voices without a body. */
-export const VOICES: Record<string, { name: string; pitch: number }> = { parcel: { name: PARCEL_NAME, pitch: 480 }, house: { name: HOUSE_NAME, pitch: 72 }, you: { name: "You", pitch: 150 }, customs: { name: "Customs", pitch: 620 }, box: { name: "The box", pitch: 60 } };
+export const VOICES: Record<string, { name: string; pitch: number }> = { parcel: { name: PARCEL_NAME, pitch: 480 }, company: { name: COMPANY_NAME, pitch: 88 }, house: { name: HOUSE_NAME, pitch: 72 }, you: { name: "You", pitch: 150 }, customs: { name: "Customs", pitch: 620 }, box: { name: "The box", pitch: 60 } };
 
 // ── Conversations ────────────────────────────────────────────────────────────
 
 /** Things a conversation can set in motion. */
 export type StoryEvent = "metPip" | "metDot" | "choseCompany" | "choseMiners" | "choseBoth" | "wrappedUp"
-  | "gotMail" | "metVesper" | "metLou" | "choseOpen" | "chosePartner" | "choseSwindle" | "houseDone" | "ate" | "barShift" | "delivered" | "kept" | "seized" | `own ${ShopId}` | `join ${CrewId}` | LoveEvent | "polish" | "moustache";
+  | "gotMail" | "metVesper" | "metLou" | "choseOpen" | "chosePartner" | "choseSwindle" | "houseDone" | "ate" | "barShift" | "delivered" | "kept" | "seized" | `own ${ShopId}` | `join ${CrewId}` | LoveEvent | "polish" | "moustache" | "sky fight" | "sky pay" | "gotReview" | "metWren" | "metBarnaby" | "heardCompany" | "reviewDone" | `verdict ${Verdict}`;
 
 export interface Choice {
   text: string;
@@ -210,12 +233,14 @@ export interface Choice {
   buy?: ItemId;
   /** A present for someone. */
   gift?: GiftId;
+  /** Shown at the end of the answer. */
+  note?: (s: StoryState) => string;
   /** What kind of choice this is, for the little label. */
   tone?: "good" | "evil" | "funny";
 }
 
 export interface Line {
-  who: PersonId | "parcel" | "house" | "customs" | "box" | "you";
+  who: PersonId | "parcel" | "house" | "company" | "customs" | "box" | "you";
   text: string;
   to?: string | null;
   choices?: Choice[];
@@ -260,6 +285,12 @@ export const LINES: Record<string, Line> = {
   ...WORK_LINES,
   ...LOVE_LINES,
   ...FAME_LINES,
+  ...FLIGHT_LINES,
+  ...OFFICE_LINES,
+  ...HOME_LINES,
+  ...Object.fromEntries(Object.entries(NAN_AFTER).map(([v, text]): [string, Line] => [`nan home ${v}`, { who: "nan", text, choices: CREW_LINES["nan hello"].choices }])),
+  "dot after freed": { who: "dot", text: "I remember all of it. I remember HUGGING PIP. You put that box here, and then you went all the way up there and turned it off. I've got two lists about you now, courier.", to: null },
+  "pip after freed": { who: "pip", text: "It stopped. Just like that. Dot looked at me, and I ran, and she caught me, and she gave me a shovel. I'm a miner now. I'm quite bad at it.", to: null },
   "odette hello": { ...CASINO_LINES["odette hello"], choices: [
     { text: "Something to wear.", to: "odette wear", if: (s) => WEARABLE.some((id) => ITEMS[id].shop === "odette" && !s.items.has(id)) },
     presentChoice("odette"),
@@ -426,7 +457,7 @@ export const VARIANTS: Record<string, (s: StoryState) => string> = {
 /** Who asks to move in, and with which words. Null: nobody, or they already did. */
 export function joinLine(who: PersonId, s: StoryState): string | null {
   if (!isCrewId(who) || s.crew.has(who) || who === s.love.spouse) return null;
-  if (who === "tilly") return s.stage === "done" && s.ending !== "company" ? "tilly join" : null;
+  if (who === "tilly") return s.stage === "done" && (s.ending !== "company" || s.isFreed) ? "tilly join" : null;
   if (who === "pip") return s.stage !== "done" || s.ending === "miners" ? null : s.ending === "both" ? "pip join both" : "pip join";
   if (s.trip !== "done") return null;
   if (who === "lou") return s.house === "partner" ? null : "lou join";
@@ -437,17 +468,21 @@ export function joinLine(who: PersonId, s: StoryState): string | null {
 export function openingLine(who: PersonId, s: StoryState): string | null {
   if (who === "nan") {
     if (s.trip === "mail") return "nan mail";
+    if (s.trip === "done" && s.final === "mail") return "nan review";
+    if (s.trip === "done" && s.final !== "done" && s.final !== "none") return s.planet === "office" ? "nan review there" : "nan review go";
+    if (s.final === "done" && s.verdict && !(s.house === "open" && !s.crew.has("lou"))) return `nan home ${s.verdict}`;
     if (s.trip === "none") return "nan hello";
     if (s.trip !== "done") return s.house !== null ? "nan hello" : s.planet === "casino" ? "nan there" : "nan go";
     return s.house === "open" && !s.crew.has("lou") ? "nan after open waiting" : `nan after ${s.house}`;
   }
-  if (s.aboard) return isSuitor(who) && !(who === "vesper" && s.love.mood(who) === 0) ? `${who} heart` : `${who} ship`;
+  if (s.aboard) return isSuitor(who) && !(who === "vesper" && s.love.mood(who) === 0) ? `${who} heart` : s.final === "done" && s.verdict && isCrewId(who) ? `${who} home ${s.verdict}` : `${who} ship`;
   const { job } = s.work;
-  if (job?.kind === "cargo" && CARGO[job.id].to === who) return `cargo ${job.id}${s.ending === "company" && ["marl", "bo"].includes(who) ? " happy" : ""}`;
+  if (job?.kind === "cargo" && CARGO[job.id].to === who) return `cargo ${job.id}${s.ending === "company" && !s.isFreed && ["marl", "bo"].includes(who) ? " happy" : ""}`;
   if (isCrewId(who) && s.crew.has(who)) return `${who} joins`; // not on board yet
   const asks = joinLine(who, s);
   if (asks) return asks;
   if (who === "vesper" && s.love.isMarried(who)) return "vesper heart";
+  if (who in OFFICE_PEOPLE) return officeLine(who as OfficePersonId, s);
   if (who in CASINO_PEOPLE) return casinoLine(who as CasinoPersonId, s);
   return townLine(who, s);
 }
@@ -458,6 +493,23 @@ export function houseLine(s: StoryState): string | null {
   if (s.trip === "finale") return s.house === "swindle" ? "house nudge" : null;
   if (s.trip === "wrapup") return s.house === "swindle" ? "wrap swindle" : `house after ${s.house}`;
   return s.trip === "done" ? `house after ${s.house}` : null;
+}
+
+/** What the desk in the top office says. */
+export function deskLine(s: StoryState): string | null {
+  if (s.final === "desk") return "company hello";
+  if (s.final === "choose") return "company choice";
+  if (s.final === "finale") return "company nudge";
+  return s.verdict && ["wrapup", "done"].includes(s.final) ? `company after ${s.verdict}` : null;
+}
+
+function officeLine(who: OfficePersonId, s: StoryState): string | null {
+  const at = s.final;
+  const isOver = s.verdict !== null && (at === "wrapup" || at === "done");
+  if (who === "wren") return at === "lobby" ? "wren hello" : at === "memos" ? "wren wait" : isOver || at === "finale" ? null : "wren back";
+  if (who === "barnaby") return at === "lobby" ? "barnaby early" : at === "memos" ? "barnaby hello" : at === "review" || at === "desk" ? "barnaby wait" : at === "choose" || at === "wrapup" ? "barnaby told" : null;
+  if (who === "hollis") return at === "wrapup" ? `wrap ${s.verdict}` : isOver ? null : "hollis hello";
+  return isOver ? null : "ottoline hello";
 }
 
 function casinoLine(who: CasinoPersonId, s: StoryState): string | null {
@@ -491,7 +543,7 @@ function townLine(who: PersonId, s: StoryState): string | null {
   const { stage, ending } = s;
   const over = stage === "done" && ending !== null;
   const decided = ending !== null && (stage === "wrapup" || over);
-  const smiling = ending === "company" && decided;
+  const smiling = ending === "company" && decided && !s.isFreed;
   if (smiling && ["tilly", "marl", "bo"].includes(who)) return null;
   switch (who) {
     case "pip":
@@ -501,7 +553,7 @@ function townLine(who: PersonId, s: StoryState): string | null {
       if (stage === "choose") return "pip choice";
       if (stage === "finale") return "finale nudge pip";
       if (stage === "wrapup") return ending === "company" ? "wrap company" : ending === "both" ? "wrap both pip" : "pip after miners";
-      return `pip after ${ending}`;
+      return `pip after ${s.isFreed ? "freed" : ending}`;
     case "dot":
       if (stage === "deliver") return "dot early";
       if (stage === "listen") return "dot hello";
@@ -509,7 +561,7 @@ function townLine(who: PersonId, s: StoryState): string | null {
       if (stage === "choose") return "dot choice";
       if (stage === "finale") return ending === "company" ? null : "finale nudge";
       if (stage === "wrapup") return ending === "miners" ? "wrap miners" : ending === "both" ? "wrap both dot" : "dot after company";
-      return `dot after ${ending}`;
+      return `dot after ${s.isFreed ? "freed" : ending}`;
     case "doc": return s.scars > 0 ? "doc scarred" : "doc hello";
     case "gus": return "gus hello";
     case "nessa": return "nessa hello";

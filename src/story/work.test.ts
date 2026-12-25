@@ -8,7 +8,7 @@ import { StoryState } from "./story";
 
 function free(): StoryState {
   const s = new StoryState();
-  Object.assign(s, { stage: "done", ending: "miners", trip: "done", house: "open", credits: 1000 });
+  Object.assign(s, { stage: "done", ending: "miners", trip: "done", house: "open", final: "mail", credits: 1000 });
   return s;
 }
 const reload = (s: StoryState) => StoryState.from(JSON.parse(JSON.stringify(s)));

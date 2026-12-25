@@ -107,6 +107,32 @@ Nan has mail: your debt of 9,000 was sold to a casino → fly there → Vesper �
 | Evil | become Vesper's partner, 600 credits | The guests' armed luggage, twice | The queue never ends. You own 10% | Valued Partner |
 | Cheeky | bet the House that you can check out first | The Pit Boss | The House is a guest, stuck in its own queue | Winner, Technically |
 
+## Quest 3: Performance Review
+
+A very nice envelope → through the blockade → reception → Memos → three rounds of review in the boardroom → an empty desk → **choose** → the Chair → tell Hollis.
+
+**The secret:** the founder went to lunch forty years ago and left one memo: "Keep everyone happy and busy till I'm back." A filing system has been carrying it out ever since. The shifts, the casino and the Morale Adjuster are all that one memo. It isn't evil. Nobody ever answered it.
+*(Look at the portrait in the lobby, then at Moss. He came to the casino to forget something. It had a boat in it.)*
+
+| Ending | You... | Head Office afterwards | Title |
+|---|---|---|---|
+| Good | write "Lunch is over. Everyone go home" | Dark, floor by floor | The Last Courier |
+| Evil | sit down | Your portrait, everywhere | Chief Executive Courier |
+| Cheeky | write "Please confirm you've received this" | It writes to itself, happily, forever | Kind Regards |
+| Hidden | ask Nan (needs two people on the ship) | Shoes off | Nan's Favorite |
+
+If Overtime was made to smile, the good ending and Nan's switch it off. They don't thank you.
+
+| Person | Who | Voice |
+|---|---|---|
+| Wren | Reception, nineteen years | Says impossible things pleasantly |
+| Barnaby Quill | Memos, thirty-one years | Loves nobody's handwriting |
+| Dr. Ottoline Crisp | Happiness Research | Would rather like to be told to stop |
+| Hollis | Cleaner, forty years | The only one who knows. Nobody stayed for the answer |
+| The Company | All the memos | CAPITALS, politely |
+
+**In space** everything that attacks you is office stationery: envelopes, paper planes, filing cabinets, and the Fine Print, a contract the size of a street. Nan is on the radio.
+
 ## Tone guide
 
 - Funny first, but choices still matter; the joke never undercuts the consequence.
@@ -118,7 +144,6 @@ Nan has mail: your debt of 9,000 was sold to a casino → fly there → Vesper �
 ## Open questions
 
 - Working title
-- Where does the parcel's sender fit in, and who at ConEv is the real villain?
 - What do faction standings do beyond this town?
 
 ## Canon log
@@ -128,6 +153,8 @@ Nan has mail: your debt of 9,000 was sold to a casino → fly there → Vesper �
 | 2026-12-24 | Cargo Hauler premise, mining town, one named hero (Anthony) |
 | 2026-12-24 | Casino resort; dog, relative and recruited friends on the ship; all invented (Anthony) |
 | 2026-12-25 | Nessa, Vesper, Dr. Maybe and Ferris can be courted and married; fame shows as statues and billboards (Anthony) |
+| 2026-12-25 | Nobody runs ConEv; arcade dogfights; a final chapter (Anthony) |
+| 2026-12-25 | *Proposed by Claude, Anthony to confirm:* the lunch, the four at Head Office, all four endings, Moss |
 | 2026-12-25 | *Proposed by Claude, Anthony to confirm:* the backgrounds of those four, and Nan performing weddings |
 | 2026-12-24 | *Proposed by Claude, Anthony to confirm:* the job boards, customs and everyone on the posters |
 | 2026-12-24 | *Proposed by Claude, Anthony to confirm:* Nan, Receipt, Aunt Lou, the House and quest 2 |

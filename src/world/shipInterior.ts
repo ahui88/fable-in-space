@@ -59,6 +59,7 @@ export function buildShipInterior(scene: Scene, { shadows, glow }: Lighting): Pl
       { id: "map", at: place(0, 10.6), reach: 2.3 },
       { id: "box", at: place(2.75, -4.4), reach: 2.1 },
       { id: "mirror", at: place(-4.6, 7.25), reach: 1.9 },
+      { id: "garage", at: place(-4.3, -5.8), reach: 1.7 },
     ],
     door: { at: ORIGIN.add(new Vector3(0, 1.2, -6.4)), yaw: 0 },
     wake: { at: ORIGIN.add(new Vector3(0, 1.2, -6.4)), yaw: 0 },
@@ -225,6 +226,18 @@ function buildBack(kit: LevelKit): void {
   crate(-3.2, 0, -8.4, 1.0, -0.15, "#6f7a5a");
   crate(-4.3, 1.2, -8.3, 0.85, 0.4, "#a8503a");
   kit.solid([2.8, 2, 1.5], [-4, 1, -8.4]);
+  // The workbench. Everything on it is either a spare part or lunch.
+  kit.at(-4.95, 0, -5.8, 0, () => {
+    kit.box([0.95, 0.1, 2], [0, 0.95, 0], WOOD);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) kit.box([0.1, 0.95, 0.1], [a * 0.38, 0.47, b * 0.88], DARK);
+    kit.box([0.36, 0.3, 0.3], [-0.15, 1.15, 0.55], "#a8503a");
+    kit.tube([0.24, 0.3, 0.24], [0.05, 1.12, -0.2], "#7a8494", [Math.PI / 2, 0.4, 0]);
+    kit.box([0.5, 0.05, 0.08], [0.15, 1.02, 0.15], "#c9c6c2", [0, 0.5, 0]);
+    kit.light([0.1, 0.1, 0.1], [0.05, 1.12, -0.38], "#6fd8ff");
+    kit.tube([0.2, 0.08, 0.26], [0, 1.03, -0.7], CREAM);
+    kit.solid([0.95, 1.1, 2], [0, 0.55, 0]);
+  });
+  kit.sign("NAN'S GARAGE", 1.3, 0.3, [-5.32, 2.05, -5.8], WARN, [0, -Math.PI / 2, 0]);
   // The dog's bed. He has never used it.
   kit.tube([1.3, 0.16, 1.15], [4.3, 0.08, -7.75], "#8c3f3a", undefined, 16);
   kit.tube([1.0, 0.1, 1.0], [4.3, 0.15, -7.75], CREAM, undefined, 16);
@@ -293,8 +306,8 @@ function buildTrophies(kit: LevelKit): void {
   });
 }
 
-/** Stars all around, and the planet below. */
-function buildSpace(scene: Scene): { all: Mesh[]; planets: Record<string, Mesh[]> } {
+/** Stars all around, and a planet. @param size 1 = as seen from the ship's window */
+export function buildSpace(scene: Scene, planetAt = ORIGIN.add(new Vector3(48, -34, 260)), size = 1): { all: Mesh[]; planets: Record<string, Mesh[]> } {
   const [w, h] = [2048, 1024];
   const tex = new DynamicTexture("stars", { width: w, height: h }, scene, true);
   const ctx = tex.getContext() as CanvasRenderingContext2D;
@@ -326,7 +339,7 @@ function buildSpace(scene: Scene): { all: Mesh[]; planets: Record<string, Mesh[]
   dome.material = sky;
   dome.infiniteDistance = true;
 
-  const planet = (name: string, paint: (c: CanvasRenderingContext2D) => void, ringColor: string | null): Mesh[] => {
+  const planet = (name: string, paint: (c: CanvasRenderingContext2D) => void, ringColor: string | null, isSquare = false): Mesh[] => {
     const t = new DynamicTexture(name, { width: 512, height: 256 }, scene, true);
     paint(t.getContext() as CanvasRenderingContext2D);
     t.update();
@@ -337,8 +350,9 @@ function buildSpace(scene: Scene): { all: Mesh[]; planets: Record<string, Mesh[]
     m.specularColor = Color3.Black();
     m.disableLighting = true;
     m.fogEnabled = false;
-    const ball = MeshBuilder.CreateSphere(name, { diameter: 190, segments: 32 }, scene);
-    ball.position = ORIGIN.add(new Vector3(48, -34, 260));
+    const ball = isSquare ? MeshBuilder.CreateBox(name, { size: 140 }, scene) : MeshBuilder.CreateSphere(name, { diameter: 190, segments: 32 }, scene);
+    ball.position.copyFrom(planetAt);
+    ball.scaling.setAll(size);
     ball.rotation.z = 0.35;
     ball.material = m;
     if (!ringColor) return [ball];
@@ -348,7 +362,7 @@ function buildSpace(scene: Scene): { all: Mesh[]; planets: Record<string, Mesh[]
     rm.alpha = 0.55;
     rm.fogEnabled = false;
     const ring = MeshBuilder.CreateTorus(`${name} ring`, { diameter: 290, thickness: 16, tessellation: 64 }, scene);
-    ring.scaling.y = 0.03;
+    ring.scaling.set(size, 0.03 * size, size);
     ring.position.copyFrom(ball.position);
     ring.rotation.set(0.35, 0, 0.4);
     ring.material = rm;
@@ -379,6 +393,15 @@ function buildSpace(scene: Scene): { all: Mesh[]; planets: Record<string, Mesh[]
         c.fillRect((60 + k * 95 + (r() + r() - 1) * 55 + 512) % 512, 90 + k * 17 + (r() + r() - 1) * 45, 1.6, 1.6);
       }
     }, "#ffd98a"),
+    office: planet("Head Office", (c) => { // windows, and nobody home
+      c.fillStyle = "#6f8496";
+      c.fillRect(0, 0, 512, 256);
+      const r = random(9);
+      for (let x = 0; x < 64; x++) for (let y = 0; y < 32; y++) {
+        c.fillStyle = r() < 0.45 ? "#dcecf8" : r() < 0.5 ? "#50647a" : "#8fa6b8";
+        c.fillRect(x * 8 + 1.5, y * 8 + 1.5, 5, 5);
+      }
+    }, null, true),
   };
   const all = [dome, ...Object.values(planets).flat()];
   for (const m of all) m.isPickable = false;

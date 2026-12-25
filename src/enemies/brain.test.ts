@@ -19,6 +19,21 @@ function run(brain: Brain, seconds: number, senses: Partial<Senses> = {}) {
 const boss = (dice: () => number = () => 0) => new Brain(ENEMIES.boss, dice);
 
 describe("the boss's brain", () => {
+  it("doesn't run into the same wall all day", () => {
+    const b = new Brain(ENEMIES.chair, () => 0);
+    b.wake();
+    const far = { ...NEAR, distance: 14 };
+    for (let i = 0; i < 200 && b.attack?.name !== "charge"; i++) b.tick(DT, far);
+    expect(b.attack?.name).toBe("charge");
+    b.hitWall(2.4);
+    let charges = 0;
+    let walks = 0;
+    for (let i = 0; i < 60 * 8; i++) {
+      if (b.tick(DT, far) === "approach") walks++;
+      if (b.state === "windup") charges++;
+    }
+    expect([charges, walks > 100]).toEqual([0, true]);
+  });
   it("picks an attack that fits the distance, and never the same one three times in a row", () => {
     const b = boss();
     const used: string[] = [];

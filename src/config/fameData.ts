@@ -34,6 +34,7 @@ export const FAME_LINES: Record<string, Line> = {
     { text: "Draw a moustache on it.", to: "statue drawn", event: "moustache", if: (s: StoryState) => !s.scribbled.has(s.planet), tone: "funny" },
     { text: "Walk away, modestly.", to: null },
   ] }])),
+  "statue freed": { who: "you", text: "It's me, dancing. The plaque says 'SMILE BACK'. Somebody has scratched out 'SMILE'. And 'BACK'. And my face, a bit.", choices: [{ text: "Fair.", to: null }] },
   "statue polished": { who: "you", text: "There. I can see my face in my face.", to: null },
   "statue drawn": { who: "you", text: "Better. And nobody saw me. It's only the most looked-at thing in town.", to: null },
 };
@@ -41,5 +42,5 @@ export const FAME_LINES: Record<string, Line> = {
 /** Which statue stands on this planet. Null: none yet. */
 export function statueOn(planet: PlanetId, s: StoryState): Ending | HouseEnding | null {
   if (s.renown < STATUE_AT || !s.work.isOpen(planet)) return null;
-  return planet === "overtime" ? s.ending : s.house;
+  return planet === "overtime" ? s.ending : planet === "casino" ? s.house : null;
 }

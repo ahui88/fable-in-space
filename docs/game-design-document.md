@@ -95,7 +95,7 @@ The hero is a **modular character from day one**:
 ### 4.8 Ship
 - **Decided 2026-12-24 (Anthony):** a dog-like companion, a relative and recruited friends live on board; the second planet is a casino resort.
 - **Walkable interior** = the "Fable house": decorate it, crew hangs out there. Travel via galaxy map.
-- **Full space combat** = effectively a second game; scheduled late (M8+).
+- **Decided 2026-12-25 (Anthony):** full space combat, as arcade dogfights with ship upgrades.
 
 ### 4.9 Death — lasting scars
 - On defeat you are knocked out and wake up somewhere safe.
@@ -163,13 +163,15 @@ Audio Designer and Level Designer join around M3. **Feature pipeline:** spec →
 | M5 | **Ship hub & travel**, built 2026-12-24, awaiting playtest | Walkable ship interior; galaxy-map travel; second planet; more factions |
 | M6 | **Living world I**, built 2026-12-25, awaiting playtest | Reactive townsfolk + gossip; jobs/side activities; property ownership |
 | M7 | **Living world II**, built 2026-12-25, awaiting playtest | Four people to court and marry; statues and billboards |
-| M8+ | **Space combat** | Piloted ship combat between planets |
+| M8 | **Space combat**, built 2026-12-25, awaiting playtest | Arcade dogfights on ordinary flights, ship upgrades, "Look for trouble" |
+| M9 | **The final chapter**, built 2026-12-25, awaiting playtest | Head Office, four endings, an epilogue from your choices, credits |
+| Next | **Full playthrough and review** (Anthony, 2026-12-25: review when the whole game is ready) | Feel, balance and story notes from one complete game |
 
 **M1 build order (decided 2026-12-22): reach a real fight as early as possible.** Aim & input (#3) → blade (#4) → health (#6) → Rusher bot with its stats and damage numbers (#8, #9) → dodge (#12) → hit feedback and sounds (#10) → *playtest: is this fight fun?* → blaster (#5) → Hover drone → Gravity Well (#7) → XP pools (#11).
 
 ## 8. Open questions (next design round)
 - Working title
-- Main villain / central conflict (the parcel's sender?)
+- ~~Main villain~~ **Decided 2026-12-25 (Anthony):** nobody. The company runs on memos answering memos. Not chosen: a third quest planet, New Game Plus.
 - More factions than miners and company
 - Psionic powers list and blaster/blade variety
 - What scars change besides your looks and your wallet

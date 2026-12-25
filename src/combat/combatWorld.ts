@@ -210,7 +210,7 @@ export class CombatWorld {
 
   /** The boss, while there is one. */
   get boss(): Enemy | null {
-    return this.enemies.find((e) => e.kind === "boss") ?? null;
+    return this.enemies.find((e) => e.data.heavyweight) ?? null;
   }
 
   /** Which way the nearest danger comes from: an enemy about to hit, or a bolt on its way. */
@@ -740,7 +740,7 @@ export class CombatWorld {
     this.fx.blast(e.center, 1.4, ORANGE);
     this.sounds.play("death");
     this.remove(e);
-    if (e.kind === "boss") {
+    if (e.data.heavyweight) {
       // Without a manager, the contractors go home.
       for (const helper of this.enemies.filter((x) => x.kind !== "dummy")) {
         this.fx.burst(helper.center, ORANGE, 12, 8);
@@ -839,7 +839,7 @@ export function waveList(index: number): EnemyKind[] {
 }
 
 function describe(kinds: EnemyKind[]): string {
-  const names: [EnemyKind, string][] = [["boss", "Regional Manager"], ["shield", "Compliance officer"], ["rusher", "Rusher"], ["drone", "drone"]];
+  const names: [EnemyKind, string][] = [["chair", "Chair"], ["boss", "Regional Manager"], ["shield", "Compliance officer"], ["rusher", "Rusher"], ["drone", "drone"]];
   return names.map(([kind, one]) => {
     const n = kinds.filter((k) => k === kind).length;
     if (kind === "boss" && n > 0) return `${ENEMIES.boss.name} would like a word`;

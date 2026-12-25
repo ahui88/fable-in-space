@@ -50,7 +50,7 @@ const base = (over: Partial<Pose>): Pose => ({ lean: 0, twist: 0, crouch: 0, nod
 
 export function enemyPose(kind: EnemyKind, m: EnemyMood, time: number): Pose {
   if (m.state === "stagger") return staggered(kind, m, time);
-  if (kind === "boss") return boss(m, time);
+  if (kind === "boss" || kind === "chair") return boss(m, time);
   if (kind === "shield") return shield(m);
   if (kind === "rusher") return rusher(m);
   // The drone leans into its flight, and rears back to shoot.
@@ -59,7 +59,7 @@ export function enemyPose(kind: EnemyKind, m: EnemyMood, time: number): Pose {
 
 function staggered(kind: EnemyKind, m: EnemyMood, time: number): Pose {
   const shake = Math.sin(time * 32) * 0.1 * Math.max(0, 1 - m.seconds);
-  if (kind === "boss") return base({ lean: 0.55, crouch: 0.35, nod: 0.35 + shake, left: arm(0.5, 0.2, 0.3), right: arm(0.35, 0.2, 0.35), walk: 0 });
+  if (kind === "boss" || kind === "chair") return base({ lean: 0.55, crouch: 0.35, nod: 0.35 + shake, left: arm(0.5, 0.2, 0.3), right: arm(0.35, 0.2, 0.35), walk: 0 });
   return base({ lean: -0.35 + shake, nod: -0.3, left: arm(-0.2, 0.3, 0.9), right: arm(-0.2, 0.3, 0.9), walk: 0, snap: 22 });
 }
 

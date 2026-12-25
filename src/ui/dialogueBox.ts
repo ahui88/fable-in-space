@@ -172,7 +172,7 @@ export class DialogueBox {
       words.textContent = c.text;
       b.append(number, words);
       const note = document.createElement("em");
-      note.textContent = c.buy ? `${this.story.price(c.buy)} credits` : c.gift ? `${GIFTS[c.gift].price} credits` : c.tone ? { good: "good", evil: "evil", funny: "cheeky" }[c.tone] : "";
+      note.textContent = c.note ? c.note(this.story) : c.buy ? `${this.story.price(c.buy)} credits` : c.gift ? `${GIFTS[c.gift].price} credits` : c.tone ? { good: "good", evil: "evil", funny: "cheeky" }[c.tone] : "";
       b.append(note);
       return b;
     }));

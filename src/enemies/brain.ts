@@ -44,6 +44,8 @@ export class Brain {
   private cooldown = 0;
   private staggerFor = 0;
   private repeats = 0;
+  /** After running into a wall: no charging for this long. He learns. Slowly. */
+  private sore = 0;
 
   constructor(private readonly data: EnemyData, private readonly random: () => number = Math.random) {}
 
@@ -65,6 +67,7 @@ export class Brain {
     this.attackStarted = false;
     this.time += dt;
     this.cooldown = Math.max(0, this.cooldown - dt);
+    this.sore = Math.max(0, this.sore - dt);
     if (this.data.attacks.length === 0) {
       if (this.state === "stagger" && this.done(this.staggerFor)) this.enter("idle");
       return "stay";
@@ -148,6 +151,12 @@ export class Brain {
     this.enter("stagger");
   }
 
+  /** Ran into something that didn't move. */
+  hitWall(seconds: number): void {
+    this.stagger(seconds);
+    this.sore = seconds + 6;
+  }
+
   /** Half its health is gone: time for plan B. */
   enrage(): void {
     this.phase = 2;
@@ -157,6 +166,7 @@ export class Brain {
 
   private fits(a: AttackData, s: Senses): boolean {
     if (a.phaseTwo && this.phase === 1) return false;
+    if (a.wallStun && this.sore > 0) return false;
     return s.canSeeHero && s.distance >= a.from && s.distance <= a.to && (a.boltSpeed > 0 || s.sameLevel);
   }
 

@@ -4,6 +4,22 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-25 — Space combat and the end (Milestones 8 and 9)
+
+**Built** (mode: Just build it all; scope, villain and flying style chosen by Anthony)
+- **Dogfights** against office stationery, a **workbench** for the ship, and Nan on the radio.
+- **Head Office:** who runs the company (nobody), the Chair, four endings, an epilogue made from your choices, and credits.
+- **The game can be played from start to finish.**
+
+**Learned (concepts)**
+- *Separate the rules from the picture.* The space battle runs without a screen, so a test pilot flew hundreds of fights in seconds. That's how we know that a shaky pilot wins the first one 96% of the time.
+- *Helping without telling.* Your shots bend a few degrees toward what you aim at. Players feel skilled, not helped.
+- *Endings from flags.* The epilogue is a list of small questions about what you did, like CASE in SQL. 60 combinations of endings, and nobody wrote 60 epilogues.
+
+**Next:** Anthony plays the whole game. Then we decide together what to change.
+
+---
+
 ## 2026-12-25 — Love and fame (Milestone 7)
 
 **Built** (mode: Just build it; who, how far and how fame shows chosen by Anthony)

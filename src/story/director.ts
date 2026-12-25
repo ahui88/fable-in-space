@@ -11,13 +11,15 @@ import type { CombatWorld } from "../combat/combatWorld";
 import type { HeroFighter } from "../combat/heroFighter";
 import { SCAR_NEWS, SCARS } from "../config/looks";
 import {
-  ENDINGS, FINALES, houseLine, INTRO, OBJECTIVES, openingLine, PEOPLE, QUEST_NAME, YARD_FIGHTS,
+  deskLine, ENDINGS, FINALES, houseLine, INTRO, OBJECTIVES, openingLine, PEOPLE, QUEST_NAME, YARD_FIGHTS,
   type Deed, type Fight, type PersonId, type PlaceId, type PlanetId, type Stage, type StoryEvent,
 } from "../config/storyData";
 import {
   CASINO_PEOPLE, HOUSE_CARDS, HOUSE_FINALES, HOUSE_RULES, PIT_FIGHTS, SLOT_PRICE, TRIP_NAME, TRIP_OBJECTIVES, type TripStage,
 } from "../config/casinoData";
 import { BOUNTIES, boxLine, CARGO, PRICE_LEVELS, SHOPS, type ShopId } from "../config/workData";
+import { CREDITS, epilogue, FINAL_NAME, FINAL_OBJECTIVES, OFFICE_PEOPLE, REVIEW_FIGHTS, CHAIR_FIGHTS, type FinalStage } from "../config/officeData";
+import { ENCOUNTERS, type EncounterId } from "../config/flightData";
 import { FAME_AT, FAME_NEWS, statueOn } from "../config/fameData";
 import { SUITORS, type SuitorId } from "../config/loveData";
 import type { LoveNews } from "./love";
@@ -45,8 +47,11 @@ import { gossipHere } from "./gossip";
 import { traits, type Transformation } from "./transformation";
 import { LOOK_BARKS } from "../config/transformData";
 
-const PAINT = { union: new Color3(1, 0.72, 0.25), luggage: new Color3(0.36, 0.78, 0.86) };
-const PLANET_NAMES: Record<PlanetId, string> = { overtime: "Overtime", casino: "the Golden Exit" };
+const PAINT = { union: new Color3(1, 0.72, 0.25), luggage: new Color3(0.36, 0.78, 0.86), gold: new Color3(1, 0.78, 0.3) };
+/** Coming out of the ship. */
+const WELCOME: Record<PlanetId, [string, string]> = { overtime: ["Overtime", "A Consolidated Everything community."], casino: ["The Golden Exit", "Every door leads further in."], office: ["Head Office", "Please have your reason ready."] };
+const CLINICS: Record<PlaceId, string> = { overtime: "Walk-It-Off Clinic", casino: "Walk-It-Off Clinic, West Branch", office: "Walk-It-Off Clinic, Corporate Partner", ship: "Nan's sofa" };
+const PLANET_NAMES: Record<PlanetId, string> = { overtime: "Overtime", casino: "the Golden Exit", office: "Head Office" };
 /** Seconds the wheel in the Pit takes to pick a rule. */
 const WHEEL_TIME = 1.9;
 /** And seconds to read it, before the robots come. */
@@ -73,14 +78,18 @@ export interface Stage3D {
   people: PeopleModels;
   isTouch: () => boolean;
   save: () => void;
+  /** The flight is over: back to walking. */
+  landed: () => void;
   body: () => Transformation;
   /** The hero's body and clothes, and the people's opinion of them, are up to date. */
   showBody: () => void;
   openPanel: (panel: PanelName) => void;
+  /** Take the ship into a fight. */
+  startFlight: (id: EncounterId, done: (won: boolean, wave: number) => void) => void;
 }
 
 /** Screens that something in the world can open. */
-export type PanelName = "map" | "mirror" | "board" | "bar" | "mine";
+export type PanelName = "map" | "mirror" | "board" | "bar" | "mine" | "garage";
 
 /** What the use button would do. */
 export interface Use {
@@ -149,6 +158,8 @@ export class Director {
     story.onDeed = (d) => this.deedDone(d);
     story.onStage = (stage) => this.stageReached(stage);
     story.onTrip = (stage) => this.tripReached(stage);
+    story.onFinal = (stage) => this.finalReached(stage);
+    story.onSky = (what) => this.sky(what);
     story.onJoin = (who) => this.joined(who);
     story.onWork = (what, credits) => this.workDone(what, credits);
     story.love.onNews = (what, who, credits) => this.loveNews(what, who, credits);
@@ -240,11 +251,77 @@ export class Director {
   stepOut(): void {
     this.s.sounds.play("door");
     const { planet } = this.story;
-    this.travel(planet === "casino" ? "The Golden Exit" : "Overtime", planet === "casino" ? "Every door leads further in." : "A Consolidated Everything community.", false, () => this.arrive(planet));
+    this.travel(...WELCOME[planet], false, () => this.arrive(planet));
   }
 
+  /** For tests: nobody out there. */
+  quiet = false;
+  private heading: { to: PlanetId; met: EncounterId } | null = null;
+
+  /** From the map. Somebody may be waiting on the way. */
   fly(to: PlanetId): void {
     if (to === this.story.planet) return;
+    const isFirst = !this.story.fleet.hasMet;
+    const met = this.quiet ? null : this.story.fleet.meet(Math.random(), to);
+    if (!met) return this.goTo(to);
+    this.heading = { to, met };
+    this.s.sounds.play("danger");
+    this.talk("nan", isFirst && met === "repo" ? "sky first" : `sky ${met}`);
+  }
+
+  /** You've decided what to do about them. */
+  private sky(what: "fight" | "pay"): void {
+    const h = this.heading;
+    if (!h) return;
+    this.heading = null;
+    if (what === "pay") this.story.fleet.payToll(h.met);
+    this.afterTalk = () => (what === "pay" ? this.goTo(h.to) : this.dogfight(h.met, h.to));
+  }
+
+  lookForTrouble(): void {
+    this.dogfight("patrol", null);
+  }
+
+  /** @param to where you were going, null if you only went out for this */
+  private dogfight(id: EncounterId, to: PlanetId | null): void {
+    const { hud, startFlight } = this.s;
+    this.s.sounds.play("engine");
+    this.isMoving = true;
+    void hud.curtain(ENCOUNTERS[id].title, ENCOUNTERS[id].detail, true, () => {
+      this.sleep(true);
+      startFlight(id, (won, wave) => {
+        void hud.curtain(won ? "All clear" : "Towed", won ? "Bits of paper drift past the window." : "A small tug with a big smile has got you on a hook.", false, () => {
+          this.sleep(false);
+          this.s.landed();
+          this.isMoving = false;
+          this.s.input.listen(null);
+          const { fleet } = this.story;
+          if (won) hud.toast(`${ENCOUNTERS[id].title.charAt(0)}${ENCOUNTERS[id].title.slice(1).toLowerCase()}: seen off`, `+${fleet.won(id)} credits. They'd left their wallets in the envelopes.`, "#ffd166");
+          else {
+            const before = fleet.extraHull;
+            const bill = fleet.lost(id, wave);
+            if (fleet.extraHull > before) hud.toast("Nan has been welding", `+${fleet.extraHull} hull. It's the oven door. Don't ask what's for dinner.`, "#8ff0a4");
+            hud.toast("Towed home", id === "blockade" && fleet.reached > 0 ? `${bill ? `The bill: ${bill} credits. ` : ""}What you've shot down stays down. Try the workbench at the back.` : bill ? `The bill: ${bill} credits. The workbench at the back can make the ship tougher.` : "Pip has disputed the bill. The workbench at the back can make the ship tougher.", "#ff6a5a");
+          }
+          this.s.save();
+        }).then(() => {
+          if (won && to) this.goTo(to);
+        });
+      });
+    });
+  }
+
+  /** While we're out in the ship, nobody needs to stand around in it. */
+  private sleep(on: boolean): void {
+    const { places, hero } = this.s;
+    if (on) places.sleep();
+    else places.enter(this.place.id);
+    hero.model.root.setEnabled(!on);
+    for (const p of this.folk.values()) p.show(!on);
+    this.dog.show(!on);
+  }
+
+  private goTo(to: PlanetId): void {
     this.s.sounds.play("engine");
     const jokes = ["Estimated arrival: eventually.", "Nan has put the good plates away.", "The engine light is on. It's always on. It's more of a lamp.", "Please keep your arms, legs and dog inside the vehicle."];
     this.travel(`Flying to ${PLANET_NAMES[to]}`, jokes[Math.floor(Math.random() * jokes.length)], true, () => {
@@ -340,6 +417,7 @@ export class Director {
   /** Now and then people comment on what you've become. */
   private remark(who: PersonId): string | null {
     const { story } = this;
+    if (who === "moss" && story.final === "done" && Math.random() < 0.3) return "There's a picture of me in some office, they say. Must have been a nice lunch.";
     if (this.s.fighter.isDown || ["finale", "wrapup"].includes(story.stage) || ["finale", "wrapup"].includes(story.trip)) return null; // not now
     // Who has been made to smile only has one thing to say.
     if (this.isSmiling(who)) return null;
@@ -388,13 +466,14 @@ export class Director {
     const { story } = this;
     const here = hero.position;
     const { job } = story.work;
-    const main = story.trip === "none" ? OBJECTIVES[story.stage].text : TRIP_OBJECTIVES[story.trip];
+    const isLast = story.trip === "done" && story.final !== "none" && story.final !== "done";
+    const main = isLast ? FINAL_OBJECTIVES[story.final] : story.trip === "none" ? OBJECTIVES[story.stage].text : TRIP_OBJECTIVES[story.trip];
     const key = input.bindings.label("interact");
     const use = this.usable();
     return {
-      quest: job ? (job.kind === "bounty" ? "Bounty" : "Cargo") : story.trip === "none" ? QUEST_NAME : story.trip === "done" ? "Free time" : TRIP_NAME,
+      quest: job ? (job.kind === "bounty" ? "Bounty" : "Cargo") : story.trip === "none" ? QUEST_NAME : isLast ? FINAL_NAME : story.trip === "done" ? "Free time" : TRIP_NAME,
       objective: job ? jobWords(job, story) : main,
-      also: job && story.trip !== "done" ? `Also: ${main}` : "",
+      also: job && (story.trip !== "done" || isLast) ? `Also: ${main}` : "",
       fighting: world.isFighting,
       credits: story.credits,
       title: story.title,
@@ -426,8 +505,8 @@ export class Director {
       if (use) return use;
     }
     if (this.canPractice && place.isInYard(hero.feet)) {
-      const words = place.id === "casino" ? "Spin the wheel" : "Ring for security";
-      return { words: `${words} (fight ${world.wave + 1})`, short: place.id === "casino" ? "SPIN" : "RING", act: () => this.practice() };
+      const words = place.id === "casino" ? "Spin the wheel" : place.id === "office" ? "Call a meeting" : "Ring for security";
+      return { words: `${words} (fight ${world.wave + 1})`, short: place.id === "casino" ? "SPIN" : place.id === "office" ? "MEET" : "RING", act: () => this.practice() };
     }
     if (away(dog.at) < 1.5 && dog.isSitting) return { words: `Pet ${DOG_NAME}`, short: "PET", act: () => this.petDog() };
     return null;
@@ -438,6 +517,7 @@ export class Director {
     if (u.id === "ship") return { words: "Board the Second Notice", short: "ENTER", act: () => this.board() };
     if (u.id === "outside") return { words: `Step out: ${PLANET_NAMES[story.planet]}`, short: "LEAVE", act: () => this.stepOut() };
     if (u.id === "map") return { words: "Look at the galaxy map", short: "MAP", act: () => this.s.openPanel("map") };
+    if (u.id === "garage") return { words: "Work on the ship", short: "BENCH", act: () => this.s.openPanel("garage") };
     if (u.id === "mirror") return { words: "Look in the mirror", short: "LOOK", act: () => this.s.openPanel("mirror") };
     if (u.id === "board") return { words: "Read the job board", short: "READ", act: () => this.s.openPanel("board") };
     if (u.id === "vein") return { words: "Work a shift at the vein", short: "DIG", act: () => this.s.openPanel("mine") };
@@ -450,15 +530,19 @@ export class Director {
     }
     if (u.id === "statue") {
       const variant = statueOn(story.planet, story);
-      return variant ? { words: "Admire the statue", short: "LOOK", act: () => this.talk(null, `statue ${variant}`) } : null;
+      return variant ? { words: "Admire the statue", short: "LOOK", act: () => this.talk(null, `statue ${variant === "company" && story.isFreed ? "freed" : variant}`) } : null;
     }
     if (u.id === "slots") return story.credits < SLOT_PRICE ? { words: "Not enough credits to lose", short: "NO", act: () => {} } : { words: `Play the slots (${SLOT_PRICE} credits)`, short: "PLAY", act: () => this.playSlots() };
+    if (u.id === "desk") {
+      const line = deskLine(story);
+      return line ? { words: story.final === "desk" ? "Look at the empty desk" : "Talk to the Company", short: "DESK", act: () => this.talk(null, line) } : null;
+    }
     const line = houseLine(story);
     return line ? { words: "Talk to the House", short: "TALK", act: () => this.talk(null, line) } : null;
   }
 
   private get canPractice(): boolean {
-    return this.place.id === "casino" ? this.story.trip === "done" : this.place.id === "overtime" && this.story.stage === "done";
+    return this.place.id !== "ship" && this.story.work.isOpen(this.place.id);
   }
 
   private playSlots(): void {
@@ -543,6 +627,7 @@ export class Director {
       this.showParcel();
       save();
       if (this.cards.length > 0) this.cards.shift()?.();
+      if (!this.afterTalk) this.heading = null; // turned back
       const next = this.afterTalk;
       this.afterTalk = null;
       if (next) return next();
@@ -554,6 +639,11 @@ export class Director {
     }
     const h = hero.feet;
     const p = this.talkingTo && this.folk.get(this.talkingTo);
+    if (who === "company" || (who === "nan" && this.place.id === "office")) {
+      const { gateSpot } = this.place;
+      cam.setShot({ from: gateSpot.add(new Vector3(2.6, 3, 11.4)), to: gateSpot.add(new Vector3(0, 2, 19.6)) });
+      return;
+    }
     if (who === "house") {
       const { gateSpot } = this.place;
       cam.setShot({ from: gateSpot.add(new Vector3(2.4, 2.6, 11)), to: gateSpot.add(new Vector3(0, 3.5, 21)) });
@@ -641,6 +731,8 @@ export class Director {
   private get fights(): Fight[] {
     const { stage, ending, trip, house } = this.story;
     if (this.place.id === "overtime") return stage === "yard" ? YARD_FIGHTS : stage === "finale" && ending ? FINALES[ending] : [];
+    const { final, verdict } = this.story;
+    if (this.place.id === "office") return final === "review" ? REVIEW_FIGHTS : final === "finale" && verdict ? CHAIR_FIGHTS[verdict] : [];
     if (this.place.id === "casino") return trip === "pit" ? PIT_FIGHTS : trip === "finale" && house ? HOUSE_FINALES[house] : [];
     return [];
   }
@@ -830,7 +922,8 @@ export class Director {
       }
       this.closeGate(false);
       const isFirst = this.story.stage === "yard" || this.story.trip === "pit";
-      if (this.place.id === "casino") this.story.wonRound();
+      if (this.place.id === "office") this.story.wonReview();
+      else if (this.place.id === "casino") this.story.wonRound();
       else this.story.wonFight();
       if (isFirst) this.voiceIn = 2;
     }, f.paint && PAINT[f.paint], f.boss, rule === null ? null : HOUSE_RULES[rule]);
@@ -918,7 +1011,7 @@ export class Director {
     this.s.cam.yaw = place.wake.yaw;
     this.dog.come(hero.feet, place.wake.yaw);
     this.s.fighter.health.setMax(100 + this.story.extraHealth);
-    hud.toast(place.id === "casino" ? "Walk-It-Off Clinic, West Branch" : "Walk-It-Off Clinic", `${scar ? SCAR_NEWS[scar] : "Dr. Maybe has run out of spare parts. She gave you a sticker."} ${this.story.crew.has("pip") ? "Pip has disputed the bill." : `The bill: ${bill} credits.`}`, "#ff6a5a");
+    hud.toast(CLINICS[place.id], `${scar ? SCAR_NEWS[scar] : "Dr. Maybe has run out of spare parts. She gave you a sticker."} ${this.story.crew.has("pip") ? "Pip has disputed the bill." : `The bill: ${bill} credits.`}`, "#ff6a5a");
     this.consolation();
     save();
   }
@@ -955,6 +1048,20 @@ export class Director {
     if (statueOn(planet, this.story)) this.s.hud.toast("They've put up a statue of you", planet === "casino" ? "Outside, by the red carpet. It's looking at the ships." : "In the square. The rock was left over.", "#ffd166");
   }
 
+  private finalReached(stage: FinalStage): void {
+    const { hud, sounds } = this.s;
+    if (stage !== "mail") sounds.play("quest");
+    hud.toast(stage === "done" ? "The end. Sort of" : stage === "mail" ? "A new quest, when you feel like it" : "New objective", stage === "done" ? FINAL_NAME : FINAL_OBJECTIVES[stage]);
+    this.dressPlace();
+    if (stage === "done") {
+      this.cards.push(() => {
+        this.s.sounds.music.play("home");
+        this.showCards([...epilogue(this.story), ...CREDITS]);
+      });
+    }
+    this.s.save();
+  }
+
   private joined(who: CrewId): void {
     this.s.sounds.play("quest");
     this.s.hud.toast(CREW[who].joins, CREW[who].perk, "#8ff0a4");
@@ -987,6 +1094,7 @@ export class Director {
 
   private get endingInTown() {
     const { stage, ending } = this.story;
+    if (this.story.isFreed) return "freed" as const;
     return stage === "wrapup" || stage === "done" ? ending : null;
   }
 
@@ -995,9 +1103,14 @@ export class Director {
     return trip === "wrapup" || trip === "done" ? house : null;
   }
 
+  private get verdictHere() {
+    const { final, verdict } = this.story;
+    return final === "wrapup" || final === "done" ? verdict : null;
+  }
+
   /** Which of their lines someone picks from. */
   private moodOf(id: PersonId): Mood {
-    return this.place.id === "ship" ? "ship" : id in CASINO_PEOPLE ? this.houseInTown : this.endingInTown;
+    return this.place.id === "ship" ? "ship" : id in OFFICE_PEOPLE ? this.verdictHere : id in CASINO_PEOPLE ? this.houseInTown : this.endingInTown;
   }
 
   /** Made happy, whether they like it or not. */
@@ -1008,11 +1121,13 @@ export class Director {
   private get mood() {
     if (this.place.id === "ship") return "home";
     if (this.place.id === "casino") return "lounge";
+    if (this.place.id === "office") return this.verdictHere === "nan" ? "home" : this.verdictHere === "close" ? "calm" : "smiling";
     return this.endingInTown === "company" ? "smiling" : "calm";
   }
 
   private get gateIsOpen(): boolean {
     const { stage, trip } = this.story;
+    if (this.place.id === "office") return !["lobby", "memos"].includes(this.story.final);
     if (this.place.id === "casino") return !["none", "mail", "fly", "host", "guest"].includes(trip);
     return stage !== "deliver" && stage !== "listen";
   }
@@ -1028,10 +1143,13 @@ export class Director {
     } else if (place.id === "casino") {
       const h = this.houseInTown;
       show({ queueing: h === null, open: h === "open", partner: h === "partner", swindle: h === "swindle" });
+    } else if (place.id === "office") {
+      const v = this.verdictHere;
+      show({ close: v === "close", chair: v === "chair", loop: v === "loop", nan: v === "nan", memos: v !== "close" && v !== "nan", emptyChair: story.final !== "finale" });
     } else {
       const e = story.stage === "done" ? story.ending : null;
       const h = story.trip === "done" ? story.house : null;
-      show({ miners: e === "miners", company: e === "company", both: e === "both", open: h === "open", partner: h === "partner", swindle: h === "swindle", overtime: story.planet === "overtime", casino: story.planet === "casino", married: story.love.spouse !== null, dinner: this.guest !== null, box: story.work.job?.kind === "cargo" });
+      show({ miners: e === "miners", company: e === "company", both: e === "both", open: h === "open", partner: h === "partner", swindle: h === "swindle", overtime: story.planet === "overtime", casino: story.planet === "casino", office: story.planet === "office", married: story.love.spouse !== null, dinner: this.guest !== null, box: story.work.job?.kind === "cargo" });
     }
     for (const b of this.crowd ?? []) b.show(place.id === "casino" && this.houseInTown !== "open" && this.houseInTown !== "swindle");
     if (!this.s.world.isFighting) place.setGate(this.gateIsOpen);
@@ -1062,7 +1180,15 @@ export class Director {
       if (stage === "wrapup") at = ending === "miners" ? ["dot"] : ending === "company" ? ["pip"] : ["dot", "pip"];
       return at.flatMap((p) => (p === "gate" ? place.gateSpot : person(p)));
     }
-    if (trip === "done") return [];
+    if (trip === "done") {
+      const { final } = story;
+      if (final === "none" || final === "mail" || final === "done") return []; // no hurry
+      if (final === "fly" || place.id !== "office") return place.id === "ship" ? use(final !== "fly" && story.planet === "office" ? "outside" : "map") : use("ship");
+      if (final === "lobby") return person("wren");
+      if (final === "memos") return person("barnaby");
+      if (final === "desk" || final === "choose") return use("desk");
+      return final === "wrapup" ? person("hollis") : [place.gateSpot];
+    }
     if (trip === "mail") return place.id === "ship" ? person("nan") : use("ship");
     if (place.id === "ship") return use(story.planet === "casino" ? "outside" : "map");
     if (place.id === "overtime") return use("ship");

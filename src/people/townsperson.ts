@@ -2,6 +2,7 @@
 
 import { LOOKS, type Look } from "../config/looks";
 import { SHIP_BARKS } from "../config/crewData";
+import type { Verdict } from "../config/officeData";
 import type { HouseEnding } from "../config/casinoData";
 import { PEOPLE, type Ending, type PersonId } from "../config/storyData";
 import { MeshBuilder, type PhysicsAggregate, PhysicsShapeType, Vector3, type Scene } from "../core/babylon";
@@ -16,8 +17,9 @@ const HABITS: Record<PersonId, Move[]> = {
   pip: ["Phone", "Stand", "Phone"], dot: ["FoldArms", "Talk"], doc: ["Stand", "FoldArms"], gus: ["FoldArms", "Stand"],
   nessa: ["Stand", "Talk"], tilly: ["Talk", "Stand"], marl: ["Stand", "ShakeHead"], bo: ["Stand"],
   nan: ["Stand", "Talk", "FoldArms"], vesper: ["FoldArms", "Talk", "Nod"], lou: ["Stand", "Talk", "Phone"], ferris: ["Stand", "Nod"], odette: ["Talk", "Stand"], flo: ["Dance", "Talk"], moss: ["Stand", "ShakeHead"],
+  wren: ["Phone", "Stand", "Nod"], barnaby: ["Talk", "Nod", "ShakeHead"], ottoline: ["Stand", "FoldArms", "Talk"], hollis: ["Stand", "FoldArms"],
 };
-export type Mood = Ending | HouseEnding | "ship" | null;
+export type Mood = Ending | HouseEnding | Verdict | "freed" | "ship" | null;
 /** Farther than this nobody can tell whether they move. */
 const FAR = 38;
 

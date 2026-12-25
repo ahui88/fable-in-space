@@ -55,8 +55,13 @@ import { UpgradeMenu } from "./ui/upgradeMenu";
 import { WorkBook } from "./ui/workBook";
 import type { Level } from "./world/levelKit";
 import { buildCasino } from "./world/casino";
+import { buildHeadOffice } from "./world/headOffice";
 import { buildMiningTown } from "./world/miningTown";
 import { Lighting, Places } from "./world/place";
+import { SHIP } from "./config/flightData";
+import { FINAL_OBJECTIVES } from "./config/officeData";
+import { Flight } from "./flight/flight";
+import { Garage } from "./ui/garage";
 import { buildShipInterior } from "./world/shipInterior";
 import { buildTestLevel } from "./world/testLevel";
 
@@ -79,7 +84,7 @@ async function start(): Promise<void> {
   await enablePhysics(scene);
 
   const input = new Input(canvas, settings.bindings);
-  const places = isRange ? null : new Places(scene, new Lighting(scene), { overtime: buildMiningTown, casino: buildCasino, ship: buildShipInterior });
+  const places = isRange ? null : new Places(scene, new Lighting(scene), { overtime: buildMiningTown, casino: buildCasino, office: buildHeadOffice, ship: buildShipInterior });
   const level: Level = places?.enter("overtime") ?? buildTestLevel(scene);
   const [people, enemyModels] = await Promise.all([PeopleModels.load(scene, level.shadows), EnemyModels.load(scene)]);
   const hero = new Hero(scene, level.spawnPoint, HeroModel.create(scene, people, level.shadows));
@@ -149,11 +154,13 @@ async function start(): Promise<void> {
     map.close();
     book.close();
     shift.close();
+    garage.close();
     director?.clearView(null);
     if (panel === null) showBody();
     if (panel === "upgrades") menu.open();
     if (panel === "map") map.open();
     if (panel === "work" || panel === "board") book.open(panel === "board");
+    if (panel === "garage") garage.open();
     if (panel === "bar" || panel === "mine") shift.open(panel);
     if (panel === "mirror") {
       mirror.open();
@@ -165,13 +172,18 @@ async function start(): Promise<void> {
     refreshPrompt();
     if (panel === null) save();
   };
-  const isPanelOpen = () => menu.isOpen || mirror.isOpen || map.isOpen || book.isOpen || shift.isOpen;
+  const isPanelOpen = () => menu.isOpen || mirror.isOpen || map.isOpen || book.isOpen || shift.isOpen || garage.isOpen;
   const menu = new UpgradeMenu(fighter.upgrades, fighter.xp, () => setPanel(null), () => sounds.play("buy"), () => setPanel("mirror"), () => body().years, isRange ? null : () => setPanel("work"));
   const mirror = new Mirror(body, () => director?.story ?? null, showBody, () => setPanel(null));
   const map = new GalaxyMap(() => director?.story ?? null, (to) => {
     setPanel(null);
     director?.fly(to);
+  }, () => {
+    setPanel(null);
+    director?.lookForTrouble();
   }, () => setPanel(null));
+  const garage = new Garage(() => director?.story ?? null, () => sounds.play("buy"), () => setPanel(null));
+  const flight = places && new Flight({ scene, cam, input, fx, sounds, lighting: places.lighting });
   const book = new WorkBook(() => director?.story ?? null, () => {
     sounds.play("quest");
     setPanel(null);
@@ -181,7 +193,7 @@ async function start(): Promise<void> {
   const rays = new WorldRays(scene);
   window.addEventListener("keydown", (e) => {
     const action = input.bindings.actionFor(e.code);
-    if (isPanelOpen() && !e.repeat && (action === "upgrades" || action === "mirror" || action === "work") && !shift.isOpen && !map.isOpen) {
+    if (isPanelOpen() && !e.repeat && (action === "upgrades" || action === "mirror" || action === "work") && !shift.isOpen && !map.isOpen && !garage.isOpen) {
       e.stopImmediatePropagation(); // or the same press would open it again
       const same = action === "upgrades" ? menu.isOpen : action === "work" ? book.isOpen : mirror.isOpen;
       setPanel(same ? null : action);
@@ -263,6 +275,12 @@ async function start(): Promise<void> {
         return;
       }
 
+      if (flight?.isOn) {
+        flight.tick(dt);
+        input.endTick();
+        return;
+      }
+
       scene._advancePhysicsEngineStep(dt * 1000); // Havok moves crates etc. (wants milliseconds)
       hero.physicsStep(dt, input, cam.yaw); // the hero moves by exactly one tick
       world.tick(dt, hero.feet, hero.state === "grounded");
@@ -293,6 +311,7 @@ async function start(): Promise<void> {
   scene.onBeforeRenderObservable.add(() => {
     const frameSeconds = engine.getDeltaTime() / 1000;
     const step = Math.min(frameSeconds, 1 / 20);
+    if (flight?.isOn) return flyFrame(frameSeconds, step);
 
     // Input and camera look are per-frame, so the mouse always feels instant.
     const { snap, onEnemy } = TUNING.touch;
@@ -380,9 +399,30 @@ async function start(): Promise<void> {
         hasEmotes: !isRange && !world.isFighting,
         canUpgrade: fighter.upgrades.canBuySomething,
         muted: sounds.muted,
+        flying: false,
       });
     }
   });
+
+  /** A drawn frame out in space: nothing of the world on foot happens. */
+  function flyFrame(frameSeconds: number, step: number): void {
+    const paused = input.started && !input.hasMouse;
+    if (input.wasPressed("mute")) sounds.muted = !sounds.muted;
+    if (!paused) loop.advance(frameSeconds);
+    if (!flight?.isOn) return;
+    if (input.isTouch) {
+      if (!paused) quality?.frame(frameSeconds);
+      if (wasPlaying !== input.hasMouse) refreshPrompt();
+      const left = flight.fight?.ship.trashWait ?? 0;
+      touch.update(input.hasMouse, { aiming: false, powerLeft: left, powerWait: left / SHIP.trash.wait, use: "", hasEmotes: false, canUpgrade: false, muted: sounds.muted, flying: true });
+    }
+    wasPlaying = input.hasMouse;
+    fx.update(paused ? 0 : step);
+    flight.frame(paused ? 0 : step);
+    sounds.music.play("fight");
+    sounds.music.update();
+    if (!paused) played += frameSeconds;
+  }
 
   scene.onAfterRenderObservable.add(() => {
     hud.updateDebug({
@@ -459,7 +499,18 @@ async function start(): Promise<void> {
     cam.setShot(null, true);
     storyHud.setVisible(true);
     hud.setHidden(false);
-    director = new Director({ scene, places: places as Places, hero, fighter, world, cam, input, sounds, fx, hud: storyHud, people, isTouch: () => input.isTouch, save, body, showBody, openPanel: setPanel }, story);
+    director = new Director({ scene, places: places as Places, hero, fighter, world, cam, input, sounds, fx, hud: storyHud, people, isTouch: () => input.isTouch, save, body, showBody, openPanel: setPanel,
+      startFlight: (id, done) => {
+        input.listen(null);
+        hud.setHidden(true);
+        storyHud.setFlying(true);
+        flight?.begin(id, story, done);
+      },
+      landed: () => {
+        flight?.end();
+        storyHud.setFlying(false);
+        hud.setHidden(false);
+      } }, story);
     begin();
     showBody();
     if (isNew) director.intro();
@@ -473,7 +524,7 @@ async function start(): Promise<void> {
     const saved = readSave();
     const old = saved && StoryState.from(saved.story);
     menus.showTitle({
-      saved: old && { name: old.name, detail: `${old.trip === "none" ? OBJECTIVES[old.stage].text : TRIP_OBJECTIVES[old.trip]} · ${Math.max(1, Math.round((saved?.played ?? 0) / 60))} min` },
+      saved: old && { name: old.name, detail: `${old.final !== "none" ? FINAL_OBJECTIVES[old.final] : old.trip === "none" ? OBJECTIVES[old.stage].text : TRIP_OBJECTIVES[old.trip]} · ${Math.max(1, Math.round((saved?.played ?? 0) / 60))} min` },
       canStore: writeNote("fable-in-space.test", 1),
       onContinue: () => {
         fighter.xp.load(saved?.xp);
@@ -495,7 +546,7 @@ async function start(): Promise<void> {
   }
 
   // Handy for poking at things from the browser console: `game.hero`, `game.scene`, ...
-  const game: Record<string, unknown> = { engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, storyHud, director };
+  const game: Record<string, unknown> = { engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director };
   (window as unknown as { game: unknown }).game = game;
 
   engine.runRenderLoop(() => scene.render());

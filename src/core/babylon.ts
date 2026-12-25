@@ -17,6 +17,9 @@ export { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 export { Vector4 } from "@babylonjs/core/Maths/math.vector";
 export type { Node } from "@babylonjs/core/node";
 export { Mesh } from "@babylonjs/core/Meshes/mesh";
+export type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+export type { InstancedMesh } from "@babylonjs/core/Meshes/instancedMesh";
+import "@babylonjs/core/Meshes/instancedMesh"; // createInstance
 export { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 export { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 export { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";

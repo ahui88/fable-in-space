@@ -17,7 +17,7 @@ export interface Spot {
 }
 
 /** What you can use, besides people. */
-export type UseId = "ship" | "outside" | "map" | "mirror" | "slots" | "house" | "board" | "vein" | "box" | "statue";
+export type UseId = "ship" | "outside" | "map" | "mirror" | "slots" | "house" | "board" | "vein" | "box" | "statue" | "garage" | "desk";
 export interface Usable {
   id: UseId;
   at: Vector3;
@@ -120,6 +120,11 @@ export class Places {
     this.here = entry.place;
     this.lighting.set(entry.place.air);
     return entry.place;
+  }
+
+  /** Switches off where you are, without going anywhere. enter() with the same place wakes it up. */
+  sleep(): void {
+    this.leave(this.here.id);
   }
 
   private leave(id: PlaceId): void {

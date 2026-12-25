@@ -36,6 +36,8 @@ Add `?range` to the address for the test range: endless waves of robots, no stor
 | M | Sound on/off |
 | ` (backtick) | List of keys and debug readout |
 
+**In space:** the mouse steers, left click shoots, right click launches junk, Space or Left Alt rolls, Shift boosts, Q dumps the trash, W and S change speed.
+
 Every key can be changed in Settings.
 
 ### On a phone or tablet

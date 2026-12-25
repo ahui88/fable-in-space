@@ -18,8 +18,27 @@ import {
   type ShadowGenerator,
 } from "../core/babylon";
 import type { EnemyData, EnemyKind } from "../config/combatData";
+import { buildParts, type Shape } from "../people/parts";
 import type { EnemyModels } from "./enemyModels";
 import { enemyPose, type EnemyMood, type Pose } from "./enemyPose";
+
+/** What the last boss sits in, stands in, and is. */
+const LEATHER = "#7a2230", WOODEN = "#4a2c1c", BRASS = "#d9a441";
+const OFFICE_CHAIR: Shape[] = [
+  { bone: "c", kind: "box", size: [2.1, 2.7, 0.34], at: [0, 2.35, -0.95], turn: [-0.1, 0, 0], color: LEATHER },
+  { bone: "c", kind: "box", size: [2.4, 0.3, 0.44], at: [0, 3.75, -1.1], turn: [-0.1, 0, 0], color: WOODEN },
+  ...[-1, 1].flatMap((s): Shape[] => [
+    { bone: "c", kind: "box", size: [0.2, 2.9, 0.4], at: [s * 1.12, 2.3, -0.95], turn: [-0.1, 0, 0], color: WOODEN },
+    { bone: "c", kind: "ball", size: [0.42, 0.42, 0.42], at: [s * 1.14, 3.95, -1.12], color: BRASS },
+    ...[1.6, 2.3, 3].map((y): Shape => ({ bone: "c", kind: "ball", size: [0.16, 0.16, 0.1], at: [s * 0.5, y, -0.76 - (y - 2.3) * 0.1], color: BRASS })),
+  ]),
+  { bone: "c", kind: "box", size: [2.1, 0.34, 0.6], at: [0, 0.95, -0.85], color: LEATHER },
+  { bone: "c", kind: "tube", size: [0.26, 0.6, 0.26], at: [0, 0.6, -0.9], color: BRASS },
+  ...[0, 1, 2, 3, 4].flatMap((i): Shape[] => [
+    { bone: "c", kind: "box", size: [0.16, 0.12, 0.8], at: [Math.sin(i * 1.257) * 0.4, 0.32, -0.9 + Math.cos(i * 1.257) * 0.4], turn: [0, i * 1.257, 0], color: BRASS },
+    { bone: "c", kind: "ball", size: [0.26, 0.26, 0.26], at: [Math.sin(i * 1.257) * 0.8, 0.14, -0.9 + Math.cos(i * 1.257) * 0.8], color: "#22181a" },
+  ]),
+];
 
 const CALM_EYE = new Color3(1, 0.75, 0.2);
 const HOT_EYE = new Color3(1, 0.08, 0.04);
@@ -75,8 +94,9 @@ export class EnemyView {
     this.flashSkin = this.material("flash", Color3.White(), Color3.White());
     this.flashSkin.disableLighting = true;
 
-    if (models.has(kind)) {
-      const copy = models.copy(kind);
+    const model = kind === "chair" ? "boss" : kind;
+    if (models.has(model)) {
+      const copy = models.copy(model);
       copy.root.parent = this.turner;
       this.parts = copy.parts;
       for (const [name, part] of this.parts) {
@@ -91,6 +111,13 @@ export class EnemyView {
     } else {
       this.parts = new Map();
       this.buildDummy();
+    }
+    if (kind === "chair") {
+      this.skin.diffuseColor = new Color3(0.62, 0.45, 0.4);
+      for (const { mesh } of buildParts(scene, OFFICE_CHAIR)) {
+        mesh.parent = this.turner;
+        this.addBody(mesh, this.material("leather", Color3.White(), Color3.White().scale(0.2)));
+      }
     }
     if (kind === "drone") {
       this.charge = MeshBuilder.CreateSphere("droneCharge", { diameter: 0.32, segments: 8 }, scene);
@@ -153,7 +180,7 @@ export class EnemyView {
     }
 
     // The boss has a big bar at the top of the screen.
-    const showBar = m.health < 1 && m.health > 0 && this.kind !== "boss";
+    const showBar = m.health < 1 && m.health > 0 && !this.data.heavyweight;
     this.barBack.setEnabled(showBar);
     this.bar.setEnabled(showBar);
     this.bar.scaling.x = Math.max(0.001, m.health);

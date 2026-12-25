@@ -27,6 +27,8 @@ export interface TouchInfo {
   hasEmotes: boolean;
   canUpgrade: boolean;
   muted: boolean;
+  /** In the ship: the same buttons do other things. */
+  flying: boolean;
 }
 
 interface Finger {
@@ -45,6 +47,7 @@ export class TouchControls {
   private parts = new Map<string, HTMLElement>();
   private last = "";
   private emotesOpen = false;
+  private flying = false;
 
   /** @param onTap something was tapped. Browsers allow sound and full screen only right then. */
   constructor(private readonly input: Input, private readonly onTap: () => void) {
@@ -115,13 +118,17 @@ export class TouchControls {
   update(playing: boolean, t: TouchInfo): void {
     if (!playing && this.fingers.size > 0) this.letGo();
     const wait = Math.ceil(t.powerWait * 40) / 40;
-    const now = JSON.stringify([playing, t.aiming, wait, Math.ceil(t.powerLeft), t.use, t.hasEmotes, this.emotesOpen, t.canUpgrade, t.muted]);
+    const now = JSON.stringify([playing, t.aiming, wait, Math.ceil(t.powerLeft), t.use, t.hasEmotes, this.emotesOpen, t.canUpgrade, t.muted, t.flying]);
     if (now === this.last) return;
     this.last = now;
     this.root.classList.toggle("waiting", !playing);
-    this.label("attack", t.aiming ? "FIRE" : "BLADE");
-    this.part("aim").classList.toggle("on", t.aiming);
-    this.label("power1", t.powerLeft > 0 ? String(Math.ceil(t.powerLeft)) : "WELL");
+    this.flying = t.flying;
+    for (const id of ["parry", "jump", "upgrades"] as const) this.part(id).style.display = t.flying ? "none" : "";
+    this.label("attack", t.aiming || t.flying ? "FIRE" : "BLADE");
+    this.label("aim", t.flying ? "JUNK" : "AIM");
+    this.label("dodge", t.flying ? "ROLL" : "DODGE");
+    this.part("aim").classList.toggle("on", t.aiming && !t.flying);
+    this.label("power1", t.powerLeft > 0 ? String(Math.ceil(t.powerLeft)) : t.flying ? "TRASH" : "WELL");
     this.part("power1").classList.toggle("waiting", t.powerLeft > 0);
     this.part("power1").style.background = t.powerLeft > 0 ? `conic-gradient(#5a3a99cc ${360 * (1 - wait)}deg, #1a0f33cc 0)` : "";
     this.part("interact").style.display = t.use ? "" : "none";
@@ -149,7 +156,7 @@ export class TouchControls {
       s.style.top = `${e.clientY}px`;
     } else if (role !== "look") {
       this.part(role).classList.add("down");
-      if (role === "aim") this.input.toggleTouch("aim"); // one thumb can't hold aim and fire
+      if (role === "aim" && !this.flying) this.input.toggleTouch("aim"); // one thumb can't hold aim and fire
       else if (role === "emotes") this.emotesOpen = !this.emotesOpen;
       else if (role !== "pause") this.input.pressTouch(role as Action);
       if (/^emote\d/.test(role)) this.emotesOpen = false;
@@ -184,7 +191,7 @@ export class TouchControls {
       this.part(f.role).classList.remove("down");
       if (f.role === "pause") {
         if (tapped) this.input.pauseTouch();
-      } else if (f.role !== "aim" && f.role !== "emotes") this.input.releaseTouch(f.role as Action);
+      } else if ((f.role !== "aim" || this.flying) && f.role !== "emotes") this.input.releaseTouch(f.role as Action);
     }
   }
 

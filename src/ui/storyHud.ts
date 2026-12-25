@@ -42,6 +42,7 @@ export class StoryHud {
         #story .quest { left: calc(18px + env(safe-area-inset-left)); top: calc(16px + env(safe-area-inset-top)); max-width: 300px; padding: 9px 14px 10px; background: #1a121099; border-radius: 8px; border-left: 3px solid #ffb13d; }
         #story .quest b { display: block; color: #ffc880; font-size: 13px; }
         #story .quest span { font-size: 16px; font-weight: 600; }
+        #story.flying .quest, #story.flying .use, #story.flying .hint, #story.flying .bubbles, #story.flying .toasts { display: none; }
         #story .quest em { display: block; font-style: normal; font-size: 13px; color: #e2cfb4; margin-top: 3px; } #story .quest em:empty { display: none; }
         #story.touch.fighting .quest { display: none; }
         #story .quest i { display: block; font-style: normal; margin-top: 6px; color: #ffe3ae; }
@@ -83,6 +84,11 @@ export class StoryHud {
 
   setTouch(on: boolean): void {
     this.root.classList.toggle("touch", on);
+  }
+
+  /** In space only the curtain and messages are left. */
+  setFlying(on: boolean): void {
+    this.root.classList.toggle("flying", on);
   }
 
   setVisible(on: boolean): void {
