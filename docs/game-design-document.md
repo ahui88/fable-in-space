@@ -70,9 +70,10 @@ When scope gets tight, cut from the bottom of this list first.
 ### 4.4 Modular hero & transformation
 The hero is a **modular character from day one**:
 - **Morph targets** for body shape (Strength → bulk, Skill → lean/tall, age → aging stages).
+- **Decided 2026-12-24 (Anthony):** power costs years. Buying upgrades makes you older, as in the first Fable; a refund gives the years back. The morality look is bold: halo and glow against red eyes, veins and sparking tech.
 - **Material/texture layers** for morality (good: clean glow tech; evil: corrupted cybernetics, red eyes, dark aura), Will markings (glowing psionic lines), and scars.
 - **Attachment sockets** for gear, implants, and cybernetics.
-- Aging stages tied to level/time (e.g. young → adult → veteran → elder).
+- Aging: 22 at the start, 67 with every upgrade bought.
 
 ### 4.5 Hero arc — aging + renown
 - Start as a nobody: a broke cargo hauler (decided 2026-12-24).
@@ -156,7 +157,7 @@ Audio Designer and Level Designer join around M3. **Feature pipeline:** spec →
 | M1 ✅ | **Hero & combat gray box** (done 2026-12-23) | Chase cam; move/sprint/dodge; blade combo; free-aim blaster; one psionic power; 2 enemy types; health and hit feedback **with basic hit sounds** |
 | M2 | **Combat polish** *(priority pillar)*, built 2026-12-24, awaiting playtest | **First, a small test: one hero model that animates, bulks up, ages and holds an attachment, before committing to it**; animated hero; combos and parry; enemy variety + mini-boss; XP pools earned by use; first upgrade trees |
 | M3 | **Vertical slice**, built 2026-12-24, awaiting playtest | One small planet zone; one hub NPC with dialogue + emotes; one quest with a moral choice; alignment + 1–2 factions; save/load; scar-on-defeat; **settings menu with changeable key binds**; fuller SFX + first music |
-| M4 | **Modular hero & transformation** | Morph targets for stats/age; morality look; scars/cybernetics; gear sockets; first aging stage change |
+| M4 | **Modular hero & transformation**, built 2026-12-24, awaiting playtest | Morph targets for stats/age; morality look; scars/cybernetics; gear sockets; first aging stage change |
 | M5 | **Ship hub & travel** | Walkable ship interior; galaxy-map travel; second planet; more factions |
 | M6 | **Living world I** | Reactive townsfolk + gossip; jobs/side activities; property ownership |
 | M7 | **Living world II** | Relationships & romance; renown titles; more aging stages |

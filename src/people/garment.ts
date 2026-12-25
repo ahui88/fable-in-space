@@ -158,6 +158,7 @@ export const CUTS = {
   trousers: { covers: (_x, y) => y > 0.3 && y < 1.0, loose: (y) => 0.02 + 0.02 * Math.max(0, 0.6 - y), hem: 0.3, top: 1.0, gap: 0.006, smooth: 10 },
   jacket: { covers: (x, y, z, share) => share(HEAD_OR_HAND) < 0.35 && y > 0.8 && !isFlapGap(x, y, z), loose: (y) => 0.034 + 0.12 * Math.max(0, 1.1 - y), hem: 0.8, gap: 0.028, smooth: 14 },
   vest: { covers: (x, y, z, share) => share(HEAD_OR_HAND) < 0.35 && share(ARM) < 0.72 && y > 0.86 && !isFlapGap(x, y, z), loose: (y) => 0.034 + 0.1 * Math.max(0, 1.1 - y), hem: 0.86, gap: 0.028, smooth: 14 },
+  sash: { covers: (_x, y) => y > 0.9 && y < 1.07, loose: () => 0.038, hem: 0.918, top: 1.07, gap: 0.034, smooth: 16 },
   apron: { covers: (x, y, z, share) => share(ARM) < 0.3 && share(HEAD_OR_HAND) < 0.2 && y > 0.8 && y < 1.36 && z > (y > 1.05 ? 0.045 : 0.0) && Math.abs(x) < (y > 1.1 ? 0.13 : 0.3), loose: (y) => 0.034 + 0.06 * Math.max(0, 1.05 - y), hem: 0.8, top: 1.36, gap: 0.034, smooth: 16 },
 } satisfies Record<string, Cut>;
 export type CutName = keyof typeof CUTS;

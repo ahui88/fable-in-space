@@ -123,6 +123,22 @@ describe("small deeds", () => {
   });
 });
 
+describe("the wardrobe", () => {
+  it("wears what you buy, one thing per place, and remembers it", () => {
+    const s = new StoryState();
+    s.credits = 999;
+    for (const id of ["hardHat", "shades", "lunch"] as const) s.buy(id);
+    expect([...s.worn]).toEqual(["hardHat", "shades"]);
+    s.wear("hardHat", false);
+    s.wear("tuxedo", true); // not his
+    const back = StoryState.from(JSON.parse(JSON.stringify(s)));
+    expect([...back.worn]).toEqual(["shades"]);
+    const old = JSON.parse(JSON.stringify(s));
+    delete old.worn;
+    expect([...StoryState.from(old).worn].sort()).toEqual(["hardHat", "shades"]);
+  });
+});
+
 describe("money", () => {
   it("the shop sells each thing once, and gives friends a discount", () => {
     const s = new StoryState();

@@ -38,6 +38,10 @@
 | `src/story/story.ts`, `conversation.ts`, `save.ts` | Rules of the story, walking through a conversation, the save file (all tested, no engine code) |
 | `src/story/director.ts` | Makes the story happen in the world: fights, camera, gate, music, the town's look |
 | `src/config/looks.ts` | What everyone looks like, as data |
+| `src/config/transformData.ts`, `src/story/transformation.ts` | How deeds and upgrades become a body: age, build, gray, good, evil (tested) |
+| `src/hero/heroLook.ts` | Puts that body, the outfit, halo, horns and sparks on the hero |
+| `src/people/skinMarks.ts` | Glowing lines, veins and wrinkles, computed from places on the body (tested) |
+| `src/ui/mirror.ts` | The "Your hero" screen |
 | `src/people/peopleModels.ts` | Turns a look into a person: body, build, painted skin and clothes |
 | `src/people/garment.ts` | Cuts loose clothes out of a body (tested) |
 | `src/people/townsperson.ts`, `crowd.ts` | What townspeople do all day, and playing recorded moves |
@@ -93,6 +97,8 @@ See `CLAUDE.md` and GDD §5. Not built yet: Deed event bus, save system, zone lo
 | 2026-12-24 | The save carries a version number and is checked field by field | Old or broken saves must never lock anyone out |
 | 2026-12-24 | Shadows only in a 52 m square around the hero | One picture of the whole town would be too coarse |
 | 2026-12-24 | Title, planet and test range are chosen when the page loads | Simplest thing that works with one planet |
+| 2026-12-24 | The hero's look is computed from upgrades and morals, never saved | One source of truth: a refund or an old save can't leave a wrong body behind |
+| 2026-12-24 | A new look repaints and reshapes the body once (~50 ms here), nothing per frame | Changes are rare; frames are not |
 
 ## Known technical debt
 

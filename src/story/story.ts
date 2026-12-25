@@ -28,6 +28,8 @@ export class StoryState {
   /** What was clearly done, in order. */
   deeds: DeedId[] = [];
   items = new Set<ItemId>();
+  /** What he has on. */
+  worn = new Set<ItemId>();
   opinions: Partial<Record<PersonId, number>> = {};
   /** "person gesture": each kind changes someone's opinion once. */
   gestured = new Set<string>();
@@ -99,7 +101,16 @@ export class StoryState {
     if (this.items.has(id) || this.credits < this.price(id)) return false;
     this.credits -= this.price(id);
     this.items.add(id);
+    if (ITEMS[id].slot) this.wear(id, true);
     return true;
+  }
+
+  /** Put something on or take it off. Two hats don't fit on one head. */
+  wear(id: ItemId, on: boolean): void {
+    const { slot } = ITEMS[id];
+    if (!slot || !this.items.has(id)) return;
+    for (const other of [...this.worn]) if (ITEMS[other].slot === slot) this.worn.delete(other);
+    if (on) this.worn.add(id);
   }
 
   get extraHealth(): number {
@@ -119,8 +130,8 @@ export class StoryState {
   }
 
   toJSON(): Record<string, unknown> {
-    const { name, stage, ending, good, factions, credits, renown, scars, deeds, items, opinions, gestured, heardParcel } = this;
-    return { name, stage, ending, good, factions, credits, renown, scars, deeds, items: [...items], opinions, gestured: [...gestured], heardParcel };
+    const { name, stage, ending, good, factions, credits, renown, scars, deeds, items, worn, opinions, gestured, heardParcel } = this;
+    return { name, stage, ending, good, factions, credits, renown, scars, deeds, items: [...items], worn: [...worn], opinions, gestured: [...gestured], heardParcel };
   }
 
   /** Reads a save. Anything missing or strange keeps its starting value. */
@@ -143,6 +154,8 @@ export class StoryState {
     s.scars = Math.floor(number(v.scars, 0, 0));
     if (Array.isArray(v.deeds)) s.deeds = v.deeds.filter((d): d is DeedId => d in DEEDS);
     if (Array.isArray(v.items)) s.items = new Set(v.items.filter((i): i is ItemId => i in ITEMS));
+    // Saves from before there was a wardrobe: everything he owns is on.
+    for (const id of Array.isArray(v.worn) ? v.worn : [...s.items]) if (id in ITEMS) s.wear(id as ItemId, true);
     if (typeof v.opinions === "object" && v.opinions !== null) for (const [who, n] of Object.entries(v.opinions)) s.opinions[who as PersonId] = number(n, 0, -10, 10);
     if (Array.isArray(v.gestured)) s.gestured = new Set(v.gestured.filter((g): g is string => typeof g === "string").slice(0, 100));
     s.heardParcel = v.heardParcel === true;

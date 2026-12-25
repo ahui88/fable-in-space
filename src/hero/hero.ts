@@ -143,6 +143,11 @@ export class Hero {
     return this.root.position;
   }
 
+  /** Which way he faces, in radians. */
+  get facing(): number {
+    return this.facingYaw;
+  }
+
   /** Feet position at the latest tick. Gameplay uses this; the drawn position is slightly behind it. */
   get feet(): Vector3 {
     return this.currFeet;

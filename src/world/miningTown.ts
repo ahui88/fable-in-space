@@ -165,7 +165,10 @@ function buildCliffs(kit: LevelKit): void {
       const h = 9 + rand() * 9;
       const w = 9 + rand() * 4;
       const out = 3 + rand() * 1.5;
-      kit.rock([w, h, w], [x0 + (x1 - x0) * t + away[0] * out, h * 0.32, z0 + (z1 - z0) * t + away[1] * out], rand() < 0.5 ? ROCK : ROCK_DARK, rand() * 50);
+      const [x, z] = [x0 + (x1 - x0) * t + away[0] * out, z0 + (z1 - z0) * t + away[1] * out];
+      kit.rock([w, h, w], [x, h * 0.32, z], rand() < 0.5 ? ROCK : ROCK_DARK, rand() * 50);
+      // The rocks bulge into the town, so they need to be solid themselves. Two boxes make a rough circle.
+      if (z0 < 22) for (const turn of [0, Math.PI / 4]) kit.solid([w * 0.72, 12, w * 0.72], [x, 6, z], [0, turn, 0]);
     }
     kit.solid([Math.abs(x1 - x0) + 1, 14, Math.abs(z1 - z0) + 1], [(x0 + x1) / 2 + away[0] * 0.8, 7, (z0 + z1) / 2 + away[1] * 0.8]);
   };
@@ -189,7 +192,9 @@ function buildCliffs(kit: LevelKit): void {
   for (let i = 0; i < 26; i++) {
     const side = rand() < 0.5 ? -1 : 1;
     const s = 0.5 + rand() * 1.3;
-    kit.rock([s * 1.5, s, s * 1.3], [side * (18.5 + rand() * 4), s * 0.25, -43 + rand() * 62], ROCK, rand() * 50);
+    const at = [side * (18.5 + rand() * 4), s * 0.25, -43 + rand() * 62] as const;
+    kit.rock([s * 1.5, s, s * 1.3], [...at], ROCK, rand() * 50);
+    kit.solid([s * 1.1, s * 1.3, s * 0.95], [...at]);
   }
 }
 

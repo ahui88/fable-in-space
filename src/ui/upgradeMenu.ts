@@ -2,6 +2,7 @@
 
 import type { Upgrades } from "../combat/upgrades";
 import type { Style, XpPools } from "../combat/xp";
+import { yearsFor } from "../story/transformation";
 import { UPGRADES, type UpgradeId } from "../config/upgradeData";
 
 const TREES: { style: Style; title: string; from: string; color: string }[] = [
@@ -20,6 +21,8 @@ export class UpgradeMenu {
     /** The player closed the menu with a button. */
     private readonly onClose: () => void,
     private readonly onBuy: () => void,
+    private readonly onMirror: () => void,
+    private readonly age: () => number,
   ) {
     this.root.id = "upgrades";
     this.root.setAttribute("role", "dialog");
@@ -33,10 +36,11 @@ export class UpgradeMenu {
         if (this.upgrades.buy(button.dataset.buy as UpgradeId)) this.onBuy();
       } else if (button.dataset.do === "refund") this.upgrades.refundAll();
       else if (button.dataset.do === "close") return this.onClose();
+      else if (button.dataset.do === "mirror") return this.onMirror();
       this.draw(button.dataset.buy ?? button.dataset.do);
     });
-    this.root.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") this.onClose();
+    window.addEventListener("keydown", (e) => {
+      if (this.isOpen && e.key === "Escape") this.onClose();
     });
   }
 
@@ -44,6 +48,7 @@ export class UpgradeMenu {
     this.isOpen = true;
     this.root.style.display = "block";
     this.draw();
+    this.root.scrollTop = 0;
   }
 
   close(): void {
@@ -56,7 +61,7 @@ export class UpgradeMenu {
     const label = { owned: "Owned", affordable: "Buy", tooExpensive: "Not enough XP", locked: "Locked" };
     this.root.innerHTML = `
       <style>
-        #upgrades { position: fixed; inset: 0; z-index: 10; overflow: auto; background: #04060fee; color: #dcecff; font: 14px/1.45 system-ui, sans-serif; }
+        #upgrades { position: fixed; inset: 0; z-index: 10; overflow: auto; background: #04060ffa; color: #dcecff; font: 14px/1.45 system-ui, sans-serif; }
         #upgrades { touch-action: pan-y; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
         #upgrades .page { max-width: 1080px; margin: 0 auto; padding: 28px 20px; }
         #upgrades header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 20px; }
@@ -77,7 +82,8 @@ export class UpgradeMenu {
         #upgrades article.affordable button { background: var(--c); border-color: var(--c); color: #0a0e18; }
       </style>
       <div class="page">
-        <header><h1>Upgrades</h1><button data-do="refund">Refund all</button><button data-do="close">Back to the fight</button></header>
+        <header><h1>Upgrades</h1><button data-do="mirror">Your hero</button><button data-do="refund">Refund all</button><button data-do="close">Back to the fight</button></header>
+        <p class="from">You are ${this.age()}. Power costs years: every upgrade makes you older, and shows on your body. A refund gives the years back.</p>
         <div class="trees">${TREES.map(
           (t) => `<section style="--c:${t.color}">
             <h2><span>${t.title}</span><span>${Math.floor(this.xp.available(t.style))} XP</span></h2>
@@ -85,7 +91,7 @@ export class UpgradeMenu {
             ${UPGRADES.filter((u) => u.style === t.style)
               .map((u) => {
                 const state = this.upgrades.state(u);
-                const needs = state === "locked" ? `Needs ${UPGRADES.find((x) => x.id === u.needs)?.name}` : `${u.cost} XP`;
+                const needs = state === "locked" ? `Needs ${UPGRADES.find((x) => x.id === u.needs)?.name}` : `${u.cost} XP · ${yearsFor(u.cost)} years`;
                 return `<article class="${state}"><h3>${u.name}</h3><p>${u.description}</p>
                   <footer><span>${needs}</span><button data-buy="${u.id}" ${state === "affordable" ? "" : "disabled"}>${label[state]}</button></footer></article>`;
               })

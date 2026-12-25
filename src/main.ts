@@ -33,11 +33,16 @@ import { EnemyModels } from "./enemies/enemyModels";
 import { Effects } from "./fx/effects";
 import { Sounds } from "./fx/sounds";
 import { Hero } from "./hero/hero";
+import { HeroLook } from "./hero/heroLook";
 import { HeroModel } from "./hero/heroModel";
 import { PeopleModels } from "./people/peopleModels";
 import { Director } from "./story/director";
 import { readSave, writeSave } from "./story/save";
 import { StoryState } from "./story/story";
+import { transform, type Transformation } from "./story/transformation";
+import { LOOK_NEWS } from "./config/transformData";
+import { WorldRays } from "./core/physics";
+import { Mirror } from "./ui/mirror";
 import { Hud } from "./ui/hud";
 import { Menus } from "./ui/menus";
 import { StoryHud } from "./ui/storyHud";
@@ -98,19 +103,60 @@ async function start(): Promise<void> {
     if (director) writeSave(director.story, fighter.xp, fighter.upgrades, played);
   };
 
-  // The mouse is free while the menu is open, and the game waits.
-  const setMenu = (open: boolean) => {
-    if (open) menu.open();
-    else menu.close();
-    input.setMenu(open);
-    refreshPrompt();
-    if (!open) save();
+  // ── What he has become (Milestone 4) ─────────────────────────────────────
+  const heroLook = new HeroLook(scene, hero.model, fx);
+  const body = (): Transformation => transform(fighter.upgrades, director?.story.good ?? 0);
+  let before: Transformation | null = null;
+  const celebrated = new Set<number>();
+  /** Rebuilds the hero if anything changed, and tells the player about the big moments. */
+  const showBody = () => {
+    const t = body();
+    const worn = director?.story.worn;
+    const hat = worn?.has("hardHat") ?? false;
+    heroLook.apply(t, worn?.has("tuxedo") ? "tuxedo" : null, hat);
+    hero.model.wear("hardHat", hat);
+    hero.model.wear("shades", worn?.has("shades") ?? false);
+    hero.model.wear("moustache", (worn?.has("moustache") ?? false) && !t.beard); // the beard brings its own
+    if (isPanelOpen()) return; // the news would be hidden behind it
+    if (before && director) {
+      const was = before;
+      const birthday = LOOK_NEWS.age.filter((n) => was.years < n.at && t.years >= n.at).pop();
+      if (birthday && !celebrated.has(birthday.at)) storyHud.toast(birthday.title, birthday.text, "#dcdcd8");
+      if (birthday) celebrated.add(birthday.at);
+      if (was.good <= 0.25 && t.good > 0.25) storyHud.toast(LOOK_NEWS.good.title, LOOK_NEWS.good.text, "#ffe28a");
+      if (was.evil <= 0.25 && t.evil > 0.25) storyHud.toast(LOOK_NEWS.evil.title, LOOK_NEWS.evil.text, "#ff2a1a");
+    }
+    before = t;
   };
-  const menu = new UpgradeMenu(fighter.upgrades, fighter.xp, () => setMenu(false), () => sounds.play("buy"));
+
+  // The mouse is free while a menu is open, and the game waits.
+  type Panel = "upgrades" | "mirror" | null;
+  const setPanel = (panel: Panel) => {
+    menu.close();
+    mirror.close();
+    director?.clearView(null);
+    if (panel === null) showBody();
+    if (panel === "upgrades") menu.open();
+    if (panel === "mirror") {
+      mirror.open();
+      showBody();
+      mirror.turn = bestTurn();
+    }
+    cam.setShot(null);
+    input.setMenu(panel !== null);
+    refreshPrompt();
+    if (panel === null) save();
+  };
+  const isPanelOpen = () => menu.isOpen || mirror.isOpen;
+  const menu = new UpgradeMenu(fighter.upgrades, fighter.xp, () => setPanel(null), () => sounds.play("buy"), () => setPanel("mirror"), () => body().years);
+  const mirror = new Mirror(body, () => director?.story ?? null, showBody, () => setPanel(null));
+  const rays = new WorldRays(scene);
   window.addEventListener("keydown", (e) => {
-    if (menu.isOpen && !e.repeat && input.bindings.actionFor(e.code) === "upgrades") {
+    const action = input.bindings.actionFor(e.code);
+    if (isPanelOpen() && !e.repeat && (action === "upgrades" || action === "mirror")) {
       e.stopImmediatePropagation(); // or the same press would open it again
-      setMenu(false);
+      const same = action === "upgrades" ? menu.isOpen : mirror.isOpen;
+      setPanel(same ? null : action);
     }
   }, true);
 
@@ -141,7 +187,7 @@ async function start(): Promise<void> {
   };
   const touch = new TouchControls(input, () => {
     sounds.unlock();
-    if (!input.hasMouse && !menu.isOpen && !menus.isTitleOpen) begin();
+    if (!input.hasMouse && !isPanelOpen() && !menus.isTitleOpen) begin();
   });
   const setTouch = (on: boolean) => {
     if (input.isTouch === on) return;
@@ -229,12 +275,13 @@ async function start(): Promise<void> {
     const nearEnemy = input.isTouch && world.aim(hero.feet).enemy !== null;
     cam.handleInput(input, step, nearEnemy ? onEnemy : 1);
     if (input.wasPressed("toggleDebug")) hud.toggleDebug();
-    if (input.wasPressed("upgrades")) setMenu(!menu.isOpen);
+    if (input.wasPressed("upgrades")) setPanel(menu.isOpen ? null : "upgrades");
+    if (input.wasPressed("mirror")) setPanel(mirror.isOpen ? null : "mirror");
     if (input.wasPressed("mute")) sounds.muted = !sounds.muted;
 
     // Run however many gameplay ticks this frame's time pays for.
     // Without the mouse (Esc, or another window) the game is paused.
-    const isWaiting = menu.isOpen || (input.started && !input.hasMouse);
+    const isWaiting = isPanelOpen() || (input.started && !input.hasMouse);
     const paused = isWaiting || menus.isTitleOpen;
     if (!paused) alpha = loop.advance(frameSeconds);
     if (input.isTouch) {
@@ -248,6 +295,8 @@ async function start(): Promise<void> {
     world.render(alpha, paused ? 0 : frameSeconds);
     fx.update(paused ? 0 : step);
 
+    heroLook.update(isWaiting ? 0 : step);
+    if (mirror.isOpen) lookInMirror();
     cam.follow(hero.position, step, hero.isSprinting && hero.speed > 6, hero.isAiming);
     if (menus.isTitleOpen) showTown((titleTime += step));
     level.update?.(isWaiting ? 0 : step, menus.isTitleOpen ? new Vector3(0, 0, -8) : hero.position);
@@ -267,9 +316,10 @@ async function start(): Promise<void> {
     hud.updateNumbers(frameSeconds, toScreen);
     if (director) {
       const { info } = director;
-      storyHud.update({ ...info, hidden: info.hidden || menu.isOpen }, isWaiting ? 0 : step, toScreen);
-      hud.setHidden(info.hidden);
-    }
+      storyHud.update({ ...info, hidden: info.hidden || isPanelOpen() }, isWaiting ? 0 : step, toScreen);
+      hud.setHidden(info.hidden || mirror.isOpen);
+      if (!info.hidden && !isWaiting) showBody(); // cheap: it only does something after a change
+    } else if (isRange) hud.setHidden(mirror.isOpen);
     const waveKey = input.bindings.label("interact");
     hud.setCombat({
       health: fighter.health.fraction,
@@ -319,8 +369,46 @@ async function start(): Promise<void> {
     cam.setShot({ from, to: new Vector3(-6 + s, 2.9, 8) }, true);
   }
 
+  /** Stand in front of him, a little to the side so the panel doesn't cover him. */
+  /** Where the camera stands to look at him, and where it looks. */
+  function mirrorView(turn: number): { from: Vector3; to: Vector3; room: number } {
+    const yaw = hero.facing + turn;
+    const isTall = engine.getRenderWidth() < engine.getRenderHeight();
+    const away = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    const chest = hero.position.add(new Vector3(0, 1.15, 0));
+    const panel = mirror.panelSize;
+    const at = (distance: number) => {
+      // Move the view until he stands in the middle of what the panel leaves free.
+      const meters = (2 * distance * Math.tan(cam.camera.fov / 2)) / canvas.clientHeight; // per pixel, at his distance
+      const side = new Vector3(-away.z, 0, away.x).scale(isTall ? 0 : (panel.width / 2) * meters);
+      // Upright, the view tilts down instead of sinking, or it would end up under the ground.
+      const lower = new Vector3(0, isTall ? -(panel.height / 2) * meters - 0.1 : -0.12, 0);
+      return { from: chest.add(away.scale(distance)).add(side).add(isTall ? new Vector3(0, 0.45, 0) : lower.add(new Vector3(0, 0.12, 0))), to: chest.add(side).add(lower) };
+    };
+    const wish = isTall ? 4.4 : 3.1;
+    const far = at(wish);
+    // Free all the way to the camera, and straight in front of him?
+    const free = [far.from, chest.add(away.scale(wish))].map((end) => (rays.cast(chest, end)?.distance ?? 99) / Vector3.Distance(chest, end));
+    const room = Math.min(1, ...free.map((f) => f - 0.1));
+    return { ...at(wish * Math.max(0.35, room)), room };
+  }
+
+  /** The first side with enough room for the camera, starting from the front. */
+  function bestTurn(): number {
+    const turns = [0.35, -0.45, 1.1, -1.2, 1.9, -2, 2.7, -2.8];
+    const rooms = turns.map((t) => mirrorView(t).room);
+    const good = rooms.findIndex((r) => r >= 0.85);
+    return turns[good >= 0 ? good : rooms.indexOf(Math.max(...rooms))];
+  }
+
+  function lookInMirror(): void {
+    const { from, to } = mirrorView(mirror.turn);
+    cam.setShot({ from, to }, true);
+    director?.clearView(from); // whoever stands in between steps aside for a moment
+  }
+
   function refreshPrompt(): void {
-    const playing = input.hasMouse || menu.isOpen || menus.isTitleOpen;
+    const playing = input.hasMouse || isPanelOpen() || menus.isTitleOpen;
     hud.setPlaying(playing, input.started);
     menus.showPause(!playing && input.started);
   }
@@ -338,9 +426,10 @@ async function start(): Promise<void> {
     cam.setShot(null, true);
     storyHud.setVisible(true);
     hud.setHidden(false);
-    director = new Director({ scene, town: town as Town, hero, fighter, world, cam, input, sounds, hud: storyHud, people, isTouch: () => input.isTouch, save }, story);
+    director = new Director({ scene, town: town as Town, hero, fighter, world, cam, input, sounds, hud: storyHud, people, isTouch: () => input.isTouch, save, body }, story);
     cam.yaw = 0;
     begin();
+    showBody();
     if (isNew) director.intro();
     save();
     game.director = director;
@@ -368,10 +457,13 @@ async function start(): Promise<void> {
       // The one-file version has no address of its own to open the range with.
       onRange: import.meta.env.MODE === "single" ? null : () => location.assign("?range"),
     });
-  } else hud.setReady();
+  } else {
+    showBody();
+    hud.setReady();
+  }
 
   // Handy for poking at things from the browser console: `game.hero`, `game.scene`, ...
-  const game: Record<string, unknown> = { engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, settings, town, storyHud, director };
+  const game: Record<string, unknown> = { engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, town, storyHud, director };
   (window as unknown as { game: unknown }).game = game;
 
   engine.runRenderLoop(() => scene.render());

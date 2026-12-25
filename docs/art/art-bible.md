@@ -91,6 +91,12 @@ Anthony's wish (2026-12-24). It works like a caricature artist, not like a scann
 
 **Face shapes (2026-12-24):** `face` in a look reshapes the face the body comes with: `round`, `smile`, `nose`, `eyes`, `brows`, `shaven`. `src/people/face.ts` does it like pushing clay. Limits today: five hairstyles, brown eyes, no open smile.
 
+### How the hero changes (M4, 2026-12-24)
+
+- **Same tools as the townspeople.** The hero is a look too, so changing him means giving the same body a new description. `src/hero/heroLook.ts` does it.
+- **Lines on the skin** (Will lines, veins, wrinkles) are not a drawn picture. For every spot on the skin, `skinMarks.ts` asks where on the *body* it is. So lines run across seams, and one rule fits every body.
+- **Colors:** Will is violet when neutral, light blue when good, red when evil. Halo is warm gold. Evil never uses pink: that belongs to the Morale Adjuster.
+
 ### Overtime, the look
 
 Dusty red rock, a pale evening sky, low sun. Shops in worn colors with false fronts and big signs; ConEv is the only clean blue. Pink belongs to the Morale Adjuster: when the town turns pink, something is wrong.

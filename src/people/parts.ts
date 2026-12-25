@@ -73,13 +73,29 @@ const EXTRAS: Record<Extra, (look: Look) => Shape[]> = {
     ...[-1, 1].map((s): Shape => ({ bone: "neck_01", kind: "box", size: [0.062, 0.042, 0.008], at: [s * 0.036, 1.53, 0.062], turn: [-0.5, s * 0.35, s * -0.3], color: "#fbfaf5" })),
     ...[1.42, 1.33, 1.24].map((y): Shape => ({ bone: "spine_03", kind: "ball", size: [0.014, 0.014, 0.01], at: [0, y, 0.152], color: "#101116" })),
   ],
-  cummerbund: () => [0, 1, 2, 3, 4].map((i): Shape => ({ bone: "pelvis", kind: "tube", size: [0.392 - i * 0.008, 0.036, 0.3 - i * 0.005], at: [0, 0.925 + i * 0.031, 0.004], color: i % 2 ? "#2a2834" : "#201f29" })),
+  cummerbund: () => [], // cloth, see garment.ts
+  shades: () => [
+    ...[-1, 1].flatMap((s): Shape[] => [
+      { bone: "Head", kind: "box", size: [0.056, 0.034, 0.008], at: [s * 0.034, EYE.y, 0.106], turn: [0, s * 0.18, 0], color: "#0c0d12" },
+      { bone: "Head", kind: "box", size: [0.004, 0.007, 0.1], at: [s * 0.07, EYE.y + 0.01, 0.052], color: "#0c0d12" },
+    ]),
+    { bone: "Head", kind: "box", size: [0.02, 0.006, 0.006], at: [0, EYE.y + 0.01, 0.11], color: "#0c0d12" },
+  ],
+  // Corrupted tech that grows out of someone who has done bad things.
+  shards: () => [-1, 1].flatMap((s): Shape[] => [
+    { bone: "clavicle_" + (s > 0 ? "r" : "l"), kind: "tube", size: [0.004, 0.24, 0.004], at: [s * 0.12, 1.57, -0.055], turn: [-0.45, 0, s * -0.4], taper: 14, color: "#1a161f" },
+    { bone: "clavicle_" + (s > 0 ? "r" : "l"), kind: "tube", size: [0.004, 0.17, 0.004], at: [s * 0.165, 1.565, -0.09], turn: [-0.7, 0, s * -0.65], taper: 9, color: "#2b2430" },
+  ]),
+  horns: () => [-1, 1].flatMap((s): Shape[] => [
+    { bone: "Head", kind: "tube", size: [0.004, 0.11, 0.004], at: [s * 0.072, 1.795, 0.02], turn: [0.2, 0, s * -0.45], taper: 8, color: "#1a161f" },
+  ]),
   parcel: () => [
     { bone: "spine_03", kind: "box", size: [0.42, 0.36, 0.28], at: [0, 1.33, -0.27], color: "#e9dcc0" },
     { bone: "spine_03", kind: "box", size: [0.43, 0.06, 0.29], at: [0, 1.33, -0.27], color: "#ff5fa2" },
     { bone: "spine_03", kind: "box", size: [0.06, 0.37, 0.29], at: [0, 1.33, -0.27], color: "#ff5fa2" },
     { bone: "spine_03", kind: "box", size: [0.13, 0.09, 0.01], at: [0.11, 1.43, -0.413], color: "#c23b3b" },
-    ...[-1, 1].map((s): Shape => ({ bone: "spine_03", kind: "box", size: [0.035, 0.34, 0.02], at: [s * 0.12, 1.36, 0.135], turn: [-0.2, 0, 0], color: "#6b4a34" })),
+    // Straps in short pieces, so they can follow a chest.
+    ...[-1, 1].flatMap((s) => [1.5, 1.44, 1.38, 1.32, 1.26, 1.2].map((y, i): Shape => ({ bone: "spine_03", kind: "box", size: [0.035, 0.066, 0.02], at: [s * 0.12, y, [0.085, 0.125, 0.143, 0.142, 0.132, 0.122][i]], turn: [[-0.75, -0.45, -0.1, 0.1, 0.15, 0.15][i], 0, 0], color: "#6b4a34" }))),
   ],
   kerchief: () => [
     { bone: "neck_01", kind: "ring", size: [0.128, 0.04, 0.135], at: [0, 1.525, -0.02], turn: [0.35, 0, 0], color: "#c23b3b" },

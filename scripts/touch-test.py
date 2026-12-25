@@ -157,8 +157,12 @@ async def story(p, browser, name, w, h):
     async def tap(id):
         b = await page.evaluate("(id) => { const r = document.querySelector(`#touch [data-id=${id}]`).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.left, r.right]; }", id)
         await page.touchscreen.tap(b[0], b[1]); await page.wait_for_timeout(700); return b
-    await page.wait_for_timeout(500); await tap("emotes"); await page.screenshot(path=f"{OUT}/touch-{name}-emotes.png"); b = await tap("emote2"); await page.wait_for_timeout(600)
-    check(f"{name}: emotes", b[2] >= 0 and await page.evaluate("game.storyHud.isSaying('pip')"), b)
+    await page.wait_for_timeout(500); await tap("emotes"); await page.screenshot(path=f"{OUT}/touch-{name}-emotes.png"); b = await tap("emote2"); await page.wait_for_timeout(600); said = await page.evaluate("game.storyHud.isSaying('pip')")
+    await tap("upgrades"); await page.tap("#upgrades [data-do=mirror]"); await page.wait_for_timeout(1500); await page.screenshot(path=f"{OUT}/touch-{name}-mirror.png")
+    ok = await page.evaluate("(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); const a = r('#mirror .panel'), t = r('#mirror .turns'); return [game.mirror.isOpen, a.right <= innerWidth && a.bottom <= innerHeight + 1, t.left >= 0 && t.bottom <= innerHeight && (t.right <= a.left || t.bottom <= a.top)]; })()")
+    await page.tap("#mirror [data-do=close]"); await page.wait_for_timeout(500)
+    check(f"{name}: the mirror fits and closes", ok == [True, True, True] and await page.evaluate("game.input.hasMouse"), ok)
+    check(f"{name}: emotes", b[2] >= 0 and said, b)
     await ctx.close()
 
 async def main():

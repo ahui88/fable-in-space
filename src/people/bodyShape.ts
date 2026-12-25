@@ -39,9 +39,11 @@ export function reshape(positions: ArrayLike<number>, influences: ArrayLike<numb
   for (let v = 0; v < positions.length / 3; v++) {
     const p: Vec = [positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]];
     for (let k = 0; k < 4; k++) {
-      const weight = weights[v * 4 + k];
+      let weight = weights[v * 4 + k];
       const bone = bones[influences[v * 4 + k]];
       if (!weight || !bone?.region) continue;
+      // The back of the head follows the neck a little. Growing with it would push skin through the hair.
+      if (bone.region === "neck") weight *= Math.min(1, Math.max(0, (weight - 0.35) / 0.4));
       const grow = (shape[bone.region] ?? 1) - 1;
       if (grow === 0) continue;
       // Heads, hands and feet grow in every direction, limbs only outward (longer limbs would leave the skeleton).

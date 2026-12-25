@@ -49,6 +49,10 @@ export class Townsperson {
   /** Above the head, for a speech bubble. */
   readonly bubbleSpot = (): Vector3 => new Vector3(this.at.x, 2.12, this.at.z);
 
+  show(on: boolean): void {
+    this.figure.root.setEnabled(on);
+  }
+
   get head(): Vector3 {
     return new Vector3(this.at.x, 1.6, this.at.z);
   }

@@ -22,10 +22,10 @@ export class Effects {
   constructor(private readonly scene: Scene) {}
 
   /** A burst of glowing cubes. */
-  burst(at: Vector3, color: Color3, count: number, speed: number): void {
+  burst(at: Vector3, color: Color3, count: number, speed: number, size = 1): void {
     for (let i = 0; i < count; i++) {
       if (this.pieces.length >= MAX_PIECES) return;
-      const mesh = MeshBuilder.CreateBox("spark", { size: 0.06 + Math.random() * 0.1 }, this.scene);
+      const mesh = MeshBuilder.CreateBox("spark", { size: (0.06 + Math.random() * 0.1) * size }, this.scene);
       mesh.position.copyFrom(at);
       mesh.material = this.glow(color, 1);
       const v = new Vector3(Math.random() - 0.5, Math.random() * 0.8 - 0.1, Math.random() - 0.5)

@@ -136,9 +136,9 @@ async def main():
         await open_title(); await pg.click("text=Continue as Wade"); await pg.wait_for_function("game.director && game.input.hasMouse", timeout=20000); await ev(HELPERS); await ev("T.run(0.3)")
         s = await state()
         check("continue after a reload: same stage, money and scar", s["stage"] == "choose" and s["scars"] == 1 and s["credits"] == saved["story"]["credits"], s)
-        parcel = await ev("game.hero.model.worn.get('parcel')[0].isEnabled()")
+        parcel = await ev("game.hero.model.worn.get('parcel').meshes[0].isEnabled()")
         await talk("dot", "Take it"); s = await state()
-        check("Dot takes the parcel", s["ending"] == "miners" and s["good"] >= 40 and s["miners"] >= 50 and s["company"] <= -45 and parcel and not await ev("game.hero.model.worn.get('parcel')[0].isEnabled()"), s)
+        check("Dot takes the parcel", s["ending"] == "miners" and s["good"] >= 40 and s["miners"] >= 50 and s["company"] <= -45 and parcel and not await ev("game.hero.model.worn.get('parcel').meshes[0].isEnabled()"), s)
         await yard(); boss = await ev("game.world.boss?.data.name"); await shot("boss"); await win()
         check("good: the Regional Manager, then the strike is won", boss == "The Regional Manager" and (await state())["stage"] == "wrapup", boss)
         await talk("dot"); await ev("T.run(1)"); await shot("ending-good")
@@ -156,7 +156,7 @@ async def main():
 
         # ── The evil way, with shopping ──
         await new_game("Rex"); await skip_intro()
-        await ev("S().credits = 200"); await talk("nessa", "Hard Hat"); await talk("nessa", "Moustache"); await talk("nessa", "Lunch"); await talk("nessa", "Warranty")
+        await ev("S().credits = 200"); await talk("nessa", "to wear", "Hard Hat"); await talk("nessa", "to wear", "Moustache"); await talk("nessa", "health", "Lunch"); await talk("nessa", "health", "Warranty")
         s = await ev("[S().credits, [...S().items], game.fighter.health.max]")
         check("the shop: buy, wear, and get turned away without money", s == [30, ["hardHat", "moustache", "lunch"], 115], s)
         await ev("T.put(0, -11, 2.4); game.cam.yaw = 2.4 + Math.PI; T.run(0.3)"); await shot("hat")
@@ -175,6 +175,37 @@ async def main():
         check("Employee of the Month", (await state())["stage"] == "done" and await ev("S().title") == "Employee of the Month")
         await talk("tilly")
         check("the happy miners only have barks left", not await ev("D().box.isOpen") and await ev("game.storyHud.isSaying('tilly')"))
+
+        # ── What it did to him (Milestone 4) ──
+        look = """() => { game.showBody(); const m = game.hero.model.person, l = m.look; return { eyes: m.meshes.find((x) => x.name.startsWith('Eyes')).metadata.dark, horns: game.hero.model.worn.get('shards')?.meshes[0].isEnabled() ?? false, halo: game.heroLook.halo.isEnabled(), hair: l.hairColor, beard: !!l.beard, build: l.build }; }"""
+        evil = await ev(look)
+        check("evil shows: red eyes and horns, no halo", evil["eyes"] is False and evil["horns"] and not evil["halo"], evil)
+        await ev("game.fighter.xp.total.strength = 900; game.fighter.xp.total.will = 900"); await key("KeyU")
+        for name in ["longBlade", "airCombo", "bladeHeal", "plunge", "bigWell", "quickWell", "vulnerable", "lastChance"]: await pg.click(f"[data-buy={name}]")
+        words = await pg.text_content("#upgrades .page > .from"); await shot("upgrades"); await pg.click("#upgrades [data-do=mirror]"); await ev("T.run(0.5)"); await shot("mirror-old")
+        old = await ev(look)
+        check("eight upgrades later: 52, strong, gray, bearded", "You are 52" in words and "52" in await pg.text_content("#mirror h1") and old["beard"] and old["build"] > 0.8 and old["hair"] != evil["hair"], [words[:20], old])
+        yaw = await ev("game.cam.camera.position.asArray()"); await pg.click("#mirror [data-do=right]"); await ev("T.run(0.1)")
+        moved = await ev("game.cam.camera.position.asArray()") != yaw
+        await pg.click("[data-wear=hardHat]"); hat = await ev("[S().worn.has('hardHat'), game.hero.model.worn.get('hardHat').meshes[0].isEnabled()]"); await ev("game.director.story.credits = 999")
+        await pg.click("#mirror [data-do=close]"); await ev("T.run(0.6)")
+        check("the mirror: turn around him, take the hat off, and back to the game", moved and hat == [False, False] and await ev("game.input.hasMouse && !game.mirror.isOpen"), [moved, hat])
+        news = await ev("document.querySelector('#story .toasts').textContent"); check("the birthday news waits until the menus are closed", "You're 50" in news, news[:60])
+        await talk("nessa", "to wear", "Tuxedo"); await key("KeyC"); await ev("T.run(0.3)"); await shot("mirror-tuxedo"); tux = await ev("[S().worn.has('tuxedo'), !!game.hero.model.person.look.loose, game.mirror.isOpen]"); await key("KeyC")
+        check("a tuxedo replaces the space suit; C opens and closes the mirror", tux == [True, True, True] and not await ev("game.mirror.isOpen"), tux)
+        await ev("(() => { const p = game.director.folk.get('nessa'), h = p.home, at = p.at.clone(); at.x += Math.sin(h) * 1.4; at.y = 1.2; at.z += Math.cos(h) * 1.4; game.hero.placeAt(at, h + Math.PI); T.run(0.3); })()")
+        await pg.wait_for_function("game.input.hasMouse", timeout=5000) # the browser needs a moment to give the mouse back
+        await key("KeyC"); await ev("T.run(0.2)"); hidden = await ev("[...game.director.folk.values()].filter(p => !p.figure.root.isEnabled()).map(p => p.id).join()")
+        await pg.mouse.move(200, 300); await pg.mouse.down(); await pg.mouse.move(320, 300); await pg.mouse.up(); await pg.keyboard.press("Escape")
+        check("whoever stands in front of the mirror steps aside; Esc works after turning him", hidden == "nessa" and await ev("!game.mirror.isOpen && [...game.director.folk.values()].every(p => p.figure.root.isEnabled())"), hidden)
+        await open_title(); await pg.click("text=Continue as Rex"); await pg.wait_for_function("game.director && game.input.hasMouse", timeout=20000); await ev(HELPERS); back = await ev(look)
+        check("a reload keeps body and clothes", back["beard"] and back["horns"] and await ev("[...S().worn].sort().join()") == "moustache,tuxedo", back)
+        await key("KeyU"); await pg.click("#upgrades [data-do=refund]"); await pg.click("#upgrades [data-do=close]"); await ev("T.run(0.2)"); young = await ev(look)
+        check("a refund gives the years back", not young["beard"] and young["build"] < 0, young)
+        n = await ev("game.scene.meshes.length + game.scene.textures.length + game.scene.materials.length")
+        await ev("for (let i = 0; i < 12; i++) { game.director.story.good = i % 2 ? 80 : -80; game.showBody(); }")
+        after = await ev("game.scene.meshes.length + game.scene.textures.length + game.scene.materials.length")
+        check("changing back and forth leaves nothing behind", abs(after - n) <= 6, [n, after])
 
         # ── The cheeky way ──
         await new_game("Moe"); await skip_intro()

@@ -10,8 +10,8 @@ npm run build && npm run preview          # serves on http://localhost:4173
 python3 scripts/smoke-test.py http://localhost:4173/ /tmp/shots         # boots, moves, jumps, takes pictures
 python3 scripts/combat-input-test.py http://localhost:4173/ /tmp/shots  # stances, buttons, mouse capture (26 checks)
 python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (86 checks)
-python3 scripts/touch-test.py http://localhost:4173/ /tmp/shots         # touch controls and the quest on phone shapes (48 checks)
-python3 scripts/story-test.py http://localhost:4173/ /tmp/shots         # title, saves, settings, quest with all endings (37 checks)
+python3 scripts/touch-test.py http://localhost:4173/ /tmp/shots         # touch controls and the quest on phone shapes (50 checks)
+python3 scripts/story-test.py http://localhost:4173/ /tmp/shots         # title, saves, settings, quest with all endings, body and wardrobe (46 checks)
 ```
 
 The five browser scripts need Python Playwright and Chrome. The cloud workspace has no GPU (~6 fps), so they check behavior, not feel. `combat-test.py` stops the drawing and steps the game itself, so its timing is exact.
@@ -32,7 +32,7 @@ The five browser scripts need Python Playwright and Chrome. The cloud workspace 
 | Physics | Walk into crates | Crates get pushed | 2026-12-22 |
 | Mouse look | Click, then move mouse | Camera turns; Esc releases | 2026-12-18 |
 | Builds | `typecheck`, `build`, `build:single` | All succeed | 2026-12-18 |
-| Unit tests | `npm test` | 138 pass | 2026-12-24 |
+| Unit tests | `npm test` | 152 pass | 2026-12-24 |
 | Smooth motion | Simulated 144 Hz walk at 5 m/s | Even 3.5 cm per frame | 2026-12-22 |
 
 ## Feature test sections
@@ -300,6 +300,26 @@ Also fixed: drones stuck behind props, keys counting while paused, invisible ten
 - Is the walk between places too long, or too short?
 - Which joke fell flat?
 - Did the evil ending make you a little uncomfortable? It should.
+
+### Milestone 4: the hero changes, wardrobe, "Your hero" screen (#28-#30) · 2026-12-24 · **pass with notes, findings fixed the same day, awaiting playtest**
+
+Separate QA pass: no crash, no lost save, fight balance untouched. Fixed afterwards:
+- The camera of "Your hero" could end up inside a rock or behind a person. It now looks for a free side, and people in the way step aside.
+- Esc didn't work after dragging to turn him.
+- Bald patches at the back of a strong hero's head.
+- Birthday news hidden behind the menu; red sparks piling up while paused; a moustache that stayed brown.
+- Worn parts now follow the body: arm brace, straps, bow tie, buttons. No horns under a hard hat.
+- Hard to read from behind: gold (good) or red (evil) gloves and boots, blue ones for Skill, colored Will lines, a bigger halo leaning back.
+- Wicked remarks could almost never be heard.
+- The cliffs around the town are solid now. You could walk into them.
+
+Known and accepted: the antenna scar pokes through the hard hat. One change of look takes 40-190 ms on a slow machine without a graphics card.
+
+**Playtest questions for Anthony**
+- Can you tell from behind what you've become?
+- Does paying with years make you think twice about an upgrade?
+- Do you notice a hitch when a deed changes your look?
+- As evil with all of Will: does the glow distract from the robots' red eyes?
 
 ### Touch controls (phone testing version) · 2026-12-24 · **automated checks pass, awaiting a real phone**
 

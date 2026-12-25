@@ -4,6 +4,22 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-24 — Your hero changes with you (Milestone 4)
+
+**Built** (mode: Just build it, the two big decisions by Anthony)
+- **Power costs years:** every upgrade makes the hero older, from 22 to 67, with gray hair, a beard and wrinkles. A refund gives the years back.
+- **Strength, Skill and Will show:** muscles, height, glowing lines.
+- **Good and evil show:** halo and glow, or red eyes, veins, horns and sparks.
+- **"Your hero" screen** (C) and a wardrobe, with sunglasses and a tuxedo at Nessa's.
+
+**Learned (concepts)**
+- *Derived, not stored:* the look is like a calculated column. Store the facts (upgrades, deeds) and compute the rest, and the two can never disagree.
+- *Procedural texture:* the veins are a formula, not a picture. Same formula, any body, no seams.
+
+**Next:** Anthony's playtest of Milestones 2, 3 and 4. Then Milestone 5: a ship to live in and a second planet.
+
+---
+
 ## 2026-12-24 — A planet, a town and a decision (Milestone 3)
 
 **Built** (mode: Just build it, story choices by Anthony)

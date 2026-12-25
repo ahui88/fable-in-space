@@ -160,7 +160,7 @@ export class Hud {
     const rows: [string, string][] = [
       [move, "move"], [b.label("sprint"), "sprint"], [b.label("jump"), "jump"], [b.label("dodge"), "dodge"], [b.label("parry"), "parry (red eyes: yes, purple: dodge!)"],
       [b.label("attack"), "blade (keep holding: heavy)"], [b.label("aim"), `aim, then ${b.label("attack").toLowerCase()} fires`], [b.label("power1"), "Gravity Well"],
-      [b.label("interact"), this.isStory ? "talk, use" : "start a wave"], [b.label("upgrades"), "upgrades"], [b.label("mute"), "sound on/off"],
+      [b.label("interact"), this.isStory ? "talk, use" : "start a wave"], [b.label("upgrades"), "upgrades"], [b.label("mirror"), "look at your hero"], [b.label("mute"), "sound on/off"],
       ...(this.isStory ? [[["emote1", "emote2", "emote3", "emote4"].map((e) => b.label(e as "emote1")).join(" "), "nod, dance, mock, threaten"] as [string, string]] : []),
       [b.label("toggleDebug"), "show/hide this"], ["Esc", "release the mouse"],
     ];

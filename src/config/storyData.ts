@@ -183,13 +183,24 @@ export interface Line {
   event?: StoryEvent;
 }
 
-export type ItemId = "hardHat" | "moustache" | "warranty" | "lunch";
-export const ITEMS: Record<ItemId, { name: string; price: number; thanks: string }> = {
-  hardHat: { name: "Hard Hat (protects your image)", price: 30, thanks: "Suits you! Everything suits you. No refunds." },
-  moustache: { name: "Premium Moustache", price: 60, thanks: "Dashing. Nobody will know it's you. Nobody knew before." },
+export type ItemId = "hardHat" | "moustache" | "warranty" | "lunch" | "shades" | "tuxedo";
+export interface Item {
+  name: string;
+  price: number;
+  thanks: string;
+  /** Something to wear: where it goes. One thing per place. */
+  slot?: "head" | "eyes" | "face" | "body";
+}
+export const ITEMS: Record<ItemId, Item> = {
+  hardHat: { name: "Hard Hat (protects your image)", price: 30, slot: "head", thanks: "Suits you! Everything suits you. No refunds." },
+  moustache: { name: "Premium Moustache", price: 60, slot: "face", thanks: "Dashing. Nobody will know it's you. Nobody knew before." },
+  shades: { name: "Executive Shades", price: 45, slot: "eyes", thanks: "Now nobody can tell whether you're listening. Management wears two pairs." },
+  tuxedo: { name: "Tuxedo, barely haunted", price: 220, slot: "body", thanks: "Previous owner left it at the altar. And the altar, and the planet." },
   warranty: { name: "Extended Warranty (+25 health)", price: 150, thanks: "You're now covered against most of the things that'll happen to you." },
   lunch: { name: "Motivational Lunch (+15 health)", price: 80, thanks: "Don't ask what's motivating it." },
 };
+/** What the wardrobe can hold. */
+export const WEARABLE = (Object.keys(ITEMS) as ItemId[]).filter((id) => ITEMS[id].slot);
 /** This much opinion of you earns a discount. */
 export const FRIEND_PRICE = { opinion: 3, factor: 0.8 };
 
@@ -312,8 +323,17 @@ export const LINES: Record<string, Line> = {
 
   // ── The shop ──
   "nessa hello": { who: "nessa", text: "Company Store! Everything you need, at prices you'll remember. What can I sell you?", choices: [
-    buy("hardHat"), buy("moustache"), buy("lunch"), buy("warranty"),
+    { text: "Something to wear.", to: "nessa wear", if: (s) => WEARABLE.some((id) => !s.items.has(id)) },
+    { text: "Something for my health.", to: "nessa health", if: (s) => !s.items.has("lunch") || !s.items.has("warranty") },
     { text: "Just looking.", to: "nessa bye" },
+  ] },
+  "nessa wear": { who: "nessa", text: "Fashion! One size fits most, and most fits badly. You can change in the mirror whenever you like.", choices: [
+    buy("hardHat"), buy("shades"), buy("moustache"), buy("tuxedo"),
+    { text: "On second thought, no.", to: "nessa bye" },
+  ] },
+  "nessa health": { who: "nessa", text: "Smart. Your health is our most popular product. We're always running low.", choices: [
+    buy("lunch"), buy("warranty"),
+    { text: "On second thought, no.", to: "nessa bye" },
   ] },
   "nessa bye": { who: "nessa", text: "Looking's two credits. I'm joking! It's three.", to: null },
   "nessa poor": { who: "nessa", text: "You're a bit short, love. Have you tried having more money?", to: null },

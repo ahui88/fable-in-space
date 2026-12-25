@@ -28,6 +28,8 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 | 2026-12-24 | "Build the rest" (Anthony): parry on E as proposed; Compliance officer, Regional Manager and all enemy models are Claude's first version, to be judged by playing |
 | 2026-12-24 | The heavy is the only swing that breaks a shield |
 | 2026-12-24 | M3 in Just build it mode: story systems below are Claude's first version, to be judged by playing |
+| 2026-12-24 | M4 (Anthony): **buying upgrades makes you older**; morality look **bold, like Fable** |
+| 2026-12-24 | The transformation is only looks: reach, speed, health and hitboxes never depend on it |
 | 2026-12-23 | Upgrade trees built in Just build it mode; the 12 upgrades, names and costs are Claude's first version. Air combo and plunge come from Anthony's idea of 2026-12-18 |
 | 2026-12-23 | Anthony, after playing: overheating no longer resets the heat to 0. It locks the blaster briefly, then you can shoot again while it's still hot |
 | 2026-12-23 | Anthony asked Claude to build the rest of M1. The health, enemy, Gravity Well, feedback and XP numbers below are Claude's first version, to be judged by playing |
@@ -333,6 +335,26 @@ Wave 1 earns about 120 XP in total, so the first upgrade comes early and a whole
 - **Small deeds** (tips, threats) count for your morals only the first few times.
 - **Shop:** hard hat 30, moustache 60, lunch 80 (+15 health), warranty 150 (+25 health).
 - **Saves:** one save, written after every important moment and every 20 seconds. Never in the middle of a fight's progress: a reload starts the fight over.
+
+## Transformation & wardrobe (M4) · *built 2026-12-24, awaiting playtest*
+
+**Player fantasy:** your body is your report card.
+
+The look is worked out from what you did (upgrades, good/evil), never stored. So it can't disagree with the game, and a refund undoes it. Numbers are in `src/config/transformData.ts`.
+
+| What you do | What people see |
+|---|---|
+| Buy Strength upgrades | Lean at the start, very muscular with the full tree |
+| Buy Skill upgrades | Taller and leaner (up to 5%), gloves and boots turn blue |
+| Buy Will upgrades | Glowing lines across chest, back and arms |
+| Buy anything | A year older per 37 XP: 22 at the start, 67 with all twelve. Gray from 36, a beard at 50, wrinkles |
+| Be good (from +15, complete at +70) | Whiter suit, gold gloves and boots, bright eyes, a slightly crooked halo |
+| Be evil (from -15, complete at -70) | Dark suit, red eyes and veins, pale skin, horns, sparking metal shards |
+| Get knocked out | Scars, as in M3 |
+
+- **Your hero** (C, or the button in Upgrades): turn around, see your age, training, morals, scars, and change clothes.
+- **Wardrobe:** what you buy is worn at once and can be taken off. One thing per place. New at Nessa's: sunglasses (45), tuxedo (220). Hard hat and moustache now belong here too.
+- **People comment** on how you look, but not when they have something more important to say.
 
 ## Still open for the playtest
 

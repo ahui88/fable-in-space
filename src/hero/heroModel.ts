@@ -50,7 +50,7 @@ export class HeroModel {
   private waist = 0;
   private clips = new Map<Clip, ClipTracks>();
   private weapons!: WeaponView;
-  private person!: Person;
+  person!: Person;
   private key = "";
   private blendStart = -Infinity;
   private clock = 0;
@@ -63,7 +63,8 @@ export class HeroModel {
 
   static create(scene: Scene, people: PeopleModels, shadows: ShadowGenerator): HeroModel {
     const model = new HeroModel(scene);
-    model.person = people.create(HERO_LOOK, "hero");
+    model.person = people.create({ ...HERO_LOOK, beard: true }, "hero"); // the beard waits until he's old enough (heroLook.ts)
+    model.person.restyle(HERO_LOOK);
     model.person.root.parent = model.root;
     model.readSkeleton(model.person.bones);
     for (const [name, clip] of people.clips) {
@@ -78,11 +79,19 @@ export class HeroModel {
     this.person.addScar(scar);
   }
 
-  private worn = new Map<Extra, { setEnabled(on: boolean): void }[]>();
+  private worn = new Map<Extra, { hairColor: string; meshes: ReturnType<Person["wear"]> }>();
 
   wear(extra: Extra, on = true): void {
-    if (on && !this.worn.has(extra)) this.worn.set(extra, this.person.wear({ ...HERO_LOOK, extras: [extra] }));
-    for (const m of this.worn.get(extra) ?? []) m.setEnabled(on);
+    const { hairColor } = this.person.look;
+    const old = this.worn.get(extra);
+    // A moustache goes gray too.
+    if (old && on && extra === "moustache" && old.hairColor !== hairColor) {
+      for (const m of old.meshes) m.setEnabled(false);
+      for (const m of old.meshes) this.person.remove(m);
+      this.worn.delete(extra);
+    }
+    if (on && !this.worn.has(extra)) this.worn.set(extra, { hairColor, meshes: this.person.wear({ ...HERO_LOOK, extras: [extra], hairColor }) });
+    for (const m of this.worn.get(extra)?.meshes ?? []) m.setEnabled(on);
   }
 
   length(clip: Clip): number {

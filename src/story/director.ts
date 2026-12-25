@@ -26,6 +26,8 @@ import type { StoryHud, StoryInfo } from "../ui/storyHud";
 import type { Town } from "../world/miningTown";
 import { Conversation } from "./conversation";
 import type { StoryState } from "./story";
+import { traits, type Transformation } from "./transformation";
+import { LOOK_BARKS } from "../config/transformData";
 
 const UNION_PAINT = new Color3(1, 0.72, 0.25);
 const EMOTES: { clip: EmoteClip; kind: keyof (typeof PEOPLE)["pip"]["emotes"]; seconds: number; opinion: number }[] = [
@@ -49,6 +51,7 @@ export interface Stage3D {
   people: PeopleModels;
   isTouch: () => boolean;
   save: () => void;
+  body: () => Transformation;
 }
 
 export class Director {
@@ -85,7 +88,6 @@ export class Director {
     s.fighter.health.setMax(100 + story.extraHealth);
     s.hero.placeAt(story.stage === "deliver" && story.scars === 0 ? s.town.spawnPoint : new Vector3(0, 1.2, -6), 0);
     for (const scar of SCARS.slice(0, story.scars)) s.hero.model.addScar(scar);
-    for (const item of ["hardHat", "moustache"] as const) if (story.items.has(item)) s.hero.model.wear(item);
     this.dressTown();
     if (story.stage === "choose" && !story.heardParcel) this.parcelSpeaksIn = 2;
     s.sounds.music.play(this.townMood);
@@ -133,8 +135,26 @@ export class Director {
       this.untilBark = 5 + Math.random() * 6;
       const near = [...this.folk.values()].filter((p) => Vector3.Distance(p.at, hero.position) < 9 && !hud.isSaying(p.id));
       const who = near[Math.floor(Math.random() * near.length)];
-      if (who) this.say(who, who.bark(this.endingInTown));
+      if (who) this.say(who, this.remark(who.id) ?? who.bark(this.endingInTown));
     }
+  }
+
+  /** Now and then people comment on what you've become. */
+  private remark(who: PersonId): string | null {
+    const { story } = this;
+    if (this.s.fighter.isDown || story.stage === "finale" || story.stage === "wrapup") return null; // not now
+    // Who has been made to smile only has one thing to say.
+    if (this.endingInTown === "company" && !["pip", "nessa", "gus", "doc"].includes(who)) return null;
+    const seen = traits(this.s.body()).filter((t) => t === "evil" || (story.opinions[who] ?? 0) >= 0);
+    if (seen.length === 0 || Math.random() > 0.4) return null;
+    const lines = LOOK_BARKS[seen[Math.floor(Math.random() * seen.length)]];
+    return lines[Math.floor(Math.random() * lines.length)];
+  }
+
+  /** Hides people who stand between the hero and this place. null: everyone is back. */
+  clearView(from: Vector3 | null): void {
+    const { position } = this.s.hero;
+    for (const p of this.folk.values()) p.show(!from || distanceToLine(p.at, position, from) > 0.6);
   }
 
   get isBusyTalking(): boolean {
@@ -205,15 +225,13 @@ export class Director {
 
   /** The camera looks at whoever speaks. */
   private onLine(who: string | null): void {
-    const { hero, cam, input, save, fighter } = this.s;
+    const { cam, input, save, fighter, hero } = this.s;
     if (who === null) {
       cam.setShot(null);
       hero.lookYaw = null;
       for (const p of this.folk.values()) p.isTalking = false;
       this.talkingTo = null;
       input.listen(null);
-      // Bought something? Wear it.
-      for (const item of ["hardHat", "moustache"] as const) if (this.story.items.has(item)) hero.model.wear(item);
       fighter.health.setMax(100 + this.story.extraHealth);
       this.showParcel();
       save();
@@ -512,3 +530,9 @@ export class Director {
   }
 }
 
+/** Seen from above: how far a place is from the line between two others. */
+function distanceToLine(p: Vector3, a: Vector3, b: Vector3): number {
+  const [dx, dz] = [b.x - a.x, b.z - a.z];
+  const t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z);
+}

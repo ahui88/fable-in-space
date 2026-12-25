@@ -12,7 +12,7 @@ import type { PersonId } from "./storyData";
 
 export type HairStyle = "parted" | "buzzed" | "long" | "buns" | "bald";
 export type Extra =
-  | "hardHat" | "cap" | "goggles" | "glasses" | "moustache" | "tie" | "apron" | "hammer" | "tablet" | "stethoscope" | "backpack" | "kerchief" | "parcel" | "bowTie" | "cummerbund";
+  | "hardHat" | "cap" | "goggles" | "glasses" | "moustache" | "tie" | "apron" | "hammer" | "tablet" | "stethoscope" | "backpack" | "kerchief" | "parcel" | "bowTie" | "cummerbund" | "shades" | "shards" | "horns";
 
 export interface Look {
   body: "man" | "woman";
@@ -23,6 +23,8 @@ export interface Look {
   beard?: boolean;
   /** Leave out for the face the body comes with: stern and narrow. */
   face?: Face;
+  /** 1 = normal height. */
+  tall?: number;
   /** -1 thin .. 1 very strong. The body itself is heroic, so ordinary people sit around -0.7. */
   build: number;
   /** 0 grown up .. 1 old: thin, bent, and with a bigger nose for trouble. */

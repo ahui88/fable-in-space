@@ -31,6 +31,7 @@ Add `?range` to the address for the test range: endless waves of robots, no stor
 | F | Talk, use (test range: start the next wave) |
 | 1 2 3 4 | Nod, dance, mock, threaten |
 | U | Upgrades |
+| C | Your hero: how you look, and what you wear |
 | M | Sound on/off |
 | ` (backtick) | List of keys and debug readout |
 

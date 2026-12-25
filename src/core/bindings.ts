@@ -9,7 +9,7 @@
 export type Action =
   | "moveForward" | "moveBack" | "moveLeft" | "moveRight" | "sprint" | "jump" | "dodge"
   | "attack" | "aim" | "parry" | "power1"
-  | "interact" | "upgrades"
+  | "interact" | "upgrades" | "mirror"
   | "emote1" | "emote2" | "emote3" | "emote4"
   | "mute" | "toggleDebug";
 
@@ -28,6 +28,7 @@ export const DEFAULT_KEYS: Record<Action, readonly string[]> = {
   power1: ["KeyQ"],
   interact: ["KeyF"],
   upgrades: ["KeyU"],
+  mirror: ["KeyC"],
   emote1: ["Digit1"],
   emote2: ["Digit2"],
   emote3: ["Digit3"],
@@ -40,7 +41,7 @@ export const ACTION_NAMES: Record<Action, string> = {
   moveForward: "Move forward", moveBack: "Move back", moveLeft: "Move left", moveRight: "Move right",
   sprint: "Sprint", jump: "Jump", dodge: "Dodge",
   attack: "Blade / fire", aim: "Aim", parry: "Parry", power1: "Gravity Well",
-  interact: "Talk / use", upgrades: "Upgrades",
+  interact: "Talk / use", upgrades: "Upgrades", mirror: "Your hero",
   emote1: "Emote: nod", emote2: "Emote: dance", emote3: "Emote: mock", emote4: "Emote: threaten",
   mute: "Sound on/off", toggleDebug: "Debug info",
 };
