@@ -5,12 +5,16 @@ import { SHIP_BARKS } from "../config/crewData";
 import type { Verdict } from "../config/officeData";
 import type { HouseEnding } from "../config/casinoData";
 import { PEOPLE, type Ending, type PersonId } from "../config/storyData";
-import { MeshBuilder, type PhysicsAggregate, PhysicsShapeType, Vector3, type Scene } from "../core/babylon";
-import { lerpAngle } from "../core/math";
+import { type AbstractMesh, MeshBuilder, type PhysicsAggregate, PhysicsShapeType, Vector3, type Scene } from "../core/babylon";
 import { LAYER } from "../core/physics";
 import { makeStatic } from "../world/levelKit";
 import { Figure, type Move } from "./crowd";
+import { feelingsOf, guess } from "../config/feelingData";
+import { TEMPERS, type Feeling } from "../config/faceData";
+import type { Watched } from "./gaze";
 import type { PeopleModels } from "./peopleModels";
+import { Performer } from "./performer";
+import { Spring } from "./random";
 
 /** What they do all day. */
 const HABITS: Record<PersonId, Move[]> = {
@@ -22,10 +26,22 @@ const HABITS: Record<PersonId, Move[]> = {
 export type Mood = Ending | HouseEnding | Verdict | "freed" | "ship" | null;
 /** Farther than this nobody can tell whether they move. */
 const FAR = 38;
+/** Farther than this a face is a few pixels. */
+const FACE = 11;
+/** They only turn their feet when you're this far to the side, and then all the way. Radians. */
+const TURN = 0.6;
+/** What a gesture does to a face. */
+export const REACTIONS: Partial<Record<Move, Feeling>> = { Hurt: "shocked", Dance: "laugh", Nod: "warm", ShakeHead: "annoyed" };
 
 export class Townsperson {
   readonly at = new Vector3();
-  isTalking = false;
+  readonly actor: Performer;
+  private talks = false;
+  private turning = new Spring();
+  private heading = 0;
+  private gesture = 0;
+  /** Farther away, every other frame is enough for a face. */
+  private odd = false;
   /** After the wrong ending: can't stop dancing. */
   private isSmiling = false;
   private figure: Figure;
@@ -37,9 +53,33 @@ export class Townsperson {
   constructor(readonly id: PersonId, scene: Scene, people: PeopleModels, home: { at: Vector3; yaw: number }) {
     this.figure = new Figure(people, LOOKS[id], id);
     this.figure.play(HABITS[id][0]);
+    this.actor = new Performer(id);
     this.scene = scene;
     this.moveTo(home);
   }
+
+  /** In a conversation with you. */
+  get isTalking(): boolean {
+    return this.talks;
+  }
+  set isTalking(on: boolean) {
+    if (!on && this.talks) this.actor.hush();
+    this.talks = on;
+    this.actor.isListening = on;
+    this.gesture = 0;
+  }
+
+  /**
+   * Says a line.
+   * @param key its name in config/storyData.ts, or null for something said in passing
+   * @param after seconds to take in what you just said
+   * @param feeling when it's clear from what just happened, not from the words
+   */
+  speak(key: string | null, words: string, after = 0, feeling: Feeling | null = null): void {
+    this.actor.say(words, this.isSmiling ? ["forced"] : feeling ? [feeling] : key ? feelingsOf(key, words) : guess(words), after);
+    this.gesture = 0;
+  }
+
   private readonly scene: Scene;
   private home = 0;
   private solid: PhysicsAggregate | null = null;
@@ -53,7 +93,8 @@ export class Townsperson {
     this.figure.root.setEnabled(this.isHere);
     if (!home) return;
     this.at.copyFrom(home.at);
-    this.home = this.yaw = home.yaw;
+    this.home = this.yaw = this.heading = home.yaw;
+    this.turning = new Spring();
     this.figure.root.position.copyFrom(home.at);
     this.figure.root.rotation.y = home.yaw;
     const body = MeshBuilder.CreateCylinder(`${this.id} body`, { height: 1.8, diameter: 0.6 }, this.scene);
@@ -73,6 +114,19 @@ export class Townsperson {
     this.figure.root.setEnabled(on && this.isHere);
   }
 
+  /** Which way they face, in radians. */
+  get facing(): number {
+    return this.yaw;
+  }
+
+  get meshes(): readonly AbstractMesh[] {
+    return this.figure.person.meshes;
+  }
+
+  get isAround(): boolean {
+    return this.isHere;
+  }
+
   get head(): Vector3 {
     return new Vector3(this.at.x, 1.6, this.at.z);
   }
@@ -86,24 +140,54 @@ export class Townsperson {
 
   smile(on: boolean): void {
     this.isSmiling = on;
+    this.actor.mood = on ? "forced" : (TEMPERS[this.id]?.mood ?? "calm");
+    if (on) this.actor.feel("forced", 1);
     if (on) this.figure.play("Dance", 0.9 + Math.random() * 0.2);
   }
 
   react(move: Move): void {
     this.figure.play(move);
+    this.actor.feel(this.isSmiling ? "forced" : (REACTIONS[move] ?? "calm"));
     this.reaction = Math.min(3, Math.max(0.9, this.figure.length(move)));
   }
 
-  update(dt: number, hero: Vector3): void {
+  /**
+   * @param hero his feet
+   * @param eyes his eyes: what you look at when you talk to someone
+   * @param camera nobody sees a face from across the street
+   */
+  update(dt: number, hero: Vector3, eyes: Vector3 = hero.add(EYES_UP), camera: Vector3 = hero): void {
     const distance = Math.hypot(hero.x - this.at.x, hero.z - this.at.z);
     this.figure.root.setEnabled(distance < 70);
     if (distance > FAR) return;
-    const looks = (this.isTalking || distance < 3.2) && !(this.isSmiling && !this.isTalking);
-    const goal = looks ? Math.atan2(hero.x - this.at.x, hero.z - this.at.z) : this.home;
-    this.yaw = lerpAngle(this.yaw, goal, 1 - Math.exp(-(this.isTalking ? 6 : 3) * dt));
-    this.figure.root.rotation.y = this.yaw;
+    const looks = (this.isTalking || distance < 4.2) && !(this.isSmiling && !this.isTalking);
+    this.turnTo(dt, looks ? Math.atan2(hero.x - this.at.x, hero.z - this.at.z) : this.home, looks);
     this.pickMove(dt);
-    this.figure.update(dt);
+    const near = Vector3.DistanceSquared(camera, this.at) < FACE * FACE;
+    this.figure.update(dt, this.actor, looks ? this.see(eyes, distance) : null, near && this.isHere && (this.isTalking || distance < 5 || (this.odd = !this.odd)));
+  }
+
+  /** Eyes first, then the head, and the feet only when they must. */
+  private turnTo(dt: number, goal: number, looks: boolean): void {
+    const off = Math.atan2(Math.sin(goal - this.heading), Math.cos(goal - this.heading));
+    if (Math.abs(off) > (looks ? (this.isTalking ? 0.3 : TURN) : 0.05)) this.heading += off;
+    this.yaw = this.turning.step(this.heading - this.home, 0.95, dt) + this.home;
+    this.figure.root.rotation.y = this.yaw;
+  }
+
+  /** Where that is, from this body: degrees to the left and up. */
+  private see(eyes: Vector3, distance: number): Watched {
+    const [x, z] = [eyes.x - this.at.x, eyes.z - this.at.z];
+    const side = Math.atan2(x, z) - this.yaw;
+    const flat = Math.max(0.3, distance);
+    return { side: (-Math.atan2(Math.sin(side), Math.cos(side)) * 180) / Math.PI, up: (Math.atan2(eyes.y - this.eyeHeight, flat) * 180) / Math.PI, distance: flat };
+  }
+  private get eyeHeight(): number {
+    return this.figure.root.position.y + this.faceHeight;
+  }
+  /** Meters from their feet to their eyes. */
+  get faceHeight(): number {
+    return (LOOKS[this.id].body === "woman" ? 1.65 : 1.7) * this.figure.root.scaling.y;
   }
 
   private pickMove(dt: number): void {
@@ -111,8 +195,9 @@ export class Townsperson {
       this.reaction -= dt;
       if (this.reaction > 0) return;
       this.untilHabit = 0;
+      this.gesture = 0;
     }
-    if (this.isTalking) return this.figure.play("Talk");
+    if (this.isTalking) return this.gesticulate(dt);
     if (this.isSmiling) return this.figure.play("Dance");
     this.untilHabit -= dt;
     if (this.untilHabit > 0) return;
@@ -120,7 +205,26 @@ export class Townsperson {
     this.habit = (this.habit + 1) % HABITS[this.id].length;
     this.figure.play(HABITS[this.id][this.habit]);
   }
+
+  /** Hands talk while the mouth does. A listener stands still, or folds his arms if that's how he feels. */
+  private gesticulate(dt: number): void {
+    const { actor, figure } = this;
+    figure.liveliness = actor.isSpeaking ? actor.energy : 0.8;
+    this.gesture -= dt;
+    if (this.gesture > 0) return;
+    const { feeling } = actor.face;
+    if (!actor.isSpeaking) {
+      const closed = feeling === "annoyed" || feeling === "angry" || feeling === "smug" || HABITS[this.id].includes("FoldArms");
+      figure.play(closed && Math.random() < 0.5 ? "FoldArms" : "Stand");
+      this.gesture = 6 + Math.random() * 6;
+      return;
+    }
+    const quiet = actor.energy < 0.75;
+    figure.play(Math.random() < (quiet ? 0.45 : 0.9) ? "Talk" : "Stand");
+    this.gesture = 2 + Math.random() * 3.5;
+  }
 }
+const EYES_UP = new Vector3(0, 1.66, 0);
 
 /** Somebody in the background: no name, no opinions, no way out. */
 export class Bystander {

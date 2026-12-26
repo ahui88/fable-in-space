@@ -23,6 +23,14 @@ import { WorldRays } from "../core/physics";
 /** Meters the camera keeps from walls. */
 const WALL_GAP = 0.25;
 
+/** A picture somebody composed, instead of following the hero. */
+export interface Shot {
+  from: Vector3;
+  to: Vector3;
+  /** Radians. Small: a long lens, for faces. Left out: the usual one. */
+  fov?: number;
+}
+
 export class ChaseCamera {
   readonly camera: UniversalCamera;
   /** Left/right look angle in radians. 0 = looking toward +Z. */
@@ -47,7 +55,7 @@ export class ChaseCamera {
   private turning: { at: Vector3; left: number } | null = null;
 
   /** A fixed view for a conversation, and how far we've moved into it (0..1). */
-  private shot: { from: Vector3; to: Vector3 } | null = null;
+  private shot: Shot | null = null;
   private shotBlend = 0;
   /** 1 = as designed. The player's own choice, from the settings. */
   lookSpeed = 1;
@@ -63,7 +71,7 @@ export class ChaseCamera {
   }
 
   /** Glide to a fixed view, or back behind the hero with null. */
-  setShot(shot: { from: Vector3; to: Vector3 } | null, cut = false): void {
+  setShot(shot: Shot | null, cut = false): void {
     if (shot) this.shot = shot;
     this.wantsShot = shot !== null;
     if (cut) this.shotBlend = shot ? 1 : 0;
@@ -116,6 +124,11 @@ export class ChaseCamera {
     return direction(this.yaw, this.pitch);
   }
 
+  /** Where it is, in the world. */
+  get at(): Vector3 {
+    return this.camera.position;
+  }
+
   /** Move the camera to follow a target (the hero's feet position). */
   follow(targetFeet: Vector3, dt: number, sprinting: boolean, aiming: boolean): void {
     const c = TUNING.camera;
@@ -160,7 +173,7 @@ export class ChaseCamera {
 
     // 4. Zoom in while aiming; a touch of extra field of view while sprinting sells the speed.
     this.sprintFov += ((sprinting ? c.sprintFovBoost : 0) - this.sprintFov) * (1 - Math.exp(-6 * dt));
-    const fov = lerp(c.fov + this.sprintFov, c.aim.fov, aim);
+    let fov = lerp(c.fov + this.sprintFov, c.aim.fov, aim);
     // A phone held upright: look wider, or you'd see only a thin slice of the world.
     const shape = this.scene.getEngine().getAspectRatio(this.camera);
     this.shotBlend = moveToward(this.shotBlend, this.wantsShot ? 1 : 0, dt / 0.55);
@@ -169,6 +182,7 @@ export class ChaseCamera {
       const ahead = this.camera.position.add(this.lookDirection.scale(4));
       Vector3.LerpToRef(this.camera.position, this.shot.from, t, this.camera.position);
       this.camera.setTarget(Vector3.Lerp(ahead, this.shot.to, t));
+      if (this.shot.fov) fov = lerp(fov, this.shot.fov, t);
     }
     this.camera.fov = shape < 1 ? 2 * Math.atan(Math.tan(fov / 2) * Math.min(1.7, 1 / shape)) : fov;
   }

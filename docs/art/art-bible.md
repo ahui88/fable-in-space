@@ -122,6 +122,35 @@ Everyone who attacks you works for someone. All are modeled in Blender by `scrip
 - **Clothes:** loose shirts, trousers, boots, jackets, vests and aprons are cut out of the body by `garment.ts`: pushed outward and smoothed until the muscles are gone. The hero keeps his tight space suit, so he stands out.
 - **Small things** (hats, goggles, glasses, scars) are simple shapes on a bone, in `parts.ts`.
 
+### Faces and natural behavior (#48) · *2026-12-26, awaiting playtest*
+
+**Decision (Anthony, 2026-12-26):** people keep exactly the look they had. What's new is that they act. Realistic and restrained; exaggeration only where a character or a feeling asks for it.
+
+**What a face can do.** 23 muscles, left and right apart wherever a real face can: brows (inner, outer, down), lids, the ring around the eye, nose, corners of the mouth up and down, jaw, lips (round, wide, pressed, tucked under the teeth), chin, mouth to the side. Eyeballs turn. Teeth and tongue sit behind the lips.
+
+**18 feelings** in `src/config/faceData.ts`, among them neutral (calm), happy, laugh, sad, angry, shocked, puzzled and worried. Each is a set of targets with a peak, a hold and a fade, never a picture. Rules every feeling follows:
+
+1. **It builds and it fades.** Every muscle hangs on its own spring with its own delay: brows and lids first, mouth and cheeks after. Letting go takes two to three times as long as pulling.
+2. **Never even.** One side does more. Which side belongs to the person. Only the Morale Adjuster's smile (`forced`) is even, and its eyes don't join in. That's the joke.
+3. **Never still, never the same.** A held face drifts by a tenth. Most feelings have two versions, and every use varies in strength.
+4. **Eyes lead, words follow.** A feeling starts 0.16 s before its sentence. After your answer they react for 0.4 s, then speak.
+
+**Eyes.** They jump and rest instead of gliding. The head follows later and takes about two thirds of a big turn; feet turn only when they must. A listener looks at you most of the time, in turn at each eye and the mouth; a speaker looks away more. Blinks come about every 3.6 s with gaps from 0.7 to 9 s, some double, some not quite closed, more of them with a big look and in pauses. Upper lids follow the eyes down.
+
+**Speech.** Text becomes 17 kinds of sounds with their own length. M, B and P close the lips. Stressed words open wider and get a nod or a brow. Commas and full stops are silence. The mumbled voice comes from the same plan, so sound and lips agree.
+
+**Body.** Breath, weight from one leg to the other, small sways, shoulders and nods are added on top of the recorded animations. Recorded moves blend from the hips outward, hands last, and never play at exactly the same speed.
+
+**Who they are:** `TEMPERS` in the same file. Ferris shows half of what Flo shows. Pip blinks too much, Vesper too little.
+
+**How a line is meant:** `src/config/feelingData.ts`, one or more feelings per line. A test fails if a line with a face behind it has none. Passing remarks are guessed from their words.
+
+**Look at it:** `faces.html` (also live, next to the game): pick a person, a feeling, or play all their lines.
+
+**Changing the muscles:** `scripts/build-faces.py`. Run it again after changing a body, `lifelike.ts` or `face.ts`.
+
+**Limits, known:** no wrinkles that come and go, no moving hair, hands use recorded gestures only, no single fingers. A photo-real face would need new head models.
+
 ### Adding a character from a photo
 
 Anthony's wish (2026-12-24). It works like a caricature artist, not like a scanner:

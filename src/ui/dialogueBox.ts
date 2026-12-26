@@ -23,7 +23,9 @@ export class DialogueBox {
     private readonly mumble: (pitch: number) => void,
     private readonly click: () => void,
     /** The words changed, or it's over (null). */
-    private readonly onLine: (who: string | null) => void,
+    private readonly onLine: (who: string | null, line: { key: string; text: string } | null) => void,
+    /** You've picked an answer of this kind. */
+    private readonly onAnswer: (tone: "good" | "evil" | "funny" | null) => void = () => {},
   ) {
     this.root.id = "talk";
     this.root.setAttribute("role", "dialog");
@@ -79,7 +81,7 @@ export class DialogueBox {
     this.talk = null;
     this.lastLine = null;
     this.root.style.display = "none";
-    this.onLine(null);
+    this.onLine(null, null);
   }
 
   /** A key or mouse button, while the game has the mouse. */
@@ -135,6 +137,7 @@ export class DialogueBox {
     const c = this.choices[n];
     if (!this.talk || !c || !this.isAllShown) return this.isAllShown ? undefined : this.confirm(true);
     this.click();
+    this.onAnswer(c.tone ?? null);
     this.talk.choose(n);
     this.draw();
   }
@@ -177,7 +180,7 @@ export class DialogueBox {
       return b;
     }));
     this.reveal();
-    this.onLine(line.who);
+    this.onLine(line.who, { key: this.talk?.name ?? "", text: line.text });
   }
 
   /** The hidden rest keeps its space, so the box doesn't grow while they talk. */

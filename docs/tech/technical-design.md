@@ -31,6 +31,10 @@
 | `src/hero/weaponView.ts` | Blade and blaster in the hand, blade trail |
 | `src/hero/jumpAssist.ts` | Coyote time + jump buffer timers (no Babylon, unit-tested) |
 | `src/camera/chaseCamera.ts` | Over-the-shoulder camera, raycast wall collision |
+| `src/people/performer.ts` | The actor: feelings, words, eyes, breath and posture together (tested, no Babylon). Uses `expression.ts` (muscles, blinks), `gaze.ts` (eyes and head), `speech.ts` (text → mouth), `random.ts` (springs, wandering) |
+| `src/people/faceRig.ts`, `faceShapes.ts`, `pose.ts` | Put that on a body: skin, eyeballs, teeth, and the bones from the hips up |
+| `src/config/faceData.ts`, `src/config/feelingData.ts` | Every number of a face; how every line is meant |
+| `src/faceTest/main.ts`, `faces.html` | A page to look at people up close |
 | `src/world/place.ts` | What a place is; building, entering and leaving places; shared light and shadows |
 | `src/world/casino.ts`, `src/world/shipInterior.ts` | The Golden Exit; the inside of the ship |
 | `src/look/` | How everything looks: `surface.ts` (the one material), `skies.ts`, `film.ts` (developing the picture), `viewpoint.ts` (good and evil, pure rules), `shapes.ts`, `shipModel.ts` |
@@ -119,6 +123,9 @@ See `CLAUDE.md` and GDD §5. Not built yet: Deed event bus, save system, zone lo
 | 2026-12-24 | The save got new fields, but no new version | A missing field gets its starting value; old saves simply start the second quest |
 | 2026-12-24 | The small games are flat screens over a paused world | Works the same with keys, mouse and fingers, and can't break the 3D game |
 | 2026-12-24 | A bounty is an ordinary robot with multipliers for size, speed, health and damage | A new opponent is one line of data |
+| 2026-12-26 | Face muscles are added up by the processor, not blended as morph targets by the graphics card | 23 shapes for 20 people would be about 100 MB of mostly empty data. Only 1,500 corners of a head move, everybody shares 350 KB, and changing someone's body needs no special case. About 0.3 ms per close face here |
+| 2026-12-26 | Posture is a layer of angles on top of the recorded clips, for townspeople and the hero alike | No clip had to change, and in a fight the layer fades out, so fight timing is untouched |
+| 2026-12-26 | The voice follows the mouth's plan instead of the letters appearing on screen | Letters appear at 55 a second, nobody talks that fast. Text speed stays; the voice now lasts as long as the sentence would |
 
 ## Known technical debt
 

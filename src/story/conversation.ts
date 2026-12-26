@@ -17,6 +17,11 @@ export class Conversation {
     return this.key === null ? null : LINES[this.key];
   }
 
+  /** Its name in config/storyData.ts. */
+  get name(): string {
+    return this.key ?? "";
+  }
+
   /** The answers you can give right now. Empty: just carry on. */
   get choices(): Choice[] {
     return (this.line?.choices ?? []).filter((c) => !c.if || c.if(this.story));

@@ -10,6 +10,8 @@
 import manUrl from "../assets/people/man.glb?url";
 import womanUrl from "../assets/people/woman.glb?url";
 import manSkin from "../assets/people/man-skin.webp?url";
+import manFace from "../assets/people/man-face.bin?url";
+import womanFace from "../assets/people/woman-face.bin?url";
 import womanSkin from "../assets/people/woman-skin.webp?url";
 import manRegions from "../assets/people/man-regions.png?url";
 import womanRegions from "../assets/people/woman-regions.png?url";
@@ -17,7 +19,7 @@ import suitParts from "../assets/people/suit-parts.png?url";
 import suitFacts from "../assets/people/suit-facts.webp?url";
 import suitRelief from "../assets/people/suit-relief.webp?url";
 import type { Look, Scar } from "../config/looks";
-import { Color3, DynamicTexture, Mesh, Quaternion, Texture, TransformNode, Vector3, type Scene, type ShadowGenerator } from "../core/babylon";
+import { Color3, DynamicTexture, Matrix, Mesh, Quaternion, Texture, TransformNode, Vector3, type Scene, type ShadowGenerator } from "../core/babylon";
 import { LoadAssetContainerAsync, PBRMaterial, VertexBuffer, type BaseTexture, type AbstractMesh, type AssetContainer } from "../core/babylonModels";
 import { dataUrlBytes, urlOrBytes } from "../core/dataUrl";
 import { surface, type Kind } from "../look/surface";
@@ -26,6 +28,8 @@ import { calmEyes, lifelike } from "./lifelike";
 import { reshape, SHAPES, shapeWeights, type BoneInfo, type Region } from "./bodyShape";
 import { readClip, type Clip } from "./clips";
 import { sculpt } from "./face";
+import { FaceRig } from "./faceRig";
+import { cutLips, readFaceShapes, twin, type FaceShapes } from "./faceShapes";
 import { CUTS, cutGarment, type CutName } from "./garment";
 import { drawMarks, type SkinMarks } from "./skinMarks";
 import { buildParts, extraShapes, isAlongBone, scarShapes } from "./parts";
@@ -62,6 +66,8 @@ export interface Person {
   restyle(look: Look, marks?: MarkStrength): void;
   /** Hang a mesh of your own on a bone. Its place is measured on a standing model, like everything people wear. */
   attach(mesh: Mesh, bone: string): void;
+  /** Muscles, eyes and a jaw. Made the first time someone asks: nobody sees a face in a crowd. */
+  face(): FaceRig;
 }
 
 /** How strongly each kind of line shows, 0..1, and the color of the glowing ones. */
@@ -77,6 +83,9 @@ export class PeopleModels {
   private containers!: Record<Body, AssetContainer>;
   private pictures!: Record<Body, { skin: Uint8ClampedArray; average: [number, number, number]; regions: Uint8ClampedArray }>;
   private partMat: PBRMaterial;
+  private faces!: Record<Body, FaceShapes>;
+  /** How dark the skin picture is where it folds into the mouth, 0..255. */
+  private mouths!: Record<Body, Uint8Array>;
   private suit!: { parts: Uint8ClampedArray; facts: Uint8ClampedArray; look: Texture; relief: Texture };
 
   private constructor(private readonly scene: Scene, private readonly shadows: ShadowGenerator) {
@@ -89,6 +98,11 @@ export class PeopleModels {
     const [man, woman, mSkin, wSkin, mRegions, wRegions] = await Promise.all([
       open(manUrl), open(womanUrl), pixels(manSkin), pixels(womanSkin), pixels(manRegions), pixels(womanRegions),
     ]);
+    const [mFace, wFace] = await Promise.all([manFace, womanFace].map(async (url) => readFaceShapes(await bytesOf(url))));
+    p.faces = { man: mFace, woman: wFace };
+    openLips(man, mFace);
+    openLips(woman, wFace);
+    p.mouths = { man: paintMouth(man, mFace), woman: paintMouth(woman, wFace) };
     const [parts, facts] = await Promise.all([pixels(suitParts, SUIT_SIZE), pixels(suitFacts, SUIT_SIZE)]);
     const picture = (url: string) => {
       const t = new Texture(url, scene, false, false);
@@ -109,6 +123,12 @@ export class PeopleModels {
     man.animationGroups.length = 0;
     p.marksOf("man"); // half a second of work: better now than when the hero first changes
     return p;
+  }
+
+  /** Corners that were added to open the lips (for scripts/build-faces.py). */
+  twins(body: Body): { count: number; low: number[] } {
+    const { low } = this.faces[body];
+    return { count: low.length, low };
   }
 
   create(look: Look, name: string): Person {
@@ -160,6 +180,7 @@ export class PeopleModels {
       wear: (l) => hang(extraShapes(l)),
       remove: (part) => {
         this.shadows.removeShadowCaster(part);
+        this.riding.delete(part);
         meshes.splice(meshes.indexOf(part), 1);
         fitted.splice(fitted.findIndex((p) => p.mesh === part), 1);
         part.dispose();
@@ -168,12 +189,13 @@ export class PeopleModels {
         mesh.parent = root;
         this.fasten(person, mesh, bone);
       }),
+      face: () => this.rigOf(person),
       restyle: (wanted, marks) => {
         const next = lifelike(wanted);
         person.look = next;
         const weights = shapeWeights(next.build, next.age);
         for (const [m, original] of originals) {
-          m.setVerticesData(VertexBuffer.PositionKind, shaped(m, original, next), false);
+          m.setVerticesData(VertexBuffer.PositionKind, shaped(m, original, next), this.rigs.has(person));
           this.paint(m, next, name, marks);
         }
         for (const old of clothes) {
@@ -185,6 +207,7 @@ export class PeopleModels {
         for (const m of clothes) m.metadata = { dark: true };
         meshes.push(...clothes);
         fit(fitted);
+        this.rigs.get(person)?.rest();
         root.scaling.setAll((1 - 0.04 * weights.old + 0.03 * weights.bulky) * (next.tall ?? 1));
       },
     };
@@ -223,11 +246,39 @@ export class PeopleModels {
     }
   }
 
+  private rigs = new Map<Person, FaceRig>();
+  /** Things on moving skin, and where they sit. */
+  private riding = new WeakMap<AbstractMesh, Place>();
+
+  private rigOf(person: Person): FaceRig {
+    let rig = this.rigs.get(person);
+    if (!rig) {
+      const mesh = (name: string) => person.meshes.find((m) => m.name === name) as Mesh | undefined;
+      const toHead = new Matrix();
+      this.inRestPose(person, () => {
+        const head = person.bones.find((b) => b.name === "Head") as TransformNode;
+        head.computeWorldMatrix(true);
+        person.root.computeWorldMatrix(true).multiplyToRef(Matrix.Invert(head.getWorldMatrix()), toHead);
+      });
+      rig = new FaceRig({
+        skin: mesh("Body") as Mesh, eyes: mesh("Eyes") as Mesh, brows: mesh("Eyebrows") as Mesh, beard: mesh("Hair_Beard") ?? null, toHead,
+        hang: (m) => person.attach(m, "Head"),
+      }, this.faces[person.look.body], this.scene);
+      for (const m of person.meshes) {
+        const at = this.riding.get(m);
+        if (at) rig.carry(m as Mesh, at);
+      }
+      this.rigs.set(person, rig);
+      person.root.onDisposeObservable.addOnce(() => this.rigs.delete(person));
+    }
+    return rig;
+  }
+
   /** Attach shapes to bones, in the pose the model was made in. */
   private hang(person: Person, shapes: Parameters<typeof buildParts>[1]): Mesh[] {
     const hung: Mesh[] = [];
     this.inRestPose(person, () => {
-      for (const { bone, mesh } of buildParts(this.scene, shapes)) {
+      for (const { bone, mesh, rides } of buildParts(this.scene, shapes)) {
         mesh.material = this.partMat;
         mesh.name = `${person.root.name} ${bone} part`;
         mesh.metadata = { dark: true };
@@ -237,6 +288,12 @@ export class PeopleModels {
           else if (person.look.body === "woman") mesh.position.y -= 0.03;
         }
         this.fasten(person, mesh, bone);
+        if (rides) {
+          const [x, y, z] = rides;
+          const low = person.look.body === "woman" ? WOMAN_HEAD : Vector3.Zero();
+          this.riding.set(mesh, [x, y + low.y, z + low.z]);
+          this.rigs.get(person)?.carry(mesh, this.riding.get(mesh) as Place);
+        }
         this.shadows.addShadowCaster(mesh);
         person.meshes.push(mesh);
         hung.push(mesh);
@@ -341,6 +398,7 @@ export class PeopleModels {
     for (const [i, c] of Object.entries(SUIT_FIXED)) parts[Number(i)] = rgb(c);
     const { shaven } = look.face ?? {};
     const ink = marks ? rgb(marks.glow) : [0, 0, 0];
+    const mouth = this.mouths[look.body];
     const lines = marks && marks.power + marks.veins + marks.wrinkles > 0 ? this.marksOf(look.body) : null;
     for (let j = 0; j < SIZE_ * SIZE_; j++) {
       const [x, y] = [Math.floor((j % SIZE_) / zoom), Math.floor(j / SIZE_ / zoom)];
@@ -353,12 +411,14 @@ export class PeopleModels {
       const spot = (SPECKLE[(y % 128) * 128 + (x % 128)] - 0.5) * 0.07;
       const dark = lines && marks ? 1 - 0.75 * (lines.veins[i] / 255) * marks.veins - 0.38 * (lines.wrinkles[i] / 255) * marks.wrinkles : 1;
       // Light alone can't be seen on a white suit, so the lines are also colored in.
+      const inside = color ? 0 : mouth[i] / 255;
       const drawn = lines && marks ? 0.8 * (lines.power[i] / 255) * marks.power : 0;
       for (let k = 0; k < 3; k++) {
         const s = (skin[i * 4 + k] / usual[k]) * (1 - stubble) + stubble;
         // Skin keeps its shading, blush and lips around the chosen tone. Cloth keeps a hint of the folds.
         const plain = color ? color[k] * (suited ? stitched : 0.86 + 0.14 * Math.min(1.3, s)) * dark : tone[k] * s * dark * (1 + spot * (k === 0 ? 0.4 : 1));
-        image.data[j * 4 + k] = plain + (ink[k] * 0.75 - plain) * drawn;
+        const shown = plain * (1 - inside * [0.82, 0.94, 0.93][k]);
+        image.data[j * 4 + k] = shown + (ink[k] * 0.75 - shown) * drawn;
       }
       image.data[j * 4 + 3] = 255;
     }
@@ -414,6 +474,55 @@ export class PeopleModels {
     }
     return mat;
   }
+}
+
+type Place = [number, number, number];
+
+const bytesOf = async (url: string): Promise<Uint8Array> => dataUrlBytes(url) ?? new Uint8Array(await (await fetch(url)).arrayBuffer());
+
+/** The body in the file has its lips grown together. Cut them loose, once, before anyone is made from it. */
+function openLips(c: AssetContainer, f: FaceShapes): void {
+  const m = c.meshes.find((x) => x.name === "Body") as Mesh;
+  if (m.getTotalVertices() !== f.vertices) throw new Error("The face shapes belong to another body: run scripts/build-faces.py");
+  const kinds = m.getVerticesDataKinds().map((kind) => {
+    const data = m.getVerticesData(kind) as ArrayLike<number>;
+    return [kind, twin(data, data.length / f.vertices, f.low)] as const;
+  });
+  const indices = cutLips(m.getIndices() as ArrayLike<number>, f);
+  const mat = m.material;
+  const total = f.vertices + f.low.length;
+  const geometry = m.geometry;
+  if (geometry) for (const [kind, data] of kinds) geometry.setVerticesData(kind, data, false, data.length / total);
+  m.setIndices(indices, total);
+  m.material = mat;
+}
+
+/** Colors in the triangles that line the mouth. */
+function paintMouth(c: AssetContainer, f: FaceShapes): Uint8Array {
+  const m = c.meshes.find((x) => x.name === "Body") as Mesh;
+  const uv = m.getVerticesData(VertexBuffer.UVKind) as ArrayLike<number>;
+  const indices = m.getIndices() as ArrayLike<number>;
+  const dark = new Map(f.dark);
+  f.low.forEach((v, i) => dark.has(v) && dark.set(f.vertices + i, dark.get(v) as number));
+  const out = new Uint8Array(SIZE * SIZE);
+  for (let t = 0; t < indices.length; t += 3) {
+    const v = [indices[t], indices[t + 1], indices[t + 2]];
+    const d = v.map((k) => dark.get(k) ?? 0);
+    if (Math.max(...d) === 0) continue;
+    const [a, b, e] = v.map((k) => [uv[k * 2] * SIZE, uv[k * 2 + 1] * SIZE]);
+    const area = (b[0] - a[0]) * (e[1] - a[1]) - (b[1] - a[1]) * (e[0] - a[0]);
+    if (Math.abs(area) < 1e-6) continue;
+    for (let y = Math.floor(Math.min(a[1], b[1], e[1])); y <= Math.max(a[1], b[1], e[1]); y++) {
+      for (let x = Math.floor(Math.min(a[0], b[0], e[0])); x <= Math.max(a[0], b[0], e[0]); x++) {
+        const w1 = ((x + 0.5 - a[0]) * (e[1] - a[1]) - (y + 0.5 - a[1]) * (e[0] - a[0])) / area;
+        const w2 = ((b[0] - a[0]) * (y + 0.5 - a[1]) - (b[1] - a[1]) * (x + 0.5 - a[0])) / area;
+        if (w1 < -0.05 || w2 < -0.05 || w1 + w2 > 1.05) continue;
+        const i = y * SIZE + x;
+        out[i] = Math.max(out[i], 255 * Math.min(1, Math.max(0, d[0] * (1 - w1 - w2) + d[1] * w1 + d[2] * w2)));
+      }
+    }
+  }
+  return out;
 }
 
 /** The tight space suit: everyone else wears loose clothes. */

@@ -144,6 +144,8 @@ async function start(): Promise<void> {
     director?.dog.dress(t.good > 0.25 ? "good" : t.evil > 0.25 ? "evil" : "neutral", worn?.has("dogBow") ?? false);
     hero.model.wear("shades", worn?.has("shades") ?? false);
     hero.model.wear("moustache", (worn?.has("moustache") ?? false) && !t.beard); // the beard brings its own
+    // Kindness and cruelty settle in a face.
+    hero.model.actor.mood = t.good > 0.25 ? "warm" : t.evil > 0.55 ? "angry" : t.evil > 0.25 ? "smug" : "calm";
     if (isPanelOpen()) return; // the news would be hidden behind it
     if (before && director) {
       const was = before;
@@ -402,6 +404,8 @@ async function start(): Promise<void> {
 
     // Draw everyone smoothly between ticks.
     hero.renderInterpolated(alpha, cam.pitch);
+    if (mirror.isOpen) hero.watches = cam.at.clone(); // he looks himself in the eye
+    hero.perform(paused && !mirror.isOpen ? 0 : step, cam.at);
     world.render(alpha, paused ? 0 : frameSeconds);
     fx.update(paused ? 0 : step);
 

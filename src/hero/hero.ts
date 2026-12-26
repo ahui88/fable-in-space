@@ -8,6 +8,7 @@
 //      heroAnimator.ts picks the pose, heroModel.ts shows it.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { Watched } from "../people/gaze";
 import {
   CharacterSupportedState,
   PhysicsCharacterController,
@@ -80,6 +81,8 @@ export class Hero {
   isCalm = false;
   /** Set to turn on the spot toward something (a conversation). */
   lookYaw: number | null = null;
+  /** A face to look at: whoever he talks to, or someone close by. World space. */
+  watches: Vector3 | null = null;
   private emote: { clip: EmoteClip; seconds: number; length: number } | null = null;
 
   private controller: PhysicsCharacterController;
@@ -143,6 +146,12 @@ export class Hero {
     return this.root.position;
   }
 
+  /** Where his eyes are: what people look at when they talk to him. */
+  get eyes(): Vector3 {
+    return this.eyesAt.copyFrom(this.root.position).addInPlaceFromFloats(0, 1.68 * this.model.person.root.scaling.y, 0);
+  }
+  private eyesAt = new Vector3();
+
   /** Which way he faces, in radians. */
   get facing(): number {
     return this.facingYaw;
@@ -181,6 +190,7 @@ export class Hero {
    */
   physicsStep(dt: number, input: Input, cameraYaw: number): void {
     if (dt <= 0) return;
+    this.isHeld = false;
     const h = TUNING.hero;
 
     // 0. What does the player want? The stance comes first: it changes how we move.
@@ -341,8 +351,45 @@ export class Hero {
     }
   }
 
+  /** His face, eyes and breath. Every drawn frame, after renderInterpolated. */
+  perform(seconds: number, camera: Vector3): void {
+    const dt = this.isHeld ? 0 : seconds; // hit-stop stops everything, breath too
+    const { model, watches } = this;
+    const action = this.fighter?.pose.action ?? null;
+    this.show(action?.kind ?? null, this.fighter?.pose.sinceHurt ?? 9);
+    const eyes = this.eyes;
+    const seen = (at: Vector3): Watched => {
+      const [x, y, z] = [at.x - eyes.x, at.y - eyes.y, at.z - eyes.z];
+      const side = Math.atan2(x, z) - this.facingYaw;
+      const flat = Math.max(0.3, Math.hypot(x, z));
+      return { side: (-Math.atan2(Math.sin(side), Math.cos(side)) * 180) / Math.PI, up: (Math.atan2(y, flat) * 180) / Math.PI, distance: flat };
+    };
+    const look = watches ? seen(watches) : null;
+    const from = seen(camera);
+    model.actor.isListening = this.lookYaw !== null;
+    // Nobody looks over his own shoulder while he walks.
+    model.perform(dt, look && Math.abs(look.side) < 80 ? look : null, this.state === "grounded" && !action && !this.aiming && this.speed < 3, from.distance < 9 && Math.abs(from.side) < 115);
+  }
+  private lastAction: string | null = null;
+  private isHeld = false;
+
+  /** What a fight and a gesture do to his face. */
+  private show(action: string | null, sinceHurt: number): void {
+    const { actor } = this.model;
+    const now = sinceHurt < 0.12 ? "hurt" : action === "emote" ? (this.emote?.clip ?? null) : action === "roll" || action === "swing" || action === "plunge" || action === "parry" ? "fight" : null;
+    if (now === this.lastAction) return;
+    this.lastAction = now;
+    if (now === "hurt") actor.feel("pain", 1, 0.7);
+    else if (now === "fight") actor.feel("effort", 1, 1.2);
+    else if (now === "Dance") actor.feel("laugh", 1, 4);
+    else if (now === "Nod") actor.feel("warm", 1, 2);
+    else if (now === "Zombie") actor.feel("smug", 1.1, 3);
+    else if (now) actor.feel("angry", 1.1, 2.5);
+  }
+
   /** Gameplay is frozen for a moment (hit-stop): stand exactly still. */
   holdStill(): void {
+    this.isHeld = true;
     this.prevFeet.copyFrom(this.currFeet);
     this.prevYaw = this.facingYaw;
     this.animator.holdStill();

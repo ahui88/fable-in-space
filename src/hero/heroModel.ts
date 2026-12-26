@@ -13,6 +13,10 @@ import { Quaternion, TransformNode, Vector3, type Scene, type ShadowGenerator } 
 import { HERO_ANIM, type Clip } from "../config/heroAnimData";
 import { HERO_LOOK, type Extra, type Scar } from "../config/looks";
 import type { PeopleModels, Person } from "../people/peopleModels";
+import type { Watched } from "../people/gaze";
+import { Performer } from "../people/performer";
+import { PoseLayer } from "../people/pose";
+import { Spring } from "../people/random";
 import type { FighterPose, Layer, Shot } from "./heroAnimator";
 import { Track } from "./track";
 import { WeaponView } from "./weaponView";
@@ -51,6 +55,10 @@ export class HeroModel {
   private clips = new Map<Clip, ClipTracks>();
   private weapons!: WeaponView;
   person!: Person;
+  /** His face, eyes and posture. */
+  readonly actor = new Performer("hero");
+  private layer!: PoseLayer;
+  private atEase = new Spring();
   private key = "";
   private blendStart = -Infinity;
   private clock = 0;
@@ -67,6 +75,7 @@ export class HeroModel {
     model.person.restyle(HERO_LOOK);
     model.person.root.parent = model.root;
     model.readSkeleton(model.person.bones);
+    model.layer = new PoseLayer(model.bones.map((b) => ({ name: b.node.name, turn: b.restTurn })));
     for (const [name, clip] of people.clips) {
       const tracks = (from: Map<string, Track>) => model.bones.map((b) => from.get(b.node.name) ?? null);
       model.clips.set(name as Clip, { length: clip.length, turns: tracks(clip.turns), places: tracks(clip.places) });
@@ -130,6 +139,17 @@ export class HeroModel {
       b.node.rotationQuaternion.copyFrom(b.turn);
       b.node.position.copyFrom(b.place);
     }
+  }
+
+  /**
+   * The living part, on top of whatever the body does. Call after `show`.
+   * @param atEase standing or strolling: a fight needs its poses exactly as they are
+   * @param isSeen the camera can see his face
+   */
+  perform(dt: number, you: Watched | null, atEase: boolean, isSeen: boolean): void {
+    this.actor.update(dt, you, this.layer.faces);
+    this.layer.bend(this.bones.map((b) => b.node.rotationQuaternion as Quaternion), this.actor.posture, this.atEase.step(atEase ? 1 : 0, atEase ? 0.7 : 0.15, dt));
+    if (isSeen) this.person.face().pose(this.actor.face.now, this.actor.eyes);
   }
 
   /** @param away nobody to fight: the weapons are put away */

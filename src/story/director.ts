@@ -6,13 +6,13 @@
 // and lets the town look the way your choices made it.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { ChaseCamera } from "../camera/chaseCamera";
+import type { ChaseCamera, Shot } from "../camera/chaseCamera";
 import type { CombatWorld } from "../combat/combatWorld";
 import type { HeroFighter } from "../combat/heroFighter";
 import { SCAR_NEWS, SCARS } from "../config/looks";
 import {
   deskLine, ENDINGS, FINALES, houseLine, INTRO, OBJECTIVES, openingLine, PEOPLE, QUEST_NAME, YARD_FIGHTS,
-  type Deed, type Fight, type PersonId, type PlaceId, type PlanetId, type Stage, type StoryEvent,
+  type Deed, type Fight, type PersonId, type PlaceId, type PlanetId, type Stage, type StoryEvent, VOICES,
 } from "../config/storyData";
 import {
   CASINO_PEOPLE, HOUSE_CARDS, HOUSE_FINALES, HOUSE_RULES, PIT_FIGHTS, SLOT_PRICE, TRIP_NAME, TRIP_OBJECTIVES, type TripStage,
@@ -26,7 +26,7 @@ import type { LoveNews } from "./love";
 import { Statue } from "../world/statue";
 import { CREW, DOG_NAME, isCrewId, PETS, PETS_EVIL, type CrewId } from "../config/crewData";
 import type { EmoteClip } from "../config/heroAnimData";
-import { Color3, Vector3, type Scene } from "../core/babylon";
+import { Color3, Vector3, type Scene, Ray } from "../core/babylon";
 import type { Input } from "../core/input";
 import { LAYER, WorldRays } from "../core/physics";
 import type { Effects } from "../fx/effects";
@@ -41,6 +41,9 @@ import { jobWords } from "../ui/workBook";
 import type { Casino } from "../world/casino";
 import { CustomsDrone } from "../world/customsDrone";
 import type { Place, Places, Spot, Usable } from "../world/place";
+import type { Feeling } from "../config/faceData";
+import { feelingsOf } from "../config/feelingData";
+import type { Performer } from "../people/performer";
 import { Conversation } from "./conversation";
 import { CARGO_FINDS, type StoryState } from "./story";
 import { gossipHere } from "./gossip";
@@ -99,6 +102,17 @@ export interface Use {
   act: () => void;
 }
 
+/**
+ * A picture of someone's face, with the hands still in it and room for the words below.
+ * @param yaw where the camera stands, seen from them
+ * @param side how far it steps to the side: 1 is over one shoulder, -1 over the other
+ */
+function portrait(p: Townsperson, yaw: number, side: number): Shot {
+  const [x, z] = [Math.sin(yaw), Math.cos(yaw)];
+  const up = p.faceHeight;
+  return { from: p.at.add(new Vector3(x * 1.45 + z * 0.55 * side, up - 0.03, z * 1.45 - x * 0.55 * side)), to: p.at.add(new Vector3(0, up - 0.23, 0)), fov: 0.68 };
+}
+
 export class Director {
   /** Everyone who is where you are. */
   readonly folk = new Map<PersonId, Townsperson>();
@@ -149,7 +163,7 @@ export class Director {
     this.statue = new Statue(s.scene, s.places.lighting.shadows, s.people);
     this.fame = this.fameNow;
     this.dog = new Dog(s.scene, s.places.lighting.shadows);
-    this.box = new DialogueBox(story, (pitch) => s.sounds.mumble(pitch), () => s.sounds.play("click"), (who) => this.onLine(who));
+    this.box = new DialogueBox(story, (pitch) => this.speaker || s.sounds.mumble(pitch), () => s.sounds.play("click"), (who, line) => this.onLine(who, line), (tone) => this.hears(tone));
     // A click on a card also takes the mouse back, if Esc or another window had let go of it.
     s.hud.listenForCard(() => {
       s.input.capture();
@@ -426,8 +440,9 @@ export class Director {
   /** Every frame, also while someone talks. */
   frame(dt: number): void {
     const { hero, hud, sounds, world } = this.s;
-    for (const p of this.folk.values()) p.update(dt, hero.position);
+    for (const p of this.folk.values()) p.update(dt, hero.feet, hero.eyes, this.s.cam.at);
     if (this.place.id === "casino") for (const b of this.crowd ?? []) b.update(dt, hero.position);
+    this.notice();
     this.walkDog(dt);
     this.passTime(dt);
     this.box.update(dt);
@@ -633,6 +648,7 @@ export class Director {
   private talk(id: PersonId | null, line: string): void {
     const { hero, input, isTouch } = this.s;
     this.talkingTo = id;
+    for (const p of this.folk.values()) p.actor.hush();
     this.say(null, "");
     if (id) {
       const p = this.folk.get(id) as Townsperson;
@@ -643,10 +659,54 @@ export class Director {
     this.box.open(new Conversation(line, this.story), isTouch() ? "tap to go on" : `${input.bindings.label("interact")} or click`);
   }
 
+  /** The hero looks at whoever he talks to, or glances at someone close. */
+  private notice(): void {
+    const { hero } = this.s;
+    const other = this.talkingTo && this.folk.get(this.talkingTo);
+    const near = other || [...this.folk.values()].filter((p) => p.isAround && Vector3.DistanceSquared(p.at, hero.feet) < 12).sort((a, b) => Vector3.DistanceSquared(a.at, hero.feet) - Vector3.DistanceSquared(b.at, hero.feet))[0];
+    hero.watches = near ? near.head : null;
+  }
+
+  /** Whoever has a face, uses it. Voices without a body mumble along with the letters instead (dialogueBox.ts). */
+  private speaker: Performer | null = null;
+  private perform(who: string | null, line: { key: string; text: string } | null): void {
+    const { hero, sounds } = this.s;
+    if (this.speaker) {
+      this.speaker.hush();
+      this.speaker.onSyllable = null;
+    }
+    this.speaker = null;
+    const wait = this.tookIn;
+    this.tookIn = 0;
+    const p = who && this.folk.get(who as PersonId);
+    if (!who || !line) return;
+    if (p) {
+      p.speak(line.key, line.text, wait);
+      this.speaker = p.actor;
+    } else if (who === "you") {
+      hero.model.actor.say(line.text, feelingsOf(line.key, line.text));
+      this.speaker = hero.model.actor;
+    } else return;
+    const pitch = p ? PEOPLE[p.id].voice : VOICES.you.pitch;
+    this.speaker.onSyllable = (tune) => sounds.mumble(pitch * (1 + 0.16 * tune));
+  }
+
+  /** You've answered. It shows on their face before they say anything. */
+  private hears(tone: "good" | "evil" | "funny" | null): void {
+    const p = this.talkingTo && this.folk.get(this.talkingTo);
+    if (!p || !tone || this.isSmiling(p.id)) return;
+    p.actor.feel(tone === "good" ? "warm" : tone === "evil" ? "shocked" : "puzzled", 0.8);
+    this.tookIn = 0.42;
+  }
+  private tookIn = 0;
+
   /** The camera looks at whoever speaks. */
-  private onLine(who: string | null): void {
+  private onLine(who: string | null, line: { key: string; text: string } | null): void {
+    this.perform(who, line);
+
     const { cam, input, save, fighter, hero } = this.s;
     if (who === null) {
+      this.untilBark = Math.max(this.untilBark, 3); // nobody has the last word the moment you turn away
       cam.setShot(null);
       hero.lookYaw = null;
       for (const p of this.folk.values()) p.isTalking = false;
@@ -702,7 +762,7 @@ export class Director {
     }
     if (who === "nan" && this.guest && this.talkingTo !== "nan") {
       const nan = this.folk.get("nan");
-      if (nan) return cam.setShot({ from: nan.at.add(new Vector3(-0.9, 1.7, 1.9)), to: nan.at.add(new Vector3(0, 1.25, 0)) });
+      if (nan) return cam.setShot(portrait(nan, nan.facing, 1));
     }
     if (who === "parcel" || !p) {
       // From behind: that's where the parcel sits.
@@ -712,14 +772,26 @@ export class Director {
       cam.setShot({ from, to: h.add(new Vector3(0, 1.3, 0)).add(new Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).scale(0.35)) });
       return;
     }
-    const toward = new Vector3(p.at.x - h.x, 0, p.at.z - h.z).normalize();
-    const right = new Vector3(toward.z, 0, -toward.x);
-    // Past the hero's shoulder, close to them, with their face above the box.
-    cam.setShot({ from: p.at.add(toward.scale(-1.75)).add(right.scale(0.75)).add(new Vector3(0, 1.62, 0)), to: p.at.add(new Vector3(0, 1.27, 0)) });
+    // From the hero's side of them, past whichever shoulder has the clearer view.
+    const yaw = Math.atan2(h.x - p.at.x, h.z - p.at.z);
+    const wide = Math.max(1, 1.5 / Math.max(0.8, Math.hypot(h.x - p.at.x, h.z - p.at.z))); // standing close, his head would be in the way
+    const shots = [-1, 1, -2.4, 2.4].map((side) => portrait(p, yaw, side * wide));
+    cam.setShot(shots.find((s) => this.canSee(s.from, p)) ?? shots[0]);
   }
 
-  private say(who: Townsperson | null, words: string): void {
-    if (who && words) this.s.hud.say(who.id, words, who.bubbleSpot);
+  /** Nothing between the camera and this face. */
+  private canSee(from: Vector3, p: Townsperson): boolean {
+    const face = p.at.add(new Vector3(0, p.faceHeight, 0));
+    const [away, own] = [face.subtract(from), new Set(p.meshes)];
+    const ray = new Ray(from, away.normalizeToNew(), away.length() - 0.2);
+    // Behind the camera's own near edge nothing shows, so start there.
+    return !this.s.scene.pickWithRay(ray, (m) => m.isEnabled() && m.isVisible && m.visibility > 0.5 && !own.has(m) && !m.skeleton && m.getTotalVertices() > 0)?.hit;
+  }
+
+  private say(who: Townsperson | null, words: string, feeling: Feeling | null = null): void {
+    if (!who || !words) return;
+    this.s.hud.say(who.id, words, who.bubbleSpot);
+    who.speak(null, words, 0, feeling);
   }
 
   // ── Gestures ──────────────────────────────────────────────────────────────
@@ -733,7 +805,7 @@ export class Director {
     const near = [...this.folk.values()].filter((p) => Vector3.Distance(p.at, hero.feet) < 6).sort((a, b) => Vector3.Distance(a.at, hero.feet) - Vector3.Distance(b.at, hero.feet));
     near.slice(0, 3).forEach((p, i) => setTimeout(() => {
       if (this.isBusyTalking) return;
-      this.say(p, this.isSmiling(p.id) ? p.bark("company") : PEOPLE[p.id].emotes[e.kind]);
+      this.say(p, this.isSmiling(p.id) ? p.bark("company") : PEOPLE[p.id].emotes[e.kind], ({ nod: "warm", dance: "laugh", mock: "annoyed", threaten: p.id === "tilly" || p.id === "pip" ? "worried" : "angry" } as const)[e.kind]);
       p.react(e.kind === "threaten" ? "Hurt" : e.kind === "dance" ? "Dance" : e.kind === "nod" ? "Nod" : "ShakeHead");
       const once = `${p.id} ${e.kind}`;
       if (this.story.gestured.has(once)) return; // nobody can be nodded into friendship
@@ -751,7 +823,7 @@ export class Director {
       if (Vector3.Distance(p.at, hero.feet) > 2.6) continue;
       this.startled = 4;
       p.react("Hurt");
-      this.say(p, ["Oi! Watch it!", "That's my FACE!", "Put that away!", "We have a process for violence!"][Math.floor(Math.random() * 4)]);
+      this.say(p, ["Oi! Watch it!", "That's my FACE!", "Put that away!", "We have a process for violence!"][Math.floor(Math.random() * 4)], "angry");
       this.story.changeOpinion(p.id, -1);
       this.story.love.hurt(p.id);
       this.story.deed("scaredSomeone");

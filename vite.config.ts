@@ -12,8 +12,8 @@ export default defineConfig(({ mode }) => {
     plugins: single ? [viteSingleFile()] : [],
     build: {
       outDir: single ? "dist-single" : "dist",
-      // The game, plus the hero model test (#16) as a page of its own. The single file holds only the game.
-      rolldownOptions: single ? {} : { input: ["index.html", "model-test.html"] },
+      // The game, plus two pages of their own: the hero model test (#16) and the faces. The single file holds only the game.
+      rolldownOptions: single ? {} : { input: ["index.html", "model-test.html", "faces.html"] },
       chunkSizeWarningLimit: 8000,
       // In single-file mode, inline everything (including the physics .wasm) as data URLs.
       assetsInlineLimit: single ? 100_000_000 : 4096,

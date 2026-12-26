@@ -348,6 +348,33 @@ Known and accepted: the antenna scar pokes through the hard hat. One change of l
 - Do you notice a hitch when a deed changes your look?
 - As evil with all of Will: does the glow distract from the robots' red eyes?
 
+### Faces and natural behavior (#48) · 2026-12-26 · **first pass: fail, one high bug open, awaiting fixes and playtest**
+
+Covered:
+- `face-test.py`: all 20 people speak a line and stop, ten feelings, eye contact, a conversation with Pip, half a minute in town, the hero with scars, age and beard.
+- `performer.test.ts`: blinks, gaze, lips and feelings without a picture.
+- Separate QA pass: everybody in all four places filmed from up to 18 spots each, box against face on computer and phone (sideways and upright), pause, moving between places, a wedding, circling someone, the smiling town, leaks, cost per frame.
+
+Found, to be fixed:
+- **High:** the lower teeth go up when the mouth opens. At full open they cover the upper row.
+- **Medium:** people you threaten or swing a blade at smile. The words overrule the fright one frame later, and most words with "!" are guessed as happy.
+- **Medium:** hit-stop no longer froze the hero's pose (`combat-test.py` caught it; changed in the source during this pass, needs a rerun).
+- **Medium:** somebody makes a remark the moment a conversation ends, often the same person, with moving lips and no voice. It also fails `face-test.py` now and then.
+- **Medium, older:** at a wedding Nan speaks her lines with her back to the camera.
+- **Low:** Bo's sign and Pip's bunk can hide a face; at arm's length the hero's head hides half of it. With four answers on a phone held sideways, the box covers the chin.
+- **Low:** every new statue with a moustache leaves two entries in memory.
+
+Not covered: timing and feel at full frame rate, how the voice sounds with the lips, frame rate on a real phone, iOS Safari.
+
+Regression checks: lower teeth move down when `open` goes up; threaten Pip and he still looks shocked half a second later; nobody speaks in the first two seconds after a conversation.
+
+**Playtest questions for Anthony**
+- Talk to Pip, then Ferris: can you tell who they are with the sound off?
+- Do the lips and the mumbling feel like one thing, and is the voice too long now that text appears much faster?
+- Does anybody stare, twitch or blink in a way that bothers you?
+- Give a kind answer, then a cruel one: did you see it land before they spoke?
+- Is the closer camera better, or do you miss seeing more of the place?
+
 ### Milestone 10: a new look · 2026-12-25 · **automated checks pass, awaiting playtest**
 
 Covered by `look-test.py`, unit tests for the view rules, all older browser suites, and a separate QA pass with pictures of every place at both ends.

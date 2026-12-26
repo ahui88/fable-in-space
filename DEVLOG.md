@@ -4,6 +4,22 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-26 — Faces that act (#48)
+
+**Built** (look chosen by Anthony: today's, unchanged)
+- **23 face muscles** on both bodies, 18 feelings, real eye movement, lips that match the words, breathing and posture for everyone.
+- **How every line is meant:** a feeling for each of the 470 or so lines spoken by someone with a face.
+- **Conversations are filmed closer**, with a longer lens. The voice now follows the lips.
+- **`faces.html`:** a page to look at anyone up close.
+
+**Learned (concepts)**
+- *Layers instead of states.* A state machine picks one face. Here resting face, feeling, words, blink and breath are separate numbers that get added up. Like a forecast built from drivers instead of one typed total.
+- *Springs.* Every movement has a speed as well as a place, so it can't jump. That's most of the difference between alive and robotic.
+- *Offsets.* Eyes, then brows, then mouth, then head. When everything starts in the same frame, it looks like a machine.
+- *Coarticulation.* The mouth is already round before the "oo" comes. Sounds overlap.
+
+---
+
 ## 2026-12-25 — A new look, seen through his eyes (Milestone 10)
 
 **Built** (mode: Just build it; style, people, rollout and the good-and-evil idea by Anthony)

@@ -6,11 +6,17 @@ import { Quaternion, Vector3, type TransformNode } from "../core/babylon";
 import { smoothstep } from "../core/math";
 import type { Clip } from "./clips";
 import type { PeopleModels, Person } from "./peopleModels";
+import type { Watched } from "./gaze";
+import type { Performer } from "./performer";
+import { PoseLayer } from "./pose";
+import { Wander } from "./random";
 
 export type Move = "Stand" | "Talk" | "FoldArms" | "Dance" | "Nod" | "ShakeHead" | "Punch" | "Zombie" | "Phone" | "Fix" | "Hurt" | "Walk";
 
 /** Seconds to blend from one move into the next. */
-const BLEND = 0.35;
+const BLEND = 0.55;
+/** The hips lead, hands and fingers arrive last. Seconds. */
+const LATE: [RegExp, number][] = [[/^(pelvis|spine|thigh|calf|foot|ball)/, 0], [/^(neck|clavicle)/, 0.04], [/^(Head|upperarm)/, 0.07], [/^lowerarm/, 0.12], [/./, 0.17]];
 const X = new Vector3(1, 0, 0);
 /** The recorded moves look a little at the floor. */
 const CHIN_UP = Quaternion.RotationAxis(X, -0.16);
@@ -22,12 +28,20 @@ export class Figure {
   private from: { turn: Quaternion; place: Vector3 }[];
   private move: Move = "Stand";
   private time = Math.random() * 3;
-  private blend = 1;
+  private blend = 9;
   private stoop: number;
+  private late: number[];
+  /** Nobody repeats a gesture at exactly the same speed. */
+  private hurry = new Wander(Math.random, 2.2);
+  private layer: PoseLayer;
+  /** Above 0: how lively the recorded move is, 1 as recorded. */
+  liveliness = 1;
 
   constructor(private readonly people: PeopleModels, look: Look, name: string) {
     this.person = people.create(look, name);
     this.turns = this.person.bones.map((b) => b.rotationQuaternion?.clone() ?? new Quaternion());
+    this.layer = new PoseLayer(this.person.bones.map((b, i) => ({ name: b.name, turn: this.turns[i].clone() })));
+    this.late = this.person.bones.map((b) => (LATE.find(([name]) => name.test(b.name)) as [RegExp, number])[1]);
     this.from = this.person.bones.map((b) => ({ turn: new Quaternion(), place: b.position.clone() }));
     this.stoop = look.age > 0.5 ? (look.age - 0.4) * 0.6 : 0;
     this.update(0);
@@ -45,7 +59,7 @@ export class Figure {
       this.from[i].place.copyFrom(b.position);
     });
     this.move = move;
-    this.time = 0;
+    this.time = move === "Stand" || move === "Talk" || move === "FoldArms" ? Math.random() * this.clip(move).length : 0; // loops can begin anywhere
     this.blend = 0;
   }
   private speed = 1;
@@ -54,13 +68,17 @@ export class Figure {
     return this.clip(move).length;
   }
 
-  update(dt: number): void {
+  /**
+   * @param actor adds eyes, breath, posture and a face
+   * @param you who they look at, from this body
+   */
+  update(dt: number, actor: Performer | null = null, you: Watched | null = null, showsFace = false): void {
     const clip = this.clip(this.move);
-    this.time = (this.time + dt * this.speed) % clip.length;
-    this.blend = Math.min(1, this.blend + dt / BLEND);
-    const t = smoothstep(this.blend);
+    this.time = (this.time + dt * this.speed * (1 + 0.14 * this.hurry.step(dt)) * (0.8 + 0.2 * this.liveliness)) % clip.length;
+    this.blend = Math.min(BLEND + 0.2, this.blend + dt);
     this.person.bones.forEach((b, i) => {
       const turn = this.turns[i];
+      const t = smoothstep((this.blend - this.late[i]) / BLEND);
       const track = clip.turns.get(b.name);
       if (track) {
         const [x, y, z, w] = track.read(this.time, this.buffer);
@@ -72,12 +90,16 @@ export class Figure {
         Quaternion.SlerpToRef(this.from[i].turn, turn, t, turn);
         if (place) Vector3.LerpToRef(this.from[i].place, b.position, t, b.position);
       }
-      b.rotationQuaternion = b.rotationQuaternion ?? new Quaternion();
-      b.rotationQuaternion.copyFrom(turn);
-      if (b.name === "Head") b.rotationQuaternion.multiplyInPlace(CHIN_UP);
-      if (this.stoop && /^spine_0[23]$/.test(b.name)) b.rotationQuaternion.multiplyInPlace(Quaternion.RotationAxis(X, this.stoop / 2));
-      if (this.stoop && b.name === "neck_01") b.rotationQuaternion.multiplyInPlace(Quaternion.RotationAxis(X, -this.stoop * 0.7));
+      const shown = (b.rotationQuaternion ??= new Quaternion());
+      shown.copyFrom(turn);
+      if (b.name === "Head") shown.multiplyInPlace(CHIN_UP);
+      if (this.stoop && /^spine_0[23]$/.test(b.name)) shown.multiplyInPlace(Quaternion.RotationAxis(X, this.stoop / 2));
+      if (this.stoop && b.name === "neck_01") shown.multiplyInPlace(Quaternion.RotationAxis(X, -this.stoop * 0.7));
     });
+    if (!actor) return;
+    actor.update(dt, you, this.layer.faces);
+    this.layer.bend(this.person.bones.map((b) => b.rotationQuaternion as Quaternion), actor.posture);
+    if (showsFace) this.person.face().pose(actor.face.now, actor.eyes);
   }
 
   private clip(move: Move): Clip {

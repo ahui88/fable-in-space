@@ -17,6 +17,8 @@ export interface Shape {
   color: string;
   /** What it's made of. Left out: smooth, or a guess where buildParts is told to guess. */
   made?: Kind;
+  /** Sits on skin that moves when the face does. Such a shape stays a mesh of its own. */
+  onSkin?: boolean;
   /** How much wider the bottom of a tube is than the top. */
   taper?: number;
 }
@@ -48,7 +50,7 @@ const EXTRAS: Record<Extra, (look: Look) => Shape[]> = {
     ]),
     { bone: "Head", kind: "box", size: [0.018, 0.005, 0.005], at: [0, EYE.y, 0.107], color: "#1c1f2a" },
   ],
-  moustache: (l) => [-1, 1].map((s): Shape => ({ bone: "Head", kind: "ball", size: [0.052, 0.02, 0.022], at: [s * 0.022, 1.632, 0.104], turn: [0, s * 0.45, s * -0.35], color: l.hairColor })),
+  moustache: (l) => [-1, 1].map((s): Shape => ({ bone: "Head", kind: "ball", size: [0.052, 0.02, 0.022], at: [s * 0.022, 1.632, 0.104], turn: [0, s * 0.45, s * -0.35], color: l.hairColor, onSkin: true })),
   tie: () => [
     { bone: "spine_03", kind: "box", size: [0.036, 0.034, 0.02], at: [0, 1.47, 0.105], turn: [-0.5, 0, 0], color: "#c23b3b" },
     { bone: "spine_03", kind: "box", size: [0.05, 0.24, 0.012], at: [0, 1.34, 0.15], turn: [-0.12, 0, 0], color: "#c23b3b" },
@@ -127,8 +129,8 @@ const EXTRAS: Record<Extra, (look: Look) => Shape[]> = {
 const METAL = "#8d94a6";
 const SCAR_SHAPES: Record<Scar, Shape[]> = {
   cheek: [
-    { bone: "Head", kind: "box", size: [0.006, 0.058, 0.004], at: [-0.049, 1.655, 0.0815], turn: [0.05, -0.65, 0.35], color: "#7a2f2a" },
-    ...[-0.016, 0, 0.016].map((d): Shape => ({ bone: "Head", kind: "box", size: [0.018, 0.004, 0.004], at: [-0.049 - d * 0.35, 1.655 + d, 0.083], turn: [0.05, -0.65, 0.35], color: "#54201d" })),
+    { bone: "Head", kind: "box", size: [0.006, 0.058, 0.004], at: [-0.049, 1.655, 0.0815], turn: [0.05, -0.65, 0.35], color: "#7a2f2a", onSkin: true },
+    ...[-0.016, 0, 0.016].map((d): Shape => ({ bone: "Head", kind: "box", size: [0.018, 0.004, 0.004], at: [-0.049 - d * 0.35, 1.655 + d, 0.083], turn: [0.05, -0.65, 0.35], color: "#54201d", onSkin: true })),
   ],
   eye: [
     { bone: "Head", kind: "tube", size: [0.05, 0.022, 0.05], at: [-EYE.x - 0.002, EYE.y, 0.088], turn: [Math.PI / 2, 0, 0], color: METAL },
@@ -145,8 +147,8 @@ const SCAR_SHAPES: Record<Scar, Shape[]> = {
     { bone: "upperarm_r", kind: "tube", size: [0.19, 0.03, 0.19], at: [0, 0.05, 0], color: "#ffb13d" },
   ],
   jaw: [
-    { bone: "Head", kind: "box", size: [0.11, 0.035, 0.05], at: [0, 1.59, 0.077], turn: [0.25, 0, 0], color: METAL },
-    ...[-1, 1].map((s): Shape => ({ bone: "Head", kind: "box", size: [0.016, 0.045, 0.085], at: [s * 0.066, 1.606, 0.03], turn: [0.2, 0, 0], color: "#5a6072" })),
+    { bone: "Head", kind: "box", size: [0.11, 0.035, 0.05], at: [0, 1.59, 0.077], turn: [0.25, 0, 0], color: METAL, onSkin: true },
+    ...[-1, 1].map((s): Shape => ({ bone: "Head", kind: "box", size: [0.016, 0.045, 0.085], at: [s * 0.066, 1.606, 0.03], turn: [0.2, 0, 0], color: "#5a6072", onSkin: true })),
   ],
   ear: [
     { bone: "Head", kind: "tube", size: [0.045, 0.026, 0.045], at: [0.083, 1.688, -0.012], turn: [0, 0, Math.PI / 2], color: METAL },
@@ -182,11 +184,15 @@ function build(scene: Scene, s: Shape, usual: Kind | "guess"): Mesh {
   return m;
 }
 
-/** One mesh per bone. @param usual what things are made of unless they say so */
-export function buildParts(scene: Scene, shapes: Shape[], usual: Kind | "guess" = "smooth"): { bone: string; mesh: Mesh }[] {
-  const byBone = new Map<string, Mesh[]>();
-  for (const s of shapes) byBone.set(s.bone, [...(byBone.get(s.bone) ?? []), build(scene, s, usual)]);
-  return [...byBone].map(([bone, meshes]) => ({ bone, mesh: Mesh.MergeMeshes(meshes, true) as Mesh }));
+/** One mesh per bone, and one for each thing on moving skin. @param usual what things are made of unless they say so */
+export function buildParts(scene: Scene, shapes: Shape[], usual: Kind | "guess" = "smooth"): { bone: string; mesh: Mesh; rides?: Shape["at"] }[] {
+  const together = new Map<string, Mesh[]>();
+  for (const s of shapes) if (!s.onSkin) together.set(s.bone, [...(together.get(s.bone) ?? []), build(scene, s, usual)]);
+  return [
+    ...[...together].map(([bone, meshes]) => ({ bone, mesh: Mesh.MergeMeshes(meshes, true) as Mesh })),
+    // Merged too, so its place starts at the model's feet like everything else's.
+    ...shapes.filter((s) => s.onSkin).map((s) => ({ bone: s.bone, mesh: Mesh.MergeMeshes([build(scene, s, usual)], true) as Mesh, rides: s.at })),
+  ];
 }
 
 export const extraShapes = (look: Look): Shape[] => look.extras.flatMap((e) => EXTRAS[e](look));
