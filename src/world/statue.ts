@@ -2,7 +2,7 @@
 
 import { STATUES } from "../config/fameData";
 import { HERO_LOOK, type Extra } from "../config/looks";
-import { Color3, MeshBuilder, StandardMaterial, type Scene, type ShadowGenerator, type Skeleton } from "../core/babylon";
+import { Color3, MeshBuilder, type Scene, type ShadowGenerator, type Skeleton } from "../core/babylon";
 
 import { PBRMaterial } from "../core/babylonModels";
 import { Figure } from "../people/crowd";
@@ -17,17 +17,16 @@ const PATINA = { skin: "#fff0d8", shirt: "#c9bba4", trousers: "#a8977f", gloves:
 export class Statue {
   private figure: Figure | null = null;
   private last = "";
-  private bronze: StandardMaterial;
+  private bronze: PBRMaterial;
   /** What goes when this statue is replaced. */
   private bones: Skeleton[] = [];
-  private suit: StandardMaterial | null = null;
+  private suit: PBRMaterial | null = null;
 
   constructor(private readonly scene: Scene, private readonly shadows: ShadowGenerator, private readonly people: PeopleModels) {
-    this.bronze = new StandardMaterial("bronze", scene);
-    this.bronze.diffuseColor = new Color3(0.56, 0.36, 0.17);
-    this.bronze.specularColor = new Color3(0.6, 0.46, 0.28);
-    this.bronze.specularPower = 28;
-    this.bronze.emissiveColor = new Color3(0.07, 0.045, 0.02);
+    this.bronze = new PBRMaterial("bronze", scene);
+    this.bronze.albedoColor = new Color3(0.44, 0.22, 0.08);
+    this.bronze.metallic = 0.85;
+    this.bronze.roughness = 0.36;
   }
 
   /** Null: nothing to see here. */
@@ -49,7 +48,7 @@ export class Statue {
     for (const m of this.figure?.person.meshes ?? []) shadows.removeShadowCaster(m);
     this.figure?.root.dispose();
     for (const b of this.bones) b.dispose();
-    this.suit?.diffuseTexture?.dispose();
+    this.suit?.albedoTexture?.dispose();
     this.suit?.dispose();
     const before = new Set<unknown>([...scene.textures, ...scene.materials, ...scene.skeletons]);
     const extras: Extra[] = [...(t.evil > 0.4 ? ["horns" as const] : []), ...(moustache ? ["moustache" as const] : [])];
@@ -63,7 +62,7 @@ export class Statue {
     }
     const body = figure.person.meshes.find((m) => m.name.startsWith("Body"));
     const suit = (this.suit = bronze.clone("bronze suit"));
-    if (body?.material instanceof PBRMaterial) suit.diffuseTexture = body.material.albedoTexture;
+    if (body?.material instanceof PBRMaterial) suit.albedoTexture = body.material.albedoTexture;
     for (const m of figure.person.meshes) {
       m.material = m === body ? suit : bronze;
       m.useVertexColors = m.name.includes("part") && moustache; // a drawn moustache is ink, not bronze
@@ -72,7 +71,7 @@ export class Statue {
     // A new body comes with colors and pictures of its own. Bronze needs none of them.
     // (Not every new texture: the skeleton keeps its bones in one.)
     for (const m of scene.materials.filter((x) => !before.has(x) && x !== suit)) {
-      for (const t of m.getActiveTextures()) if (!before.has(t) && t !== suit.diffuseTexture) t.dispose();
+      for (const t of m.getActiveTextures()) if (!before.has(t) && t !== suit.albedoTexture) t.dispose();
       m.dispose();
     }
     this.bones = scene.skeletons.filter((b) => !before.has(b));

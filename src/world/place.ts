@@ -9,6 +9,11 @@
 
 import type { PersonId, PlaceId } from "../config/storyData";
 import { Color3, Color4, DirectionalLight, HemisphericLight, ShadowGenerator, Vector3, type GlowLayer, type Node, type Scene } from "../core/babylon";
+import type { View } from "../config/viewData";
+import { RawCubeTexture, SphericalPolynomial } from "../core/babylonModels";
+import { surroundings } from "../look/skies";
+import { seeSurfaces } from "../look/surface";
+import { airSeen, viewAt } from "../look/viewpoint";
 import { makeGlow, type Level } from "./levelKit";
 
 export interface Spot {
@@ -52,13 +57,28 @@ export interface Air {
   fog: { density: number; color: [number, number, number] };
   sky: { strength: number; color: [number, number, number]; ground: [number, number, number] };
   sun: { strength: number; color: [number, number, number]; direction: [number, number, number] };
+  /** Shining things reflect this much of what's around them. 1 = normal. */
+  look?: { mirror?: number };
 }
+
+/** Something that looks different to a good or a wicked hero. */
+export interface Seen {
+  see(v: View): void;
+}
+
+/** Lit surfaces and unlit ones count light differently. These keep the places as bright as they were designed. */
+const SUN = 2.9;
+const SKY = 1.0;
 
 export class Lighting {
   readonly shadows: ShadowGenerator;
   readonly glow: GlowLayer;
   private sky: HemisphericLight;
   private sun: DirectionalLight;
+  private air: Air | null = null;
+  private view: View = viewAt(0);
+  private seen: Seen[] = [];
+  private mirror: RawCubeTexture | null = null;
 
   constructor(private readonly scene: Scene) {
     scene.ambientColor = new Color3(0.3, 0.26, 0.26);
@@ -78,16 +98,56 @@ export class Lighting {
     this.glow = makeGlow(scene, 0.55);
   }
 
+  /** Skies and planets change with the view, too. */
+  watch(...things: Seen[]): void {
+    for (const t of things) {
+      this.seen.push(t);
+      t.see(this.view);
+    }
+  }
+
   set(a: Air): void {
+    this.air = a;
+    this.apply();
+  }
+
+  /** The hero sees things differently now. */
+  see(v: View): void {
+    this.view = v;
+    seeSurfaces(v);
+    for (const s of this.seen) s.see(v);
+    this.apply();
+  }
+
+  private apply(): void {
+    if (!this.air) return;
+    const a = airSeen(this.air, this.view);
     this.scene.clearColor = new Color4(...a.background, 1);
     this.scene.fogDensity = a.fog.density;
     this.scene.fogColor = new Color3(...a.fog.color);
-    this.sky.intensity = a.sky.strength;
+    this.sky.intensity = a.sky.strength * SKY;
     this.sky.diffuse = new Color3(...a.sky.color);
     this.sky.groundColor = new Color3(...a.sky.ground);
-    this.sun.intensity = a.sun.strength;
+    this.sun.intensity = a.sun.strength * SUN;
     this.sun.diffuse = new Color3(...a.sun.color);
     this.sun.direction = new Vector3(...a.sun.direction).normalize();
+    this.reflect(a);
+  }
+
+  /** What polished things reflect: the air of this place, in a picture smaller than an icon. */
+  private reflect(a: Air): void {
+    const { scene } = this;
+    const c = (v: [number, number, number], s: number) => new Color3(...v).scale(s).toLinearSpace();
+    const side = a.fog.density > 0 ? c(a.fog.color, 0.95) : c(a.sky.color, 0.42);
+    const pictures = surroundings(c(a.sky.color, 0.35 + 0.5 * Math.min(1, a.sky.strength)), side, c(a.sky.ground, 0.6), c(a.sun.color, 1), this.sun.direction.scale(-1));
+    if (this.mirror) this.mirror.update(pictures, 5, 0, false);
+    else {
+      const m = (this.mirror = new RawCubeTexture(scene, pictures, 32, 5, 0, true, false, 3));
+      m.gammaSpace = false;
+      m.sphericalPolynomial = new SphericalPolynomial(); // soft light comes from the sky light
+      scene.environmentTexture = m;
+    }
+    scene.environmentIntensity = 0.55 * (a.look?.mirror ?? 1) * (0.75 + 0.6 * this.view.shine);
   }
 
   follow(hero: Vector3): void {

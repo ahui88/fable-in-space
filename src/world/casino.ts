@@ -13,13 +13,17 @@ import {
   Color3, DynamicTexture, Mesh, MeshBuilder, StandardMaterial, Texture, Vector3, Vector4,
   type PhysicsBody, type Scene, type ShadowGenerator,
 } from "../core/babylon";
+import type { PBRMaterial } from "../core/babylonModels";
+import { Planet, Sky } from "../look/skies";
+import { surface, type Kind } from "../look/surface";
 import { LevelKit, makeCrate, type SignStyle } from "./levelKit";
 import { billboard, buildCliffs, buildGate, jobBoard, plinth } from "./miningTown";
 import { parkedShip } from "./parkedShip";
 import { random, type Lighting, type Place } from "./place";
 
 const ORIGIN = new Vector3(-600, 0, 0);
-const GOLD = "#e0b03a", WINE = "#5a1a3a", DARK = "#1f1428", CREAM = "#f0e2c8", FELT = "#1f6a4c", PINK = "#ff5fa2", CYAN = "#5fd8ff", LILAC = "#b98cff", BULB = "#ffe2a0";
+const GOLD = "#e0b03a", WINE = "#5a1a3a", DARK = "#33224a", CREAM = "#f0e2c8", FELT = "#1f6a4c", PINK = "#ff5fa2", CYAN = "#5fd8ff", LILAC = "#b98cff", BULB = "#ffe2a0";
+const KINDS = { [GOLD]: "metal", [WINE]: "leather", [DARK]: "smooth", [CREAM]: "smooth", [FELT]: "cloth", "#a3213f": "carpet" } as const;
 const NEON: SignStyle = { ink: "#ffe9b0", paper: "#4a1030" };
 const POSH: SignStyle = { ink: "#3a1a10", paper: "#ffd98a" };
 const BLUE: SignStyle = { ink: "#d8f6ff", paper: "#1a2f5a" };
@@ -37,8 +41,9 @@ export interface Casino extends Place {
   crowd: Extra[];
 }
 
-export function buildCasino(scene: Scene, { shadows, glow }: Lighting): Casino {
-  const kit = new LevelKit(scene, shadows, 24);
+export function buildCasino(scene: Scene, lighting: Lighting): Casino {
+  const { shadows, glow } = lighting;
+  const kit = new LevelKit(scene, shadows, 24, KINDS);
   const w = (x: number, z: number, y = 0) => ORIGIN.add(new Vector3(x, y, z));
   kit.at(ORIGIN.x, 0, ORIGIN.z, 0, () => {
     kit.solid([140, 1, 140], [0, -0.5, 0]);
@@ -54,7 +59,7 @@ export function buildCasino(scene: Scene, { shadows, glow }: Lighting): Casino {
   kit.finish();
   for (const g of ["ad0", "ad1", "ad2", "ad2evil", "statue open", "statue partner", "statue swindle"]) kit.show(g, false);
   buildGrounds(scene);
-  for (const m of buildNight(scene)) glow.addExcludedMesh(m);
+  for (const m of buildNight(scene, lighting)) glow.addExcludedMesh(m);
   const gate = buildGate(scene, glow, ORIGIN.x, 22, new Color3(1, 0.78, 0.25));
   const wheel = buildWheel(scene);
   const face = buildFace(scene);
@@ -71,7 +76,7 @@ export function buildCasino(scene: Scene, { shadows, glow }: Lighting): Casino {
     air: {
       background: [0.05, 0.03, 0.1],
       fog: { density: 0.006, color: [0.16, 0.09, 0.24] },
-      sky: { strength: 0.85, color: [0.86, 0.74, 1], ground: [0.5, 0.26, 0.34] },
+      sky: { strength: 1.3, color: [0.86, 0.74, 1], ground: [0.5, 0.26, 0.34] },
       sun: { strength: 1.25, color: [1, 0.84, 0.72], direction: [-0.5, -0.9, 0.35] },
     },
     spawnPoint: w(0, -30, 1.2),
@@ -440,18 +445,17 @@ function buildCrowd(w: (x: number, z: number) => Vector3): Extra[] {
 // ── Things that aren't boxes ────────────────────────────────────────────────
 
 function buildGrounds(scene: Scene): void {
-  const flat = (name: string, size: number, paint: (c: CanvasRenderingContext2D) => void) => {
+  const flat = (name: string, size: number, kind: Kind, paint: (c: CanvasRenderingContext2D) => void) => {
     const t = new DynamicTexture(name, size, scene, true);
     paint(t.getContext() as CanvasRenderingContext2D);
     t.update();
     t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE;
     t.anisotropicFilteringLevel = 8;
-    const m = new StandardMaterial(name, scene);
-    m.diffuseTexture = t;
-    m.specularColor = Color3.Black();
+    const m = surface(name, scene, { world: true, kind });
+    m.albedoTexture = t;
     return { t, m };
   };
-  const put = (mesh: Mesh, x: number, y: number, z: number, m: StandardMaterial) => {
+  const put = (mesh: Mesh, x: number, y: number, z: number, m: PBRMaterial) => {
     mesh.position = ORIGIN.add(new Vector3(x, y, z));
     mesh.material = m;
     mesh.receiveShadows = true;
@@ -459,7 +463,7 @@ function buildGrounds(scene: Scene): void {
     mesh.freezeWorldMatrix();
   };
   const rand = random(14);
-  const sand = flat("violet sand", 512, (c) => {
+  const sand = flat("violet sand", 512, "ground", (c) => {
     c.fillStyle = "#4d3c6c";
     c.fillRect(0, 0, 512, 512);
     for (let i = 0; i < 2600; i++) {
@@ -471,7 +475,7 @@ function buildGrounds(scene: Scene): void {
   put(MeshBuilder.CreateGround("sand", { width: 260, height: 260 }, scene), 0, 0, 0, sand.m);
 
   // The carpet. Designed to be.
-  const carpet = flat("carpet", 512, (c) => {
+  const carpet = flat("carpet", 512, "carpet", (c) => {
     c.fillStyle = "#6a1838";
     c.fillRect(0, 0, 512, 512);
     const ring = (x: number, y: number, r: number, color: string, width: number) => {
@@ -500,7 +504,7 @@ function buildGrounds(scene: Scene): void {
   put(MeshBuilder.CreateGround("carpet", { width: 34.4, height: 38 }, scene), 0, 0.012, 3, carpet.m);
 
   // The floor of the Pit is a roulette wheel.
-  const wheel = flat("roulette", 1024, (c) => {
+  const wheel = flat("roulette", 1024, "smooth", (c) => {
     c.fillStyle = "#1c0f26";
     c.fillRect(0, 0, 1024, 1024);
     const n = 24;
@@ -533,7 +537,7 @@ function buildGrounds(scene: Scene): void {
     c.arc(512, 512, 164, 0, Math.PI * 2);
     c.fill();
   });
-  put(MeshBuilder.CreateGround("pit", { width: 40, height: 28 }, scene), 0, 0.01, 35.5, flat("pit", 64, (c) => {
+  put(MeshBuilder.CreateGround("pit", { width: 40, height: 28 }, scene), 0, 0.01, 35.5, flat("pit", 64, "smooth", (c) => {
     c.fillStyle = "#2a1a38";
     c.fillRect(0, 0, 64, 64);
   }).m);
@@ -544,29 +548,12 @@ function buildGrounds(scene: Scene): void {
   put(disc, 0, 0.02, 34, wheel.m);
 }
 
-function buildNight(scene: Scene): Mesh[] {
-  const [w, h] = [1024, 512];
-  const tex = new DynamicTexture("night", { width: w, height: h }, scene, false);
-  const c = tex.getContext() as CanvasRenderingContext2D;
-  const g = c.createLinearGradient(0, 0, 0, h);
-  for (const [at, color] of [[0, "#0b0820"], [0.28, "#1b1140"], [0.4, "#3d1f5e"], [0.48, "#8a3a78"], [0.52, "#c85a80"], [0.54, "#4a2a5a"], [1, "#2a1a3a"]] as const) g.addColorStop(at, color);
-  c.fillStyle = g;
-  c.fillRect(0, 0, w, h);
+function buildNight(scene: Scene, lighting: Lighting): Mesh[] {
   const rand = random(19);
-  for (let i = 0; i < 700; i++) {
-    c.fillStyle = `rgba(255,240,230,${0.3 + rand() * 0.7})`;
-    const s = rand() < 0.06 ? 2 : 1;
-    c.fillRect(rand() * w, rand() * h * 0.42, s, s);
-  }
-  tex.update();
-  const mat = new StandardMaterial("night", scene);
-  mat.backFaceCulling = false;
-  mat.disableLighting = true;
-  mat.emissiveTexture = tex;
-  mat.fogEnabled = false;
-  const dome = MeshBuilder.CreateSphere("night", { diameter: 900, segments: 20, sideOrientation: 1 }, scene);
-  dome.material = mat;
-  dome.infiniteDistance = true;
+  const sun = new Vector3(0.7, -0.15, -0.6);
+  const sky = new Sky(scene, { top: "#0c0a26", middle: "#3a1f62", horizon: "#c0587e", below: "#2a1a3a", glow: "#ff7a9a", reach: 1.15, clouds: 0.34, cloudColor: "#e07aa8", cloudShade: "#3a2358", stars: 0.9 }, sun);
+  const far = new Planet(scene, "violet moon", { kind: "stripes", colors: ["#4a3a78", "#7a5aa8", "#b98cd8"], air: "#d8a8ff", ring: "#ffd98a" }, ORIGIN.add(new Vector3(150, 120, 320)), 84, new Vector3(-0.7, -0.3, 0.6), 0.3, "#5a2a70");
+  lighting.watch(sky, far);
   // A moon that has been rented as a billboard
   const m = new DynamicTexture("moon ad", { width: 512, height: 256 }, scene, true);
   const d = m.getContext() as CanvasRenderingContext2D;
@@ -586,8 +573,8 @@ function buildNight(scene: Scene): Mesh[] {
   const moon = MeshBuilder.CreateSphere("casino moon", { diameter: 70, segments: 24 }, scene);
   moon.position = ORIGIN.add(new Vector3(-95, 120, 300));
   moon.material = mm;
-  for (const x of [dome, moon]) x.isPickable = false;
-  return [dome, moon];
+  moon.isPickable = false;
+  return [sky.dome, moon, ...far.meshes];
 }
 
 function buildWheel(scene: Scene): Mesh {
@@ -674,9 +661,8 @@ function buildDice(scene: Scene, shadows: ShadowGenerator): PhysicsBody[] {
     c.fill();
   }));
   t.update();
-  const mat = new StandardMaterial("dice", scene);
-  mat.diffuseTexture = t;
-  mat.specularColor = new Color3(0.1, 0.1, 0.1);
+  const mat = surface("dice", scene, { kind: "smooth" });
+  mat.albedoTexture = t;
   const faceUV = pips.map((_, i) => new Vector4(i / 6, 0, (i + 1) / 6, 1));
   return [[-9, 34], [-8, 34.8], [9.4, 41], [10.3, 32], [2.6, 39.4], [-14.5, 33.5]].map(([x, z], i) => {
     const m = MeshBuilder.CreateBox("die", { size: 0.95, faceUV }, scene);

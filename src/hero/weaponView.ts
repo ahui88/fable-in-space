@@ -3,6 +3,7 @@
 
 import { HERO_ANIM } from "../config/heroAnimData";
 import { Color3, Color4, MeshBuilder, StandardMaterial, TransformNode, Vector3, type Mesh, type Scene, type ShadowGenerator } from "../core/babylon";
+import { PBRMaterial, type Material } from "../core/babylonModels";
 import type { FighterPose } from "./heroAnimator";
 
 const BLADE_COLOR = new Color3(0.35, 0.9, 1);
@@ -31,8 +32,10 @@ export class WeaponView {
   constructor(scene: Scene, hand: TransformNode, shadows: ShadowGenerator) {
     this.bladeMat = glowing(scene, "bladeMat", BLADE_COLOR);
     this.gunTipMat = glowing(scene, "gunTipMat", BLADE_COLOR);
-    const metal = new StandardMaterial("weaponMetal", scene);
-    metal.diffuseColor = new Color3(0.3, 0.32, 0.38);
+    const metal = new PBRMaterial("weaponMetal", scene);
+    metal.albedoColor = new Color3(0.12, 0.13, 0.16);
+    metal.metallic = 0.85;
+    metal.roughness = 0.32;
 
     this.blade = new TransformNode("blade", scene);
     this.blade.parent = hand;
@@ -152,12 +155,12 @@ class Trail {
 
 function glowing(scene: Scene, name: string, color: Color3): StandardMaterial {
   const m = new StandardMaterial(name, scene);
-  m.diffuseColor = color;
+  m.disableLighting = true; // or the sun would turn it white
   m.emissiveColor = color;
   return m;
 }
 
-function box(scene: Scene, name: string, w: number, h: number, d: number, at: Vector3, mat: StandardMaterial, parent: TransformNode): Mesh {
+function box(scene: Scene, name: string, w: number, h: number, d: number, at: Vector3, mat: Material, parent: TransformNode): Mesh {
   const m = MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene);
   m.position = at;
   m.material = mat;

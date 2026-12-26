@@ -27,7 +27,7 @@ const STYLE = `
   #settings h2 { font-size: 18px; margin: 26px 0 8px; color: #ffc880; }
   #settings label { display: grid; grid-template-columns: 170px 1fr 48px; gap: 14px; align-items: center; min-height: 40px; }
   #settings label.check { grid-template-columns: 170px auto; justify-content: start; }
-  #settings input[type=range] { width: 100%; accent-color: #ffb13d; } #settings input[type=checkbox] { width: 20px; height: 20px; accent-color: #ffb13d; }
+  #settings input[type=range] { width: 100%; accent-color: #ffb13d; } #settings select { font: inherit; color: #f4ecd8; background: #241d2e; border: 1px solid #5a4c66; border-radius: 6px; padding: 6px 8px; min-height: 36px; } #settings input[type=checkbox] { width: 20px; height: 20px; accent-color: #ffb13d; }
   #settings .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 6px 28px; }
   #settings .key { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   #settings .key button { min-width: 128px; padding: 6px 12px; }
@@ -139,7 +139,7 @@ export class Menus {
       if (c.saved) add(`Continue as ${c.saved.name}`, c.saved.detail, true, c.onContinue).focus();
       const fresh = add("New game", c.canStore ? "" : "This viewer can't keep saves: it lasts until you leave", !c.saved, () => list(c.saved ? "sure" : "name"));
       if (!c.saved) fresh.focus();
-      add("Settings", "Controls, sound, camera", false, () => this.openSettings());
+      add("Settings", "Controls, sound, picture", false, () => this.openSettings());
       if (c.onRange) add("Test range", "Endless waves of robots, no story", false, c.onRange);
     };
     list("");
@@ -188,6 +188,9 @@ export class Menus {
       <p class="news" role="status">${escape(this.news)}</p>
       ${range("sound", "Sound effects", s.sound, 0, 100)}${range("music", "Music", s.music, 0, 100)}${range("lookSpeed", "Look speed", s.lookSpeed, 20, 300)}
       <label class="check"><span>Flip up and down</span><input type="checkbox" data-set="invertY" ${s.invertY ? "checked" : ""}></label>
+      <h2>Picture</h2>
+      <label class="check"><span>Good and evil change how the world looks</span><input type="checkbox" data-set="moralView" ${s.moralView ? "checked" : ""}></label>
+      <label><span>Graphics</span><select data-set="graphics">${([["auto", "Automatic"], ["full", "Best looking"], ["light", "Fastest"]] as const).map(([v, name]) => `<option value="${v}" ${s.graphics === v ? "selected" : ""}>${name}</option>`).join("")}</select></label>
       <h2>Controls</h2>
       <div class="keys">${ACTIONS.map((a) => {
         const codes = s.bindings.codes(a);
@@ -232,6 +235,8 @@ export class Menus {
   private settingsInput(el: HTMLInputElement): void {
     const s = this.settings;
     if (el.dataset.set === "invertY") s.invertY = el.checked;
+    else if (el.dataset.set === "moralView") s.moralView = el.checked;
+    else if (el.dataset.set === "graphics") s.graphics = el.value as Settings["graphics"];
     else {
       const v = Number(el.value) / 100;
       if (el.dataset.set === "sound") s.sound = v;

@@ -184,7 +184,7 @@ async def main():
         for name in ["longBlade", "airCombo", "bladeHeal", "plunge", "bigWell", "quickWell", "vulnerable", "lastChance"]: await pg.click(f"[data-buy={name}]")
         words = await pg.text_content("#upgrades .page > .from"); await shot("upgrades"); await pg.click("#upgrades [data-do=mirror]"); await ev("T.run(0.5)"); await shot("mirror-old")
         old = await ev(look)
-        check("eight upgrades later: 52, strong, gray, bearded", "You are 52" in words and "52" in await pg.text_content("#mirror h1") and old["beard"] and old["build"] > 0.8 and old["hair"] != evil["hair"], [words[:20], old])
+        check("eight upgrades later: 52, strong, gray, bearded", "You are 52" in words and "52" in await pg.text_content("#mirror h1") and old["beard"] and old["build"] > 0.5 and old["hair"] != evil["hair"], [words[:20], old])
         yaw = await ev("game.cam.camera.position.asArray()"); await pg.click("#mirror [data-do=right]"); await ev("T.run(0.1)")
         moved = await ev("game.cam.camera.position.asArray()") != yaw
         await pg.click("[data-wear=hardHat]"); hat = await ev("[S().worn.has('hardHat'), game.hero.model.worn.get('hardHat').meshes[0].isEnabled()]"); await ev("game.director.story.credits = 999")

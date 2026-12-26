@@ -37,7 +37,7 @@ export class Flight {
 
   begin(id: EncounterId, story: StoryState, done: (won: boolean, wave: number) => void): void {
     const { scene, cam, fx, lighting, input } = this.s;
-    this.view ??= new FlightView(scene, cam.camera, fx, lighting.glow);
+    this.view ??= new FlightView(scene, cam.camera, fx, lighting);
     this.fight = new Dogfight(story.fleet.waves(id), story.fleet.stats);
     this.view.begin(this.fight, story.planet);
     [this.yaw, this.pitch, this.slide, this.after] = [0, 0, 0, 0];

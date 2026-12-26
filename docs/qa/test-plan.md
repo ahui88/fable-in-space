@@ -16,6 +16,7 @@ python3 scripts/love-test.py http://localhost:4173/ /tmp/shots          # courti
 python3 scripts/flight-test.py http://localhost:4173/ /tmp/shots        # company on the way, flying, paying, being towed, workbench (17 checks)
 python3 scripts/final-test.py http://localhost:4173/ /tmp/shots         # the letter, Head Office, all four endings, epilogue (14 checks)
 python3 scripts/full-test.py http://localhost:4173/ /tmp/shots          # one whole game in one go, from New game to the credits (9 checks)
+python3 scripts/look-test.py http://localhost:4173/ /tmp/shots          # good and evil change the view, the settings for it (11 checks)
 python3 scripts/ship-test.py http://localhost:4173/ /tmp/shots          # ship, flying, casino quest with all endings, crew, dog, slots, house rules (35 checks)
 python3 scripts/story-test.py http://localhost:4173/ /tmp/shots         # title, saves, settings, quest with all endings, body and wardrobe (46 checks)
 ```
@@ -38,7 +39,7 @@ The five browser scripts need Python Playwright and Chrome. The cloud workspace 
 | Physics | Walk into crates | Crates get pushed | 2026-12-22 |
 | Mouse look | Click, then move mouse | Camera turns; Esc releases | 2026-12-18 |
 | Builds | `typecheck`, `build`, `build:single` | All succeed | 2026-12-18 |
-| Unit tests | `npm test` | 220 pass | 2026-12-25 |
+| Unit tests | `npm test` | 230 pass | 2026-12-25 |
 | Smooth motion | Simulated 144 Hz walk at 5 m/s | Even 3.5 cm per frame | 2026-12-22 |
 
 ## Feature test sections
@@ -346,6 +347,27 @@ Known and accepted: the antenna scar pokes through the hard hat. One change of l
 - Do you notice a hitch when a deed changes your look?
 - As evil with all of Will: does the glow distract from the robots' red eyes?
 
+### Milestone 10: a new look · 2026-12-25 · **automated checks pass, awaiting playtest**
+
+Covered by `look-test.py`, unit tests for the view rules, all older browser suites, and a separate QA pass with pictures of every place at both ends.
+
+Found and fixed:
+- Dark picture edges stayed after stepping down to light graphics.
+- **The slam ring was hard to see** on purple floors. It has a nearly white rim now.
+- The stronger sun washed out the robots' warning eyes and the blade. Both ignore the light now.
+- A new statue left a picture behind in memory each time.
+- The first version drew twice as many triangles as before. Now it's about 13% more.
+- "Everything gleams" could show too early and use up its one time.
+- Bare toes in boots, a rusty carpet, a ramp that led nowhere, a woolen gold suit.
+
+Not checked: real frame rates, real phones, Safari and Firefox. This machine has no graphics card.
+
+**For Anthony:**
+- Does it run smoothly on your computer? (Settings has a Graphics choice.)
+- Make a big story choice. Does the jolt feel good, or like a glitch?
+- Ten minutes fully wicked on the ship: too dark?
+- Is the good end sleek enough, or still a sunny western?
+
 ### Milestones 8 and 9: space combat and the end · 2026-12-25 · **automated checks pass, awaiting the full review**
 
 Covered by `flight-test.py`, `final-test.py`, `full-test.py` (one continuous game), the unit tests, and a separate QA pass over the whole game.
@@ -427,4 +449,4 @@ Try on a phone:
 
 ## Known issues
 
-- Single-file build is 15.2 MB (was ~7.6), so it takes a few seconds to load. It holds the physics engine and the hero model twice each, about 4.9 MB of waste.
+- Single-file build is 20.3 MB (was ~7.6), so it takes a few seconds to load. It holds the physics engine and the hero model twice each, about 4.9 MB of waste.

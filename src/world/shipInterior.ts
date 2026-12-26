@@ -6,17 +6,20 @@
 // Numbers are meters, relative to the middle of the room.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { Color3, DynamicTexture, MeshBuilder, StandardMaterial, Vector3, type Mesh, type Scene } from "../core/babylon";
+import { Vector3, type Mesh, type Scene } from "../core/babylon";
+import { Planet, Sky, type PlanetLook } from "../look/skies";
 import { LevelKit, type SignStyle } from "./levelKit";
 import { random, type Lighting, type Place } from "./place";
 
 const ORIGIN = new Vector3(600, 0, 0);
-const HULL = "#6d6a78", PANEL = "#8b8794", DARK = "#2f2d38", ORANGE = "#e07b39", WOOD = "#8a5f3f", CREAM = "#e8dcc2", TEAL = "#3f7f7d";
+const HULL = "#6d6a78", PANEL = "#8b8794", DARK = "#494654", ORANGE = "#e07b39", WOOD = "#8a5f3f", CREAM = "#e8dcc2", TEAL = "#3f7f7d";
+const KINDS = { [HULL]: "paint", [PANEL]: "paint", [DARK]: "metal", [TEAL]: "paint", [CREAM]: "smooth", "#8c3f3a": "carpet", "#6d7480": "metal" } as const;
 const NOTE: SignStyle = { ink: "#4a2a1e", paper: "#f0dfb4" };
 const WARN: SignStyle = { ink: "#2a1608", paper: "#ffb13d" };
 
-export function buildShipInterior(scene: Scene, { shadows, glow }: Lighting): Place {
-  const kit = new LevelKit(scene, shadows);
+export function buildShipInterior(scene: Scene, lighting: Lighting): Place {
+  const { shadows, glow } = lighting;
+  const kit = new LevelKit(scene, shadows, 16, KINDS);
   kit.at(ORIGIN.x, 0, ORIGIN.z, 0, () => {
     buildHull(kit);
     buildCockpit(kit);
@@ -27,7 +30,7 @@ export function buildShipInterior(scene: Scene, { shadows, glow }: Lighting): Pl
     buildJust(kit);
   });
   kit.finish();
-  const outside = buildSpace(scene);
+  const outside = buildSpace(scene, lighting);
   for (const m of outside.all) glow.addExcludedMesh(m);
   const spot = (x: number, z: number, yaw: number) => ({ at: ORIGIN.add(new Vector3(x, 0, z)), yaw });
   const place = (x: number, z: number) => ORIGIN.add(new Vector3(x, 0, z));
@@ -38,8 +41,8 @@ export function buildShipInterior(scene: Scene, { shadows, glow }: Lighting): Pl
     air: {
       background: [0.01, 0.01, 0.03],
       fog: { density: 0, color: [0, 0, 0] },
-      sky: { strength: 0.95, color: [1, 0.9, 0.78], ground: [0.45, 0.36, 0.42] },
-      sun: { strength: 1.0, color: [1, 0.86, 0.68], direction: [0.25, -1, 0.3] },
+      sky: { strength: 1.9, color: [1, 0.9, 0.78], ground: [0.45, 0.36, 0.42] },
+      sun: { strength: 1.25, color: [1, 0.86, 0.68], direction: [0.25, -1, 0.3] },
     },
     spawnPoint: ORIGIN.add(new Vector3(0, 1.2, -6.4)),
     shadows, glow, crates: [],
@@ -307,103 +310,16 @@ function buildTrophies(kit: LevelKit): void {
 }
 
 /** Stars all around, and a planet. @param size 1 = as seen from the ship's window */
-export function buildSpace(scene: Scene, planetAt = ORIGIN.add(new Vector3(48, -34, 260)), size = 1): { all: Mesh[]; planets: Record<string, Mesh[]> } {
-  const [w, h] = [2048, 1024];
-  const tex = new DynamicTexture("stars", { width: w, height: h }, scene, true);
-  const ctx = tex.getContext() as CanvasRenderingContext2D;
-  const g = ctx.createLinearGradient(0, 0, w, h);
-  for (const [at, c] of [[0, "#070814"], [0.4, "#120f2a"], [0.6, "#1a1236"], [1, "#070814"]] as const) g.addColorStop(at, c);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, w, h);
-  const rand = random(31);
-  for (let i = 0; i < 26; i++) {
-    const [x, y, r] = [rand() * w, h * (0.25 + rand() * 0.5), 60 + rand() * 170];
-    const c = ctx.createRadialGradient(x, y, 0, x, y, r);
-    c.addColorStop(0, ["rgba(190,90,160,.16)", "rgba(80,110,220,.16)", "rgba(240,150,90,.12)"][i % 3]);
-    c.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = c;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-  for (let i = 0; i < 2600; i++) {
-    const s = rand() < 0.04 ? 2.6 : 0.7 + rand() * 1.1;
-    ctx.fillStyle = `rgba(${rand() < 0.3 ? "255,220,180" : "220,232,255"},${0.35 + rand() * 0.65})`;
-    ctx.fillRect(rand() * w, rand() * h, s, s);
-  }
-  tex.update();
-  const sky = new StandardMaterial("space", scene);
-  sky.backFaceCulling = false;
-  sky.disableLighting = true;
-  sky.emissiveTexture = tex;
-  sky.fogEnabled = false;
-  const dome = MeshBuilder.CreateSphere("space", { diameter: 1500, segments: 16, sideOrientation: 1 }, scene);
-  dome.material = sky;
-  dome.infiniteDistance = true;
-
-  const planet = (name: string, paint: (c: CanvasRenderingContext2D) => void, ringColor: string | null, isSquare = false): Mesh[] => {
-    const t = new DynamicTexture(name, { width: 512, height: 256 }, scene, true);
-    paint(t.getContext() as CanvasRenderingContext2D);
-    t.update();
-    const m = new StandardMaterial(name, scene);
-    m.diffuseTexture = t;
-    m.emissiveTexture = t;
-    m.emissiveColor = new Color3(0.55, 0.55, 0.55);
-    m.specularColor = Color3.Black();
-    m.disableLighting = true;
-    m.fogEnabled = false;
-    const ball = isSquare ? MeshBuilder.CreateBox(name, { size: 140 }, scene) : MeshBuilder.CreateSphere(name, { diameter: 190, segments: 32 }, scene);
-    ball.position.copyFrom(planetAt);
-    ball.scaling.setAll(size);
-    ball.rotation.z = 0.35;
-    ball.material = m;
-    if (!ringColor) return [ball];
-    const rm = new StandardMaterial(`${name} ring`, scene);
-    rm.disableLighting = true;
-    rm.emissiveColor = Color3.FromHexString(ringColor);
-    rm.alpha = 0.55;
-    rm.fogEnabled = false;
-    const ring = MeshBuilder.CreateTorus(`${name} ring`, { diameter: 290, thickness: 16, tessellation: 64 }, scene);
-    ring.scaling.set(size, 0.03 * size, size);
-    ring.position.copyFrom(ball.position);
-    ring.rotation.set(0.35, 0, 0.4);
-    ring.material = rm;
-    return [ball, ring];
-  };
-  const spots = (c: CanvasRenderingContext2D, seed: number, base: string, colors: string[], n: number, size: number) => {
-    const r = random(seed);
-    c.fillStyle = base;
-    c.fillRect(0, 0, 512, 256);
-    for (let i = 0; i < n; i++) {
-      c.fillStyle = colors[i % colors.length];
-      const [x, y, s] = [r() * 512, r() * 256, size * (0.3 + r())];
-      for (const dx of [-512, 0, 512]) {
-        c.beginPath();
-        c.ellipse(x + dx, y, s * 2.4, s * 0.7, 0, 0, Math.PI * 2);
-        c.fill();
-      }
-    }
-  };
+export function buildSpace(scene: Scene, lighting: Lighting, planetAt = ORIGIN.add(new Vector3(48, -34, 260)), size = 1): { all: Mesh[]; planets: Record<string, Mesh[]> } {
+  const sun = new Vector3(0.62, -0.5, 0.55);
+  const sky = new Sky(scene, { top: "#060818", middle: "#0c1230", horizon: "#0b0f28", below: "#05060f", glow: "#000000", stars: 1, nebula: ["#2c5a94", "#8a3f6a", "#d08a58"] }, sun, 1500);
+  const planet = (name: string, look: PlanetLook) => new Planet(scene, name, look, planetAt, 190 * size, sun);
   const planets = {
-    overtime: planet("Overtime", (c) => spots(c, 5, "#c8713f", ["#d98a55", "#a85530", "#8f4528", "#e0a06a"], 90, 15), null),
-    casino: planet("Golden Exit", (c) => {
-      spots(c, 8, "#4a2a66", ["#5c3480", "#3a2054", "#6f3f8f"], 70, 16);
-      const r = random(12);
-      for (let i = 0; i < 700; i++) { // city lights, all of them on
-        c.fillStyle = ["#ffd166", "#ff5fa2", "#fff0c8"][i % 3];
-        const k = Math.floor(r() * 5);
-        c.fillRect((60 + k * 95 + (r() + r() - 1) * 55 + 512) % 512, 90 + k * 17 + (r() + r() - 1) * 45, 1.6, 1.6);
-      }
-    }, "#ffd98a"),
-    office: planet("Head Office", (c) => { // windows, and nobody home
-      c.fillStyle = "#6f8496";
-      c.fillRect(0, 0, 512, 256);
-      const r = random(9);
-      for (let x = 0; x < 64; x++) for (let y = 0; y < 32; y++) {
-        c.fillStyle = r() < 0.45 ? "#dcecf8" : r() < 0.5 ? "#50647a" : "#8fa6b8";
-        c.fillRect(x * 8 + 1.5, y * 8 + 1.5, 5, 5);
-      }
-    }, null, true),
+    overtime: planet("Overtime", { kind: "rock", colors: ["#7a3a20", "#c87040", "#f0bd86"], air: "#ffb27a" }),
+    casino: planet("Golden Exit", { kind: "city", colors: ["#2c1a48", "#5c3480", "#8f5aa8"], air: "#d08aff", ring: "#ffd98a" }), // city lights, all of them on
+    office: planet("Head Office", { kind: "windows", colors: ["#50647a", "#8fa6b8", "#e8f4ff"], air: "#bfe4ff" }), // windows, and nobody home
   };
-  const all = [dome, ...Object.values(planets).flat()];
-  for (const m of all) m.isPickable = false;
-  return { all, planets };
+  lighting.watch(sky, ...Object.values(planets));
+  const parts = Object.fromEntries(Object.entries(planets).map(([id, p]) => [id, p.meshes]));
+  return { all: [sky.dome, ...Object.values(parts).flat()], planets: parts };
 }

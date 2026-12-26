@@ -152,10 +152,10 @@ const isFlapGap = (x: number, y: number, z: number): boolean => Math.abs(x) < 0.
 
 /** The patterns. Heights are in meters on a body 1.8 m tall. */
 export const CUTS = {
-  shirt: { covers: (_x, y, _z, share) => share(HEAD_OR_HAND) < 0.4 && share(FOREARM) < 0.5 && y > 0.93, loose: (y) => 0.02 + 0.014 * Math.max(0, 1.15 - y) * 5, hem: 0.93, gap: 0.014, smooth: 14 },
-  longShirt: { covers: (_x, y, _z, share) => share(HEAD_OR_HAND) < 0.3 && y > 0.93, loose: (y) => 0.02 + 0.014 * Math.max(0, 1.15 - y) * 5, hem: 0.93, gap: 0.014, smooth: 14 },
-  boots: { covers: (_x, y) => y < 0.36, loose: () => 0.014, top: 0.36, gap: 0.01, smooth: 8 },
-  trousers: { covers: (_x, y) => y > 0.3 && y < 1.0, loose: (y) => 0.02 + 0.02 * Math.max(0, 0.6 - y), hem: 0.3, top: 1.0, gap: 0.006, smooth: 10 },
+  shirt: { covers: (_x, y, _z, share) => share(HEAD_OR_HAND) < 0.4 && share(FOREARM) < 0.5 && y > 0.93, loose: (y) => 0.02 + 0.014 * Math.max(0, 1.15 - y) * 5, hem: 0.93, gap: 0.014, smooth: 26 },
+  longShirt: { covers: (_x, y, _z, share) => share(HEAD_OR_HAND) < 0.3 && y > 0.93, loose: (y) => 0.02 + 0.014 * Math.max(0, 1.15 - y) * 5, hem: 0.93, gap: 0.014, smooth: 26 },
+  boots: { covers: (_x, y) => y < 0.36, loose: (y) => (y < 0.12 ? 0.024 : 0.014), top: 0.36, gap: 0.01, smooth: 26 },
+  trousers: { covers: (_x, y) => y > 0.3 && y < 1.0, loose: (y) => 0.02 + 0.02 * Math.max(0, 0.6 - y), hem: 0.3, top: 1.0, gap: 0.006, smooth: 18 },
   jacket: { covers: (x, y, z, share) => share(HEAD_OR_HAND) < 0.35 && y > 0.8 && !isFlapGap(x, y, z), loose: (y) => 0.034 + 0.12 * Math.max(0, 1.1 - y), hem: 0.8, gap: 0.028, smooth: 14 },
   vest: { covers: (x, y, z, share) => share(HEAD_OR_HAND) < 0.35 && share(ARM) < 0.72 && y > 0.86 && !isFlapGap(x, y, z), loose: (y) => 0.034 + 0.1 * Math.max(0, 1.1 - y), hem: 0.86, gap: 0.028, smooth: 14 },
   sash: { covers: (_x, y) => y > 0.9 && y < 1.07, loose: () => 0.038, hem: 0.918, top: 1.07, gap: 0.034, smooth: 16 },

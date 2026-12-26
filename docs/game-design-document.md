@@ -27,7 +27,7 @@ When scope gets tight, cut from the bottom of this list first.
 | Time model | Real-time |
 | Players | Single-player only (no server) |
 | Platform | Desktop browser (primary). Phones and tablets: playable with touch controls, for testing (2026-12-24) |
-| Visuals | 3D, low-poly/stylized; placeholder shapes first |
+| Visuals | Rich materials and movie light. Good and evil change how the hero sees the world: gritty used future to sleek retro sci-fi (2026-12-25). See the art bible |
 | Camera | Third-person chase cam |
 | World structure | Ship hub + hopping between self-contained planets/stations |
 | Combat | Full Fable trio: energy blade (Strength), blasters (Skill), psionics/tech powers (Will) |
@@ -164,6 +164,8 @@ Audio Designer and Level Designer join around M3. **Feature pipeline:** spec →
 | M6 | **Living world I**, built 2026-12-25, awaiting playtest | Reactive townsfolk + gossip; jobs/side activities; property ownership |
 | M7 | **Living world II**, built 2026-12-25, awaiting playtest | Four people to court and marry; statues and billboards |
 | M8 | **Space combat**, built 2026-12-25, awaiting playtest | Arcade dogfights on ordinary flights, ship upgrades, "Look for trouble" |
+| M10 | **A new look**, built 2026-12-25, awaiting playtest | Every place, ship, robot and person in the new look; the view follows good and evil; can be switched off |
+| Later | **The painted planet** (idea, Anthony) | One planet where everything turns into a storybook painting |
 | M9 | **The final chapter**, built 2026-12-25, awaiting playtest | Head Office, four endings, an epilogue from your choices, credits |
 | Next | **Full playthrough and review** (Anthony, 2026-12-25: review when the whole game is ready) | Feel, balance and story notes from one complete game |
 

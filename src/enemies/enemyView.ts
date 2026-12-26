@@ -18,6 +18,8 @@ import {
   type ShadowGenerator,
 } from "../core/babylon";
 import type { EnemyData, EnemyKind } from "../config/combatData";
+import type { Material, PBRMaterial } from "../core/babylonModels";
+import { surface, type Kind } from "../look/surface";
 import { buildParts, type Shape } from "../people/parts";
 import type { EnemyModels } from "./enemyModels";
 import { enemyPose, type EnemyMood, type Pose } from "./enemyPose";
@@ -53,10 +55,10 @@ export class EnemyView {
   private parts: Map<string, TransformNode>;
   private rest = new Map<string, Vector3>();
   private eye: StandardMaterial;
-  private skin: StandardMaterial;
+  private skin: PBRMaterial;
   private flashSkin: StandardMaterial;
   /** Everything that flashes white when hit, and its normal paint. */
-  private body: { mesh: Mesh; paint: StandardMaterial }[] = [];
+  private body: { mesh: Mesh; paint: Material }[] = [];
   private charge: Mesh | null = null;
   /** Shows how far a slam will reach. */
   private ring: Mesh | null = null;
@@ -68,12 +70,18 @@ export class EnemyView {
   private isWhite = false;
   private time = Math.random() * 10;
   private step = Math.random();
-  private ownMaterials: StandardMaterial[] = [];
+  private ownMaterials: Material[] = [];
+
+  private skinOf(kind: Kind): PBRMaterial {
+    const m = surface("skin", this.scene, { kind, scale: 1.4 });
+    m.emissiveColor = new Color3(0.012, 0.012, 0.014); // never quite black: you have to see them coming
+    this.ownMaterials.push(m);
+    return m;
+  }
 
   /** Another coat of paint, over the model's own colors. */
   repaint(color: Color3): void {
-    this.skin.diffuseColor = color;
-    this.skin.emissiveColor = color.scale(0.24);
+    this.skin.albedoColor = color;
   }
 
   constructor(
@@ -90,7 +98,8 @@ export class EnemyView {
     this.turner = new TransformNode(`${kind}Turner`, scene);
     this.turner.parent = this.root;
     this.eye = this.material("eye", CALM_EYE, CALM_EYE);
-    this.skin = this.material("skin", Color3.White(), Color3.White().scale(0.24)); // the colors are painted on the model
+    this.eye.disableLighting = true; // a warning must look the same in any light
+    this.skin = this.skinOf("paint"); // the colors are painted on the model
     this.flashSkin = this.material("flash", Color3.White(), Color3.White());
     this.flashSkin.disableLighting = true;
 
@@ -113,10 +122,11 @@ export class EnemyView {
       this.buildDummy();
     }
     if (kind === "chair") {
-      this.skin.diffuseColor = new Color3(0.62, 0.45, 0.4);
+      this.skin.albedoColor = new Color3(0.62, 0.45, 0.4);
+      const leather = this.skinOf("leather");
       for (const { mesh } of buildParts(scene, OFFICE_CHAIR)) {
         mesh.parent = this.turner;
-        this.addBody(mesh, this.material("leather", Color3.White(), Color3.White().scale(0.2)));
+        this.addBody(mesh, leather);
       }
     }
     if (kind === "drone") {
@@ -130,14 +140,17 @@ export class EnemyView {
     if (slam) {
       const paint = this.material("slamRing", Color3.Black(), DANGER_EYE);
       paint.disableLighting = true;
-      paint.alpha = 0.4;
-      this.ring = MeshBuilder.CreateTorus("slamRing", { diameter: slam * 2, thickness: 0.1, tessellation: 64 }, scene);
+      paint.alpha = 0.5;
+      // The rim is nearly white, so it stands out on every floor, purple ones too.
+      const rim = this.material("slamRim", Color3.Black(), Color3.Lerp(DANGER_EYE, Color3.White(), 0.65));
+      rim.disableLighting = true;
+      this.ring = MeshBuilder.CreateTorus("slamRing", { diameter: slam * 2, thickness: 0.2, tessellation: 64 }, scene);
       this.ringFill = MeshBuilder.CreateDisc("slamFill", { radius: slam, tessellation: 64 }, scene);
       this.ringFill.rotation.x = Math.PI / 2;
       for (const m of [this.ring, this.ringFill]) {
         m.parent = this.root;
         m.position.y = 0.12;
-        m.material = paint;
+        m.material = m === this.ring ? rim : paint;
         m.isPickable = false;
         m.setEnabled(false);
         glow.addExcludedMesh(m);
@@ -268,8 +281,9 @@ export class EnemyView {
 
   // ── Building ───────────────────────────────────────────────────────────────
 
-  private addBody(mesh: Mesh, paint: StandardMaterial): void {
+  private addBody(mesh: Mesh, paint: Material): void {
     mesh.material = paint;
+    mesh.hasVertexAlpha = false;
     mesh.isPickable = false;
     this.shadows.addShadowCaster(mesh);
     this.glow.addExcludedMesh(mesh); // only the eyes glow

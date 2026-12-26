@@ -13,10 +13,16 @@ import manSkin from "../assets/people/man-skin.webp?url";
 import womanSkin from "../assets/people/woman-skin.webp?url";
 import manRegions from "../assets/people/man-regions.png?url";
 import womanRegions from "../assets/people/woman-regions.png?url";
+import suitParts from "../assets/people/suit-parts.png?url";
+import suitFacts from "../assets/people/suit-facts.webp?url";
+import suitRelief from "../assets/people/suit-relief.webp?url";
 import type { Look, Scar } from "../config/looks";
-import { Color3, DynamicTexture, Mesh, Quaternion, StandardMaterial, TransformNode, Vector3, type Scene, type ShadowGenerator } from "../core/babylon";
-import { LoadAssetContainerAsync, PBRMaterial, VertexBuffer, type AbstractMesh, type AssetContainer } from "../core/babylonModels";
+import { Color3, DynamicTexture, Mesh, Quaternion, Texture, TransformNode, Vector3, type Scene, type ShadowGenerator } from "../core/babylon";
+import { LoadAssetContainerAsync, PBRMaterial, VertexBuffer, type BaseTexture, type AbstractMesh, type AssetContainer } from "../core/babylonModels";
 import { dataUrlBytes, urlOrBytes } from "../core/dataUrl";
+import { surface, type Kind } from "../look/surface";
+import { mixColor } from "../story/transformation";
+import { calmEyes, lifelike } from "./lifelike";
 import { reshape, SHAPES, shapeWeights, type BoneInfo, type Region } from "./bodyShape";
 import { readClip, type Clip } from "./clips";
 import { sculpt } from "./face";
@@ -32,6 +38,10 @@ const REGIONS: [string, Region][] = [
 ];
 /** Pixels in the body's picture. */
 const SIZE = 1024;
+/** The hero is closer than anyone else, and his suit has stitches. */
+const SUIT_SIZE = 2048;
+/** The parts of the suit that never change color, by number in suit-parts.png. */
+const SUIT_FIXED: Record<number, string> = { 4: "#4a2f20", 5: "#d0a95c", 8: "#24365c", 9: "#ecd28a", 10: "#a9a6a0", 11: "#1c1c20" };
 /** The woman's face sits a little lower. Hats and glasses follow. */
 const WOMAN_HEAD = new Vector3(0, -0.043, -0.007);
 
@@ -66,12 +76,11 @@ export class PeopleModels {
   readonly clips = new Map<string, Clip>();
   private containers!: Record<Body, AssetContainer>;
   private pictures!: Record<Body, { skin: Uint8ClampedArray; average: [number, number, number]; regions: Uint8ClampedArray }>;
-  private partMat: StandardMaterial;
+  private partMat: PBRMaterial;
+  private suit!: { parts: Uint8ClampedArray; facts: Uint8ClampedArray; look: Texture; relief: Texture };
 
   private constructor(private readonly scene: Scene, private readonly shadows: ShadowGenerator) {
-    this.partMat = new StandardMaterial("parts", scene);
-    this.partMat.specularColor = new Color3(0.12, 0.12, 0.12);
-    this.partMat.emissiveColor = new Color3(0.07, 0.07, 0.08);
+    this.partMat = surface("parts", scene, { scale: 2.5 });
   }
 
   static async load(scene: Scene, shadows: ShadowGenerator): Promise<PeopleModels> {
@@ -80,6 +89,14 @@ export class PeopleModels {
     const [man, woman, mSkin, wSkin, mRegions, wRegions] = await Promise.all([
       open(manUrl), open(womanUrl), pixels(manSkin), pixels(womanSkin), pixels(manRegions), pixels(womanRegions),
     ]);
+    const [parts, facts] = await Promise.all([pixels(suitParts, SUIT_SIZE), pixels(suitFacts, SUIT_SIZE)]);
+    const picture = (url: string) => {
+      const t = new Texture(url, scene, false, false);
+      t.gammaSpace = false;
+      t.anisotropicFilteringLevel = 8;
+      return t;
+    };
+    p.suit = { parts, facts, look: picture(suitFacts), relief: picture(suitRelief) };
     p.containers = { man, woman };
     p.pictures = {
       man: { skin: mSkin, average: average(mSkin, mRegions), regions: mRegions },
@@ -151,7 +168,8 @@ export class PeopleModels {
         mesh.parent = root;
         this.fasten(person, mesh, bone);
       }),
-      restyle: (next, marks) => {
+      restyle: (wanted, marks) => {
+        const next = lifelike(wanted);
         person.look = next;
         const weights = shapeWeights(next.build, next.age);
         for (const [m, original] of originals) {
@@ -230,13 +248,14 @@ export class PeopleModels {
   private paint(m: Mesh, look: Look, name: string, marks?: MarkStrength): void {
     const mat = m.material;
     if (!(mat instanceof PBRMaterial)) return;
-    mat.directIntensity = 0.8; // white clothes in full sun would lose all their shape
+    mat.directIntensity = 0.92; // white clothes in full sun would lose all their shape
     if (m.name.startsWith("Body")) {
       mat.albedoTexture?.dispose();
       if (mat.emissiveTexture !== mat.albedoTexture) mat.emissiveTexture?.dispose();
       mat.albedoTexture = this.outfit(look, name, marks);
       mat.emissiveTexture = mat.albedoTexture;
-      mat.emissiveColor = new Color3(0.07, 0.07, 0.07); // nobody disappears into shadow
+      mat.emissiveColor = new Color3(0.025, 0.025, 0.025); // nobody disappears into shadow
+      this.finish(mat, look.body, isSuit(look));
       const shines = marks && marks.power + marks.veins > 0.01;
       if (shines) {
         const glow = this.shine(look, marks, name);
@@ -248,8 +267,29 @@ export class PeopleModels {
       if (m.name.startsWith("Hair_Beard")) m.setEnabled(look.beard === true);
       const c = Color3.FromHexString(look.hairColor);
       mat.albedoColor = c.toLinearSpace();
-      mat.emissiveColor = mat.albedoColor.scale(0.1);
+      mat.emissiveColor = mat.albedoColor.scale(0.03);
+      mat.roughness = 0.52;
+      mat.metallic = 0;
+    } else if (m.name.startsWith("Eyes")) {
+      mat.roughness = 0.12; // wet
+      mat.metallic = 0;
     }
+  }
+
+  /** The body's own relief is muscles. The suit has its own: seams, ribs and pads. */
+  private finish(mat: PBRMaterial, body: Body, suit: boolean): void {
+    const original = this.containers[body].materials.find((m) => m.name === "Body");
+    const muscles: BaseTexture | null = original instanceof PBRMaterial ? original.bumpTexture : null;
+    // Every copied body brings a copy of this picture. One is enough for everybody.
+    const own = mat.bumpTexture;
+    if (own && own !== muscles && own !== this.suit.relief) own.dispose();
+    mat.bumpTexture = suit ? this.suit.relief : muscles;
+    mat.metallicTexture = suit ? this.suit.look : null;
+    mat.useRoughnessFromMetallicTextureAlpha = false;
+    mat.useRoughnessFromMetallicTextureGreen = suit;
+    mat.useMetallnessFromMetallicTextureBlue = suit;
+    mat.metallic = suit ? 1 : 0;
+    mat.roughness = suit ? 1 : 0.56;
   }
 
   /** The skin picture, with the clothes painted on. */
@@ -282,39 +322,49 @@ export class PeopleModels {
   }
 
   private outfit(look: Look, name: string, marks?: MarkStrength): DynamicTexture {
+    const suited = isSuit(look);
+    const SIZE_ = suited ? SUIT_SIZE : SIZE;
+    const zoom = SIZE_ / SIZE;
     const { skin, average: usual, regions } = this.pictures[look.body];
-    const tex = new DynamicTexture(`${name} outfit`, SIZE, this.scene, true);
+    const tex = new DynamicTexture(`${name} outfit`, SIZE_, this.scene, true);
     const ctx = tex.getContext() as CanvasRenderingContext2D;
-    const image = ctx.createImageData(SIZE, SIZE);
+    const image = ctx.createImageData(SIZE_, SIZE_);
     const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
     const tone = rgb(look.skin);
     const cloth: (number[] | null)[] = [
       null, rgb(look.shirt), rgb(look.trousers), look.gloves ? rgb(look.gloves) : null, rgb(look.boots), rgb(look.trim),
       look.sleeves === null ? null : rgb(look.sleeves ?? look.shirt),
     ];
+    // The suit: its two main colors, stretch panels in a dark shade of the gear, and the bits that stay.
+    const panel = mixColor(look.gloves ?? "#3e4456", "#20242e", 0.45);
+    const parts: (number[] | null)[] = [null, cloth[1], rgb(panel), cloth[5], null, null, cloth[4], cloth[3] ?? cloth[4]];
+    for (const [i, c] of Object.entries(SUIT_FIXED)) parts[Number(i)] = rgb(c);
     const { shaven } = look.face ?? {};
     const ink = marks ? rgb(marks.glow) : [0, 0, 0];
     const lines = marks && marks.power + marks.veins + marks.wrinkles > 0 ? this.marksOf(look.body) : null;
-    for (let i = 0; i < SIZE * SIZE; i++) {
-      const [x, y] = [i % SIZE, Math.floor(i / SIZE)];
+    for (let j = 0; j < SIZE_ * SIZE_; j++) {
+      const [x, y] = [Math.floor((j % SIZE_) / zoom), Math.floor(j / SIZE_ / zoom)];
+      const i = y * SIZE + x;
       // Stubble is the part around the mouth where the skin turns bluish.
       const redness = skin[i * 4] / usual[0] / (skin[i * 4 + 2] / usual[2]);
       const stubble = shaven && x < 370 && y > 205 && y < 360 ? 0.85 * Math.min(1, Math.max(0, (1.12 - redness) / 0.1)) * Math.min(1, (y - 205) / 25) : 0;
-      const color = cloth[Math.round(regions[i * 4] / 40)];
+      const color = suited ? parts[Math.round(this.suit.parts[j * 4] / 20)] : cloth[Math.round(regions[i * 4] / 40)];
+      const stitched = suited ? this.suit.facts[j * 4] / 178.5 : 1;
+      const spot = (SPECKLE[(y % 128) * 128 + (x % 128)] - 0.5) * 0.07;
       const dark = lines && marks ? 1 - 0.75 * (lines.veins[i] / 255) * marks.veins - 0.38 * (lines.wrinkles[i] / 255) * marks.wrinkles : 1;
       // Light alone can't be seen on a white suit, so the lines are also colored in.
       const drawn = lines && marks ? 0.8 * (lines.power[i] / 255) * marks.power : 0;
       for (let k = 0; k < 3; k++) {
         const s = (skin[i * 4 + k] / usual[k]) * (1 - stubble) + stubble;
         // Skin keeps its shading, blush and lips around the chosen tone. Cloth keeps a hint of the folds.
-        const plain = color ? color[k] * (0.86 + 0.14 * Math.min(1.3, s)) * dark : tone[k] * s * dark;
-        image.data[i * 4 + k] = plain + (ink[k] * 0.75 - plain) * drawn;
+        const plain = color ? color[k] * (suited ? stitched : 0.86 + 0.14 * Math.min(1.3, s)) * dark : tone[k] * s * dark * (1 + spot * (k === 0 ? 0.4 : 1));
+        image.data[j * 4 + k] = plain + (ink[k] * 0.75 - plain) * drawn;
       }
-      image.data[i * 4 + 3] = 255;
+      image.data[j * 4 + 3] = 255;
     }
     ctx.putImageData(image, 0, 0);
     tex.update(false); // these pictures count from the top
-    tex.anisotropicFilteringLevel = 4;
+    tex.anisotropicFilteringLevel = suited ? 8 : 4;
     return tex;
   }
 
@@ -337,7 +387,7 @@ export class PeopleModels {
       m.rotationQuaternion = body.rotationQuaternion?.clone() ?? null;
       m.isPickable = false;
       m.alwaysSelectAsActiveMesh = true;
-      m.material = this.cloth(color, body.material as PBRMaterial);
+      m.material = this.cloth(color, body.material as PBRMaterial, cut === "boots" ? "leather" : SATIN.has(color) ? "metal" : "cloth");
       this.shadows.addShadowCaster(m);
       return m;
     };
@@ -350,22 +400,33 @@ export class PeopleModels {
   }
 
   private cloths = new Map<string, PBRMaterial>();
-  private cloth(color: string, twin: PBRMaterial): PBRMaterial {
-    let mat = this.cloths.get(color);
+  private cloth(color: string, twin: PBRMaterial, kind: Kind): PBRMaterial {
+    const key = `${color} ${kind}`;
+    let mat = this.cloths.get(key);
     if (!mat) {
-      mat = new PBRMaterial(`cloth ${color}`, this.scene);
-      mat.albedoColor = Color3.FromHexString(color).toLinearSpace();
-      mat.emissiveColor = mat.albedoColor.scale(0.09);
-      mat.metallic = 0;
-      mat.roughness = 0.9;
-      mat.directIntensity = 0.8;
+      mat = surface(`cloth ${key}`, this.scene, { kind, scale: kind === "cloth" ? 2 : kind === "metal" ? 0.6 : 1.5 });
+      mat.albedoColor = Color3.FromHexString(color);
+      mat.emissiveColor = mat.albedoColor.toLinearSpace().scale(0.03);
+      mat.directIntensity = 0.92;
       mat.backFaceCulling = false;
       mat.sideOrientation = twin.sideOrientation;
-      this.cloths.set(color, mat);
+      this.cloths.set(key, mat);
     }
     return mat;
   }
 }
+
+/** The tight space suit: everyone else wears loose clothes. */
+const isSuit = (look: Look): boolean => look.body === "man" && !look.loose;
+
+/** The casino's gold suit isn't made of wool. */
+const SATIN = new Set(["#e8bd4a", "#c9982e", "#f0c85a"]);
+
+/** Skin is never one color. */
+const SPECKLE = (() => {
+  let seed = 4711;
+  return Float32Array.from({ length: 128 * 128 }, () => (seed = (seed * 16807) % 2147483647) / 2147483647);
+})();
 
 /** Something worn that moves along when the body under it changes. */
 interface Fitted {
@@ -411,7 +472,9 @@ function shaped(m: Mesh, at: Float32Array, look: Look): Float32Array {
     const to = reshape(at, who, how, lines, SHAPES[shape]);
     for (let i = 0; i < out.length; i++) out[i] += (to[i] - at[i]) * weights[shape];
   }
-  return look.face ? sculpt(out, look.face, look.body === "woman" ? 0.04 : 0, m.name.startsWith("Eyebrows")) : out;
+  const drop = look.body === "woman" ? 0.04 : 0;
+  const face = look.face ? sculpt(out, look.face, drop, m.name.startsWith("Eyebrows")) : out;
+  return calmEyes(face, drop);
 }
 
 function influences(m: Mesh): [ArrayLike<number>, ArrayLike<number>] {
@@ -450,15 +513,15 @@ function restPose(c: AssetContainer): Map<string, { turn: Quaternion; place: Vec
   return pose;
 }
 
-async function pixels(url: string): Promise<Uint8ClampedArray> {
+async function pixels(url: string, size = SIZE): Promise<Uint8ClampedArray> {
   const bytes = dataUrlBytes(url) ?? new Uint8Array(await (await fetch(url)).arrayBuffer());
   const image = await createImageBitmap(new Blob([bytes], { type: url.includes(".png") || url.startsWith("data:image/png") ? "image/png" : "image/webp" }), { colorSpaceConversion: "none" });
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = SIZE;
+  canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
   ctx.drawImage(image, 0, 0);
   image.close();
-  return ctx.getImageData(0, 0, SIZE, SIZE).data;
+  return ctx.getImageData(0, 0, size, size).data;
 }
 
 /** The usual color of the face: around it, we choose our own. */

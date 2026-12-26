@@ -15,13 +15,14 @@ import { random, type Lighting, type Place } from "./place";
 
 const ORIGIN = new Vector3(1200, 0, 0);
 const CARPET = "#5f7385", DARK = "#3a4450", CREAM = "#e9e4d6", BLUE = "#24507a", WOOD = "#8a5f3f", OAK = "#5a3626", PINK = "#ff5fa2", LEAF = "#4f8a5a", BRASS = "#d9a441", LIGHT = "#aebccb";
+const KINDS = { [CARPET]: "carpet", [DARK]: "metal", [CREAM]: "smooth", [BLUE]: "paint", [BRASS]: "metal", [LIGHT]: "paint", [LEAF]: "smooth", "#8d9aa5": "paint", "#7f8d99": "paint", "#98a4ae": "paint", "#76858f": "paint", "#b6c0c8": "paint", "#6b2f3a": "carpet", "#7a3844": "carpet", "#2f4a6a": "carpet", "#8c3f3a": "carpet", "#8fa3b5": "carpet", "#77828e": "concrete" } as const;
 const CORP: SignStyle = { ink: "#eaf6ff", paper: "#24507a" };
 const NOTE: SignStyle = { ink: "#2c3550", paper: "#f4f1e6" };
 const PLAQUE: SignStyle = { ink: "#3b2f1c", paper: "#e0a63a" };
 const HAPPY: SignStyle = { ink: "#ffffff", paper: "#ff5fa2" };
 
 export function buildHeadOffice(scene: Scene, { shadows, glow }: Lighting): Place {
-  const kit = new LevelKit(scene, shadows, 24);
+  const kit = new LevelKit(scene, shadows, 24, KINDS);
   const w = (x: number, z: number, y = 0) => ORIGIN.add(new Vector3(x, y, z));
   kit.at(ORIGIN.x, 0, ORIGIN.z, 0, () => {
     kit.solid([140, 1, 140], [0, -0.5, 0]);

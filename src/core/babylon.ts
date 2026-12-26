@@ -11,10 +11,11 @@
 
 export { Engine } from "@babylonjs/core/Engines/engine";
 export { Scene } from "@babylonjs/core/scene";
-export { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+export { Matrix, Quaternion, Vector2, Vector3 } from "@babylonjs/core/Maths/math.vector";
 export { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 export { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 export { Vector4 } from "@babylonjs/core/Maths/math.vector";
+export type { Camera } from "@babylonjs/core/Cameras/camera";
 export type { Node } from "@babylonjs/core/node";
 export { Mesh } from "@babylonjs/core/Meshes/mesh";
 export type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";

@@ -4,8 +4,10 @@
 
 ## Direction (decided)
 
-- **Style:** 3D, low-poly / stylized. Placeholder shapes until a milestone calls for real art (hero model in M2).
-- **Tone:** cheeky and satirical. Readable silhouettes, playful exaggeration, not gritty realism.
+- **Style (decided by Anthony, 2026-12-25):** rich surfaces, soft edges, movie light. It replaces "low-poly".
+- **Good and evil change the view (Anthony's idea, 2026-12-25).** A wicked hero sees a *gritty used future*, a good one a *sleek retro sci-fi*, and everything between is a blend. See "How the hero sees the world".
+- **People:** more realistic (Anthony, 2026-12-25): leaner bodies, smaller eyes, no frown. This is about the limit of the Quaternius heads.
+- **Tone:** cheeky and satirical. Readable silhouettes. Even the wicked view must stay easy to read in a fight.
 - **Scale:** 1 unit = 1 meter; hero ≈ 1.8 m tall.
 
 ## Current placeholder palette (M0 test range)
@@ -18,6 +20,46 @@
 | Accent / cover | Orange `≈ #f28c33` |
 | Tech glow | Cyan `≈ #33e6ff` |
 | Hero suit | Off-white with orange belt and cyan visor |
+
+## How the hero sees the world (Milestone 10, 2026-12-25)
+
+**The world never changes. Only the hero's view does.** Nobody else sees it.
+
+| | Wicked | As it is | Good |
+|---|---|---|---|
+| Surfaces | Paint chips off, rust and dirt | Some wear | Polished, chrome, no scratches |
+| Color | Muted | As painted | Strong, teal shadows and cream light |
+| Air | Heavy, dusty | A few clouds | Clear, stars with rays |
+| Film | Grain, dark edges | Clean | Clean, bright |
+
+- **Numbers:** `src/config/viewData.ts` (three rows, and how fast it changes). **Rules:** `src/look/viewpoint.ts`.
+- **Same steps as his body:** nothing below 15 points of good or evil, complete at 70.
+- **It drifts** (a minute from plain to one end), and **jolts** at a deed of 10 points or more.
+- **A switch in Settings** keeps the view as it is. Phones get the same view without after-work on the picture.
+- **Never changes:** enemy eyes and warning rings, signs, menus.
+- **Saved for later (Anthony):** *painterly storybook* as the look of one special planet, where everything turns into a painting.
+
+### One material for everything
+
+- `src/look/surface.ts`. A shape's corners carry its color and what it's made of (paint, metal, wood, rock, cloth...). The graphics card adds grain, dents, chips and dirt. Rust grows without swapping a single picture.
+- `scripts/build-surfaces.py` draws the eleven surfaces. They hold no colors, only facts: where paint chips first, where dirt runs.
+- A color's surface is guessed (`kindOf`). A place corrects wrong guesses in its `KINDS` list.
+- **Boxes have soft edges** (`src/look/shapes.ts`): no edge is perfectly sharp in real life, and the thin line of light is what makes things look solid.
+- **Skies and planets** (`src/look/skies.ts`) are worked out by the graphics card: sharp on every screen, nothing to download.
+
+### Graphics levels
+
+| Level | What you get |
+|---|---|
+| Full | Soft shadows in corners, bloom, grain, smooth edges, reliefs |
+| Medium | Without corner shadows and bloom |
+| Light (phones) | Colors, wear, reflections and skies. No reliefs, no after-work |
+
+"Automatic" starts at full on computers and steps down when the game drops below 42 pictures a second.
+
+### The Second Notice
+
+`scripts/build-ship.py` (Blender). A beloved old junker: plates that don't match, one engine from another ship, tires as bumpers, luggage on the roof, Nan's flower box and washing line.
 
 ## The modular hero (required from day one, GDD §4.4)
 
@@ -116,4 +158,4 @@ Dusty red rock, a pale evening sky, low sun. Shops in worn colors with false fro
 
 ## Open questions
 
-- Reference images / mood board for the galaxy's look.
+- The painterly planet: where it is, and who lives in a painting.

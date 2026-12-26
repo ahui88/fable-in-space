@@ -7,10 +7,13 @@
 
 import { SHIP } from "../config/flightData";
 import { Color3, MeshBuilder, Quaternion, StandardMaterial, TransformNode, UniversalCamera, Vector3, type AbstractMesh, type InstancedMesh, type Mesh, type Scene } from "../core/babylon";
+import type { PBRMaterial } from "../core/babylonModels";
 import { clamp, lerp } from "../core/math";
 import type { Effects } from "../fx/effects";
 import { buildSpace } from "../world/shipInterior";
-import { random } from "../world/place";
+import { random, type Lighting } from "../world/place";
+import { rockMesh } from "../world/levelKit";
+import { surface, tint } from "../look/surface";
 import { CraftModels, type CraftModel } from "./craftModels";
 import type { Dogfight, Foe } from "./dogfight";
 import { heading, type V } from "./vec";
@@ -33,13 +36,15 @@ export class FlightView {
   private space: ReturnType<typeof buildSpace>;
   private bank = 0;
   private spin = 0;
+  private stone: PBRMaterial;
   private shake = 0;
   private time = 0;
   private camAt = new Vector3();
   private fresh = true;
   private readonly calm = matchMedia("(prefers-reduced-motion: reduce)");
 
-  constructor(private readonly scene: Scene, private readonly camera: UniversalCamera, private readonly fx: Effects, glow: { addExcludedMesh(m: Mesh): void }) {
+  constructor(private readonly scene: Scene, private readonly camera: UniversalCamera, private readonly fx: Effects, lighting: Lighting) {
+    this.stone = surface("asteroid", scene, { kind: "rock", scale: 0.22 });
     this.root = new TransformNode("flight", scene);
     this.root.position.copyFrom(ORIGIN);
     this.models = new CraftModels(scene);
@@ -72,8 +77,8 @@ export class FlightView {
     }
     const rand = random(77);
     this.dust.forEach((d) => d.position.set(rand() * DUST_BOX, rand() * DUST_BOX, rand() * DUST_BOX));
-    this.space = buildSpace(scene, ORIGIN.add(new Vector3(380, -330, 900)), 3.4);
-    for (const m of this.space.all) glow.addExcludedMesh(m);
+    this.space = buildSpace(scene, lighting, ORIGIN.add(new Vector3(380, -330, 900)), 3.4);
+    for (const m of this.space.all) lighting.glow.addExcludedMesh(m);
     this.setVisible(false);
   }
 
@@ -88,26 +93,13 @@ export class FlightView {
     this.clear();
     this.setVisible(true);
     for (const [name, meshes] of Object.entries(this.space.planets) as [string, Mesh[]][]) for (const m of meshes) m.setEnabled(name === planet);
-    const mat = new StandardMaterial("asteroid", this.scene);
-    mat.diffuseColor = new Color3(0.42, 0.36, 0.4);
-    mat.specularColor = Color3.Black();
-    mat.emissiveColor = new Color3(0.07, 0.06, 0.09);
-    mat.fogEnabled = false;
     d.rocks.forEach((r, i) => {
-      const m = MeshBuilder.CreateIcoSphere("asteroid", { radius: r.radius, subdivisions: 2, flat: true }, this.scene);
-      const p = m.getVerticesData("position") as Float32Array;
-      for (let k = 0; k < p.length; k += 3) {
-        const [x, y, z] = [p[k] / r.radius, p[k + 1] / r.radius, p[k + 2] / r.radius];
-        const bump = 0.93 + 0.12 * Math.sin(x * 5 + i) + 0.1 * Math.sin(z * 6 + i * 2.1) + 0.08 * Math.sin(y * 8 + i * 3.3);
-        p[k] *= bump;
-        p[k + 1] *= bump * 0.86;
-        p[k + 2] *= bump;
-      }
-      m.setVerticesData("position", p);
-      m.convertToFlatShadedMesh();
-      m.material = mat;
+      const m = rockMesh(this.scene, [r.radius * 2, r.radius * 1.8, r.radius * 2], i * 3.7, 10, 0);
+      tint(m, ["#8c7a76", "#7a6f7c", "#94806a"][i % 3], "rock");
+      m.material = this.stone;
       m.isPickable = false;
       m.metadata = { dark: true };
+      m.applyFog = false;
       m.parent = this.root;
       m.position.set(r.at.x, r.at.y, r.at.z);
       m.rotation.set(0, i, 0);
@@ -118,7 +110,6 @@ export class FlightView {
   clear(): void {
     for (const f of this.foes.values()) f.root.dispose();
     this.foes.clear();
-    this.rocks[0]?.material?.dispose();
     for (const r of this.rocks) r.dispose();
     this.rocks = [];
     for (const list of Object.values(this.bolts)) for (const b of list.splice(0)) b.dispose();

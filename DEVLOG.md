@@ -4,6 +4,23 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-25 — A new look, seen through his eyes (Milestone 10)
+
+**Built** (mode: Just build it; style, people, rollout and the good-and-evil idea by Anthony)
+- **Good and evil change how the hero sees the world:** rust and heavy skies for the wicked, chrome and clean color for the good. With a switch in Settings.
+- **New surfaces, light and skies** in every place, a **new ship model**, a stitched **space suit**, more realistic people.
+- **Graphics settings**, and automatic steps down on slower computers.
+
+**Learned (concepts)**
+- *Store facts, not pictures.* The surfaces only know where paint would chip first. How much has chipped is one number, so rust can grow while you watch. Like keeping raw data and calculating the report.
+- *One material for everything.* Restyling the whole game meant changing one file, not four hundred objects.
+- *Bevels.* A thin rounded edge catches the light. It's most of the difference between "blocks" and "things".
+- *Triangle budgets.* The first version of the rocks doubled the work per picture. Nobody could see the difference to rocks with a third of the triangles.
+
+**Next:** Anthony plays it on a real computer: does it run smoothly, and is each end strong enough?
+
+---
+
 ## 2026-12-25 — Space combat and the end (Milestones 8 and 9)
 
 **Built** (mode: Just build it all; scope, villain and flying style chosen by Anthony)

@@ -1,6 +1,8 @@
 // THE CUSTOMS DRONE — very small, with a very large stamp. Shows up when you land with something you shouldn't have.
 
-import { Color3, MeshBuilder, StandardMaterial, TransformNode, type Scene, type Vector3 } from "../core/babylon";
+import { Color3, MeshBuilder, TransformNode, type Scene, type Vector3 } from "../core/babylon";
+import type { PBRMaterial } from "../core/babylonModels";
+import { surface } from "../look/surface";
 
 export class CustomsDrone {
   private root: TransformNode;
@@ -9,14 +11,13 @@ export class CustomsDrone {
   constructor(scene: Scene) {
     this.root = new TransformNode("customs drone", scene);
     const paint = (name: string, color: string, glow = 0.12) => {
-      const m = new StandardMaterial(`customs ${name}`, scene);
-      m.diffuseColor = Color3.FromHexString(color);
-      m.emissiveColor = m.diffuseColor.scale(glow);
-      m.specularColor = new Color3(0.1, 0.1, 0.1);
+      const m = surface(`customs ${name}`, scene, { kind: "paint", scale: 3 });
+      m.albedoColor = Color3.FromHexString(color);
+      m.emissiveColor = m.albedoColor.toLinearSpace().scale(glow);
       return m;
     };
     const [blue, gold, dark, eye] = [paint("blue", "#2f5a9a"), paint("gold", "#e0b03a"), paint("dark", "#22262e"), paint("eye", "#ffe9a0", 1)];
-    const add = (mesh: ReturnType<typeof MeshBuilder.CreateSphere>, mat: StandardMaterial, x: number, y: number, z: number) => {
+    const add = (mesh: ReturnType<typeof MeshBuilder.CreateSphere>, mat: PBRMaterial, x: number, y: number, z: number) => {
       mesh.parent = this.root;
       mesh.position.set(x, y, z);
       mesh.material = mat;

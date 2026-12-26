@@ -12,8 +12,10 @@ import {
   Color3, DynamicTexture, Matrix, GlowLayer, Mesh, MeshBuilder, PhysicsAggregate, PhysicsShapeType, Quaternion, StandardMaterial, TransformNode, Vector3,
   type PhysicsBody, type Texture, type Scene, type ShadowGenerator,
 } from "../core/babylon";
-import { VertexBuffer } from "../core/babylonModels";
+import { VertexBuffer, VertexData, type PBRMaterial } from "../core/babylonModels";
 import { LAYER } from "../core/physics";
+import { softBox } from "../look/shapes";
+import { kindNumber, kindOf, sharedSurface, type Kind } from "../look/surface";
 
 export interface Level {
   spawnPoint: Vector3;
@@ -57,13 +59,15 @@ export class LevelKit {
   private atlas: DynamicTexture;
   /** Signs go into the picture side by side, like books on shelves. */
   private shelf = { x: 0, y: 0 };
-  private paint: StandardMaterial;
+  private paint: PBRMaterial;
   private signMat: StandardMaterial;
 
-  /** @param rows shelves for signs: more words need a bigger picture */
-  constructor(private readonly scene: Scene, private readonly shadows: ShadowGenerator, private readonly rows = 16) {
-    this.paint = new StandardMaterial("paint", scene);
-    this.paint.specularColor = new Color3(0.05, 0.05, 0.05);
+  /**
+   * @param rows shelves for signs: more words need a bigger picture
+   * @param kinds what this place's colors are made of, where a guess from the color would be wrong
+   */
+  constructor(readonly scene: Scene, private readonly shadows: ShadowGenerator, private readonly rows = 16, private readonly kinds: Readonly<Record<string, Kind>> = {}) {
+    this.paint = sharedSurface(scene, "world");
     this.atlas = new DynamicTexture("signs", { width: ATLAS, height: rows * ROW }, scene, true);
     this.atlas.anisotropicFilteringLevel = 8;
     this.signMat = new StandardMaterial("signs", scene);
@@ -90,16 +94,30 @@ export class LevelKit {
   }
 
   box(size: Three, at: Three, color: string, turn?: Three): void {
-    this.add(MeshBuilder.CreateBox("b", { width: size[0], height: size[1], depth: size[2] }, this.scene), at, color, turn);
+    const kind = this.kindFor(color);
+    const stands = kind === "wood" && size[1] > 2.2 * Math.max(Math.min(size[0], size[2]), 0.01) && Math.max(size[0], size[2]) < 0.9;
+    this.add(softBox("b", ...size, this.scene), at, color, turn, undefined, undefined, stands ? "post" : kind);
+  }
+
+  /** Everything built inside `work` is made of this, whatever its color. */
+  of(kind: Kind, work: () => void): void {
+    const before = this.material;
+    this.material = kind;
+    work();
+    this.material = before;
+  }
+  private material: Kind | null = null;
+  private kindFor(color: string): Kind {
+    return this.material ?? this.kinds[color] ?? kindOf(color);
   }
 
   /** @param size width at the bottom, height, width at the top */
-  tube(size: Three, at: Three, color: string, turn?: Three, sides = 12): void {
+  tube(size: Three, at: Three, color: string, turn?: Three, sides = 18): void {
     this.add(MeshBuilder.CreateCylinder("c", { diameterBottom: size[0], height: size[1], diameterTop: size[2], tessellation: sides }, this.scene), at, color, turn);
   }
 
   ball(size: Three, at: Three, color: string): void {
-    this.add(MeshBuilder.CreateSphere("s", { diameterX: size[0], diameterY: size[1], diameterZ: size[2], segments: 6 }, this.scene), at, color);
+    this.add(MeshBuilder.CreateSphere("s", { diameterX: size[0], diameterY: size[1], diameterZ: size[2], segments: 10 }, this.scene), at, color);
   }
 
   ring(size: number, thickness: number, at: Three, color: string, turn?: Three): void {
@@ -111,21 +129,9 @@ export class LevelKit {
     this.add(MeshBuilder.CreateBox("l", { width: size[0], height: size[1], depth: size[2] }, this.scene), at, "#ffffff", turn, this.lit.get(color) ?? (this.lit.set(color, new Map()).get(color) as Map<string, Mesh[]>));
   }
 
-  /** A natural-looking rock: a lumpy, flat-shaded cone. Every seed gives another one. */
+  /** A natural-looking rock: lumps, ledges and cracks. Every seed gives another one. */
   rock(size: Three, at: Three, color: string, seed: number): void {
-    const m = MeshBuilder.CreateIcoSphere("rock", { radius: 0.5, subdivisions: 2, flat: true }, this.scene);
-    const p = m.getVerticesData(VertexBuffer.PositionKind) as Float32Array;
-    for (let i = 0; i < p.length; i += 3) {
-      const [x, y, z] = [p[i], p[i + 1], p[i + 2]];
-      const bump = 1 + 0.16 * Math.sin(x * 9 + seed) + 0.13 * Math.sin(z * 11 + seed * 2.3) + 0.1 * Math.sin(y * 13 + seed * 3.1);
-      const terrace = Math.round((y + 0.5) * 6) / 6 - 0.5; // layers, like desert rock
-      p[i] = x * bump * size[0];
-      p[i + 1] = (y * 0.55 + terrace * 0.45) * size[1];
-      p[i + 2] = z * bump * size[2];
-    }
-    m.setVerticesData(VertexBuffer.PositionKind, p);
-    m.convertToFlatShadedMesh();
-    this.add(m, at, color, undefined, this.painted, (_x, y) => 0.8 + 0.35 * (y / size[1] + 0.5));
+    this.add(rockMesh(this.scene, size, seed), at, color, undefined, this.painted, (_x, y) => 0.82 + 0.3 * (y / size[1] + 0.5), "rock");
   }
 
   /** A board with words on it, facing -z (toward someone looking along +z). */
@@ -169,6 +175,17 @@ export class LevelKit {
     this.at(0, 0, 0, 0, () => this.box([width + 0.12, height + 0.12, 0.08], [at[0] + Math.sin(turn?.[1] ?? 0) * 0.055, at[1], at[2] + Math.cos(turn?.[1] ?? 0) * 0.055], "#2a2624", turn));
   }
 
+  /** A finished model, standing among the rest. */
+  guest(model: { root: TransformNode; meshes: Mesh[] } | null, at: Three): void {
+    if (!model) return;
+    const spot = Vector3.TransformCoordinates(new Vector3(...at), this.frame);
+    model.root.position.copyFrom(spot);
+    for (const m of model.meshes) {
+      m.computeWorldMatrix(true);
+      this.shadows.addShadowCaster(m);
+    }
+  }
+
   /** Something to bump into. Invisible: draw it with the others. */
   solid(size: Three, at: Three, turn?: Three): Mesh {
     const m = MeshBuilder.CreateBox("solid", { width: size[0], height: size[1], depth: size[2] }, this.scene);
@@ -188,11 +205,12 @@ export class LevelKit {
   /** Glue it all together. Call once, at the end. */
   finish(): void {
     this.atlas.update();
-    const glue = (from: Map<string, Mesh[]>, mat: StandardMaterial, casts: boolean) => {
+    const glue = (from: Map<string, Mesh[]>, mat: StandardMaterial | PBRMaterial, casts: boolean) => {
       for (const [group, meshes] of from) {
         const m = Mesh.MergeMeshes(meshes, true, true) as Mesh;
         m.material = mat;
         m.isPickable = false;
+        m.hasVertexAlpha = false; // that number says what it's made of
         m.receiveShadows = true;
         if (casts) this.shadows.addShadowCaster(m);
         if (casts || mat === this.signMat) m.metadata = { dark: true };
@@ -224,13 +242,13 @@ export class LevelKit {
     return n;
   }
 
-  private add(m: Mesh, at: Three, color: string, turn?: Three, to = this.painted, shade: (x: number, y: number, z: number) => number = () => 1): void {
+  private add(m: Mesh, at: Three, color: string, turn?: Three, to = this.painted, shade: (x: number, y: number, z: number) => number = () => 1, kind = this.kindFor(color)): void {
     const c = Color3.FromHexString(color);
     const p = m.getVerticesData(VertexBuffer.PositionKind) as ArrayLike<number>;
     const colors = new Float32Array((p.length / 3) * 4);
     for (let i = 0; i < p.length / 3; i++) {
       const s = shade(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
-      colors.set([c.r * s, c.g * s, c.b * s, 1], i * 4);
+      colors.set([c.r * s, c.g * s, c.b * s, kindNumber(kind)], i * 4);
     }
     m.setVerticesData(VertexBuffer.ColorKind, colors);
     m.setVerticesData(VertexBuffer.UVKind, new Float32Array((p.length / 3) * 2)); // all pieces need the same kinds of data
@@ -258,12 +276,44 @@ export function makeGlow(scene: Scene, intensity: number): GlowLayer {
   glow.intensity = intensity;
   const isDark = (m: { metadata: unknown }) => (m.metadata as { dark?: boolean } | null)?.dark === true;
   glow.customEmissiveColorSelector = (mesh, _part, material, result) => {
-    const c = (material as StandardMaterial).emissiveColor;
+    const c = (material as StandardMaterial).emissiveColor as Color3 | undefined;
     if (isDark(mesh) || !c) result.set(0, 0, 0, 1);
     else result.set(c.r, c.g, c.b, material.alpha);
   };
   glow.customEmissiveTextureSelector = (mesh, _part, material) => (isDark(mesh) ? null : (material as StandardMaterial).emissiveTexture) as Texture;
   return glow;
+}
+
+/** @param size width, height, depth */
+export function rockMesh(scene: Scene, size: Three, seed: number, detail = Math.max(...size) > 20 ? 7 : Math.max(...size) > 3 ? 8 : 4, ledges = 1): Mesh {
+  const m = MeshBuilder.CreateIcoSphere("rock", { radius: 0.5, subdivisions: detail, flat: false }, scene);
+  const p = m.getVerticesData(VertexBuffer.PositionKind) as Float32Array;
+  for (let i = 0; i < p.length; i += 3) {
+    const [x, y, z] = [p[i], p[i + 1], p[i + 2]];
+    const lumps = 0.16 * Math.sin(x * 9 + seed) + 0.13 * Math.sin(z * 11 + seed * 2.3) + 0.1 * Math.sin(y * 13 + seed * 3.1);
+    const cuts = 0.06 * Math.sin(x * 23 + z * 17 + seed * 1.7) + 0.05 * Math.sin(z * 29 - x * 13 + y * 7 + seed * 4.1) + 0.03 * Math.sin(x * 47 + y * 31 + seed);
+    const bump = 1 + lumps + cuts;
+    // Ledges, like desert rock: steep, then a step back
+    const steps = (y + 0.5) * 6 + 0.25 * Math.sin(x * 7 + z * 5 + seed);
+    const ledge = Math.floor(steps) + Math.min(1, Math.max(0, ((steps % 1) - 0.72) / 0.28)) ** 2;
+    const terrace = ledge / 6 - 0.5;
+    const inward = 1 - 0.09 * ledges * (steps % 1);
+    p[i] = x * bump * inward * size[0];
+    p[i + 1] = (y * (1 - 0.45 * ledges) + terrace * 0.45 * ledges) * (1 + lumps * (1 - ledges)) * size[1];
+    p[i + 2] = z * bump * inward * size[2];
+  }
+  m.setVerticesData(VertexBuffer.PositionKind, p);
+  // Corners at the same spot share their light, or every triangle would show.
+  const spots = new Map<string, number>();
+  const same = Int32Array.from({ length: p.length / 3 }, (_, i) => {
+    const key = [0, 1, 2].map((k) => Math.round((p[i * 3 + k] / size[k]) * 4000)).join();
+    return spots.get(key) ?? (spots.set(key, i), i);
+  });
+  const normals = new Float32Array(p.length);
+  VertexData.ComputeNormals(p, Array.from(m.getIndices() as ArrayLike<number>, (i) => same[i]), normals);
+  same.forEach((from, i) => normals.copyWithin(i * 3, from * 3, from * 3 + 3));
+  m.setVerticesData(VertexBuffer.NormalKind, normals);
+  return m;
 }
 
 export function makeStatic(mesh: Mesh, scene: Scene, shape = PhysicsShapeType.BOX): PhysicsAggregate {

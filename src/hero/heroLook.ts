@@ -80,6 +80,7 @@ export class HeroLook {
     this.model.wear("shards", t.evil > 0.4);
     this.model.wear("horns", t.evil > 0.4 && !hat);
     this.model.wear("bowTie", outfit !== null);
+    this.model.wear("pouches", outfit === null);
     this.lightEyes(t);
     this.halo.setEnabled(t.good > 0.25);
   }

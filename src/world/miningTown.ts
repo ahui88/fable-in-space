@@ -7,10 +7,13 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import {
-  Color3, DynamicTexture, Mesh, MeshBuilder, StandardMaterial, Texture, TransformNode, Vector3,
+  Color3, Mesh, MeshBuilder, StandardMaterial, TransformNode, Vector3,
   type GlowLayer, type PhysicsBody, type Scene, type ShadowGenerator,
 } from "../core/babylon";
 import { LAYER } from "../core/physics";
+import { softBox } from "../look/shapes";
+import { Planet, Sky } from "../look/skies";
+import { sharedSurface, surface, tint } from "../look/surface";
 import { LevelKit, makeCrate, makeStatic, type SignStyle } from "./levelKit";
 import { parkedShip } from "./parkedShip";
 import { random, type Lighting, type Place } from "./place";
@@ -20,13 +23,15 @@ export type Decor = "strike" | "won" | "smiling" | "joking";
 
 const WOOD = "#7d5638", RUST = "#9a5a3a", STEEL = "#6d7480", DARK = "#33303a", TEAL = "#3f7f7d", PLUM = "#6b4f6e", GOLD = "#e0a63a";
 const ROCK = "#b0623a", ROCK_DARK = "#8f4c32";
+const KINDS = { [RUST]: "wood", [PLUM]: "wood", [TEAL]: "wood", [STEEL]: "metal", [DARK]: "metal", [ROCK]: "rock", [ROCK_DARK]: "rock", "#d9d0bb": "wood", "#b04a3f": "wood", "#5a3626": "wood", "#3f2c42": "wood", "#21403f": "wood", "#7a4a34": "metal", "#8fa3b5": "paint", "#7a736a": "concrete" } as const;
 const SHOP: SignStyle = { ink: "#2b2118", paper: "#f0dfb4" };
 const COMPANY: SignStyle = { ink: "#eaf6ff", paper: "#24507a" };
 const ANGRY: SignStyle = { ink: "#a3261c", paper: "#f4ecd8" };
 const HAPPY: SignStyle = { ink: "#ffffff", paper: "#ff5fa2" };
 
-export function buildMiningTown(scene: Scene, { shadows, glow }: Lighting): Place {
-  const kit = new LevelKit(scene, shadows);
+export function buildMiningTown(scene: Scene, lighting: Lighting): Place {
+  const { shadows, glow } = lighting;
+  const kit = new LevelKit(scene, shadows, 16, KINDS);
   buildGround(scene);
   kit.solid([140, 1, 140], [0, -0.5, 0]);
   buildCliffs(kit);
@@ -52,7 +57,7 @@ export function buildMiningTown(scene: Scene, { shadows, glow }: Lighting): Plac
   buildDecor(kit);
   kit.finish();
   for (const g of ["won", "smiling", "joking", "ad0", "ad1", "ad2", "ad2evil", "statue miners", "statue both", "statue company"]) kit.show(g, false);
-  for (const m of buildSky(scene)) glow.addExcludedMesh(m);
+  for (const m of buildSky(scene, lighting)) glow.addExcludedMesh(m);
 
   const crates = buildCrates(scene, shadows);
   const gate = buildGate(scene, glow);
@@ -107,38 +112,9 @@ export function buildMiningTown(scene: Scene, { shadows, glow }: Lighting): Plac
 // ── The land ────────────────────────────────────────────────────────────────
 
 function buildGround(scene: Scene): void {
-  const size = 1024;
-  const tex = new DynamicTexture("dirt", size, scene, true);
-  const ctx = tex.getContext() as CanvasRenderingContext2D;
-  ctx.fillStyle = "#b06a40";
-  ctx.fillRect(0, 0, size, size);
-  const rand = random(11);
-  // Soft patches first, then grit. Each is drawn on both sides of the edges, so the tiles join.
-  const spot = (x: number, y: number, r: number, color: string) => {
-    ctx.fillStyle = color;
-    for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) {
-      if (x + dx + r < 0 || x + dx - r > size || y + dy + r < 0 || y + dy - r > size) continue;
-      ctx.beginPath();
-      ctx.arc(x + dx, y + dy, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  };
-  for (let i = 0; i < 260; i++) spot(rand() * size, rand() * size, 30 + rand() * 90, `rgba(${rand() < 0.5 ? "214,140,92" : "140,78,50"},${0.03 + rand() * 0.05})`);
-  for (let i = 0; i < 5200; i++) spot(rand() * size, rand() * size, 0.6 + rand() * 2, `rgba(${rand() < 0.5 ? "226,158,110" : "98,54,36"},${0.25 + rand() * 0.4})`);
-  for (let i = 0; i < 90; i++) {
-    const [x, y, r] = [rand() * size, rand() * size, 3 + rand() * 6];
-    spot(x + 2, y + 3, r, "rgba(70,38,28,.55)");
-    spot(x, y, r, "#a8704e");
-  }
-  tex.update();
-  tex.wrapU = tex.wrapV = Texture.WRAP_ADDRESSMODE;
-
-  tex.anisotropicFilteringLevel = 8;
-  const mat = new StandardMaterial("dirt", scene);
-  mat.diffuseTexture = tex;
-  mat.specularColor = Color3.Black();
+  const mat = surface("dirt", scene, { world: true, kind: "ground" });
   const ground = MeshBuilder.CreateGround("ground", { width: 260, height: 260 }, scene);
-  tex.uScale = tex.vScale = 24;
+  tint(ground, "#c67c56", "ground");
   ground.material = mat;
   ground.receiveShadows = true;
   ground.isPickable = false;
@@ -557,14 +533,14 @@ function cart(kit: LevelKit, solid: boolean): void {
 // ── What moves ──────────────────────────────────────────────────────────────
 
 function buildCrates(scene: Scene, shadows: ShadowGenerator): PhysicsBody[] {
-  const mat = new StandardMaterial("crate", scene);
-  mat.diffuseColor = Color3.FromHexString("#8a6844");
-  mat.specularColor = Color3.Black();
+  const mat = sharedSurface(scene, "own");
   const places: [number, number, number][] = [[-9, 0.5, 40], [-8, 0.5, 40.4], [-8.6, 1.5, 40.1], [9.5, 0.5, 33], [10, 0.5, 34.1], [3.4, 0.5, 43], [-13, 0.5, 29]];
   return places.map(([x, y, z], i) => {
-    const c = MeshBuilder.CreateBox(`crate${i}`, { size: 0.95 }, scene);
+    const c = softBox(`crate${i}`, 0.95, 0.95, 0.95, scene);
+    tint(c, "#94704a", "wood");
     const bands = [-0.4, 0.4].map((dy) => {
-      const b = MeshBuilder.CreateBox("band", { width: 0.99, height: 0.1, depth: 0.99 }, scene);
+      const b = softBox("band", 0.99, 0.1, 0.99, scene);
+      tint(b, "#6d7480", "metal");
       b.position.y = dy;
       b.parent = c;
       b.material = mat;
@@ -606,8 +582,6 @@ export function buildGate(scene: Scene, glow: GlowLayer, x = 0, z = 22, color = 
 }
 
 function buildWheel(scene: Scene, shadows: ShadowGenerator): TransformNode {
-  const mat = new StandardMaterial("wheel", scene);
-  mat.diffuseColor = Color3.FromHexString(DARK);
   const rim = MeshBuilder.CreateTorus("wheel", { diameter: 2.6, thickness: 0.18, tessellation: 28 }, scene);
   rim.rotation.z = Math.PI / 2;
   const spokes = [0, 1, 2].map((i) => {
@@ -616,7 +590,8 @@ function buildWheel(scene: Scene, shadows: ShadowGenerator): TransformNode {
     return s;
   });
   const m = Mesh.MergeMeshes([rim, ...spokes], true) as Mesh;
-  m.material = mat;
+  tint(m, RUST, "metal");
+  m.material = sharedSurface(scene, "own");
   m.position.set(14, 12.4, 43.2);
   shadows.addShadowCaster(m);
   return m;
@@ -644,60 +619,13 @@ function buildDust(scene: Scene): Mesh {
   return dust;
 }
 
-function buildSky(scene: Scene): Mesh[] {
-  const [w, h] = [1024, 512];
-  const tex = new DynamicTexture("dusk", { width: w, height: h }, scene, false);
-  const ctx = tex.getContext() as CanvasRenderingContext2D;
-  const g = ctx.createLinearGradient(0, 0, 0, h);
-  for (const [at, color] of [[0, "#1d2c55"], [0.18, "#39548a"], [0.3, "#6f7fa6"], [0.38, "#c49aa0"], [0.45, "#f0b58c"], [0.5, "#ffd9a6"], [0.53, "#eeb088"], [1, "#a55f42"]] as const) g.addColorStop(at, color);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, w, h);
-  const rand = random(9);
-  for (let i = 0; i < 220; i++) {
-    ctx.fillStyle = `rgba(255,240,220,${rand() * 0.7})`;
-    ctx.fillRect(rand() * w, rand() * h * 0.24, 1.3, 1.3);
-  }
-  for (let i = 0; i < 40; i++) {
-    // Thin bands of cloud
-    const [x, y, cw] = [rand() * w, h * (0.3 + rand() * 0.16), 60 + rand() * 170];
-    const c = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    c.addColorStop(0, `rgba(255,${170 + rand() * 50},150,.3)`);
-    c.addColorStop(1, "rgba(255,190,150,0)");
-    for (const dx of [-w, 0, w]) {
-      ctx.save();
-      ctx.translate(x + dx, y);
-      ctx.scale(cw, 3 + rand() * 5);
-      ctx.fillStyle = c;
-      ctx.beginPath();
-      ctx.arc(0, 0, 1, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-  }
-  tex.update();
-  const mat = new StandardMaterial("dusk", scene);
-  mat.backFaceCulling = false;
-  mat.disableLighting = true;
-  mat.emissiveTexture = tex;
-  mat.fogEnabled = false;
-  const dome = MeshBuilder.CreateSphere("sky", { diameter: 900, segments: 20, sideOrientation: 1 }, scene);
-  dome.material = mat;
-  dome.infiniteDistance = true;
-
-  const far = (name: string, color: string, glowing: string) => {
-    const m = new StandardMaterial(name, scene);
-    m.diffuseColor = Color3.FromHexString(color);
-    m.emissiveColor = Color3.FromHexString(glowing);
-    m.specularColor = Color3.Black();
-    m.fogEnabled = false;
-    return m;
-  };
-  const moon = MeshBuilder.CreateSphere("moon", { diameter: 90, segments: 32 }, scene);
-  moon.position.set(120, 135, 330);
-  moon.material = far("moon", "#b98a8a", "#4a3a48");
-  const small = MeshBuilder.CreateSphere("smallMoon", { diameter: 26, segments: 24 }, scene);
-  small.position.set(-90, 160, 330);
-  small.material = far("smallMoon", "#9ab0b0", "#3a4650");
-  for (const m of [dome, moon, small]) m.isPickable = false;
-  return [dome, moon, small];
+/** Late afternoon on a dry planet, with a striped neighbor. */
+function buildSky(scene: Scene, lighting: Lighting): Mesh[] {
+  const sun = new Vector3(0.62, -0.42, -0.5); // where it hangs in the sky, not exactly where the light comes from
+  const sky = new Sky(scene, { top: "#1f5f92", middle: "#5f9fb4", horizon: "#f3cfa2", below: "#a5694a", glow: "#ffb070", reach: 0.8, clouds: 0.42, cloudColor: "#fff0dc", cloudShade: "#b98a86", stars: 0.12 }, sun);
+  const front = new Vector3(0.75, -0.35, 0.55);
+  const neighbor = new Planet(scene, "moon", { kind: "stripes", colors: ["#a9786f", "#d6a48f", "#f0d3bb"], air: "#ffe0c4", ring: "#f5d9bd" }, new Vector3(-70, 150, 340), 118, front, 0.3, "#a9bcbc");
+  const small = new Planet(scene, "small moon", { kind: "rock", colors: ["#7f8f96", "#a9b9bb", "#dfe6e2"], air: "#e8f2f2" }, new Vector3(150, 175, 320), 24, front, 0.3, "#a9bcbc");
+  lighting.watch(sky, neighbor, small);
+  return [sky.dome, ...neighbor.meshes, ...small.meshes];
 }

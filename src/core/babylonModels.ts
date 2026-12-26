@@ -14,3 +14,24 @@ export type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import "@babylonjs/core/Animations/animatable"; // playing animations
 import "@babylonjs/loaders/glTF/2.0/glTFLoader"; // .glb files
 import "@babylonjs/loaders/glTF/2.0/Extensions/EXT_texture_webp"; // small textures
+
+// ── The look of things (src/look/) ──
+export { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
+export type { MaterialDefines } from "@babylonjs/core/Materials/materialDefines";
+export type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
+export type { Material } from "@babylonjs/core/Materials/material";
+export { RawTexture2DArray } from "@babylonjs/core/Materials/Textures/rawTexture2DArray";
+export type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
+export { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
+export { RawCubeTexture } from "@babylonjs/core/Materials/Textures/rawCubeTexture";
+export { SphericalPolynomial } from "@babylonjs/core/Maths/sphericalPolynomial";
+export { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+export { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
+export { Effect } from "@babylonjs/core/Materials/effect";
+export { ColorCurves } from "@babylonjs/core/Materials/colorCurves";
+export { ImageProcessingConfiguration } from "@babylonjs/core/Materials/imageProcessingConfiguration";
+export { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline";
+export { SSAO2RenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline";
+import "@babylonjs/core/Rendering/prePassRendererSceneComponent"; // soft shadows in corners
+import "@babylonjs/core/Rendering/geometryBufferRendererSceneComponent";
+import "@babylonjs/core/PostProcesses/RenderPipeline/postProcessRenderPipelineManagerSceneComponent";

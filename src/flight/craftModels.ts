@@ -3,6 +3,9 @@
 
 import type { CraftKind } from "../config/flightData";
 import { Color3, Mesh, MeshBuilder, StandardMaterial, TransformNode, type Scene } from "../core/babylon";
+import type { PBRMaterial } from "../core/babylonModels";
+import { ShipModel } from "../look/shipModel";
+import { surface } from "../look/surface";
 import { buildParts, type Shape } from "../people/parts";
 
 type Three = [number, number, number];
@@ -11,17 +14,7 @@ const tube = (size: Three, at: Three, color: string, turn?: Three, taper?: numbe
 const lamp = (size: Three, at: Three, color: string): Shape => ({ bone: `lamp ${color}`, kind: "box", size, at, color });
 const ALONG: Three = [Math.PI / 2, 0, 0];
 
-const HULL = "#d8d2c4", STRIPE = "#e07b39", DARK = "#4a4f5c", PAPER = "#f4ecd8", FLAP = "#e2d3b2", RED = "#c23b3b", STEEL = "#7a8494";
-
-const SHIP: Shape[] = [
-  box([4.4, 2.4, 7.5], [0, 0, -0.5], HULL), box([4.7, 0.5, 7], [0, -0.6, -0.5], STRIPE), box([3.4, 0.5, 6.4], [0, 1.35, -0.8], DARK),
-  box([3, 1.7, 2.6], [0, 0.05, 4.1], HULL), box([2.6, 0.9, 1.3], [0, -0.3, 5.5], HULL), box([2.5, 0.75, 0.9], [0, 0.65, 5.05], "#27506a", [0.5, 0, 0]),
-  box([1.2, 0.5, 1.3], [0.4, 1.8, -1.6], "#8fa0a8"), tube([0.12, 1.6, 0.12], [-1.1, 2.2, -2.6], DARK), box([1.1, 0.8, 0.05], [1.2, 0.4, 3.28], "#b9a98a", [0, 0, 0.12]),
-  ...[-1, 1].flatMap((s): Shape[] => [
-    tube([1.7, 4.4, 1.7], [s * 3.1, 0.1, -2.2], DARK, ALONG), tube([1.6, 0.5, 1.6], [s * 3.1, 0.1, -4.6], "#2b2d36", ALONG), box([1.4, 0.25, 2.4], [s * 2.6, 0.5, -1.6], STRIPE),
-    tube([0.3, 2.4, 0.3], [s * 2.6, -0.7, 2.6], "#2b2d36", ALONG), lamp([0.95, 0.95, 0.1], [s * 3.1, 0.1, -4.88], "#6fd8ff"),
-  ]),
-];
+const DARK = "#4a4f5c", PAPER = "#f4ecd8", FLAP = "#e2d3b2", RED = "#c23b3b", STEEL = "#7a8494";
 
 const MODELS: Record<CraftKind, Shape[]> = {
   // An envelope with engines, and a red stamp that means it
@@ -65,14 +58,12 @@ export interface CraftModel {
 }
 
 export class CraftModels {
-  private paint: StandardMaterial;
+  private paint: PBRMaterial;
   private lamps = new Map<string, StandardMaterial>();
   private patterns = new Map<string, { mesh: Mesh; lamp: string | null }[]>();
 
   constructor(private readonly scene: Scene) {
-    this.paint = new StandardMaterial("craft paint", scene);
-    this.paint.specularColor = new Color3(0.1, 0.1, 0.1);
-    this.paint.emissiveColor = new Color3(0.13, 0.12, 0.14);
+    this.paint = surface("craft paint", scene, { scale: 0.4 });
     this.paint.fogEnabled = false;
   }
 
@@ -88,9 +79,10 @@ export class CraftModels {
   }
 
   create(kind: CraftKind | "ship"): CraftModel {
+    if (kind === "ship") return this.home();
     let pattern = this.patterns.get(kind);
     if (!pattern) {
-      pattern = buildParts(this.scene, kind === "ship" ? SHIP : MODELS[kind]).map(({ bone, mesh }) => {
+      pattern = buildParts(this.scene, MODELS[kind], "guess").map(({ bone, mesh }) => {
         const lamp = bone.startsWith("lamp") ? bone.slice(5) : null;
         mesh.material = lamp ? this.lamp(lamp) : this.paint;
         if (lamp) mesh.useVertexColors = false;
@@ -102,14 +94,27 @@ export class CraftModels {
       this.patterns.set(kind, pattern);
     }
     const root = new TransformNode(`craft ${kind}`, this.scene);
-    const flames: Mesh[] = [];
     const meshes = pattern.map(({ mesh, lamp }) => {
       const m = mesh.clone(mesh.name, root) as Mesh; // shares its shape with the pattern
       m.setEnabled(true);
       return { m, lamp };
     });
-    const color = kind === "ship" ? "#6fd8ff" : "#ff8a4a";
-    for (const [x, y, z, s] of kind === "ship" ? [[-3.1, 0.1, -5, 1], [3.1, 0.1, -5, 1]] : kind === "reminder" ? [[-2.2, -0.35, -2.9, 0.6], [2.2, -0.35, -2.9, 0.6]] : kind === "notice" ? [[0, -0.1, -2.7, 0.5]] : kind === "agent" ? [[-4, -1, -3.7, 1.2], [4, -1, -3.7, 1.2]] : []) {
+    const flames = this.flames(root, "#ff8a4a", kind === "reminder" ? [[-2.2, -0.35, -2.9, 0.6], [2.2, -0.35, -2.9, 0.6]] : kind === "notice" ? [[0, -0.1, -2.7, 0.5]] : kind === "agent" ? [[-4, -1, -3.7, 1.2], [4, -1, -3.7, 1.2]] : []);
+    return { root, meshes: meshes.map((x) => x.m), flames };
+  }
+
+  /** The Second Notice. */
+  private home(): CraftModel {
+    const copy = ShipModel.copy(this.scene, "craft ship");
+    if (!copy) throw new Error("The ship's model isn't loaded");
+    for (const m of copy.meshes) m.applyFog = false;
+    return { ...copy, flames: this.flames(copy.root, "#6fd8ff", [[-2.72, 0.12, -4.9, 1.05], [2.66, 0.02, -5.2, 0.95]]) };
+  }
+
+  /** @param at x, y, z and width */
+  private flames(root: TransformNode, color: string, at: number[][]): Mesh[] {
+    const flames: Mesh[] = [];
+    for (const [x, y, z, s] of at) {
       const f = MeshBuilder.CreateCylinder("flame", { height: 1, diameterBottom: 1, diameterTop: 0.1, tessellation: 8 }, this.scene);
       f.bakeTransformIntoVertices(f.computeWorldMatrix(true));
       f.setPivotPoint(f.position.add(f.position)); // around its middle; moved back below
@@ -121,6 +126,6 @@ export class CraftModels {
       f.isPickable = false;
       flames.push(f);
     }
-    return { root, meshes: meshes.map((x) => x.m), flames };
+    return flames;
   }
 }

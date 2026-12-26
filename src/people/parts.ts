@@ -3,6 +3,8 @@
 
 import { Color3, Mesh, MeshBuilder, Quaternion, Vector3, type Scene } from "../core/babylon";
 import { VertexBuffer } from "../core/babylonModels";
+import { softBox } from "../look/shapes";
+import { kindNumber, kindOf, type Kind } from "../look/surface";
 import type { Extra, Look, Scar } from "../config/looks";
 
 /** Places are in meters on a man 1.8 m tall, standing at the middle, looking along +z. His right is +x. */
@@ -13,6 +15,8 @@ export interface Shape {
   at: [number, number, number];
   turn?: [number, number, number];
   color: string;
+  /** What it's made of. Left out: smooth, or a guess where buildParts is told to guess. */
+  made?: Kind;
   /** How much wider the bottom of a tube is than the top. */
   taper?: number;
 }
@@ -106,6 +110,14 @@ const EXTRAS: Record<Extra, (look: Look) => Shape[]> = {
     // Straps in short pieces, so they can follow a chest.
     ...[-1, 1].flatMap((s) => [1.5, 1.44, 1.38, 1.32, 1.26, 1.2].map((y, i): Shape => ({ bone: "spine_03", kind: "box", size: [0.035, 0.066, 0.02], at: [s * 0.12, y, [0.085, 0.125, 0.143, 0.142, 0.132, 0.122][i]], turn: [[-0.75, -0.45, -0.1, 0.1, 0.15, 0.15][i], 0, 0], color: "#6b4a34" }))),
   ],
+  // What a courier carries on his belt.
+  pouches: () => [
+    ...([[0.152, 0.05, 0.07], [-0.158, 0.035, 0.065], [0.085, 0.112, 0.055], [-0.09, -0.118, 0.085]] as const).flatMap(([x, z, w]): Shape[] => [
+      { bone: "pelvis", kind: "box", size: [w, 0.08, 0.046], at: [x, 0.962, z], color: "#4f3322", made: "leather" },
+      { bone: "pelvis", kind: "box", size: [w * 1.08, 0.032, 0.052], at: [x, 0.994, z], color: "#5c3d2a", made: "leather" },
+      { bone: "pelvis", kind: "ball", size: [0.011, 0.011, 0.011], at: [x, 0.982, z + Math.sign(z) * 0.027], color: "#d9a441", made: "metal" },
+    ]),
+  ],
   kerchief: () => [
     { bone: "neck_01", kind: "ring", size: [0.128, 0.04, 0.135], at: [0, 1.525, -0.02], turn: [0.35, 0, 0], color: "#c23b3b" },
     { bone: "neck_01", kind: "ball", size: [0.045, 0.05, 0.04], at: [0, 1.495, 0.055], color: "#c23b3b" },
@@ -146,33 +158,34 @@ const SCAR_SHAPES: Record<Scar, Shape[]> = {
 /** On arms and hands, places are measured along the bone instead: y runs from the joint outward. */
 export const isAlongBone = (bone: string): boolean => /^(hand|lowerarm|upperarm)/.test(bone);
 
-function build(scene: Scene, s: Shape): Mesh {
+function build(scene: Scene, s: Shape, usual: Kind | "guess"): Mesh {
   const [w, h, d] = s.size;
   let m: Mesh;
-  if (s.kind === "box") m = MeshBuilder.CreateBox("part", { width: w, height: h, depth: d }, scene);
-  else if (s.kind === "ball") m = MeshBuilder.CreateSphere("part", { diameterX: w, diameterY: h, diameterZ: d, segments: 6 }, scene);
-  else if (s.kind === "dome") m = MeshBuilder.CreateSphere("part", { diameterX: w, diameterY: h * 1.6, diameterZ: d, segments: 8, slice: 0.5 }, scene);
+  if (s.kind === "box") m = softBox("part", w, h, d, scene, 0.12);
+  else if (s.kind === "ball") m = MeshBuilder.CreateSphere("part", { diameterX: w, diameterY: h, diameterZ: d, segments: 12 }, scene);
+  else if (s.kind === "dome") m = MeshBuilder.CreateSphere("part", { diameterX: w, diameterY: h * 1.6, diameterZ: d, segments: 14, slice: 0.5 }, scene);
   else if (s.kind === "ring") {
-    m = MeshBuilder.CreateTorus("part", { diameter: 1, thickness: h / w, tessellation: 20 }, scene);
+    m = MeshBuilder.CreateTorus("part", { diameter: 1, thickness: h / w, tessellation: 28 }, scene);
     m.scaling.set(w, w, d);
   } else {
-    m = MeshBuilder.CreateCylinder("part", { diameterTop: 1, diameterBottom: s.taper ?? 1, height: h, tessellation: 16 }, scene);
+    m = MeshBuilder.CreateCylinder("part", { diameterTop: 1, diameterBottom: s.taper ?? 1, height: h, tessellation: 22 }, scene);
     m.scaling.set(w, 1, d);
   }
   const c = Color3.FromHexString(s.color);
   const n = m.getTotalVertices();
   const colors = new Float32Array(n * 4);
-  for (let i = 0; i < n; i++) colors.set([c.r, c.g, c.b, 1], i * 4);
+  const kind = kindNumber(s.made ?? (usual === "guess" ? kindOf(s.color) : usual));
+  for (let i = 0; i < n; i++) colors.set([c.r, c.g, c.b, kind], i * 4);
   m.setVerticesData(VertexBuffer.ColorKind, colors);
   m.rotationQuaternion = s.turn ? Quaternion.FromEulerAngles(...s.turn) : null;
   m.position = new Vector3(...s.at);
   return m;
 }
 
-/** One mesh per bone. */
-export function buildParts(scene: Scene, shapes: Shape[]): { bone: string; mesh: Mesh }[] {
+/** One mesh per bone. @param usual what things are made of unless they say so */
+export function buildParts(scene: Scene, shapes: Shape[], usual: Kind | "guess" = "smooth"): { bone: string; mesh: Mesh }[] {
   const byBone = new Map<string, Mesh[]>();
-  for (const s of shapes) byBone.set(s.bone, [...(byBone.get(s.bone) ?? []), build(scene, s)]);
+  for (const s of shapes) byBone.set(s.bone, [...(byBone.get(s.bone) ?? []), build(scene, s, usual)]);
   return [...byBone].map(([bone, meshes]) => ({ bone, mesh: Mesh.MergeMeshes(meshes, true) as Mesh }));
 }
 

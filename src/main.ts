@@ -58,6 +58,11 @@ import { buildCasino } from "./world/casino";
 import { buildHeadOffice } from "./world/headOffice";
 import { buildMiningTown } from "./world/miningTown";
 import { Lighting, Places } from "./world/place";
+import { Film } from "./look/film";
+import { ShipModel } from "./look/shipModel";
+import { loadSurfaces } from "./look/surface";
+import { viewAt, Viewpoint } from "./look/viewpoint";
+import { SEEN_NEWS } from "./config/viewData";
 import { SHIP } from "./config/flightData";
 import { FINAL_OBJECTIVES } from "./config/officeData";
 import { Flight } from "./flight/flight";
@@ -82,6 +87,7 @@ async function start(): Promise<void> {
   scene.preventDefaultOnPointerUp = false;
 
   await enablePhysics(scene);
+  await Promise.all([loadSurfaces(scene), ShipModel.load(scene)]);
 
   const input = new Input(canvas, settings.bindings);
   const places = isRange ? null : new Places(scene, new Lighting(scene), { overtime: buildMiningTown, casino: buildCasino, office: buildHeadOffice, ship: buildShipInterior });
@@ -90,6 +96,8 @@ async function start(): Promise<void> {
   const hero = new Hero(scene, level.spawnPoint, HeroModel.create(scene, people, level.shadows));
   const cam = new ChaseCamera(scene);
   scene.activeCamera = cam.camera;
+  const film = new Film(scene, cam.camera);
+  const viewpoint = new Viewpoint();
 
   // ── Combat ───────────────────────────────────────────────────────────────
   const fx = new Effects(scene);
@@ -200,11 +208,35 @@ async function start(): Promise<void> {
     }
   }, true);
 
+  const quality = new Quality(engine, scene, (g) => film.setGraphics(g));
+  // Good and evil change what the hero sees. Skies, light and surfaces follow in small steps.
+  let seenBy: Director | null = null;
+  let seenMood = 9;
+  const told = new Set<"good" | "evil">();
+  const seeWorld = (dt: number) => {
+    const good = director?.story.good ?? 0;
+    if (director !== seenBy) viewpoint.settle(good); // a loaded game: it has looked like this for a while
+    seenBy = director;
+    viewpoint.tick(dt, good);
+    if (Math.abs(viewpoint.mood - seenMood) < 0.004) return;
+    seenMood = viewpoint.mood;
+    const view = viewAt(seenMood);
+    places?.lighting.see(view);
+    film.see(view);
+    const side = viewpoint.lasting > SEEN_NEWS.at ? "good" : viewpoint.lasting < -SEEN_NEWS.at ? "evil" : null;
+    if (side && director && !told.has(side) && !isPanelOpen()) {
+      if (viewpoint.age > 5) storyHud.toast(SEEN_NEWS[side].title, SEEN_NEWS[side].text, side === "good" ? "#8fe6e0" : "#c9a37a");
+      told.add(side);
+    }
+  };
+  seeWorld(0);
   const applySettings = () => {
     cam.lookSpeed = settings.lookSpeed;
     cam.invertY = settings.invertY;
     sounds.setLevels(settings.sound, settings.music);
     hud.setKeys(settings.bindings);
+    viewpoint.on = settings.moralView;
+    quality.choose(settings.graphics);
   };
   const menus = new Menus(settings, applySettings, () => {
     save();
@@ -213,7 +245,6 @@ async function start(): Promise<void> {
   });
 
   // ── Touch: the same game, played with two thumbs ─────────────────────────
-  let quality: Quality | null = null;
   const begin = () => {
     // A tap or click is the moment browsers allow sound, mouse capture and full screen.
     sounds.unlock();
@@ -235,7 +266,8 @@ async function start(): Promise<void> {
     touch.show(on);
     hud.setTouch(on);
     storyHud.setTouch(on);
-    if (on) quality ??= new Quality(engine, scene);
+    quality.setTouch(on);
+    applySettings();
   };
   if (places) hud.setStory();
   setTouch(wantsTouch());
@@ -332,8 +364,8 @@ async function start(): Promise<void> {
     const isWaiting = isPanelOpen() || (input.started && !input.hasMouse);
     const paused = isWaiting || menus.isTitleOpen;
     if (!paused) alpha = loop.advance(frameSeconds);
+    if (input.started && !paused) quality.frame(frameSeconds);
     if (input.isTouch) {
-      if (input.started && !paused) quality?.frame(frameSeconds);
       if (wasPlaying !== input.hasMouse) refreshPrompt(); // e.g. back from a phone call
     }
     wasPlaying = input.hasMouse;
@@ -344,6 +376,7 @@ async function start(): Promise<void> {
     fx.update(paused ? 0 : step);
 
     heroLook.update(isWaiting ? 0 : step);
+    seeWorld(isWaiting ? 0 : step);
     shift.update(step);
     if (shift.isOpen) director?.passTime(step); // paydays don't wait for the end of a shift
     if (mirror.isOpen) lookInMirror();
@@ -410,8 +443,9 @@ async function start(): Promise<void> {
     if (input.wasPressed("mute")) sounds.muted = !sounds.muted;
     if (!paused) loop.advance(frameSeconds);
     if (!flight?.isOn) return;
+    seeWorld(paused ? 0 : step);
+    if (!paused) quality.frame(frameSeconds);
     if (input.isTouch) {
-      if (!paused) quality?.frame(frameSeconds);
       if (wasPlaying !== input.hasMouse) refreshPrompt();
       const left = flight.fight?.ship.trashWait ?? 0;
       touch.update(input.hasMouse, { aiming: false, powerLeft: left, powerWait: left / SHIP.trash.wait, use: "", hasEmotes: false, canUpgrade: false, muted: sounds.muted, flying: true });
@@ -546,7 +580,7 @@ async function start(): Promise<void> {
   }
 
   // Handy for poking at things from the browser console: `game.hero`, `game.scene`, ...
-  const game: Record<string, unknown> = { engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director };
+  const game: Record<string, unknown> = { viewpoint, film, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director };
   (window as unknown as { game: unknown }).game = game;
 
   engine.runRenderLoop(() => scene.render());

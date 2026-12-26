@@ -12,7 +12,7 @@ import type { PersonId } from "./storyData";
 
 export type HairStyle = "parted" | "buzzed" | "long" | "buns" | "bald";
 export type Extra =
-  | "hardHat" | "cap" | "goggles" | "glasses" | "moustache" | "tie" | "apron" | "hammer" | "tablet" | "stethoscope" | "backpack" | "kerchief" | "parcel" | "bowTie" | "cummerbund" | "shades" | "shards" | "horns" | "topHat" | "monocle";
+  | "hardHat" | "cap" | "goggles" | "glasses" | "moustache" | "tie" | "apron" | "hammer" | "tablet" | "stethoscope" | "backpack" | "kerchief" | "parcel" | "bowTie" | "cummerbund" | "shades" | "shards" | "horns" | "topHat" | "monocle" | "pouches";
 
 export interface Look {
   body: "man" | "woman";

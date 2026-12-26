@@ -6,8 +6,10 @@
 // He's built and moved by code: six parts that swing from sine waves.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { Color3, StandardMaterial, TransformNode, Vector3, type Mesh, type Scene, type ShadowGenerator } from "../core/babylon";
+import { TransformNode, Vector3, type Mesh, type Scene, type ShadowGenerator } from "../core/babylon";
 import { clamp, lerpAngle } from "../core/math";
+import type { PBRMaterial } from "../core/babylonModels";
+import { surface } from "../look/surface";
 import { buildParts, type Shape } from "./parts";
 
 /** Meters between crumbs, and how far behind you he likes to be. */
@@ -86,7 +88,7 @@ export class Dog {
   private root: TransformNode;
   private nodes = {} as Record<Part, TransformNode>;
   private meshes: Mesh[] = [];
-  private mat: StandardMaterial;
+  private mat: PBRMaterial;
   private trail: Vector3[] = [];
   private yaw = 0;
   private stride = 0;
@@ -100,9 +102,7 @@ export class Dog {
   constructor(private readonly scene: Scene, private readonly shadows: ShadowGenerator) {
     this.root = new TransformNode("dog", scene);
     this.root.scaling.setAll(1.05);
-    this.mat = new StandardMaterial("dog", scene);
-    this.mat.specularColor = new Color3(0.04, 0.04, 0.04);
-    this.mat.emissiveColor = new Color3(0.08, 0.07, 0.07);
+    this.mat = surface("dog", scene, { scale: 2.2 });
     const parts = Object.keys(PIVOTS) as Part[];
     for (const p of parts) this.nodes[p] = new TransformNode(`dog ${p}`, scene);
     for (const p of parts) {
@@ -123,7 +123,7 @@ export class Dog {
       this.shadows.removeShadowCaster(m);
       m.dispose();
     }
-    this.meshes = buildParts(this.scene, shapes(side, bow)).map(({ bone, mesh }) => {
+    this.meshes = buildParts(this.scene, shapes(side, bow), "carpet").map(({ bone, mesh }) => {
       const [x, y, z] = PIVOTS[bone as Part];
       mesh.parent = this.nodes[bone as Part];
       mesh.position.set(-x, -y, -z);

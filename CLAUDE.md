@@ -53,7 +53,8 @@ Anthony can switch modes mid-task. Small changes that skip the pipeline don't ne
 - `src/config/tuning.ts`: movement and camera feel. `src/config/combatData.ts`: weapons, enemies, waves, XP. `src/config/upgradeData.ts`: upgrades and what they cost. `src/config/heroAnimData.ts`: which moment of which clip fits which moment of a move.
 - `src/config/storyData.ts`: the first quest, every line and choice. `casinoData.ts`: the second quest and the house rules. `workData.ts`: jobs, shops, rumors. `crewData.ts`: Nan, the dog, who can move in. `loveData.ts`: the four you can court, with every question and present. `fameData.ts`: statues and billboards. `flightData.ts`: space combat, ship parts, radio lines. `officeData.ts`: the final chapter, the endings and the epilogue.
 - `src/world/`: the places (`miningTown.ts`, `casino.ts`, `headOffice.ts`, `shipInterior.ts`); `place.ts` explains how they work. `src/config/looks.ts`: what everyone looks like (also how to add people, from a photo too: see the art bible; never commit the photo).
-- `src/enemies/enemyPose.ts`: how the robots move. `scripts/build-enemies.py`: their models (needs `pip install bpy`).
+- `src/look/`: materials, skies, light and how good and evil change the view (numbers in `src/config/viewData.ts`). New shapes get their color and surface with `tint()` or the level kit; never make a plain `StandardMaterial` for something solid.
+- `src/enemies/enemyPose.ts`: how the robots move. `scripts/build-enemies.py`: their models (needs `pip install bpy`). `scripts/build-ship.py` (the ship), `build-surfaces.py` (surfaces), `build-suit.py` (the hero's suit).
 - `DEVLOG.md`: session log. `CREDITS.md`: asset licenses.
 
 ## Design pillars (priority order; cut from the bottom)
@@ -71,7 +72,7 @@ npm run typecheck    # TypeScript check
 npm test             # unit tests (also run before every deploy)
 npm run build        # production build (dist/)
 npm run build:single # one shareable HTML file (dist-single/)
-# Browser tests, after `npm run preview`: smoke-test (movement), combat-input-test (mouse and keys), combat-test (the fight), story-test (first quest, all endings), ship-test (ship, casino quest, crew), work-test (jobs, shops, small games), love-test (courting, marriage, statues), flight-test (space combat, workbench), final-test (the last chapter, all four endings), full-test (one whole game), touch-test (phones)
+# Browser tests, after `npm run preview`: smoke-test (movement), combat-input-test (mouse and keys), combat-test (the fight), story-test (first quest, all endings), ship-test (ship, casino quest, crew), work-test (jobs, shops, small games), love-test (courting, marriage, statues), flight-test (space combat, workbench), final-test (the last chapter, all four endings), full-test (one whole game), look-test (good and evil change the view), touch-test (phones)
 python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots
 ```
 
