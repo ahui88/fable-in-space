@@ -26,7 +26,7 @@ import type { LoveNews } from "./love";
 import { Statue } from "../world/statue";
 import { CREW, DOG_NAME, isCrewId, PETS, PETS_EVIL, type CrewId } from "../config/crewData";
 import type { EmoteClip } from "../config/heroAnimData";
-import { Color3, Vector3, type Scene, Ray } from "../core/babylon";
+import { Color3, Vector3, type Mesh, type Scene, Ray } from "../core/babylon";
 import type { Input } from "../core/input";
 import { LAYER, WorldRays } from "../core/physics";
 import type { Effects } from "../fx/effects";
@@ -34,6 +34,7 @@ import type { Sounds } from "../fx/sounds";
 import type { Hero } from "../hero/hero";
 import type { PeopleModels } from "../people/peopleModels";
 import { Dog, SMELLS } from "../people/dog";
+import { Figure } from "../people/crowd";
 import { Bystander, Townsperson, type Mood } from "../people/townsperson";
 import { DialogueBox } from "../ui/dialogueBox";
 import type { StoryHud, StoryInfo } from "../ui/storyHud";
@@ -43,7 +44,9 @@ import { CustomsDrone } from "../world/customsDrone";
 import type { Place, Places, Spot, Usable } from "../world/place";
 import type { Feeling } from "../config/faceData";
 import { feelingsOf } from "../config/feelingData";
-import type { Performer } from "../people/performer";
+import { nextSpot, PAINT_NEWS, PAINT_SPOTS, PAINT_PEOPLE, PAINT_QUEST, paintObjective, type PaintSpot } from "../config/paintData";
+import { isPainted, type PaintedPlace } from "../world/paintedPlanet";
+import { Performer } from "../people/performer";
 import { Conversation } from "./conversation";
 import { CARGO_FINDS, type StoryState } from "./story";
 import { gossipHere } from "./gossip";
@@ -52,9 +55,9 @@ import { LOOK_BARKS } from "../config/transformData";
 
 const PAINT = { union: new Color3(1, 0.72, 0.25), luggage: new Color3(0.36, 0.78, 0.86), gold: new Color3(1, 0.78, 0.3) };
 /** Coming out of the ship. */
-const WELCOME: Record<PlanetId, [string, string]> = { overtime: ["Overtime", "A Consolidated Everything community."], casino: ["The Golden Exit", "Every door leads further in."], office: ["Head Office", "Please have your reason ready."] };
-const CLINICS: Record<PlaceId, string> = { overtime: "Walk-It-Off Clinic", casino: "Walk-It-Off Clinic, West Branch", office: "Walk-It-Off Clinic, Corporate Partner", ship: "Nan's sofa" };
-const PLANET_NAMES: Record<PlanetId, string> = { overtime: "Overtime", casino: "the Golden Exit", office: "Head Office" };
+const WELCOME: Record<PlanetId, [string, string]> = { overtime: ["Overtime", "A Consolidated Everything community."], casino: ["The Golden Exit", "Every door leads further in."], office: ["Head Office", "Please have your reason ready."], painted: ["Still Life", "Oil on planet. Unsigned."] };
+const CLINICS: Record<PlaceId, string> = { overtime: "Walk-It-Off Clinic", casino: "Walk-It-Off Clinic, West Branch", office: "Walk-It-Off Clinic, Corporate Partner", painted: "Walk-It-Off Clinic, in watercolor", ship: "Nan's sofa" };
+const PLANET_NAMES: Record<PlanetId, string> = { overtime: "Overtime", casino: "the Golden Exit", office: "Head Office", painted: "Still Life" };
 /** Seconds the wheel in the Pit takes to pick a rule. */
 const WHEEL_TIME = 1.9;
 /** And seconds to read it, before the robots come. */
@@ -175,6 +178,7 @@ export class Director {
     story.onFinal = (stage) => this.finalReached(stage);
     story.onSky = (what) => this.sky(what);
     story.onJoin = (who) => this.joined(who);
+    story.onPaint = (spot) => this.painted(spot);
     story.onWork = (what, credits) => this.workDone(what, credits);
     story.love.onNews = (what, who, credits) => this.loveNews(what, who, credits);
     s.fighter.health.setMax(100 + story.extraHealth);
@@ -299,7 +303,8 @@ export class Director {
   stepOut(): void {
     this.s.sounds.play("door");
     const { planet } = this.story;
-    this.travel(...WELCOME[planet], false, () => this.arrive(planet));
+    const [name, words] = WELCOME[planet];
+    this.travel(name, planet === "painted" && this.story.art.end === "signed" ? "Oil on planet. Signed." : words, false, () => this.arrive(planet));
   }
 
   /** For tests: nobody out there. */
@@ -516,13 +521,14 @@ export class Director {
     const here = hero.position;
     const { job } = story.work;
     const isLast = story.trip === "done" && story.final !== "none" && story.final !== "done";
+    const side = this.place.id === "painted" ? paintObjective(story.art) : null;
     const main = isLast ? FINAL_OBJECTIVES[story.final] : story.trip === "none" ? OBJECTIVES[story.stage].text : TRIP_OBJECTIVES[story.trip];
     const key = input.bindings.label("interact");
     const use = this.usable();
     return {
-      quest: job ? (job.kind === "bounty" ? "Bounty" : "Cargo") : story.trip === "none" ? QUEST_NAME : isLast ? FINAL_NAME : story.trip === "done" ? "Free time" : TRIP_NAME,
-      objective: job ? jobWords(job, story) : main,
-      also: job && (story.trip !== "done" || isLast) ? `Also: ${main}` : "",
+      quest: side ? PAINT_QUEST : job ? (job.kind === "bounty" ? "Bounty" : "Cargo") : story.trip === "none" ? QUEST_NAME : isLast ? FINAL_NAME : story.trip === "done" ? "Free time" : TRIP_NAME,
+      objective: side ?? (job ? jobWords(job, story) : main),
+      also: side ? (job ? `Also: ${jobWords(job, story)}` : "") : job && (story.trip !== "done" || isLast) ? `Also: ${main}` : "",
       fighting: world.isFighting,
       credits: story.credits,
       title: story.title,
@@ -580,6 +586,10 @@ export class Director {
     if (u.id === "statue") {
       const variant = statueOn(story.planet, story);
       return variant ? { words: "Admire the statue", short: "LOOK", act: () => this.talk(null, `statue ${variant === "company" && story.isFreed ? "freed" : variant}`) } : null;
+    }
+    if (u.id.startsWith("easel ")) {
+      const spot = u.id.slice(6) as PaintSpot;
+      return story.art.met && story.art[spot] === null ? { words: "Pick up the brush", short: "PAINT", act: () => this.talk(null, `paint ${spot}`) } : null;
     }
     if (u.id === "slots") return story.credits < SLOT_PRICE ? { words: "Not enough credits to lose", short: "NO", act: () => {} } : { words: `Play the slots (${SLOT_PRICE} credits)`, short: "PLAY", act: () => this.playSlots() };
     if (u.id === "desk") {
@@ -1216,7 +1226,7 @@ export class Director {
 
   /** Which of their lines someone picks from. */
   private moodOf(id: PersonId): Mood {
-    return this.place.id === "ship" ? "ship" : id in OFFICE_PEOPLE ? this.verdictHere : id in CASINO_PEOPLE ? this.houseInTown : this.endingInTown;
+    return this.place.id === "ship" ? "ship" : id in PAINT_PEOPLE ? this.story.art.end : id in OFFICE_PEOPLE ? this.verdictHere : id in CASINO_PEOPLE ? this.houseInTown : this.endingInTown;
   }
 
   /** Made happy, whether they like it or not. */
@@ -1227,6 +1237,7 @@ export class Director {
   private get mood() {
     if (this.place.id === "ship") return "home";
     if (this.place.id === "casino") return "lounge";
+    if (this.place.id === "painted") return "home";
     if (this.place.id === "office") return this.verdictHere === "nan" ? "home" : this.verdictHere === "close" ? "calm" : "smiling";
     return this.endingInTown === "company" ? "smiling" : "calm";
   }
@@ -1246,21 +1257,70 @@ export class Director {
       const e = this.endingInTown;
       show({ strike: e === null || e === "both", won: e === "miners", smiling: e === "company", joking: e === "both" });
       for (const id of ["dot", "tilly", "marl", "bo"] as const) this.folk.get(id)?.smile(e === "company");
+    } else if (isPainted(place)) {
+      place.repaint(story.art, story.name);
+      this.hangPortrait(place);
     } else if (place.id === "casino") {
       const h = this.houseInTown;
       show({ queueing: h === null, open: h === "open", partner: h === "partner", swindle: h === "swindle" });
     } else if (place.id === "office") {
       const v = this.verdictHere;
-      show({ close: v === "close", chair: v === "chair", loop: v === "loop", nan: v === "nan", memos: v !== "close" && v !== "nan", emptyChair: story.final !== "finale" });
+      show({ close: v === "close", chair: v === "chair", loop: v === "loop", nan: v === "nan", memos: v !== "close" && v !== "nan", view: story.art.end === "sold", emptyChair: story.final !== "finale" });
     } else {
       const e = story.stage === "done" ? story.ending : null;
       const h = story.trip === "done" ? story.house : null;
-      show({ miners: e === "miners", company: e === "company", both: e === "both", open: h === "open", partner: h === "partner", swindle: h === "swindle", overtime: story.planet === "overtime", casino: story.planet === "casino", office: story.planet === "office", married: story.love.spouse !== null, dinner: this.guest !== null, box: story.work.job?.kind === "cargo" });
+      show({ miners: e === "miners", company: e === "company", both: e === "both", open: h === "open", partner: h === "partner", swindle: h === "swindle", overtime: story.planet === "overtime", casino: story.planet === "casino", office: story.planet === "office", painted: story.planet === "painted", married: story.love.spouse !== null, dinner: this.guest !== null, box: story.work.job?.kind === "cargo" });
     }
+    this.portrait?.figure.root.setEnabled(isPainted(place));
     for (const b of this.crowd ?? []) b.show(place.id === "casino" && this.houseInTown !== "open" && this.houseInTown !== "swindle");
     if (!this.s.world.isFighting) place.setGate(this.gateIsOpen);
     this.showFame();
     this.showParcel();
+  }
+
+  /** You put something in the picture. Look at it go. */
+  private painted(spot: PaintSpot): void {
+    const { place, story } = this;
+    const { cam, fx, hud, sounds } = this.s;
+    if (!isPainted(place)) return;
+    place.repaint(story.art, story.name, spot);
+    this.hangPortrait(place);
+    const at = spot === "sky" ? place.gateSpot.add(new Vector3(0, 26, 60)) : spot === "lake" ? place.gateSpot.add(new Vector3(0, 1.2, 19)) : place.portrait.at.add(new Vector3(0, 1.3, 0));
+    cam.turnTo(at, spot === "sky" ? 4 : 1.6);
+    if (spot !== "sky") for (const c of [new Color3(0.9, 0.3, 0.2), new Color3(0.95, 0.75, 0.3), new Color3(0.3, 0.55, 0.75)]) fx.burst(at, c, 16, 4);
+    sounds.play("quest");
+    const left = PAINT_SPOTS.filter((s) => story.art[s] === null).length;
+    hud.toast(`${PAINT_NEWS[spot]}: painted`, left ? `${left === 1 ? "One empty spot" : `${left} empty spots`} left. Show Ida.` : "That was the last one. Show Ida.", "#ffd98a");
+  }
+
+  /** The hero, in oils: his body as it is now, pressed flat into a frame. */
+  private portrait: { figure: Figure; key: string; worn: Mesh[] } | null = null;
+  /** He looks different now, and so does his picture. */
+  refreshPortrait(): void {
+    if (isPainted(this.place)) this.hangPortrait(this.place);
+  }
+  private hangPortrait(place: PaintedPlace): void {
+    const { sitter } = this.story.art;
+    const { look } = this.s.hero.model.person;
+    const extras = (["hardHat", "topHat", "monocle", "shades", "moustache"] as const).filter((x) => this.story.worn.has(x) && !(x === "moustache" && look.beard));
+    const key = `${sitter} ${extras} ${JSON.stringify(look)}`;
+    if (key === this.portrait?.key) return;
+    if (!sitter) return this.portrait?.figure.root.setEnabled(false);
+    // One figure, restyled when he changes: he's older and stronger now, and so is his picture.
+    const figure = this.portrait?.figure ?? new Figure(this.s.people, { ...look, extras: [] }, "portrait");
+    for (const m of this.portrait?.worn ?? []) figure.person.remove(m);
+    figure.person.restyle(look);
+    this.portrait = { figure, key, worn: figure.person.wear({ ...look, extras }) };
+    const [move, at, feels] = ({ brave: ["FoldArms", 1.2, "proud"], menace: ["Punch", 0.42, "angry"], dance: ["Dance", 1.1, "laugh"] } as const)[sitter];
+    figure.play(move);
+    const actor = new Performer("hero");
+    actor.feel(feels, 1.1, 99);
+    for (let t = 0; t < 1.3; t += 0.05) figure.update(0.05, actor, { side: 0, up: 0, distance: 3 }, true);
+    figure.pose(at);
+    figure.root.setEnabled(true);
+    figure.root.position.copyFrom(place.portrait.at);
+    figure.root.rotation.y = place.portrait.yaw;
+    figure.root.scaling.multiplyInPlace(new Vector3(1.34, 1.34, 0.3));
   }
 
   private showParcel(): void {
@@ -1274,6 +1334,13 @@ export class Director {
     const person = (...ids: PersonId[]) => ids.flatMap((id) => this.folk.get(id)?.at ?? []);
     const { stage, ending, trip, house } = story;
     const { job } = story.work;
+    if (isPainted(place)) {
+      // A side trip: the markers follow the picture while you're in it.
+      const { art } = story;
+      const next = nextSpot(art);
+      if (!art.end) return !art.met || art.fresh || !next ? person("ida") : use(`easel ${next}`);
+      if (!job) return trip === "none" || (trip === "done" && ["none", "mail", "done"].includes(story.final)) ? [] : use("ship");
+    }
     if (job) {
       const planet = job.kind === "bounty" ? BOUNTIES[job.id].planet : CARGO[job.id].from === "overtime" ? "casino" : "overtime";
       if (place.id === "ship") return use(story.planet === planet ? "outside" : "map");

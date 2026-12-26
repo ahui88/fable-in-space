@@ -8,7 +8,7 @@ import { PEOPLE } from "../config/storyData";
 import type { StoryState } from "../story/story";
 import type { Job } from "../story/work";
 
-const PLANETS: Record<PlanetId, string> = { overtime: "Overtime", casino: "the Golden Exit", office: "Head Office" };
+const PLANETS: Record<PlanetId, string> = { overtime: "Overtime", casino: "the Golden Exit", office: "Head Office", painted: "Still Life" };
 
 /** One line about the job, for the corner of the screen. */
 export function jobWords(job: Job, s: StoryState): string {

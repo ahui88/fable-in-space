@@ -94,6 +94,13 @@ const LINES: Record<string, string> = {
   "doc date1 0": "worried > sad", "doc date1 0 yes": "shocked > fond", "doc date1 0 no": "shocked > worried", "doc date1 1": "happy", "doc date1 1 yes": "shocked > worried > fond", "doc date1 1 no": "thinking > proud > fond", "doc date1 2": "sad", "doc date1 2 yes": "fond", "doc date1 2 no": "sad > fond", "doc date1 end": "proud > worried > fond", "doc evening": "laugh > fond",
   "doc yes": "shocked > laugh > fond > puzzled", "doc not yet": "sad > annoyed > happy", "doc vow": "fond > laugh > worried", "doc doubt": "shocked > sad", "doc goodbye": "sad > dry",
 
+  // ── Still Life ──
+  "ida hello": "annoyed > puzzled > warm > dry > proud", "ida planet": "dry > proud", "ida stops": "sad > thinking > dry", "ida pay": "dry > worried > sad", "ida ask": "puzzled > warm > thinking > warm",
+  "ida nudge sky": "sad > dry", "ida nudge lake": "sad > dry", "ida nudge sitter": "worried > warm",
+  "ida on dawn": "shocked > fond", "ida on storm": "shocked > worried > proud", "ida on moons": "puzzled > fond", "ida on boat": "happy > thinking > sad", "ida on swans": "shocked > laugh", "ida on bridge": "puzzled > thinking > happy", "ida on brave": "proud > smug", "ida on menace": "worried > annoyed", "ida on dance": "shocked > laugh > fond",
+  "ida choice": "thinking > shocked > worried > sad", "ida open": "puzzled > shocked > laugh > fond", "ida sold": "sad > dry > sad", "ida signed": "shocked > puzzled > laugh > happy", "ida after open": "happy > proud", "ida after sold": "dry > sad", "ida after signed": "dry > laugh",
+  "bertram hello": "proud > dry > sad", "bertram long": "dry > sad", "bertram move": "shocked > thinking > dry", "bertram done": "shocked > puzzled > shocked > fond", "bertram after open": "happy > proud > shocked", "bertram after sold": "dry > sad", "bertram after signed": "warm > dry",
+
   // ── Head Office ──
   "wren hello": "proud", "wren shot": "dry > thinking > dry", "wren charge": "warm > dry", "wren review": "dry > warm > dry", "wren wait": "dry", "wren back": "dry > worried",
   "barnaby early": "worried > sad", "barnaby hello": "happy > laugh > worried", "barnaby say": "proud > worried", "barnaby sea": "happy > dry", "barnaby first": "puzzled > thinking > worried > shocked", "barnaby key": "warm > worried > sad", "barnaby wait": "dry > worried", "barnaby told": "shocked > sad > fond",

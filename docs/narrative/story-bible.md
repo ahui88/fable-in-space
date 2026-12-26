@@ -65,6 +65,25 @@ Every line people say is in `src/config/`: `workData.ts` (jobs, shops, rumors), 
 | Odette | Exit Through the Gift Shop | Sells you the souvenir of being robbed |
 | Flo and Moss | Guests | Too happy; too forgetful |
 
+### Still Life · *written by Claude 2026-12-26, Anthony to confirm by playing*
+
+A planet that is a painting, with a frame around it. **A side trip, not a chapter:** it opens after the first quest and nothing else depends on it. (A third quest planet was ruled out on 2026-12-25. The painted planet is Anthony's idea from the same day.)
+
+- **Forty years ago** Head Office ordered "one view, for indoors", because it has no windows that open. The man who ordered it wanted a boat in it, and said he'd look at it after lunch. *(He's the founder. Nobody says so.)*
+- **Ida Umber** ran past the edge of the canvas and kept going. Three spots are still empty, because a finished painting gets collected.
+- **You fill them:** the sky (sunrise, storm, two moons), the lake (boat, swans, half a bridge), and the frame next to Bertram (you: brave, dangerous or dancing). What you choose stays.
+
+| Person | Who | Voice |
+|---|---|---|
+| Ida Umber | Painter | Sees everyone as colors. Blunt, distracted, delighted by accident |
+| Bertram | A gentleman, oil on canvas. Has held one pose for forty years | Immaculate manners, no knees |
+
+| Ending | You... | Still Life afterwards | Elsewhere |
+|---|---|---|---|
+| Good | tell her to leave one corner empty | Different on every visit. It's never finished, so it's never collected | Rumors on Overtime |
+| Evil | sell it, 900 credits | A velvet rope. Looking costs two credits | It hangs in the lobby of Head Office |
+| Cheeky | sign it with your own name | Your name in red, much too big | Critics in the casino |
+
 ### The four you can court
 
 What they want to hear is who they are.

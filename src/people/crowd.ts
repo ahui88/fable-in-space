@@ -102,6 +102,13 @@ export class Figure {
     if (showsFace) this.person.face().pose(actor.face.now, actor.eyes);
   }
 
+  /** Hold still at this moment of the move, like a picture of it. */
+  pose(seconds: number): void {
+    this.blend = 9;
+    this.time = seconds % this.clip(this.move).length;
+    this.update(0);
+  }
+
   private clip(move: Move): Clip {
     const c = this.people.clips.get(move);
     if (!c) throw new Error(`There is no animation called "${move}"`);

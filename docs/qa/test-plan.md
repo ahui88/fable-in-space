@@ -439,6 +439,29 @@ Known and accepted: swinging a blade next to your spouse seven times ends a happ
 - Did the statue make you laugh, and did you stop for it unprompted?
 - If someone left you: did it feel fair?
 
+### Still Life, the painted planet (#47) · 2026-12-26 · **QA findings fixed 2026-12-26, awaiting playtest**
+
+Covered by `paint-test.py`, the unit tests in `paint.test.ts`, and a separate QA pass:
+- The trip there through the real galaxy map, out of the ship and back aboard; a save from before this planet existed.
+- Every sky, lake and portrait; leaving in the middle of a painting sky; all three endings; "a bit longer" and coming back.
+- Continue on the planet, the title screen, a knockout, the mirror, the dog's three spots, customs, a fight in space afterwards.
+- All three graphics levels, a wicked hero's view, phones sideways and upright.
+
+Not covered: real frame rate and feel (no graphics card here), a real phone, courting or the finale with a half-painted planet, the epilogue page on screen (its text was read, not played).
+
+Check again after the fixes:
+- At Head Office the bought view shows its front to the room and stands clear of the chairs.
+- After signing, you can read your name from Ida and from the path.
+- On the hill you stand on the grass, not in it.
+- With a job, the marker and the objective agree.
+- After Continue, the portrait wears what you wear.
+
+**Playtest questions for Anthony**
+- When you painted the sky, did you stop and watch it?
+- Does the paint make anything hard to see or read, or tire your eyes after five minutes?
+- Which ending did you pick, and did you notice what it changed without being told?
+- Did you want to fly back once it was done?
+
 ### Milestone 6: work, shops and rumors (#34-#37) · 2026-12-25 · **automated checks pass, awaiting playtest**
 
 Covered by `work-test.py` (25 checks) and a separate QA pass with bots and simulated shifts.

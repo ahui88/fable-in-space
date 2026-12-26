@@ -11,14 +11,15 @@ import type { StoryState } from "../story/story";
 import { CASINO_LINES, CASINO_PEOPLE, HOUSE_NAME, type CasinoPersonId, type HouseEnding } from "./casinoData";
 import { CARGO, shopChoices, WORK_LINES, type ShopId } from "./workData";
 import { COMPANY_NAME, HOME_LINES, NAN_AFTER, OFFICE_LINES, OFFICE_PEOPLE, type OfficePersonId, type Verdict } from "./officeData";
+import { PAINT_LINES, PAINT_PEOPLE, paintLine, type ArtEnding, type PaintEvent, type PaintPersonId } from "./paintData";
 import { FLIGHT_LINES } from "./flightData";
 import { FAME_LINES } from "./fameData";
 import { heartChoice, isSuitor, LOVE_LINES, LOVE_VARIANTS, presentChoice, type GiftId, type LoveEvent } from "./loveData";
 import { CREW_LINES, isCrewId, NAN, type CrewId } from "./crewData";
 
 /** Planets you can fly to. */
-export type PlanetId = "overtime" | "casino" | "office";
-export const PLANET_IDS: PlanetId[] = ["overtime", "casino", "office"];
+export type PlanetId = "overtime" | "casino" | "office" | "painted";
+export const PLANET_IDS: PlanetId[] = ["overtime", "casino", "office", "painted"];
 export type PlaceId = PlanetId | "ship";
 
 // ── Deeds: everything the galaxy has an opinion about ────────────────────────
@@ -72,6 +73,9 @@ export const DEEDS = {
   beatTheChair: { title: "Beat the Chair", renown: 60, credits: 300 },
   passedReview: { title: "Passed your performance review", renown: 20, credits: 100 },
   wonDogfight: { title: "Won a fight in space", renown: 4, counts: 12 },
+  leftACorner: { title: "Left a masterpiece unfinished", good: 15, company: -10, renown: 20 },
+  soldTheView: { title: "Sold somebody's planet", good: -20, company: 15, credits: 900, renown: 20 },
+  signedIt: { title: "Signed somebody else's planet", good: -2, renown: 45 },
   married: { title: "Got married, in orbit", renown: 15, counts: 1 },
   scaredSomeone: { title: "Threatened a bystander", good: -1, counts: 5 },
 } satisfies Record<string, Deed>;
@@ -132,7 +136,7 @@ export const ENDINGS: Record<Ending, { title: string; text: string }> = {
 
 // ── People ───────────────────────────────────────────────────────────────────
 
-export type PersonId = "pip" | "dot" | "doc" | "gus" | "nessa" | "tilly" | "marl" | "bo" | "nan" | CasinoPersonId | OfficePersonId;
+export type PersonId = "pip" | "dot" | "doc" | "gus" | "nessa" | "tilly" | "marl" | "bo" | "nan" | CasinoPersonId | OfficePersonId | PaintPersonId;
 
 export interface PersonInfo {
   name: string;
@@ -141,7 +145,7 @@ export interface PersonInfo {
   voice: number;
   /** Said to passersby. By the ending of the quest on their planet, once there is one. */
   barks: string[];
-  after: Partial<Record<Ending | HouseEnding | Verdict | "freed", string[]>>;
+  after: Partial<Record<Ending | HouseEnding | Verdict | ArtEnding | "freed", string[]>>;
   emotes: { nod: string; dance: string; mock: string; threaten: string };
 }
 
@@ -199,6 +203,7 @@ export const PEOPLE: Record<PersonId, PersonInfo> = {
   nan: NAN,
   ...CASINO_PEOPLE,
   ...OFFICE_PEOPLE,
+  ...PAINT_PEOPLE,
 };
 /** On Overtime, once the happiness has been switched off. */
 const FREED: Partial<Record<PersonId, string[]>> = {
@@ -222,7 +227,7 @@ export const VOICES: Record<string, { name: string; pitch: number }> = { parcel:
 
 /** Things a conversation can set in motion. */
 export type StoryEvent = "metPip" | "metDot" | "choseCompany" | "choseMiners" | "choseBoth" | "wrappedUp"
-  | "gotMail" | "metVesper" | "metLou" | "choseOpen" | "chosePartner" | "choseSwindle" | "houseDone" | "ate" | "barShift" | "delivered" | "kept" | "seized" | `own ${ShopId}` | `join ${CrewId}` | LoveEvent | "polish" | "moustache" | "sky fight" | "sky pay" | "gotReview" | "metWren" | "metBarnaby" | "heardCompany" | "reviewDone" | `verdict ${Verdict}`;
+  | "gotMail" | "metVesper" | "metLou" | "choseOpen" | "chosePartner" | "choseSwindle" | "houseDone" | "ate" | "barShift" | "delivered" | "kept" | "seized" | `own ${ShopId}` | `join ${CrewId}` | LoveEvent | "polish" | "moustache" | "sky fight" | "sky pay" | "gotReview" | "metWren" | "metBarnaby" | "heardCompany" | "reviewDone" | `verdict ${Verdict}` | PaintEvent;
 
 export interface Choice {
   text: string;
@@ -287,6 +292,7 @@ export const LINES: Record<string, Line> = {
   ...FAME_LINES,
   ...FLIGHT_LINES,
   ...OFFICE_LINES,
+  ...PAINT_LINES,
   ...HOME_LINES,
   ...Object.fromEntries(Object.entries(NAN_AFTER).map(([v, text]): [string, Line] => [`nan home ${v}`, { who: "nan", text, choices: CREW_LINES["nan hello"].choices }])),
   "dot after freed": { who: "dot", text: "I remember all of it. I remember HUGGING PIP. You put that box here, and then you went all the way up there and turned it off. I've got two lists about you now, courier.", to: null },
@@ -449,6 +455,7 @@ export const LINES: Record<string, Line> = {
 /** Lines that depend on you. Everything else in LINES is what it is. */
 export const VARIANTS: Record<string, (s: StoryState) => string> = {
   ...LOVE_VARIANTS,
+  "ida next": (s) => paintLine("ida", s) as string,
   "nan looks": (s) => (s.good <= -30 ? "nan looks evil" : s.years >= 50 ? "nan looks old" : s.good >= 30 ? "nan looks good" : "nan looks plain"),
   "customs lie": (s) => (s.work.job?.kind === "cargo" && s.work.job.smooth ? "customs fooled" : "customs caught"),
   ...Object.fromEntries((["bar", "clinic", "store", "gifts"] as const).map((id) => [`${id} business`, (s: StoryState) => `${id} business ${s.work.shops[id] ?? 1}`])),
@@ -482,6 +489,7 @@ export function openingLine(who: PersonId, s: StoryState): string | null {
   const asks = joinLine(who, s);
   if (asks) return asks;
   if (who === "vesper" && s.love.isMarried(who)) return "vesper heart";
+  if (who in PAINT_PEOPLE) return paintLine(who as PaintPersonId, s);
   if (who in OFFICE_PEOPLE) return officeLine(who as OfficePersonId, s);
   if (who in CASINO_PEOPLE) return casinoLine(who as CasinoPersonId, s);
   return townLine(who, s);

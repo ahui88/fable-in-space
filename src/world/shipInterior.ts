@@ -317,6 +317,7 @@ export function buildSpace(scene: Scene, lighting: Lighting, planetAt = ORIGIN.a
   const planets = {
     overtime: planet("Overtime", { kind: "rock", colors: ["#7a3a20", "#c87040", "#f0bd86"], air: "#ffb27a" }),
     casino: planet("Golden Exit", { kind: "city", colors: ["#2c1a48", "#5c3480", "#8f5aa8"], air: "#d08aff", ring: "#ffd98a" }), // city lights, all of them on
+    painted: planet("Still Life", { kind: "stripes", colors: ["#4f8a5a", "#e8c070", "#7fb0d0"], air: "#fff0d0", ring: "#d9a441" }), // the ring is the frame
     office: planet("Head Office", { kind: "windows", colors: ["#50647a", "#8fa6b8", "#e8f4ff"], air: "#bfe4ff" }), // windows, and nobody home
   };
   lighting.watch(sky, ...Object.values(planets));

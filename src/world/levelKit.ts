@@ -196,6 +196,14 @@ export class LevelKit {
     return m;
   }
 
+  /** A round hill to walk on. Invisible: draw it with a ball of the same size. */
+  mound(size: Three, at: Three): void {
+    const m = MeshBuilder.CreateSphere("mound", { diameterX: size[0], diameterY: size[1], diameterZ: size[2], segments: 12 }, this.scene);
+    this.place(m, at);
+    m.isVisible = false;
+    makeStatic(m, this.scene, PhysicsShapeType.CONVEX_HULL);
+  }
+
   /** A box you see and bump into. */
   block(size: Three, at: Three, color: string, turn?: Three): void {
     this.box(size, at, color, turn);

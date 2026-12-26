@@ -124,6 +124,11 @@ export class ChaseCamera {
     return direction(this.yaw, this.pitch);
   }
 
+  /** 0..1: how far it has moved in on somebody's face. */
+  get closeness(): number {
+    return this.shot?.fov ? this.shotBlend : 0;
+  }
+
   /** Where it is, in the world. */
   get at(): Vector3 {
     return this.camera.position;

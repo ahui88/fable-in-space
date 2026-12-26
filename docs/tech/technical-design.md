@@ -38,6 +38,7 @@
 | `src/world/place.ts` | What a place is; building, entering and leaving places; shared light and shadows |
 | `src/world/casino.ts`, `src/world/shipInterior.ts` | The Golden Exit; the inside of the ship |
 | `src/look/` | How everything looks: `surface.ts` (the one material), `skies.ts`, `film.ts` (developing the picture), `viewpoint.ts` (good and evil, pure rules), `shapes.ts`, `shipModel.ts` |
+| `src/config/paintData.ts`, `src/world/paintedPlanet.ts`, `canvasArt.ts`, `src/look/brush.ts` | Still Life: words and rules (tested); the place; its painted sky and ground; the paint over the whole picture |
 | `src/config/viewData.ts` | The three ways of seeing, and how fast they change |
 | `src/config/flightData.ts`, `src/flight/dogfight.ts`, `src/story/fleet.ts` | Space combat: numbers, the battle as pure rules, and the ship's parts (tested with a bot) |
 | `src/flight/flight.ts`, `flightView.ts`, `craftModels.ts`, `src/ui/flightHud.ts` | Keys, camera, models and screen for a battle. While it runs, the world on foot sleeps |
@@ -126,6 +127,9 @@ See `CLAUDE.md` and GDD §5. Not built yet: Deed event bus, save system, zone lo
 | 2026-12-26 | Face muscles are added up by the processor, not blended as morph targets by the graphics card | 23 shapes for 20 people would be about 100 MB of mostly empty data. Only 1,500 corners of a head move, everybody shares 350 KB, and changing someone's body needs no special case. About 0.3 ms per close face here |
 | 2026-12-26 | Posture is a layer of angles on top of the recorded clips, for townspeople and the hero alike | No clip had to change, and in a fight the layer fades out, so fight timing is untouched |
 | 2026-12-26 | The voice follows the mouth's plan instead of the letters appearing on screen | Letters appear at 55 a second, nobody talks that fast. Text speed stays; the voice now lasts as long as the sentence would |
+| 2026-12-26 | The painted look is two steps on the finished picture, attached only while you're on that planet | No second set of materials, and everything new is painted automatically. The picture is drawn at 60 to 75% size underneath, which saves more work than the paint costs |
+| 2026-12-26 | The hero's portrait is one body that gets restyled, never thrown away and made again | Clothes share materials with everyone. Disposing of a person can undress others |
+| 2026-12-26 | The conversation camera checks whether something hides the face and changes shoulders | Closer shots made signs and posts a problem |
 
 ## Known technical debt
 

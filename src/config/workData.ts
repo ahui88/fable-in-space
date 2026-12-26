@@ -126,6 +126,9 @@ export interface Rumor {
 }
 const landed = (s: StoryState) => s.trip !== "none" && !["mail", "fly"].includes(s.trip);
 export const RUMORS: Rumor[] = [
+  { on: "overtime", if: (s) => s.art.end === "open", lines: ["There's a planet that's never the same twice. Like the soup.", "They say a courier told a painter to stop. She's been thrilled ever since."] },
+  { on: "overtime", if: (s) => s.art.end === "sold", lines: ["Head office bought a view. It's a planet. They've hung it in the lobby.", "I heard there's a gentleman in it who blinks."] },
+  { on: "casino", if: (s) => s.art.end === "signed", lines: ["There's a new master about. Works in planets. Can't draw hands.", "I heard he signed a sunset, and then he sent it a bill.", "My cousin bought a print. It's just his name."] },
   { on: "casino", if: (s) => s.ending === "miners", lines: ["Some courier gave a whole planet weekends. We've never met one. A weekend, I mean.", "I heard he beat a manager with a spoon. For soup!", "They say he freed the miners. Or the minors. It was loud when I heard it."] },
   { on: "casino", if: (s) => s.ending === "company" && !s.isFreed, lines: ["That mining town got ever so cheerful. Nobody's complained since. Nobody's done anything since.", "I heard a courier delivered happiness. Express. You had to sign for it.", "My cousin's on Overtime. He writes every day now. It's just smiles. Pages of smiles."] },
   { on: "casino", if: (s) => s.isFreed, lines: ["That cheerful mining town has started complaining again. Isn't it lovely?", "My cousin on Overtime wrote. No smiles. Four pages about his back. I cried."] },

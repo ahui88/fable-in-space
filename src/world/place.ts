@@ -7,6 +7,7 @@
 // They share one sun, one sky light and one set of shadows, tuned per place.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { PaintSpot } from "../config/paintData";
 import type { PersonId, PlaceId } from "../config/storyData";
 import { Color3, Color4, DirectionalLight, HemisphericLight, ShadowGenerator, Vector3, type GlowLayer, type Node, type Scene } from "../core/babylon";
 import type { View } from "../config/viewData";
@@ -22,7 +23,7 @@ export interface Spot {
 }
 
 /** What you can use, besides people. */
-export type UseId = "ship" | "outside" | "map" | "mirror" | "slots" | "house" | "board" | "vein" | "box" | "statue" | "garage" | "desk";
+export type UseId = "ship" | "outside" | "map" | "mirror" | "slots" | "house" | "board" | "vein" | "box" | "statue" | "garage" | "desk" | `easel ${PaintSpot}`;
 export interface Usable {
   id: UseId;
   at: Vector3;

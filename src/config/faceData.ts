@@ -180,5 +180,8 @@ export const TEMPERS: Record<string, Temper> = {
   wren: { shows: 0.8, moves: 0.8, talks: 1, blinks: 0.75 },
   barnaby: { shows: 1.1, moves: 1.1, talks: 1.1, rest: { browInL: 0.12, browInR: 0.14 }, mood: "worried" },
   ottoline: { shows: 1.05, moves: 1, talks: 1.06, rest: { browUpL: 0.08, browUpR: 0.06 }, mood: "warm" },
+  ida: { shows: 1, moves: 1, talks: 1, rest: { browUpL: 0.1, squintR: 0.1 }, mood: "thinking" },
+  // Forty years in one pose. Only the eyes dare.
+  bertram: { shows: 0.6, moves: 0.35, blinks: 0.4, talks: 0.92, rest: { browUpR: 0.2, chin: 0.1 }, mood: "proud" },
   hollis: { shows: 0.8, moves: 0.7, talks: 0.84, rest: { browInL: 0.06, browInR: 0.05 }, mood: "calm" },
 };

@@ -28,6 +28,7 @@ export { SphericalPolynomial } from "@babylonjs/core/Maths/sphericalPolynomial";
 export { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 export { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
 export { Effect } from "@babylonjs/core/Materials/effect";
+export { PostProcess } from "@babylonjs/core/PostProcesses/postProcess";
 export { ColorCurves } from "@babylonjs/core/Materials/colorCurves";
 export { ImageProcessingConfiguration } from "@babylonjs/core/Materials/imageProcessingConfiguration";
 export { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline";

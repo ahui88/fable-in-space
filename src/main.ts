@@ -55,9 +55,11 @@ import { UpgradeMenu } from "./ui/upgradeMenu";
 import { WorkBook } from "./ui/workBook";
 import type { Level } from "./world/levelKit";
 import { buildCasino } from "./world/casino";
+import { buildPaintedPlanet } from "./world/paintedPlanet";
 import { buildHeadOffice } from "./world/headOffice";
 import { buildMiningTown } from "./world/miningTown";
 import { Lighting, Places } from "./world/place";
+import { Brush } from "./look/brush";
 import { Film } from "./look/film";
 import { ShipModel } from "./look/shipModel";
 import { loadSurfaces } from "./look/surface";
@@ -92,13 +94,14 @@ async function start(): Promise<void> {
   await Promise.all([loadSurfaces(scene), ShipModel.load(scene)]);
 
   const input = new Input(canvas, settings.bindings);
-  const places = isRange ? null : new Places(scene, new Lighting(scene), { overtime: buildMiningTown, casino: buildCasino, office: buildHeadOffice, ship: buildShipInterior });
+  const places = isRange ? null : new Places(scene, new Lighting(scene), { overtime: buildMiningTown, casino: buildCasino, office: buildHeadOffice, painted: buildPaintedPlanet, ship: buildShipInterior });
   const level: Level = places?.enter("overtime") ?? buildTestLevel(scene);
   const [people, enemyModels] = await Promise.all([PeopleModels.load(scene, level.shadows), EnemyModels.load(scene)]);
   const hero = new Hero(scene, level.spawnPoint, HeroModel.create(scene, people, level.shadows));
   const cam = new ChaseCamera(scene);
   scene.activeCamera = cam.camera;
   const film = new Film(scene, cam.camera);
+  const brush = new Brush(scene, cam.camera);
   const viewpoint = new Viewpoint();
 
   // ── Combat ───────────────────────────────────────────────────────────────
@@ -144,6 +147,7 @@ async function start(): Promise<void> {
     director?.dog.dress(t.good > 0.25 ? "good" : t.evil > 0.25 ? "evil" : "neutral", worn?.has("dogBow") ?? false);
     hero.model.wear("shades", worn?.has("shades") ?? false);
     hero.model.wear("moustache", (worn?.has("moustache") ?? false) && !t.beard); // the beard brings its own
+    director?.refreshPortrait();
     // Kindness and cruelty settle in a face.
     hero.model.actor.mood = t.good > 0.25 ? "warm" : t.evil > 0.55 ? "angry" : t.evil > 0.25 ? "smug" : "calm";
     if (isPanelOpen()) return; // the news would be hidden behind it
@@ -424,6 +428,8 @@ async function start(): Promise<void> {
     else if (!isRange && !director) sounds.music.play("calm");
     else if (isRange) sounds.music.play(world.isFighting ? "fight" : "off");
     sounds.music.update();
+    brush.fine = cam.closeness;
+    brush.set(places?.here.id === "painted", film.graphics);
     if (director && !paused) {
       played += frameSeconds;
       untilSave -= frameSeconds;
@@ -615,7 +621,7 @@ async function start(): Promise<void> {
   }
 
   // Handy for poking at things from the browser console: `game.hero`, `game.scene`, ...
-  const game: Record<string, unknown> = { viewpoint, film, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director, playtest };
+  const game: Record<string, unknown> = { viewpoint, film, brush, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director, playtest };
   (window as unknown as { game: unknown }).game = game;
 
   engine.runRenderLoop(() => scene.render());

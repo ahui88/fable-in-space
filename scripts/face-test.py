@@ -28,7 +28,7 @@ async def main():
         await pg.goto(URL + "faces.html#test")
         await pg.wait_for_function("!!window.faces && !document.getElementById('wait')", timeout=120000)
         names = await ev("[...document.querySelectorAll('#who option')].map((o) => o.value)")
-        check("everybody is there", len(names) == 20, names)
+        check("everybody is there", len(names) == 22, names)
         for who in names:
             r = await ev("""(who) => { faces.show({ who, yaw: 0.2, view: 'Face', fixed: null }); const { actor, figure } = faces.guest(), skin = figure.person.meshes.find((m) => m.name === 'Body');
               for (let i = 0; i < 20; i++) faces.frame(1 / 30, false); const before = Float32Array.from(skin.getVerticesData('position'));

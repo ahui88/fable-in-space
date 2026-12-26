@@ -12,6 +12,7 @@ import { FINAL_STAGES, VERDICT_CARDS, VERDICTS, type FinalStage, type Verdict } 
 import { DIGS, isCrewId, type CrewId } from "../config/crewData";
 import { OWNER_PRICE, SHOP_IDS, SHOPS, STANDING, type ShopId } from "../config/workData";
 import { clamp } from "../core/math";
+import { blankArt, canPaint, nextSpot, PAINTS, readArt, type Art, type ArtEnding, type PaintSpot } from "../config/paintData";
 import { Fleet } from "./fleet";
 import { Love } from "./love";
 import { Work } from "./work";
@@ -74,10 +75,13 @@ export class StoryState {
   readonly fleet: Fleet = new Fleet(this);
   /** Planets where your statue has a moustache. */
   scribbled = new Set<PlanetId>();
+  /** The planet that is a painting: what you've put in it. */
+  art: Art = blankArt();
   /** How old he looks. Worked out from the upgrades, not saved. */
   years = 22;
 
   /** Told after every change that the player should hear about. */
+  onPaint: (spot: PaintSpot) => void = () => {};
   onDeed: (deed: Deed) => void = () => {};
   onStage: (stage: Stage) => void = () => {};
   onTrip: (stage: TripStage) => void = () => {};
@@ -130,6 +134,10 @@ export class StoryState {
     else if (e.startsWith("join ")) this.join(e.slice(5));
     else if (e.startsWith("heart ")) this.love.event(e);
     else if (e === "sky fight" || e === "sky pay") this.onSky(e === "sky fight" ? "fight" : "pay");
+    else if (e === "metIda") this.art.met = true;
+    else if (e === "idaSaw") this.art.fresh = null;
+    else if (e.startsWith("paint ")) this.paint(e.split(" ") as [string, PaintSpot, string]);
+    else if (e.startsWith("art ") && nextSpot(this.art) === null && !this.art.end) this.art.end = e.slice(4) as ArtEnding;
     else if (e === "gotReview" && this.final === "mail") this.reviewTo("fly");
     else if (e === "metWren" && this.final === "lobby") this.reviewTo("memos");
     else if (e === "metBarnaby" && this.final === "memos") this.reviewTo("review");
@@ -185,6 +193,13 @@ export class StoryState {
     return this.ending === "company" && (this.final === "wrapup" || this.final === "done") && (this.verdict === "close" || this.verdict === "nan");
   }
 
+  private paint([, spot, what]: [string, PaintSpot, string]): void {
+    if (this.art[spot] !== null || !(PAINTS[spot] as readonly string[]).includes(what)) return;
+    (this.art as unknown as Record<PaintSpot, string>)[spot] = what;
+    this.art.fresh = spot;
+    this.onPaint(spot);
+  }
+
   private join(who: string): void {
     if (!isCrewId(who) || this.crew.has(who)) return;
     this.crew.add(who);
@@ -195,6 +210,7 @@ export class StoryState {
   fly(to: PlanetId): number {
     if (to === this.planet) return 0;
     this.planet = to;
+    if (to === "painted" && this.art.end === "open") this.art.coats++; // she never could leave it alone
     if (to === "casino" && this.trip === "fly") this.travelTo("host");
     if (to === "office" && this.final === "fly") this.reviewTo("lobby");
     const found = this.crew.has("tilly") && this.hasLanded ? CARGO_FINDS : 0;
@@ -303,8 +319,8 @@ export class StoryState {
   }
 
   toJSON(): Record<string, unknown> {
-    const { name, stage, ending, good, factions, credits, renown, scars, deeds, items, worn, opinions, gestured, heardParcel, trip, house, heardHouse, planet, aboard, crew, fed, dug, hasLanded, work, love, fleet, scribbled, final, verdict } = this;
-    return { name, stage, ending, good, factions, credits, renown, scars, deeds, items: [...items], worn: [...worn], opinions, gestured: [...gestured], heardParcel, trip, house, heardHouse, planet, aboard, crew: [...crew], fed, dug: [...dug], hasLanded, work, love, fleet, scribbled: [...scribbled], final, verdict };
+    const { name, stage, ending, good, factions, credits, renown, scars, deeds, items, worn, opinions, gestured, heardParcel, trip, house, heardHouse, planet, aboard, crew, fed, dug, hasLanded, work, love, fleet, scribbled, final, verdict, art } = this;
+    return { name, stage, ending, good, factions, credits, renown, scars, deeds, items: [...items], worn: [...worn], opinions, gestured: [...gestured], heardParcel, trip, house, heardHouse, planet, aboard, crew: [...crew], fed, dug: [...dug], hasLanded, work, love, fleet, scribbled: [...scribbled], final, verdict, art };
   }
 
   /** Reads a save. Anything missing or strange keeps its starting value. */
@@ -349,6 +365,8 @@ export class StoryState {
     const isJudged = ["finale", "wrapup", "done"].includes(s.final);
     if (isJudged && !s.verdict) s.final = "choose";
     if (!isJudged) s.verdict = null;
+    s.art = readArt(v.art);
+    if (v.planet === "painted" && canPaint(s)) s.planet = v.planet;
     if (v.planet === "casino" || (v.planet === "office" && !["none", "mail", "fly"].includes(s.final))) s.planet = v.planet;
     s.aboard = v.aboard === true;
     if (Array.isArray(v.crew)) s.crew = new Set(v.crew.filter(isCrewId));

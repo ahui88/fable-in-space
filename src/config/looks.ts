@@ -130,6 +130,15 @@ export const LOOKS: Record<PersonId, Look> = {
     loose: true, body: "man", skin: "#5d3a28", hair: "buzzed", hairColor: "#dcdad4", beard: true, build: -0.35, age: 0.8,
     shirt: "#5f7a6a", trousers: "#3f4f48", gloves: "#e0b03a", boots: "#2a2622", trim: "#2a2622", extras: ["cap"],
   },
+  // Still Life
+  ida: {
+    loose: true, body: "woman", skin: "#e0b698", hair: "buns", hairColor: "#dcd6cc", build: -0.55, age: 0.8, tall: 0.95,
+    shirt: "#6f95a8", trousers: "#5a4a3e", gloves: null, boots: "#7a4a30", trim: "#e0b040", extras: ["apron", "kerchief"],
+  },
+  bertram: {
+    loose: true, body: "man", skin: "#e4b896", hair: "parted", hairColor: "#6b4326", build: -0.6, age: 0.4, tall: 1.02,
+    shirt: "#f3f1ea", trousers: "#3a3f4a", gloves: "#e9e2d0", boots: "#241f1c", trim: "#e0b03a", jacket: { color: "#5a2f4a", sleeves: true }, extras: ["topHat", "monocle", "bowTie", "moustache"],
+  },
 };
 
 /** What the clinic leaves you with, one knockout after the other. */

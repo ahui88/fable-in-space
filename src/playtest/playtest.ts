@@ -47,7 +47,7 @@ export interface PlaytestHooks {
   close: () => void;
 }
 
-const PLACES: [PlaceId, string][] = [["overtime", "Mining town"], ["ship", "Your ship"], ["casino", "Casino"], ["office", "Head Office"]];
+const PLACES: [PlaceId, string][] = [["overtime", "Mining town"], ["ship", "Your ship"], ["casino", "Casino"], ["office", "Head Office"], ["painted", "The painting"]];
 
 const STYLE = `
   #playtest-tab, #playtest-fps { position: fixed; z-index: 8; font: 650 13px/1 system-ui, sans-serif; color: #fbeedb; background: #2a1a14e6; border: 1px solid #a8683a; }

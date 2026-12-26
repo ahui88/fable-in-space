@@ -10,6 +10,7 @@ import { LAYER } from "../core/physics";
 import { makeStatic } from "../world/levelKit";
 import { Figure, type Move } from "./crowd";
 import { feelingsOf, guess } from "../config/feelingData";
+import type { ArtEnding } from "../config/paintData";
 import { TEMPERS, type Feeling } from "../config/faceData";
 import type { Watched } from "./gaze";
 import type { PeopleModels } from "./peopleModels";
@@ -22,8 +23,9 @@ const HABITS: Record<PersonId, Move[]> = {
   nessa: ["Stand", "Talk"], tilly: ["Talk", "Stand"], marl: ["Stand", "ShakeHead"], bo: ["Stand"],
   nan: ["Stand", "Talk", "FoldArms"], vesper: ["FoldArms", "Talk", "Nod"], lou: ["Stand", "Talk", "Phone"], ferris: ["Stand", "Nod"], odette: ["Talk", "Stand"], flo: ["Dance", "Talk"], moss: ["Stand", "ShakeHead"],
   wren: ["Phone", "Stand", "Nod"], barnaby: ["Talk", "Nod", "ShakeHead"], ottoline: ["Stand", "FoldArms", "Talk"], hollis: ["Stand", "FoldArms"],
+  ida: ["FoldArms", "Stand", "Talk"], bertram: ["FoldArms"],
 };
-export type Mood = Ending | HouseEnding | Verdict | "freed" | "ship" | null;
+export type Mood = Ending | HouseEnding | Verdict | ArtEnding | "freed" | "ship" | null;
 /** Farther than this nobody can tell whether they move. */
 const FAR = 38;
 /** Farther than this a face is a few pixels. */
@@ -54,6 +56,7 @@ export class Townsperson {
     this.figure = new Figure(people, LOOKS[id], id);
     this.figure.play(HABITS[id][0]);
     this.actor = new Performer(id);
+    if (id === "ida") this.figure.person.restyle(this.figure.person.look, { power: 0, veins: 0, wrinkles: 1, glow: "#000000" }); // forty years outdoors
     this.scene = scene;
     this.moveTo(home);
   }
@@ -219,6 +222,7 @@ export class Townsperson {
       this.gesture = 6 + Math.random() * 6;
       return;
     }
+    if (HABITS[this.id].length === 1 && this.id === "bertram") return figure.play("FoldArms"); // he was told to hold it
     const quiet = actor.energy < 0.75;
     figure.play(Math.random() < (quiet ? 0.45 : 0.9) ? "Talk" : "Stand");
     this.gesture = 2 + Math.random() * 3.5;

@@ -4,6 +4,21 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-26 — Still Life, the painted planet (#47)
+
+**Built** (idea by Anthony; story and details by Claude while he slept, for him to confirm)
+- **A planet that is a painting.** Opens after the first quest. Meet Ida, fill three empty spots, decide what happens to a finished planet.
+- **Paint over the whole picture**, a sky that gets painted while you watch, and your own portrait in a frame.
+- Ripples: rumors, a page in the epilogue, a picture in the lobby of Head Office.
+
+**Learned (concepts)**
+- *Filters work on neighbors.* Every pixel asks its four neighborhoods "who's calmest?" and takes that answer. Like replacing each number with the average of its most consistent peer group.
+- *A picture as a function.* Not a file: a rule that says which color belongs where. So you can have it half done, or done again differently.
+- *Look at it.* All tests passed with the sky upside down. Only a screenshot showed it.
+- *A second pair of eyes.* The separate QA pass found that the two showpiece endings pointed the wrong way: the sold picture faced the wall, and your signature faced nobody.
+
+---
+
 ## 2026-12-26 — Faces that act (#48)
 
 **Built** (look chosen by Anthony: today's, unchanged)

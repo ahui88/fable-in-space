@@ -175,6 +175,16 @@ Anthony's wish (2026-12-24). It works like a caricature artist, not like a scann
 - **Lines on the skin** (Will lines, veins, wrinkles) are not a drawn picture. For every spot on the skin, `skinMarks.ts` asks where on the *body* it is. So lines run across seams, and one rule fits every body.
 - **Colors:** Will is violet when neutral, light blue when good, red when evil. Halo is warm gold. Evil never uses pink: that belongs to the Morale Adjuster.
 
+### Still Life, the painted planet (#47) · *2026-12-26, awaiting playtest*
+
+Anthony's idea (2026-12-25): the painterly storybook style as one special planet, where everything turns into that look.
+
+- **Everything on screen is painted**, the hero and the dog too. `src/look/brush.ts` works on the finished picture: around every spot it compares four patches and takes the color of the calmest. Edges stay, everything between becomes a dab. The dabs lie along outlines, like strokes. A second step adds the thickness of paint and the canvas. In conversations the strokes get finer, so faces still act.
+- **Sky and ground are real paintings:** 11,000 and 26,000 strokes on two canvases (`src/world/canvasArt.ts`). A picture is a function: which color here, and which way does the brush run. That's why a new sky can be painted while you stand under it.
+- **Bare canvas is a color, too.** Where Ida stopped you see paper and pencil lines.
+- **The portrait** is the hero's own body, as old, strong, good or evil as he is now, pressed flat into a frame.
+- Shapes are simple on purpose: flames for cypresses, clouds for trees. The brush does the detail.
+
 ### Overtime, the look
 
 Dusty red rock, a pale evening sky, low sun. Shops in worn colors with false fronts and big signs; ConEv is the only clean blue. Pink belongs to the Morale Adjuster: when the town turns pink, something is wrong.
@@ -187,4 +197,3 @@ Dusty red rock, a pale evening sky, low sun. Shops in worn colors with false fro
 
 ## Open questions
 
-- The painterly planet: where it is, and who lives in a painting.

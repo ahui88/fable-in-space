@@ -44,7 +44,7 @@ export class Work {
 
   /** The quest on this planet is over, so there's room for other work (and for buying things). */
   isOpen(planet: PlanetId): boolean {
-    return planet === "overtime" ? this.s.stage === "done" : planet === "casino" ? this.s.trip === "done" : this.s.final === "done";
+    return planet === "overtime" ? this.s.stage === "done" : planet === "casino" ? this.s.trip === "done" : planet === "painted" ? false : this.s.final === "done";
   }
 
   get canShip(): boolean {
@@ -117,13 +117,13 @@ export class Work {
   /** Buyers wait where the box was going, not where it came from. And customs comes first. */
   get canSell(): boolean {
     const { job, s } = this;
-    return job?.kind === "cargo" && s.planet !== CARGO[job.id].from && (job.checked || !this.isSneaky(job.id) || s.love.skipsCustoms);
+    return job?.kind === "cargo" && s.planet !== CARGO[job.id].from && s.planet !== "painted" && (job.checked || !this.isSneaky(job.id) || s.love.skipsCustoms);
   }
 
   /** Customs wants a word: you've landed with something you shouldn't have. */
   get customsWaits(): boolean {
     const { job, s } = this;
-    return job?.kind === "cargo" && this.isSneaky(job.id) && !job.checked && !s.aboard && s.planet !== CARGO[job.id].from && !s.love.skipsCustoms;
+    return job?.kind === "cargo" && this.isSneaky(job.id) && !job.checked && !s.aboard && s.planet !== CARGO[job.id].from && s.planet !== "painted" && !s.love.skipsCustoms;
   }
 
   // ── Shifts ────────────────────────────────────────────────────────────────

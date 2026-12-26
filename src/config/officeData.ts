@@ -267,6 +267,12 @@ export function epilogue(s: StoryState): [string, string][] {
     swindle: "The House is still in the queue. It has made friends with number nine. Neither of them is in any hurry.",
   };
   if (s.house) pages.push(["The Golden Exit", casino[s.house]]);
+  const views: Record<string, string> = {
+    open: "Ida Umber has painted Still Life four hundred times. It's a harbor this week. There's one white corner left, and she says good morning to it.",
+    sold: v === "close" || v === "nan" ? "The view was still hanging in the lobby when the lights went off. Somebody carried it out under one arm. Ida pretends she doesn't know who." : "The view hangs in the lobby of Head Office. People on their way to meetings slow down in front of it, and then they're late, and they can't say why.",
+    signed: "Experts now agree that you're the greatest painter of your generation. You've been asked for a second planet. You're letting it dry.",
+  };
+  if (s.art.end) pages.push(["Still Life", views[s.art.end]]);
   const { spouse } = s.love;
   if (spouse) pages.push(["At home", { nessa: "Nessa sold the ship twice, and bought it back cheaper. She still won't tell you what you're worth. She says it's gone up.", vesper: "Vesper took down one curtain, then another. There's a door in your ship that's always open now. So far, he has always come back in.", doc: "Dr. Maybe finally passed the exam. She'd stopped looking for the answers and started knowing them. She was furious.", ferris: "Ferris is still counting the stars. He's reached the right-hand side. He eats his sandwich in one go now. There's something in every afternoon." }[spouse]]);
   if (s.crew.size > 0) pages.push(["The Second Notice", `${{ 1: "One friend", 2: "Two friends", 3: "Three friends", 4: "Four friends" }[s.crew.size]} came for a ride and stayed. ${v === "nan" ? "Nan runs the galaxy from the galley, between two and four. She's home for dinner." : "Nan pretends that it's a lot of washing-up. She has bought a bigger pot."}`]);

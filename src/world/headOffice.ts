@@ -32,6 +32,7 @@ export function buildHeadOffice(scene: Scene, { shadows, glow }: Lighting): Plac
     buildFloor(kit);
     buildBoardroom(kit);
     buildEndings(kit);
+    kit.only("view", () => buildView(kit));
   });
   kit.finish();
   for (const g of ["close", "chair", "loop", "nan"]) kit.show(g, false);
@@ -103,6 +104,22 @@ function cabinets(kit: LevelKit, x: number, z: number, length: number, along: "x
     });
   }
   kit.solid(along === "x" ? [length, 14, 1.8] : [1.8, 14, length], [x, 7, z]);
+}
+
+/** Somebody's planet, bought for the corridor. (config/paintData.ts) */
+function buildView(kit: LevelKit): void {
+  kit.at(-21.2, 0, -17.6, -Math.PI / 2, () => {
+    for (const s of [-1, 1]) kit.box([0.12, 2.7, 0.12], [s * 1.2, 1.35, 0.1], OAK, [0.08, 0, s * -0.06]);
+    kit.box([3.4, 2.1, 0.12], [0, 1.95, 0], BRASS);
+    kit.box([3, 1.75, 0.06], [0, 1.95, -0.06], "#e8b878");
+    kit.box([3, 0.6, 0.07], [0, 1.37, -0.065], "#5f8f3f");
+    kit.box([1.1, 0.2, 0.07], [0.5, 1.6, -0.07], "#5a9ab4");
+    kit.box([0.5, 0.4, 0.07], [-0.9, 1.75, -0.075], "#f1ead8");
+    kit.box([0.62, 0.14, 0.07], [-0.9, 1.99, -0.08], "#b8563a", [0, 0, 0.1]);
+    for (let i = 0; i < 4; i++) kit.box([0.9 - i * 0.12, 0.05, 0.07], [0.3 + i * 0.1, 2.3 + i * 0.11, -0.07], "#fff0b0", [0, 0, 0.12 * i - 0.2]);
+    kit.sign("A VIEW\n(PLEASE DON'T ENJOY IT DURING WORKING HOURS)", 2.4, 0.42, [0, 0.72, -0.1], NOTE);
+    kit.solid([3.4, 3, 0.5], [0, 1.5, 0]);
+  });
 }
 
 function plant(kit: LevelKit, x: number, z: number): void {
