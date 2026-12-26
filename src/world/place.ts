@@ -20,10 +20,12 @@ import { makeGlow, type Level } from "./levelKit";
 export interface Spot {
   at: Vector3;
   yaw: number;
+  /** Sitting down, for people. */
+  sits?: boolean;
 }
 
 /** What you can use, besides people. */
-export type UseId = "ship" | "outside" | "map" | "mirror" | "slots" | "house" | "board" | "vein" | "box" | "statue" | "garage" | "desk" | `easel ${PaintSpot}`;
+export type UseId = "ship" | "outside" | "map" | "mirror" | "slots" | "house" | "board" | "vein" | "box" | "statue" | "garage" | "desk" | "bunk" | "stove" | "seat" | `easel ${PaintSpot}`;
 export interface Usable {
   id: UseId;
   at: Vector3;
@@ -39,6 +41,12 @@ export interface Place extends Level {
   door: Spot;
   /** Where the hero wakes up after a knockout. */
   wake: Spot;
+  /** On the ship: the pilot's seat, where you stand after a sleep, and who stands where at a dinner. */
+  seat?: Spot;
+  bedside?: Spot;
+  dinner?: { hero: Spot; guest: Spot; nan: Spot };
+  /** Is this point inside? Whoever isn't gets put back at the door. */
+  holds?: (p: Vector3) => boolean;
   /** Where the dog can find something. */
   digs: Vector3[];
   air: Air;
@@ -171,9 +179,9 @@ export class Places {
     if (this.here && this.here.id !== id) this.leave(this.here.id);
     let entry = this.built.get(id);
     if (!entry) {
-      const before = new Set<Node>([...scene.meshes, ...scene.transformNodes]);
+      const before = new Set<Node>([...scene.meshes, ...scene.transformNodes, ...scene.lights]);
       const place = this.builders[id](scene, this.lighting);
-      const nodes = [...scene.meshes, ...scene.transformNodes].filter((n) => !before.has(n) && n.parent === null);
+      const nodes = [...scene.meshes, ...scene.transformNodes, ...scene.lights].filter((n) => !before.has(n) && n.parent === null);
       this.built.set(id, (entry = { place, nodes }));
     }
     for (const n of this.asleep.get(id) ?? []) n.setEnabled(true);

@@ -37,7 +37,7 @@ export interface PlanetLook {
 }
 
 /** Shared by all skies: is the finished picture developed later, or right here? */
-export const film = { later: false, exposure: 1, contrast: 1 };
+export const film = { later: false, exposure: 1, contrast: 1, mode: "" };
 
 const COMMON = `
   precision highp float;

@@ -4,6 +4,20 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-26 — The ship, from inside (#49)
+
+**Built** (layout B of three previews, chosen by Anthony; mode: Just build it)
+- **Two levels:** the hold, home under the balcony, the lounge and cockpit above. New furniture, plates and lamps.
+- **Things to do:** sleep, eat, sit down to fly, train on a dummy that tells you your damage per second.
+- Story changes are on hold; next we go through mechanics, look and skills one by one.
+
+**Learned (concepts)**
+- *Light is a budget.* Every lamp costs work for every pixel it could reach. So each lamp only gets its own part of the ship, like a cost center.
+- *What stops your feet needn't stop the camera.* Two kinds of invisible walls, or every chair would push the view into your neck.
+- *Distance has a third direction.* With two floors, "two meters away" suddenly included people downstairs.
+
+---
+
 ## 2026-12-26 — Still Life, the painted planet (#47)
 
 **Built** (idea by Anthony; story and details by Claude while he slept, for him to confirm)

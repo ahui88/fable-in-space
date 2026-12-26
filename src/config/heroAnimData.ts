@@ -11,7 +11,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type Clip = "Idle" | "Walk" | "Run" | "Sprint" | "JumpStart" | "JumpLoop" | "JumpLand" | "Slash1" | "Slash2" | "Slash3" | "Heavy" | "Aim" | "Shoot" | "Dodge" | "Cast" | "Hurt" | "Death" | "Block" | "Stand" | EmoteClip;
-export type EmoteClip = "Nod" | "Dance" | "Zombie" | "Punch";
+export type EmoteClip = "Nod" | "Dance" | "Zombie" | "Punch" | "Sit";
 
 export interface SwingClip {
   clip: Clip;

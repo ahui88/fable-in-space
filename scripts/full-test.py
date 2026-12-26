@@ -10,8 +10,8 @@ failures = 0
 HELPERS = """() => { const g = game, V = g.hero.feet.constructor; g.engine.stopRenderLoop(); g.engine.getDeltaTime = () => 1000 / 60;
   window.D = () => g.director; if (g.director) g.director.quiet = true; window.S = () => g.director.story;
   window.T = { V, run(n) { for (let i = 0; i < n * 60; i++) { g.scene.onBeforeRenderObservable.notifyObservers(g.scene); g.input.endFrame(); } },
-    put(x, z, yaw) { g.hero.placeAt(new V(x, 1.2, z), yaw); g.cam.yaw = yaw; g.cam.hasPivot = false; T.run(0.5); },
-    near(id) { const p = D().folk.get(id).at, w = D().place.people[id].yaw; T.put(p.x + Math.sin(w) * 1.9, p.z + Math.cos(w) * 1.9, w + Math.PI); },
+    put(x, z, yaw, y = 1.2) { g.hero.placeAt(new V(x, y, z), yaw); g.cam.yaw = yaw; g.cam.hasPivot = false; T.run(0.5); },
+    near(id) { const p = D().folk.get(id).at, w = D().place.people[id].yaw; T.put(p.x + Math.sin(w) * 1.9, p.z + Math.cos(w) * 1.9, w + Math.PI, p.y + 1.2); },
     beat() { for (const e of [...g.world.enemies]) { e.health.damage(1e9); g.world.remove(e); } T.run(0.1); } }; }"""
 
 def check(name, ok, detail=""):
@@ -57,9 +57,9 @@ async def main():
                     await ev("T.run(0.2)"); await key(f"Digit{n + 1}")
             await ev("T.run(1)")
         state = lambda: ev("({ trip: S().trip, house: S().house, crew: [...S().crew], stage: S().stage, ending: S().ending, good: S().good, miners: S().factions.miners, company: S().factions.company, credits: S().credits, scars: S().scars, fighting: game.world.isFighting })")
-        async def at(x, z, yaw):
+        async def at(x, z, yaw, y=1.2):
             """Coordinates of the place you're in."""
-            await ev("([x, z, yaw]) => { const o = { ship: 600, casino: -600, overtime: 0, office: 1200 }[D().place.id]; T.put(o + x, z, yaw); }", [x, z, yaw])
+            await ev("([x, z, yaw, y]) => { const o = { ship: 600, casino: -600, overtime: 0, office: 1200 }[D().place.id]; T.put(o + x, z, yaw, y); }", [x, z, yaw, y])
         async def pit():
             await at(0, 26, 0); await ev("T.run(4)") # the wheel turns first
         async def moved(place):
@@ -68,7 +68,7 @@ async def main():
         async def use(words):
             got = (await ev("D().usable()?.words")) or ""; await key("KeyF"); return words in got
         async def fly(to):
-            await at(0, 8.8, 0); ok = await use("galaxy map"); await pg.click(f"[data-fly={to}]"); await pg.wait_for_function(f"S().planet === '{to}' && !D().isBusyTalking && game.input.hasMouse", timeout=30000); await ev("T.run(0.3)"); return ok
+            await at(0, 8.8, 0, 4.4); ok = await use("galaxy map"); await pg.click(f"[data-fly={to}]"); await pg.wait_for_function(f"S().planet === '{to}' && !D().isBusyTalking && game.input.hasMouse", timeout=30000); await ev("T.run(0.3)"); return ok
         async def board():
             await at(0, -31, 3.14); ok = await use("Board"); await moved("ship"); await pg.wait_for_timeout(500); return ok
         async def step_out(place):
@@ -95,7 +95,7 @@ async def main():
         async def ashore(place="ship"):
             await pg.wait_for_function(f"!game.flight.isOn && D().place.id === '{place}' && !D().isBusyTalking && game.input.hasMouse", timeout=30000); await ev("T.run(0.3)")
         async def map_to(what):
-            await at(0, 8.8, 0); await use("galaxy map"); await pg.click(what); await pg.wait_for_timeout(300); await ev("T.run(0.2)")
+            await at(0, 8.8, 0, 4.4); await use("galaxy map"); await pg.click(what); await pg.wait_for_timeout(300); await ev("T.run(0.2)")
         async def answer(words):
             await ev("T.run(6)"); n = await ev("(w) => D().box.choices.findIndex((c) => c.text.includes(w))", words); await key(f"Digit{n + 1}"); await ev("T.run(0.3)"); return n >= 0
         beat_all = "for (let i = 0; i < 12 && game.flight.fight.state === 'fighting'; i++) { for (const f of [...game.flight.fight.foes]) game.flight.fight.kill(f, true); T.run(2.4); }"
@@ -133,7 +133,7 @@ async def main():
                 if not await ev("game.world.isFighting"): break
                 await ev("T.beat()"); await ev("T.run(7.6)")
         async def sail(to):
-            await at(0, 8.8, 0); await use("galaxy map"); await pg.click(f"[data-fly={to}]"); await pg.wait_for_timeout(300); await ev("T.run(1)"); met = await ev("D().box.isOpen")
+            await at(0, 8.8, 0, 4.4); await use("galaxy map"); await pg.click(f"[data-fly={to}]"); await pg.wait_for_timeout(300); await ev("T.run(1)"); met = await ev("D().box.isOpen")
             if met: await answer("wheel" if await ev("D().box.choices.some((c) => c.text.includes('wheel'))") else "entrance"); await flying(); await ev("T.run(1.6)"); await ev(beat_all); await ev("T.run(4)")
             await pg.wait_for_function(f"S().planet === '{to}' && !game.flight.isOn && !D().isBusyTalking && game.input.hasMouse", timeout=40000); await ev("T.run(0.3)"); return met
         await new_game("Rex"); await ev("D().quiet = false"); await skip_intro(); goal = lambda: ev("D().info.objective"); goals = [await goal()]

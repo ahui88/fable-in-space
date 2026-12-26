@@ -38,6 +38,8 @@
 | `src/world/place.ts` | What a place is; building, entering and leaving places; shared light and shadows |
 | `src/world/casino.ts`, `src/world/shipInterior.ts` | The Golden Exit; the inside of the ship |
 | `src/look/` | How everything looks: `surface.ts` (the one material), `skies.ts`, `film.ts` (developing the picture), `viewpoint.ts` (good and evil, pure rules), `shapes.ts`, `shipModel.ts` |
+| `src/world/shipKit.ts`, `shipFurniture.ts`, `shipInterior.ts` | The ship inside. The kit sorts everything into hold, below and above by itself, and each lamp lights only its own part. Two lights follow the hero and copy the nearest lamps, so people never need more than four lights. `low()` stops feet but not the camera |
+| `src/config/homeData.ts`, `src/combat/practice.ts` | Meals, sleep, and what the training dummy adds up (tested) |
 | `src/config/paintData.ts`, `src/world/paintedPlanet.ts`, `canvasArt.ts`, `src/look/brush.ts` | Still Life: words and rules (tested); the place; its painted sky and ground; the paint over the whole picture |
 | `src/config/viewData.ts` | The three ways of seeing, and how fast they change |
 | `src/config/flightData.ts`, `src/flight/dogfight.ts`, `src/story/fleet.ts` | Space combat: numbers, the battle as pure rules, and the ship's parts (tested with a bot) |

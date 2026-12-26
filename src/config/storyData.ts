@@ -16,6 +16,7 @@ import { FLIGHT_LINES } from "./flightData";
 import { FAME_LINES } from "./fameData";
 import { heartChoice, isSuitor, LOVE_LINES, LOVE_VARIANTS, presentChoice, type GiftId, type LoveEvent } from "./loveData";
 import { CREW_LINES, isCrewId, NAN, type CrewId } from "./crewData";
+import { POT_LINES, type HomeEvent } from "./homeData";
 
 /** Planets you can fly to. */
 export type PlanetId = "overtime" | "casino" | "office" | "painted";
@@ -227,7 +228,7 @@ export const VOICES: Record<string, { name: string; pitch: number }> = { parcel:
 
 /** Things a conversation can set in motion. */
 export type StoryEvent = "metPip" | "metDot" | "choseCompany" | "choseMiners" | "choseBoth" | "wrappedUp"
-  | "gotMail" | "metVesper" | "metLou" | "choseOpen" | "chosePartner" | "choseSwindle" | "houseDone" | "ate" | "barShift" | "delivered" | "kept" | "seized" | `own ${ShopId}` | `join ${CrewId}` | LoveEvent | "polish" | "moustache" | "sky fight" | "sky pay" | "gotReview" | "metWren" | "metBarnaby" | "heardCompany" | "reviewDone" | `verdict ${Verdict}` | PaintEvent;
+  | "gotMail" | "metVesper" | "metLou" | "choseOpen" | "chosePartner" | "choseSwindle" | "houseDone" | "barShift" | "delivered" | "kept" | "seized" | `own ${ShopId}` | `join ${CrewId}` | LoveEvent | "polish" | "moustache" | HomeEvent | "sky fight" | "sky pay" | "gotReview" | "metWren" | "metBarnaby" | "heardCompany" | "reviewDone" | `verdict ${Verdict}` | PaintEvent;
 
 export interface Choice {
   text: string;
@@ -287,6 +288,7 @@ const buy = (id: ItemId): Choice => ({ text: ITEMS[id].name, to: `bought ${id}`,
 export const LINES: Record<string, Line> = {
   ...CASINO_LINES,
   ...CREW_LINES,
+  ...POT_LINES,
   ...WORK_LINES,
   ...LOVE_LINES,
   ...FAME_LINES,

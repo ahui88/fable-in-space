@@ -179,7 +179,7 @@ export class Dog {
       to = this.trail[0];
       left = flat(this.at, to) + (this.trail.length - 1) * CRUMB - BEHIND;
       // Standing right next to you is fine too: no need to walk the whole trail.
-      if (flat(this.at, s.feet) < BEHIND) {
+      if (flat(this.at, s.feet) < BEHIND && Math.abs(this.at.y - s.feet.y) < 0.8) {
         left = 0;
         this.trail = [s.feet.clone()];
       }

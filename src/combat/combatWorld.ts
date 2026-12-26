@@ -13,6 +13,7 @@ import { TUNING } from "../config/tuning";
 import { UPGRADE_VALUES as UP } from "../config/upgradeData";
 import { Color3, MeshBuilder, StandardMaterial, Vector3, type Mesh, type PhysicsBody, type Scene } from "../core/babylon";
 import { LAYER, WorldRays } from "../core/physics";
+import { PracticeLog, type PracticeResult } from "./practice";
 import { Enemy } from "../enemies/enemy";
 import type { EnemyModels } from "../enemies/enemyModels";
 import { Navigation } from "../enemies/nav";
@@ -145,8 +146,11 @@ export class CombatWorld {
     this.goldBoltMat = this.glow("goldBolt", new Color3(1, 0.8, 0.25));
     this.coreMat = this.glow("wellCore", new Color3(0.05, 0, 0.12));
     this.ringMat = this.glow("wellRing", VIOLET);
-    if (level.dummySpot) this.spawn("dummy", level.dummySpot);
   }
+
+  private readonly practice = new PracticeLog();
+  /** You've stopped hitting the dummy. */
+  onPractice: (result: PracticeResult) => void = () => {};
 
   /** The hero has gone somewhere else. */
   setLevel(level: Level): void {
@@ -155,10 +159,13 @@ export class CombatWorld {
     let nav = this.navs.get(level);
     if (!nav) this.navs.set(level, (nav = new Navigation(this.rays, level.halfSize, level.navCenter)));
     this.nav = nav;
+    for (const e of [...this.enemies]) this.remove(e); // the dummy stays where he was
+    if (level.dummySpot) this.spawn("dummy", level.dummySpot).facing = yawTo(level.dummySpot, level.spawnPoint);
+    this.practice.reset();
   }
 
   private earn(style: Style, xp: number): void {
-    this.hero.xp.earn(style, xp * (this.rule?.xp ?? 1));
+    this.hero.xp.earn(style, xp * (this.rule?.xp ?? 1) * this.hero.comfort.xp);
   }
 
   private hurtHero(damage: number, from: Vector3, canParry: boolean) {
@@ -178,6 +185,8 @@ export class CombatWorld {
     this.tickWells(dt);
     this.tickEnemies(dt);
     this.tickBolts(dt);
+    const result = this.practice.tick(dt);
+    if (result) this.onPractice(result);
     if (this.isFighting && this.foesLeft === 0) {
       this.isFighting = false;
       if (this.onCleared) {
@@ -711,10 +720,13 @@ export class CombatWorld {
     // Nobody skips the second phase, however hard the hit.
     const two = e.brain.phase === 1 ? e.data.phaseTwo : undefined;
     const most = two ? e.health.current - e.health.max * two.at : Infinity;
-    const dealt = e.health.damage(Math.min(hit.damage * bonus * share * (this.rule?.dealt ?? 1), most));
+    const damage = Math.min(hit.damage * bonus * share * (this.rule?.dealt ?? 1) * (hit.style === "strength" ? this.hero.comfort.blade : 1), most);
+    if (e.kind === "dummy" && damage >= e.health.current) e.health.refill(); // so that every hit counts in full
+    const dealt = e.health.damage(damage);
     if (dealt === 0) return "hit";
     const isDummy = e.kind === "dummy";
-    if (!isDummy) this.earn(hit.style, dealt * XP.perDamage);
+    if (isDummy) this.practice.hit(dealt);
+    else this.earn(hit.style, dealt * XP.perDamage);
 
     if (two && dealt >= most - 1e-6) this.startPhaseTwo(e, two.helpers);
     else e.brain.hurt(hit.staggers);

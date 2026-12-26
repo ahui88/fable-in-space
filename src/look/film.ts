@@ -35,7 +35,7 @@ export class Film {
 
   setGraphics(mode: Graphics): void {
     if (mode === this.mode) return;
-    this.mode = mode;
+    this.mode = film.mode = mode;
     const { scene, camera } = this;
     this.pipeline?.dispose();
     this.corners?.dispose();

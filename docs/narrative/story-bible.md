@@ -41,6 +41,7 @@ Every line people say is in `src/config/`: `workData.ts` (jobs, shops, rumors), 
 ### The Second Notice
 
 - **Nan** is the hero's grandmother. She moved in for a week, six years ago. She runs the galley and moves the ship to orbit whenever he comes in, because parking is charged by the minute (that's why the window shows space).
+- **Two levels** (Anthony, 2026-12-26): the hold with the stairs, home under the balcony, the lounge and the cockpit above. A crate hangs from the ceiling because nobody remembers how it comes down.
 - **Receipt** is the dog. He came with a delivery that nobody signed for. He smells buried things, sits out fights, and slowly starts to look like his owner: golden or red-eyed.
 - **Friends** can move in, and each is useful:
 

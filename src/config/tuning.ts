@@ -74,6 +74,9 @@ export const TUNING = {
     shoulderOffset: 0.85,
     /** Height of the point the camera orbits around, above the hero's feet. */
     pivotHeight: 1.55,
+    /** Going down stairs, the camera looks this far down by itself (radians), and this quickly. */
+    downstairsPitch: 0.45,
+    downstairsSpeed: 3.5,
     /** Mouse sensitivity (radians per pixel of mouse movement). */
     mouseSensitivity: 0.0022,
     /** Pitch limits in radians (negative = look up). */

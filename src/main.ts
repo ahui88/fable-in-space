@@ -172,6 +172,7 @@ async function start(): Promise<void> {
     shift.close();
     garage.close();
     director?.clearView(null);
+    director?.forgetMap();
     if (panel === null) showBody();
     if (panel === "upgrades") menu.open();
     if (panel === "map") map.open();

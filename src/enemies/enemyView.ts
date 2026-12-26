@@ -294,13 +294,26 @@ export class EnemyView {
     const paint = (mesh: Mesh, x: number, y: number, z: number, color: Color3) => {
       mesh.position.set(x, y, z);
       mesh.parent = this.turner;
-      this.addBody(mesh, this.material("dummy", color, color.scale(0.18)));
+      const skin = this.skinOf("leather");
+      skin.albedoColor = color;
+      this.addBody(mesh, skin);
     };
-    const padding = new Color3(0.8, 0.7, 0.5);
-    paint(MeshBuilder.CreateCylinder("dummyPost", { height: 1.5, diameter: 0.55 }, this.scene), 0, 0.85, 0, padding);
-    paint(MeshBuilder.CreateSphere("dummyHead", { diameter: 0.42, segments: 12 }, this.scene), 0, 1.72, 0, padding);
-    paint(MeshBuilder.CreateBox("dummyArms", { width: 1.3, height: 0.14, depth: 0.14 }, this.scene), 0, 1.25, 0, padding);
-    paint(MeshBuilder.CreateTorus("dummyRing", { diameter: 0.6, thickness: 0.08 }, this.scene), 0, 1.1, 0, new Color3(0.85, 0.3, 0.2));
+    const turned = (shape: [number, number][]) => MeshBuilder.CreateLathe("dummy", { shape: shape.map(([r, y]) => new Vector3(r, y, 0)), tessellation: 20, sideOrientation: 2 }, this.scene);
+    const leather = new Color3(0.72, 0.53, 0.35), red = new Color3(0.66, 0.2, 0.16), metal = new Color3(0.42, 0.46, 0.49);
+    paint(turned([[0, 0.06], [0.36, 0.06], [0.34, 0.14], [0.1, 0.2], [0.07, 0.24], [0.06, 0.95]]), 0, 0, 0, metal);
+    paint(turned([[0, 0.74], [0.13, 0.75], [0.21, 0.86], [0.26, 1.05], [0.28, 1.28], [0.24, 1.44], [0.12, 1.54], [0.075, 1.58], [0.07, 1.66]]), 0, 0, 0, leather);
+    paint(MeshBuilder.CreateSphere("dummyHead", { diameterX: 0.31, diameterY: 0.36, diameterZ: 0.32, segments: 12 }, this.scene), 0, 1.79, 0, leather.scale(1.12));
+    paint(MeshBuilder.CreateTube("dummyArms", { path: [[-0.62, 1.32, -0.12], [-0.22, 1.39, 0], [0.22, 1.39, 0], [0.62, 1.32, -0.12]].map(([x, y, z]) => new Vector3(x, y, -z)), radius: 0.055, tessellation: 8, cap: 3 }, this.scene), 0, 0, 0, new Color3(0.5, 0.34, 0.22));
+    for (const s of [-1, 1]) {
+      paint(MeshBuilder.CreateSphere("dummyGlove", { diameter: 0.2, segments: 8 }, this.scene), s * 0.65, 1.31, 0.14, red);
+      paint(MeshBuilder.CreateSphere("dummyEye", { diameter: 0.045, segments: 6 }, this.scene), s * 0.06, 1.83, 0.148, new Color3(0.08, 0.06, 0.05));
+    }
+    paint(MeshBuilder.CreateBox("dummyMouth", { width: 0.1, height: 0.018, depth: 0.02 }, this.scene), 0, 1.73, 0.152, new Color3(0.08, 0.06, 0.05));
+    for (const [size, color, z] of [[0.3, new Color3(0.93, 0.88, 0.76), 0.262], [0.17, red, 0.272]] as const) {
+      const disc = MeshBuilder.CreateCylinder("dummyTarget", { diameter: size, height: 0.03, tessellation: 24 }, this.scene);
+      disc.rotation.x = Math.PI / 2 - 0.05;
+      paint(disc, 0, 1.18, z, color);
+    }
   }
 
   private barMesh(name: string, color: Color3, w: number, h: number, z: number): Mesh {

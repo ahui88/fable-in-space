@@ -10,8 +10,8 @@ failures = 0
 HELPERS = """() => { const g = game, V = g.hero.feet.constructor; g.engine.stopRenderLoop(); g.engine.getDeltaTime = () => 1000 / 60;
   window.D = () => g.director; if (g.director) g.director.quiet = true; window.S = () => g.director.story;
   window.T = { V, run(n) { for (let i = 0; i < n * 60; i++) { g.scene.onBeforeRenderObservable.notifyObservers(g.scene); g.input.endFrame(); } },
-    put(x, z, yaw) { g.hero.placeAt(new V(x, 1.2, z), yaw); g.cam.yaw = yaw; g.cam.hasPivot = false; T.run(0.5); },
-    near(id) { const p = D().folk.get(id).at, w = D().place.people[id].yaw; T.put(p.x + Math.sin(w) * 1.9, p.z + Math.cos(w) * 1.9, w + Math.PI); },
+    put(x, z, yaw, y = 1.2) { g.hero.placeAt(new V(x, y, z), yaw); g.cam.yaw = yaw; g.cam.hasPivot = false; T.run(0.5); },
+    near(id) { const p = D().folk.get(id).at, w = D().place.people[id].yaw; T.put(p.x + Math.sin(w) * 1.9, p.z + Math.cos(w) * 1.9, w + Math.PI, p.y + 1.2); },
     beat() { for (const e of [...g.world.enemies]) { e.health.damage(1e9); g.world.remove(e); } T.run(0.1); } }; }"""
 
 def check(name, ok, detail=""):
@@ -57,9 +57,9 @@ async def main():
                     await ev("T.run(0.2)"); await key(f"Digit{n + 1}")
             await ev("T.run(1)")
         state = lambda: ev("({ trip: S().trip, house: S().house, crew: [...S().crew], stage: S().stage, ending: S().ending, good: S().good, miners: S().factions.miners, company: S().factions.company, credits: S().credits, scars: S().scars, fighting: game.world.isFighting })")
-        async def at(x, z, yaw):
+        async def at(x, z, yaw, y=1.2):
             """Coordinates of the place you're in."""
-            await ev("([x, z, yaw]) => { const o = { ship: 600, casino: -600, overtime: 0 }[D().place.id]; T.put(o + x, z, yaw); }", [x, z, yaw])
+            await ev("([x, z, yaw, y]) => { const o = { ship: 600, casino: -600, overtime: 0 }[D().place.id]; T.put(o + x, z, yaw, y); }", [x, z, yaw, y])
         async def pit():
             await at(0, 26, 0); await ev("T.run(4)") # the wheel turns first
         async def moved(place):
@@ -68,7 +68,7 @@ async def main():
         async def use(words):
             got = (await ev("D().usable()?.words")) or ""; await key("KeyF"); return words in got
         async def fly(to):
-            await at(0, 8.8, 0); ok = await use("galaxy map"); await pg.click(f"[data-fly={to}]"); await pg.wait_for_function(f"S().planet === '{to}' && !D().isBusyTalking && game.input.hasMouse", timeout=30000); await ev("T.run(0.3)"); return ok
+            await at(0, 8.8, 0, 4.4); ok = await use("galaxy map"); await pg.click(f"[data-fly={to}]"); await pg.wait_for_function(f"S().planet === '{to}' && !D().isBusyTalking && game.input.hasMouse", timeout=30000); await ev("T.run(0.3)"); return ok
         async def board():
             await at(0, -31, 3.14); ok = await use("Board"); await moved("ship"); await pg.wait_for_timeout(500); return ok
         async def step_out(place):
@@ -98,7 +98,7 @@ async def main():
         await talk("nan", "cooking"); check("Nan's stew: more health", await ev("game.fighter.health.max") == 120)
         await at(0, 0, 0); await ev("T.run(3)"); await ev("(() => { const d = D().dog.at; T.put(d.x + 0.9, d.z, -Math.PI / 2); T.run(2.5); })()"); petted = await use("Pet Receipt"); await ev("T.run(0.3)"); await shot("dog")
         check("you can pet the dog", petted and await ev("game.storyHud.isSaying('dog')"))
-        await at(0, 8.8, 0); await key("KeyF"); await shot("map"); await pg.keyboard.press("Escape"); await ev("T.run(0.2)")
+        await at(0, 8.8, 0, 4.4); await key("KeyF"); await shot("map"); await pg.keyboard.press("Escape"); await ev("T.run(0.2)")
         await pg.wait_for_function("game.input.hasMouse", timeout=5000); closed = not await ev("game.map.isOpen")
         money = (await state())["credits"]; ok = await fly("casino"); s = await state(); await ev("T.run(1)"); await shot("orbit")
         check("flying: the map, the trip, and Tilly's find", closed and ok and s["trip"] == "host" and s["credits"] == money + 25, s)

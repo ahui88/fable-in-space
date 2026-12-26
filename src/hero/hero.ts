@@ -21,7 +21,7 @@ import {
 import { TUNING } from "../config/tuning";
 import type { Input } from "../core/input";
 import { lerpAngle } from "../core/math";
-import { LAYER } from "../core/physics";
+import { LAYER, WorldRays } from "../core/physics";
 import { CombatInput, type CombatIntent } from "./combatInput";
 import { JumpAssist } from "./jumpAssist";
 import type { EmoteClip } from "../config/heroAnimData";
@@ -91,6 +91,8 @@ export class Hero {
   /** In the air because of a jump, not a ledge. */
   private hasJumped = false;
   private wasPushed = false;
+  private wasOnGround = false;
+  private rays: WorldRays;
   private facingYaw = 0;
   /** Facing at the end of the previous tick (used for smoothing, like prevFeet). */
   private prevYaw = 0;
@@ -111,6 +113,7 @@ export class Hero {
   constructor(scene: Scene, spawn: Vector3, readonly model: HeroModel) {
     const h = TUNING.hero;
     this.spawn = spawn.clone();
+    this.rays = new WorldRays(scene);
     this.gravity = new Vector3(0, -TUNING.world.gravity, 0);
 
     // ── Physics capsule ──
@@ -172,10 +175,21 @@ export class Hero {
     if (this.state === "grounded") this.emote = { clip, seconds: 0, length: Math.max(seconds, this.model.length(clip) - 0.1) };
   }
 
+  /** Sit down here, until he moves. The seat brings its own floor. */
+  sit(at: Vector3, yaw: number): void {
+    this.placeAt(at, yaw);
+    this.emote = { clip: "Sit", seconds: 0, length: Infinity };
+  }
+
+  get isSitting(): boolean {
+    return this.emote?.clip === "Sit";
+  }
+
   /** Put the hero somewhere, facing a way. He wakes up here from now on. */
   placeAt(at: Vector3, yaw: number): void {
     this.spawn.copyFrom(at);
     this.facingYaw = this.prevYaw = yaw;
+    this.emote = null;
     this.respawn();
   }
 
@@ -277,12 +291,21 @@ export class Hero {
     } else {
       // In the air: horizontal steering + gravity.
       next = new Vector3(this.smoothedMove.x, current.y, this.smoothedMove.z);
+      // Walking off the top of a slope is not a jump.
+      if (!this.hasJumped && !motion.velocity) {
+        next.y = Math.min(0, next.y);
+        // Nor is stepping onto stairs that go down: stay on them.
+        const drop = this.wasOnGround ? this.dropBelow(Math.hypot(next.x, next.z) * dt) : null;
+        if (drop !== null) next.y = -Math.min(drop / dt, Math.hypot(next.x, next.z) * 1.2 + 2);
+        this.wasOnGround = drop !== null;
+      }
       if (motion.fall < 0) next.y = motion.fall;
       else {
         next.addInPlace(this.gravity.scale(dt * motion.fall));
         if (motion.fall < 1) next.y = Math.max(0, next.y) * 0.9 + Math.min(0, next.y) * motion.fall; // hang
       }
     }
+    if (onGround) this.wasOnGround = !jumpNow;
     this.controller.setVelocity(next);
     this.controller.integrate(dt, support, this.gravity);
 
@@ -314,13 +337,13 @@ export class Hero {
     const went = this.currFeet.subtract(this.prevFeet);
     if (this.emote) {
       this.emote.seconds += dt;
-      if (moving || jumpNow || !onGround || this.aiming || motion.velocity || motion.isDown || this.emote.seconds >= this.emote.length) this.emote = null;
+      if (moving || jumpNow || (!onGround && !this.isSitting) || this.aiming || motion.velocity || motion.isDown || this.emote.seconds >= this.emote.length) this.emote = null;
     }
     if (this.fighter) {
       const pose = this.fighter.pose;
       if (this.emote && !pose.action) pose.action = { kind: "emote", clip: this.emote.clip, seconds: this.emote.seconds };
       this.animator.tick(dt, {
-        onGround: onGround && !jumpNow,
+        onGround: (onGround || this.wasOnGround) && !jumpNow,
         jumped: this.hasJumped,
         aiming: this.aiming,
         calm: this.isCalm,
@@ -404,6 +427,14 @@ export class Hero {
     this.fighter?.respawned();
     this.syncVisual();
     this.prevFeet.copyFrom(this.currFeet); // don't smooth across a teleport
+  }
+
+  /** How far down the ground is right after this step, if that's a slope he can walk. */
+  private dropBelow(step: number): number | null {
+    if (step < 0.01) return null;
+    const ahead = this.currFeet.add(new Vector3(this.smoothedMove.x, 0, this.smoothedMove.z).normalize().scaleInPlace(step));
+    const hit = this.rays.cast(ahead.add(new Vector3(0, 0.3, 0)), ahead.add(new Vector3(0, -step * 1.3 - 0.3, 0)));
+    return hit && hit.normal.y > 0.6 && hit.distance > 0.3 ? hit.distance - 0.3 : null;
   }
 
   /** Put the visual meshes where the physics capsule is. */

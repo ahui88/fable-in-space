@@ -24,6 +24,7 @@ import "@babylonjs/core/Meshes/instancedMesh"; // createInstance
 export { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 export { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 export { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
+export { PointLight } from "@babylonjs/core/Lights/pointLight";
 export { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 export { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 export type { Skeleton } from "@babylonjs/core/Bones/skeleton";

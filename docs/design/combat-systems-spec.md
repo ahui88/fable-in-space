@@ -471,3 +471,16 @@ The look is worked out from what you did (upgrades, good/evil), never stored. So
 - Do the Rusher's 0.5 s warning and the dodge's safe window (0.05-0.30 s) feel fair together?
 - Does the hero feel stuck during attack recovery? (No walking until a swing ends; only a dodge gets you out.)
 - Is health returning after 5 s too forgiving?
+
+## Home comforts (#49) · *built 2026-12-26, awaiting playtest*
+
+First version by Claude, inside the scope Anthony approved (bunk, stove, pilot's seat, training corner). Numbers in `src/config/homeData.ts`.
+
+| Where | What it does | Rule |
+|---|---|---|
+| Stove | Stew: +20 health · Chili: blade hits 10% harder · Tea: Gravity Well back 25% sooner | One at a time, free, until the next knockout. Talking to Nan still gives stew |
+| Bunk | Sleeps to the next payday; 25% more experience in the next fight | Only when half the day (60 s) is over. Before that: full health, nothing else |
+| Pilot's seat | Sit down, a look at the view, the map opens | Walking gets you up again. The map table still works |
+| Dummy | Adds up damage, hits and damage per second after 1.8 s of peace | No experience, never breaks |
+
+**Why like this:** each meal belongs to one of the three styles, so it's a question about how you want to fight. Sleep can at most double what your shops earn, and only if you come home every minute.

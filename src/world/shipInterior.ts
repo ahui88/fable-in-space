@@ -1,71 +1,93 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// THE SECOND NOTICE — home. One long room: door at the back (south), galley on the
-// right, bunks on the left, and the cockpit with the big window in front (north).
+// THE SECOND NOTICE — home, on two levels.
+//
+//   The hold      z -10 .. 0.5   where you come in: cargo, training corner, workbench, stairs
+//   Below         z 0.5 .. 9.2   under the balcony: Nan's galley, the table, the bunks
+//   Above         z 0.5 .. 13.4  the balcony: lounge, trophies, mirror, and the cockpit in front
 //
 // Bigger inside than outside. Nan says that's the only thing you've ever got for free.
 // Numbers are meters, relative to the middle of the room.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { Vector3, type Mesh, type Scene } from "../core/babylon";
-import { Planet, Sky, type PlanetLook } from "../look/skies";
-import { LevelKit, type SignStyle } from "./levelKit";
-import { random, type Lighting, type Place } from "./place";
+import { Color3, DynamicTexture, Mesh, MeshBuilder, PointLight, StandardMaterial, Vector3, type AbstractMesh, type Scene } from "../core/babylon";
+import { film, Planet, Sky, type PlanetLook } from "../look/skies";
+import { sharedSurface } from "../look/surface";
+import type { Lighting, Place } from "./place";
+import * as F from "./shipFurniture";
+import { bulkhead, C, deck, EDGE, hull, NOTE, pipes, ShipKit, UPPER, WARN, type Lamp } from "./shipKit";
 
 const ORIGIN = new Vector3(600, 0, 0);
-const HULL = "#6d6a78", PANEL = "#8b8794", DARK = "#494654", ORANGE = "#e07b39", WOOD = "#8a5f3f", CREAM = "#e8dcc2", TEAL = "#3f7f7d";
-const KINDS = { [HULL]: "paint", [PANEL]: "paint", [DARK]: "metal", [TEAL]: "paint", [CREAM]: "smooth", "#8c3f3a": "carpet", "#6d7480": "metal" } as const;
-const NOTE: SignStyle = { ink: "#4a2a1e", paper: "#f0dfb4" };
-const WARN: SignStyle = { ink: "#2a1608", paper: "#ffb13d" };
+/** Half the width, the height, the round of the corners, and both ends. */
+const W = 5.2, H = 6.5, ROUND = 1.7, BACK = -10, FRONT = 13.4;
+/** The wall behind the bunks. */
+const PARTITION = 9.2;
+const WEST = -Math.PI / 2, EAST = Math.PI / 2;
+const STAIRS = { x: -4.35, width: 1.3, from: -3.76, to: 0.4 };
 
 export function buildShipInterior(scene: Scene, lighting: Lighting): Place {
   const { shadows, glow } = lighting;
-  const kit = new LevelKit(scene, shadows, 16, KINDS);
+  const kit = new ShipKit(scene, shadows);
   kit.at(ORIGIN.x, 0, ORIGIN.z, 0, () => {
     buildHull(kit);
-    buildCockpit(kit);
-    buildGalley(kit);
-    buildBunks(kit);
-    buildBack(kit);
+    buildStairs(kit);
+    buildHold(kit);
+    buildBelow(kit);
+    buildAbove(kit);
     buildTrophies(kit);
-    buildJust(kit);
+    buildEvents(kit);
   });
   kit.finish();
+  const candles = kit.lamps.find((l) => l.name === "candles") as Lamp;
+  const still = kit.lightUp();
+  // Four lamps, the sun, the sky, and sometimes candles.
+  sharedSurface(scene, "world").maxSimultaneousLights = 7;
   const outside = buildSpace(scene, lighting);
   for (const m of outside.all) glow.addExcludedMesh(m);
-  const spot = (x: number, z: number, yaw: number) => ({ at: ORIGIN.add(new Vector3(x, 0, z)), yaw });
-  const place = (x: number, z: number) => ORIGIN.add(new Vector3(x, 0, z));
-  const west = -Math.PI / 2, east = Math.PI / 2;
+  const lamps = new Lamps(scene, kit.lamps, [...still, ...outside.all]);
+  const swing = kit.mover("crane"), dice = kit.mover("dice"), stars = kit.mover("little stars"), blink = [kit.mover("blink 0"), kit.mover("blink 1")];
+  const steam = new Steam(scene, ORIGIN.add(new Vector3(4.55, 1.3, 2.95)));
+
+  const place = (x: number, z: number, y = 0) => ORIGIN.add(new Vector3(x, y, z));
+  const spot = (x: number, z: number, yaw: number, y = 0, sits = false) => ({ at: place(x, z, y), yaw, sits });
+  const door = { at: place(0, -7.8, 1.2), yaw: 0 };
+  const guest = spot(1.2, 6.2, 2.6, UPPER);
   let time = 0;
   return {
     id: "ship",
     air: {
       background: [0.01, 0.01, 0.03],
       fog: { density: 0, color: [0, 0, 0] },
-      sky: { strength: 1.9, color: [1, 0.9, 0.78], ground: [0.45, 0.36, 0.42] },
-      sun: { strength: 1.25, color: [1, 0.86, 0.68], direction: [0.25, -1, 0.3] },
+      sky: { strength: 0.62, color: [1, 0.9, 0.8], ground: [0.5, 0.38, 0.32] },
+      sun: { strength: 0.42, color: [1, 0.88, 0.72], direction: [0.18, -1, 0.22] },
+      look: { mirror: 0.8 },
     },
-    spawnPoint: ORIGIN.add(new Vector3(0, 1.2, -6.4)),
+    spawnPoint: door.at,
     shadows, glow, crates: [],
-    halfSize: 0, enemySpawns: [], dummySpot: null,
+    halfSize: 0, enemySpawns: [],
+    dummySpot: place(-3.0, -7.9),
     people: {
-      nan: spot(3.35, 2.6, west),
-      lou: spot(3.5, -2.2, west - 0.5),
-      tilly: spot(-3.3, -3.3, east),
-      pip: spot(-3.3, 1.4, east),
-      vesper: spot(-3.2, 5.3, east + 0.4),
-      nessa: spot(3.3, 6.6, west - 0.4),
-      doc: spot(3.3, 6.6, west - 0.4),
-      ferris: spot(3.3, 6.6, west - 0.4),
+      nan: spot(3.35, 4.5, WEST),
+      lou: spot(3.98, 3.07, -0.785, UPPER + 0.07, true),
+      tilly: spot(-1.7, -4.6, WEST),
+      pip: spot(1.7, 7.0, WEST),
+      vesper: spot(2.7, 10.7, -2.4, UPPER),
+      nessa: guest, doc: guest, ferris: guest,
     },
     usables: [
-      { id: "outside", at: place(0, -8.3), reach: 2.1 },
-      { id: "map", at: place(0, 10.6), reach: 2.3 },
-      { id: "box", at: place(2.75, -4.4), reach: 2.1 },
-      { id: "mirror", at: place(-4.6, 7.25), reach: 1.9 },
-      { id: "garage", at: place(-4.3, -5.8), reach: 1.7 },
+      { id: "outside", at: place(0, -9.6), reach: 2.1 },
+      { id: "garage", at: place(-4.4, -5.6), reach: 1.7 },
+      { id: "box", at: place(3.6, -0.6), reach: 2 },
+      { id: "stove", at: place(4.3, 2.8), reach: 1.5 },
+      { id: "bunk", at: place(-3.9, 7.5), reach: 1.6 },
+      { id: "map", at: place(0, 9.9, UPPER), reach: 1.8 },
+      { id: "seat", at: place(-0.95, 11.9, UPPER), reach: 1.4 },
+      { id: "mirror", at: place(-4.7, 7.75, UPPER), reach: 1.8 },
     ],
-    door: { at: ORIGIN.add(new Vector3(0, 1.2, -6.4)), yaw: 0 },
-    wake: { at: ORIGIN.add(new Vector3(0, 1.2, -6.4)), yaw: 0 },
+    door, wake: door,
+    seat: { at: place(-0.95, 12.45, UPPER + 1.0), yaw: 0 },
+    bedside: { at: place(-2.3, 5.6, 1.2), yaw: 3 },
+    dinner: { hero: { at: place(2.35, 9.1, UPPER + 1.2), yaw: EAST }, guest: spot(4.2, 9.1, WEST, UPPER), nan: spot(3.3, 10.5, Math.PI, UPPER) },
+    holds: (p) => Math.abs(p.x - ORIGIN.x) < W + 0.6 && p.z > BACK - 0.5 && p.z < FRONT + 0.8 && p.y > -1 && p.y < H,
     digs: [],
     gateSpot: place(0, 0),
     isInYard: () => false,
@@ -73,207 +95,312 @@ export function buildShipInterior(scene: Scene, lighting: Lighting): Place {
     show: (group, visible) => {
       if (group in outside.planets) for (const m of outside.planets[group]) m.setEnabled(visible);
       else kit.show(group, visible);
+      if (group === "dinner") lamps.lit(candles, visible);
     },
-    update: (dt) => {
+    update: (dt, hero) => {
       time += dt;
       for (const [ball] of Object.values(outside.planets)) ball.rotation.y = time * 0.012;
+      lamps.update(dt, hero);
+      steam.update(dt);
+      swing.rotation.set(Math.sin(time * 0.7) * 0.022, Math.sin(time * 0.31) * 0.12, Math.sin(time * 0.83 + 1) * 0.028);
+      dice.rotation.set(Math.sin(time * 1.3) * 0.05, 0, Math.sin(time * 1.1) * 0.07);
+      stars.rotation.y = time * 0.25;
+      blink.forEach((b, i) => b.setEnabled((time * 0.7 + i * 0.5) % 1 < 0.62));
     },
   };
 }
 
-function buildHull(kit: LevelKit): void {
-  kit.solid([14, 1, 30], [0, -0.5, 1]);
-  kit.box([11.4, 0.1, 25], [0, -0.05, 2.5], "#575363");
-  for (let z = -9; z <= 13; z += 2) kit.box([11.4, 0.02, 0.06], [0, 0.005, z], DARK);
-  kit.box([2.2, 0.03, 17.5], [0, 0.015, 0.2], "#8c3f3a"); // Nan's good runner
-  for (const s of [-1, 1]) kit.box([0.14, 0.035, 17.5], [s * 1.04, 0.017, 0.2], "#e0a63a");
-  for (const s of [-1, 1]) {
-    kit.solid([3, 7, 26], [s * 6.95, 2.5, 0]); // thick: thin walls can be squeezed through
-    kit.box([0.3, 4.4, 20.4], [s * 5.65, 2.2, 0.8], HULL);
-    kit.box([0.12, 1.1, 20.4], [s * 5.5, 0.55, 0.8], PANEL);
-    kit.box([0.16, 0.12, 20.4], [s * 5.48, 1.14, 0.8], ORANGE);
-    kit.light([0.05, 0.06, 20], [s * 5.44, 0.1, 0.8], "#ff9d4a");
-    // Ribs, with sky between them
-    for (let z = -9; z <= 11; z += 2.5) {
-      kit.box([0.34, 4.5, 0.34], [s * 5.4, 2.25, z], DARK);
-      kit.box([3.2, 0.26, 0.34], [s * 4.1, 4.62, z], DARK, [0, 0, s * -0.32]);
-    }
-    kit.box([0.26, 0.26, 20.4], [s * 2.6, 5.1, 0.8], DARK);
-    for (const z of [-6, -1, 4]) {
-      kit.tube([0.34, 0.2, 0.14], [s * 4.75, 3.35, z + 1.2], DARK, undefined, 10);
-      kit.light([0.2, 0.12, 0.2], [s * 4.75, 3.22, z + 1.2], "#ffd9a0");
-      kit.box([0.7, 0.05, 0.05], [s * 5.1, 3.45, z + 1.2], DARK);
-    }
-  }
-  for (let z = -9; z <= 11; z += 2.5) kit.box([5.4, 0.26, 0.34], [0, 5.12, z], DARK);
-  kit.solid([14, 3, 28], [0, 6.8, 2]);
-  // Pipes that go somewhere, probably
-  for (const [x, y, c] of [[-5.2, 4.05, "#a8503a"], [-5.2, 3.8, TEAL], [5.2, 4.0, "#b98a3a"]] as const) kit.tube([0.14, 20, 0.14], [x, y, 0.8], c, [Math.PI / 2, 0, 0], 8);
-  kit.sign("DAYS SINCE LAST EXPLOSION: 3", 2.1, 0.42, [-5.32, 2.75, -5.25], WARN, [0, -Math.PI / 2, 0]);
-}
+/** Which lamps burn, how brightly, and what they do to people. */
+class Lamps {
+  /** People walk from lamp to lamp. Two lights of their own follow them, and copy the lamps nearest to the hero. */
+  private readonly near: PointLight[];
+  private mode = "";
+  private readonly out = new Set<Lamp>();
 
-function buildCockpit(kit: LevelKit): void {
-  // The hull narrows toward the window.
-  for (const s of [-1, 1]) {
-    kit.box([0.3, 4.6, 3.9], [s * 4.75, 2.3, 12.6], HULL, [0, s * -0.42, 0]);
-    kit.solid([2.6, 7, 4.8], [s * 5.76, 2.5, 13], [0, s * -0.42, 0]);
-    kit.box([0.3, 4.2, 0.3], [s * 2.0, 2.6, 14.35], DARK, [0, 0, s * -0.06]);
+  /** For lamps that only burn sometimes. */
+  lit(lamp: Lamp, on: boolean): void {
+    if (on) this.out.delete(lamp);
+    else this.out.add(lamp);
+    lamp.light.setEnabled(on);
+    lamp.light.intensity = lamp.power;
   }
-  kit.box([8.4, 1.1, 0.35], [0, 0.55, 14.4], HULL);
-  kit.box([8.4, 0.5, 0.35], [0, 4.65, 14.4], HULL);
-  kit.box([8.2, 0.14, 0.4], [0, 1.15, 14.35], ORANGE);
-  kit.solid([12, 7, 3], [0, 2.5, 15.8]);
-  // Console, with a map of everything you owe money to
-  kit.block([4.6, 0.85, 1], [0, 0.425, 13.2], PANEL);
-  kit.box([4.6, 0.1, 1.2], [0, 0.92, 13.15], DARK, [-0.18, 0, 0]);
-  const rand = random(17);
-  for (let i = 0; i < 26; i++) kit.light([0.09, 0.03, 0.09], [-2.1 + rand() * 4.2, 1.0 + rand() * 0.02, 12.85 + rand() * 0.6], ["#ff5a4a", "#ffd166", "#6fe0a8", "#6fd8ff"][i % 4]);
-  kit.sign("CHECK ENGINE", 0.7, 0.2, [1.5, 0.62, 12.68], WARN);
-  kit.tube([1.1, 0.8, 0.7], [0, 0.4, 11.75], DARK, undefined, 10);
-  kit.tube([1.5, 0.08, 1.5], [0, 0.84, 11.75], PANEL, undefined, 20);
-  kit.solid([1.3, 1, 1.3], [0, 0.5, 11.75]);
-  kit.ring(1.35, 0.03, [0, 1.35, 11.75], "#9fdcff", [0.2, 0, 0.1]);
-  kit.light([0.16, 0.16, 0.16], [0, 1.4, 11.75], "#ffd166");
-  kit.light([0.1, 0.1, 0.1], [0.52, 1.32, 11.5], "#ff8a4a");
-  kit.light([0.1, 0.1, 0.1], [-0.4, 1.5, 12.05], "#d18cff");
-  kit.light([0.07, 0.07, 0.07], [-0.55, 1.25, 11.4], "#6fe0a8");
-  for (const s of [-1, 1]) kit.at(s * 2.7, 0, 11.6, s * 0.35, () => {
-    kit.box([0.85, 0.16, 0.8], [0, 0.55, 0], "#8c3f3a");
-    kit.box([0.85, 1.0, 0.16], [0, 1.1, -0.38], "#8c3f3a", [-0.12, 0, 0]);
-    kit.tube([0.2, 0.5, 0.3], [0, 0.25, 0], DARK);
-    kit.solid([0.8, 1.4, 0.8], [0, 0.7, 0]);
-  });
-  // Dice on a string. Of course.
-  for (const [x, y] of [[-1.2, 3.55], [-1.02, 3.42]]) {
-    kit.box([0.01, 4.4 - y, 0.01], [x, (4.4 + y) / 2, 13.9], CREAM);
-    kit.box([0.16, 0.16, 0.16], [x, y, 13.9], "#d94a5a", [0.4, x * 7, 0.3]);
+
+  constructor(scene: Scene, private readonly lamps: Lamp[], still: AbstractMesh[]) {
+    this.near = [0, 1].map(() => {
+      const l = new PointLight("near lamp", ORIGIN.clone(), scene);
+      l.excludedMeshes = still;
+      l.radius = 0.15;
+      l.range = 9;
+      l.intensity = 0;
+      return l;
+    });
+  }
+
+  update(dt: number, hero: Vector3): void {
+    if (this.mode !== film.mode) this.choose(film.mode);
+    const eyes = hero.add(new Vector3(0, 1.4, 0));
+    // A floor in between counts as far away.
+    const far = (l: Lamp) => Vector3.Distance(l.light.position, eyes) + (l.zone !== "hold" && (l.light.position.y > UPPER) !== hero.y > UPPER - 1 ? 9 : 0);
+    const best = this.lamps.filter((l) => !this.out.has(l)).sort((a, b) => far(a) - far(b));
+    const t = 1 - Math.exp(-5 * dt);
+    this.near.forEach((l, i) => {
+      const lamp = best[i];
+      Vector3.LerpToRef(l.position, lamp.light.position, t, l.position);
+      Color3.LerpToRef(l.diffuse, lamp.light.diffuse, t, l.diffuse);
+      l.specular.copyFrom(l.diffuse).scaleToRef(0.4, l.specular);
+      l.intensity += (lamp.power * 0.8 - l.intensity) * t;
+    });
+  }
+
+  /** Phones: one lamp for each part of the ship, but a stronger one. */
+  private choose(mode: string): void {
+    this.mode = mode;
+    const seen = new Set<string>();
+    for (const l of this.lamps.filter((x) => x.name !== "candles").sort((a, b) => b.power * b.light.range - a.power * a.light.range)) {
+      const isFirst = !seen.has(l.zone);
+      seen.add(l.zone);
+      l.light.setEnabled(mode !== "light" || isFirst);
+      l.light.intensity = l.power * (mode === "light" ? 1.7 : 1);
+    }
   }
 }
 
-function buildGalley(kit: LevelKit): void {
-  kit.at(4.75, 0, 2.6, 0, () => {
-    kit.block([1.05, 0.95, 5], [0, 0.475, 0], WOOD);
-    kit.box([1.2, 0.08, 5.15], [-0.03, 0.98, 0], CREAM);
-    for (let i = 0; i < 5; i++) {
-      kit.box([0.03, 0.72, 0.86], [-0.54, 0.46, -2 + i], "#a67650");
-      kit.box([0.05, 0.05, 0.2], [-0.57, 0.66, -2 + i], "#e0a63a");
-    }
-    // The stew
-    kit.tube([0.62, 0.42, 0.66], [-0.05, 1.24, 0.9], "#3a3a44", undefined, 14);
-    kit.tube([0.58, 0.03, 0.58], [-0.05, 1.45, 0.9], "#b06a2f", undefined, 14);
-    kit.box([0.04, 0.5, 0.04], [0.05, 1.62, 1.0], WOOD, [0.3, 0, 0.35]);
-    kit.light([0.5, 0.03, 0.5], [-0.05, 1.03, 0.9], "#ff7a3a");
-    for (const [z, h, c] of [[-0.6, 0.3, "#c2417a"], [-0.85, 0.22, "#ffd166"], [-1.1, 0.36, TEAL], [-1.9, 0.26, "#a8503a"]] as const) kit.tube([0.2, h, 0.18], [0.2, 1.02 + h / 2, z], c);
-    kit.tube([0.5, 0.1, 0.4], [-0.15, 1.07, -1.6], "#d8d2c4");
-    for (const [x, z] of [[-0.2, -1.6], [-0.08, -1.7], [-0.14, -1.5]]) kit.ball([0.15, 0.15, 0.15], [x, 1.18, z], "#9ac25a");
-    // Shelf and pans
-    kit.box([0.5, 0.07, 4.6], [0.4, 2.15, 0], WOOD);
-    for (let i = 0; i < 9; i++) kit.tube([0.2, 0.26 + (i % 3) * 0.06, 0.2], [0.38, 2.33 + (i % 3) * 0.03, -2 + i * 0.5], ["#e8dcc2", "#8fb0a0", "#d98a3a"][i % 3]);
-    for (let i = 0; i < 4; i++) {
-      kit.tube([0.36 - i * 0.04, 0.07, 0.4 - i * 0.04], [0.1, 1.82, -0.9 + i * 0.55], "#b9773c", [0, 0, Math.PI / 2]);
-      kit.box([0.03, 0.24, 0.04], [0.1, 2.05, -0.9 + i * 0.55], DARK);
-    }
+/** Something is always on the stove. */
+class Steam {
+  private readonly puffs: Mesh[];
+  private time = 0;
+
+  constructor(scene: Scene, private readonly from: Vector3) {
+    const soft = new DynamicTexture("steam", 64, scene, false);
+    const ctx = soft.getContext() as CanvasRenderingContext2D;
+    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, "rgba(255,255,255,.55)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    soft.update();
+    soft.hasAlpha = true;
+    const mat = new StandardMaterial("steam", scene);
+    mat.diffuseTexture = soft;
+    mat.useAlphaFromDiffuseTexture = true;
+    mat.emissiveColor = new Color3(0.7, 0.62, 0.55);
+    mat.disableLighting = true;
+    this.puffs = Array.from({ length: 5 }, () => {
+      const m = MeshBuilder.CreatePlane("steam", { size: 0.34 }, scene);
+      m.material = mat;
+      m.billboardMode = 7;
+      m.isPickable = false;
+      m.metadata = { dark: true };
+      return m;
+    });
+  }
+
+  update(dt: number): void {
+    this.time += dt;
+    this.puffs.forEach((m, i) => {
+      const t = (this.time * 0.32 + i / this.puffs.length) % 1;
+      m.position.set(this.from.x + Math.sin(i * 2.1 + t * 3) * 0.06, this.from.y + t * 0.75, this.from.z + Math.cos(i * 1.7 + t * 2) * 0.06);
+      m.scaling.setAll(0.5 + t);
+      m.visibility = Math.sin(t * Math.PI) * 0.4;
+    });
+  }
+}
+
+function buildHull(kit: ShipKit): void {
+  kit.shell(() => {
+    hull(kit, BACK, FRONT, W, H, ROUND, { seed: 5, lower: C.steel, sky: [1, 7] });
+    bulkhead(kit, BACK, W, H, ROUND, 2.3, 2.5, "#b7ab92");
+    bulkhead(kit, FRONT, W, H, ROUND, 8.4, 2.3, C.cream, UPPER + 1.95);
+    // The skylight's frame
+    for (const s of [-1, 1]) kit.r([0.16, 0.2, 6.2], [s * 3.5, H - 0.02, 4], C.orange, 0.05);
+    for (const z of [1, 4, 7]) kit.r([7, 0.18, 0.14], [0, H, z], C.trim, 0.05, undefined, "metal");
   });
-  kit.sign("NAN'S GALLEY\nOPEN WHEN I SAY SO", 1.9, 0.62, [5.32, 3.0, 2.25], NOTE, [0, Math.PI / 2, 0]);
-  // Table
-  kit.at(2.75, 0, -4.4, 0, () => {
-    kit.tube([1.5, 0.08, 1.5], [0, 0.78, 0], WOOD, undefined, 18);
-    kit.tube([0.5, 0.78, 0.2], [0, 0.39, 0], DARK);
-    for (const a of [0.4, 2.4, 4.4]) kit.tube([0.42, 0.48, 0.42], [Math.cos(a) * 1.1, 0.24, Math.sin(a) * 1.1], "#8c3f3a");
-    for (const [x, z] of [[0.35, 0.2], [-0.4, 0.1]]) kit.tube([0.24, 0.09, 0.32], [x, 0.87, z], CREAM);
-    kit.tube([0.1, 0.24, 0.08], [0, 0.94, -0.35], TEAL);
-    kit.ball([0.2, 0.2, 0.2], [0, 1.12, -0.35], "#e85f8a");
-    kit.solid([1.2, 0.9, 1.2], [0, 0.45, 0]);
+  // Floors. The upper one is Nan's ceiling.
+  deck(kit, BACK, EDGE, W, 0, "#4f4d50", true);
+  deck(kit, EDGE, PARTITION, W, 0, "#6a5444");
+  kit.shell(() => {
+    deck(kit, EDGE, FRONT, W, UPPER, "#6a5444");
+    kit.box([2 * W, 0.08, PARTITION - EDGE], [0, UPPER - 0.17, (EDGE + PARTITION) / 2], C.light);
+  });
+  kit.solid([2 * W, 0.3, FRONT - EDGE], [0, UPPER - 0.15, (EDGE + FRONT) / 2]);
+  // What you can't walk through. Thick: thin walls can be squeezed through.
+  for (const s of [-1, 1]) {
+    kit.solid([3, H + 2, 28], [s * (W + 1.46), H / 2, 2]);
+    kit.solid([0.6, 3.2, 28], [s * (W - 0.42), H - 0.42, 2], [0, 0, s * (Math.PI / 4)]);
+    // The orange line goes on upstairs.
+    kit.r([0.1, 0.12, FRONT - EDGE - 0.1], [s * (W - 0.05), UPPER + 1.13, (EDGE + FRONT) / 2], C.orange, 0.03);
+    kit.r([0.07, 1.05, FRONT - EDGE - 0.1], [s * (W - 0.06), UPPER + 0.55, (EDGE + FRONT) / 2], C.teal, 0.03, undefined, "paint");
+  }
+  kit.solid([14, 3, 30], [0, H + 1.45, 2]);
+  kit.solid([14, H + 2, 3], [0, H / 2, BACK - 1.4]);
+  kit.solid([14, H + 2, 3], [0, H / 2, FRONT + 1.4]);
+  // The wall behind the bunks
+  kit.r([2 * W, UPPER - 0.25, 0.2], [0, UPPER / 2 - 0.12, PARTITION + 0.1], C.cream, 0.02, undefined, "paint");
+  kit.r([2 * W, 1, 0.08], [0, 0.5, PARTITION - 0.04], C.plum, 0.03, undefined, "paint");
+  kit.r([2 * W, 0.14, 0.1], [0, 1.07, PARTITION - 0.04], C.orange, 0.03, undefined, "paint");
+  kit.solid([2 * W, UPPER, 3], [0, UPPER / 2 - 0.1, PARTITION + 1.48]);
+  F.door(kit, BACK + 0.05);
+}
+
+function buildStairs(kit: ShipKit): void {
+  const { x, width, from, to } = STAIRS;
+  const n = 13, run = to - from, [left, right] = [x - width / 2 - 0.02, x + width / 2 + 0.02];
+  for (let i = 0; i < n; i++) kit.r([width, 0.09, run / n + 0.06], [x, ((i + 1) * UPPER) / n - 0.05, from + ((i + 0.5) * run) / n], C.steel, 0.03, undefined, "metal");
+  for (const side of [left, right]) kit.hose([[side, 0.05, from - 0.05], [side, UPPER, to + 0.05]], 0.06, C.orange, "metal");
+  kit.hose([[right, 0, from - 0.05], [right, 1, from - 0.05], [right, UPPER + 1, EDGE]], 0.035, C.brass, "metal");
+  for (const t of [0.33, 0.66]) kit.hose([[right, t * UPPER, from + t * run], [right, t * UPPER + 1, from + t * run]], 0.025, C.brass, "metal");
+  // A ramp under the steps: feet glide up it.
+  const slope = Math.atan2(UPPER, run), long = Math.hypot(UPPER, run) + 0.3, thick = 0.4;
+  kit.solid([width + 0.1, thick, long], [x, UPPER / 2 - (thick / 2) * Math.cos(slope), (from + to) / 2 + (thick / 2) * Math.sin(slope)], [-slope, 0, 0]);
+  // Under it: cupboards. The side of the stairs is closed, up to the handrail.
+  kit.low([0.12, UPPER + 1.1, run], [right + 0.03, UPPER / 2 + 0.5, (from + to) / 2]);
+  for (const [z, h] of [[-0.75, 1.75], [-1.75, 1.0]] as const) {
+    kit.r([width - 0.1, h, 0.96], [x, h / 2, z], C.teal, 0.05, undefined, "paint");
+    kit.r([0.04, h - 0.16, 0.8], [right - 0.06, h / 2, z], C.tealL, 0.03, undefined, "paint");
+    kit.hose([[right, h / 2 + 0.1, z - 0.28], [right, h / 2 - 0.1, z - 0.28]], 0.016, C.brass, "metal");
+  }
+  kit.r([width, UPPER - 0.25, 0.1], [x, UPPER / 2 - 0.12, EDGE - 0.02], C.cream, 0.03);
+  kit.low([width + 0.1, UPPER - 0.3, 0.3], [x, UPPER / 2 - 0.15, EDGE - 0.02]);
+  // The balcony's edge, and its rail
+  kit.r([2 * W, 0.4, 0.3], [0, UPPER - 0.22, EDGE], C.orange, 0.06);
+  for (const y of [0.5, 1]) kit.hose([[right, UPPER + y, EDGE], [W, UPPER + y, EDGE]], y === 1 ? 0.04 : 0.025, C.brass, "metal");
+  for (let post = right; post < W; post += 1.27) kit.hose([[post, UPPER, EDGE], [post, UPPER + 1, EDGE]], 0.03, C.brass, "metal");
+  kit.low([W - right, 1.1, 0.14], [(right + W) / 2, UPPER + 0.55, EDGE]);
+  kit.sign("NO JUMPING. AGAIN", 1.7, 0.3, [0.6, UPPER - 0.2, EDGE - 0.2], WARN);
+}
+
+function buildHold(kit: ShipKit): void {
+  kit.at(W - 0.15, 0, -7.2, EAST, () => F.cargo(kit));
+  kit.at(W - 0.15, 0, -3.6, EAST, () => F.cargo(kit));
+  for (const z of [-7.2, -3.6]) kit.low([1.75, 1.7, 3.1], [W - 0.85, 0.85, z]);
+  kit.at(-W + 0.1, 0, -5.6, WEST, () => F.bench(kit));
+  kit.low([0.85, 1, 2.3], [-W + 0.5, 0.5, -5.6]);
+  kit.at(-3, 0, -7.9, 0, () => F.trainingMat(kit));
+  kit.sign("TRAINING. HE HAD IT COMING", 1.9, 0.28, [-W + 0.15, 2.45, -8.2], NOTE, [0, WEST, 0]);
+  kit.sign("DAYS SINCE LAST EXPLOSION: 3", 1.9, 0.36, [W - 0.15, 2.7, -5.4], WARN, [0, EAST, 0]);
+  pipes(kit, BACK + 0.1, EDGE - 0.2, W, 3.6);
+  // Up on a hook, since nobody remembers how it comes down
+  kit.moving("crane", [2.7, H - 0.2, -5], () => {
+    kit.hose([[2.7, H - 0.2, -5], [2.7, 4.12, -5]], 0.03, C.dark, "metal");
+    F.crate(kit, 2.7, 3.2, -5, 1.05, 0.4, C.orange);
+    kit.ring(0.3, 0.06, [2.7, 4.07, -5], C.steel, [Math.PI / 2, 0, 0]);
+  });
+  kit.r([0.3, 0.24, 2.2], [2.7, H - 0.14, -5], C.trim, 0.05, undefined, "metal");
+  F.dogbed(kit, -2.3, -1.1);
+  // Where the day's box goes
+  kit.at(3.6, 0, -0.6, 0, () => {
+    kit.r([1.3, 0.1, 0.8], [0, 0.62, 0], C.woodL, 0.03, undefined, "wood");
+    for (const s of [-1, 1]) kit.r([0.12, 0.58, 0.7], [s * 0.5, 0.29, 0], C.steel, 0.03, undefined, "metal");
+    kit.low([1.3, 0.9, 0.8], [0, 0.45, 0]);
+    kit.sign("TODAY'S PROBLEM", 0.9, 0.16, [0, 0.4, -0.42], NOTE);
     kit.only("box", () => {
-      kit.box([0.6, 0.46, 0.46], [-0.1, 1.05, 0.1], "#b98a5a", [0, 0.3, 0]);
-      kit.box([0.62, 0.05, 0.12], [-0.1, 1.27, 0.1], "#e8dcc2", [0, 0.3, 0]);
-      kit.sign("FRAGILE-ISH", 0.4, 0.12, [-0.03, 1.08, -0.14], NOTE, [0, 0.3, 0]);
+      kit.r([0.6, 0.46, 0.46], [-0.1, 0.9, 0], "#b98a5a", 0.03, [0, 0.3, 0]);
+      kit.r([0.62, 0.05, 0.12], [-0.1, 1.12, 0], "#e8dcc2", 0.02, [0, 0.3, 0]);
+      kit.sign("FRAGILE-ISH", 0.4, 0.12, [-0.17, 0.9, -0.25], NOTE, [0, 0.3, 0]);
     });
   });
+  for (const [x, z] of [[-3, -7], [3, -5]]) {
+    kit.lamp([x, 4.4, z], x < 0 ? "#ffe3b8" : "#ffc68a", 1.8, 10);
+    F.pendant(kit, x, 4.5, z, H - 0.1, C.mustard, 1.5);
+  }
 }
 
-function buildBunks(kit: LevelKit): void {
-  [[-2.6, "#3f6f80"], [2.2, "#8a6a9a"]].forEach(([z, color]) => kit.at(-4.75, 0, z as number, 0, () => {
-    for (const y of [0.45, 1.95]) {
-      kit.box([1.25, 0.14, 2.7], [0, y, 0], WOOD);
-      kit.box([1.1, 0.2, 2.5], [0, y + 0.16, 0], CREAM);
-      kit.box([1.14, 0.22, 1.6], [0, y + 0.18, -0.42], color as string);
-      kit.box([0.8, 0.16, 0.42], [0, y + 0.32, 1.0], "#f4ecd8");
-    }
-    for (const a of [-1, 1]) for (const b of [-1, 1]) kit.box([0.1, 2.75, 0.1], [a * 0.6, 1.38, b * 1.32], DARK);
-    for (let i = 0; i < 5; i++) kit.box([0.05, 0.05, 0.42], [0.66, 0.6 + i * 0.36, -0.95], "#b9a98a");
-    kit.solid([1.35, 2.8, 2.8], [0, 1.4, 0]);
-  }));
-  kit.sign("QUIET HOURS: ALL OF THEM", 1.7, 0.32, [-5.32, 3.1, -0.2], NOTE, [0, -Math.PI / 2, 0]);
-  // The mirror
-  kit.at(-5.25, 0, 7.25, 0, () => {
-    kit.box([0.16, 2.3, 1.3], [0, 1.35, 0], "#e0a63a");
-    kit.box([0.18, 2.1, 1.1], [0.01, 1.35, 0], "#a9c4d4");
-    for (const s of [-1, 1]) for (const y of [0.6, 1.1, 1.6, 2.1]) kit.light([0.08, 0.1, 0.1], [0.1, y, s * 0.62], "#fff0c8");
-  });
+function buildBelow(kit: ShipKit): void {
+  kit.at(W - 0.12, 0, 3.5, EAST, () => F.galley(kit, 3.6));
+  kit.low([0.85, 1, 3.6], [W - 0.52, 0.5, 3.5]);
+  kit.solid([0.85, 1.9, 0.95], [W - 0.52, 0.95, 5.82]);
+  kit.at(-W + 0.25, 0, 3.1, WEST, () => F.booth(kit, 1.55));
+  F.boothSolids(kit, -W + 0.25, 0, 3.1, WEST, 1.55);
+  F.pendant(kit, -3.35, 1.9, 3.1, UPPER - 0.2, C.orange, 1.2);
+  kit.lamp([-3.35, 1.8, 3.1], "#ffc27a", 1.2, 7);
+  F.rug(kit, 0.3, 3.4, 1.6, C.red);
+  // Bunks. The left ones are yours; the top one is where you keep the things that fall off it.
+  kit.at(-W + 0.1, 0, 7.6, WEST, () => F.bunks(kit, "#3f6f80", C.rust));
+  kit.at(W - 0.1, 0, 7.9, EAST, () => F.bunks(kit, C.plum, C.mustard, 2.1));
+  kit.solid([1.3, 2.8, 2.7], [-W + 0.7, 1.4, 7.6]);
+  kit.solid([1.3, 2.8, 2.5], [W - 0.7, 1.4, 7.9]);
+  kit.lamp([0, 2.3, 7.4], "#ffa65a", 0.8, 6);
+  F.pendant(kit, 0, 2.3, 7.4, UPPER - 0.2, C.teal, 0.9);
+  kit.at(0, 0, PARTITION - 0.08, 0, () => F.bookcase(kit, 2));
+  kit.solid([2.1, 2.1, 0.5], [0, 1.05, PARTITION - 0.25]);
+  kit.sign("QUIET HOURS:\nALL OF THEM", 1.1, 0.5, [-2.3, 2.0, PARTITION - 0.1], NOTE);
+  kit.sign("VISIT\nOVERTIME", 0.9, 0.5, [2.3, 2.0, PARTITION - 0.1], { ink: "#f4ecd8", paper: C.rust });
+  F.bulbs(kit, [-W, 2.75, 1], [W, 2.75, 1], 18, 0.2);
+  F.plant(kit, -4.5, 0, 5.4, 1.4, C.teal);
+  kit.box([0.26, 0.2, PARTITION - EDGE], [2.2, UPPER - 0.27, (EDGE + PARTITION) / 2], C.trim);
+  kit.box([0.26, 0.2, PARTITION - EDGE], [-1.6, UPPER - 0.27, (EDGE + PARTITION) / 2], C.trim);
 }
 
-function buildBack(kit: LevelKit): void {
-  kit.box([11.4, 4.6, 0.3], [0, 2.3, -9.5], HULL);
-  kit.solid([16, 7, 3], [0, 2.5, -10.85]);
-  kit.box([2.7, 3, 0.2], [0, 1.5, -9.3], ORANGE);
-  kit.box([2.3, 2.75, 0.24], [0, 1.4, -9.28], DARK);
-  kit.box([0.06, 2.6, 0.26], [0, 1.4, -9.26], PANEL);
-  for (const s of [-1, 1]) kit.light([0.14, 0.4, 0.1], [s * 1.55, 1.7, -9.3], "#6fe0a8");
-  kit.sign("OUTSIDE\n(MIND THE GAP)", 1.9, 0.5, [0, 3.32, -9.2], WARN, [0, Math.PI, 0]);
-  const crate = (x: number, y: number, z: number, s: number, r: number, color: string) => kit.at(x, y, z, r, () => {
-    kit.box([s, s, s], [0, s / 2, 0], color);
-    for (const a of [-1, 1]) kit.box([s + 0.03, 0.1, s + 0.03], [0, s / 2 + (a * s) / 2.4, 0], DARK);
+function buildAbove(kit: ShipKit): void {
+  const y = UPPER;
+  // Lounge
+  kit.at(W - 0.2, y, 3.6, EAST, () => F.booth(kit, 1.5, C.teal));
+  F.boothSolids(kit, W - 0.2, y, 3.6, EAST, 1.5);
+  F.pendant(kit, 3.45, y + 2.25, 3.6, H - 0.05, C.mustard, 1.2);
+  kit.lamp([3.4, y + 2.15, 3.6], "#ffc88a", 1.0, 8);
+  kit.at(0, y, 0, 0, () => {
+    F.rug(kit, 0.1, 3.7, 1.7, C.plum);
+    F.runner(kit, 0, 6.2, 8.9, 1.6);
+    F.beanbag(kit, -1.2, 2.5, C.mustard);
+    F.beanbag(kit, 0.6, 5.0, C.rust);
+    F.telescope(kit, -2.3, 1.5);
+    F.plant(kit, 2.2, 0, 1.15, 1.5, C.orange);
+    F.plant(kit, 4.5, 0, 6.6, 1.6, C.rust);
+    F.floorLamp(kit, 4.6, 1.2);
   });
-  crate(-4.5, 0, -8.2, 1.2, 0.1, "#9a7248");
-  crate(-3.2, 0, -8.4, 1.0, -0.15, "#6f7a5a");
-  crate(-4.3, 1.2, -8.3, 0.85, 0.4, "#a8503a");
-  kit.solid([2.8, 2, 1.5], [-4, 1, -8.4]);
-  // The workbench. Everything on it is either a spare part or lunch.
-  kit.at(-4.95, 0, -5.8, 0, () => {
-    kit.box([0.95, 0.1, 2], [0, 0.95, 0], WOOD);
-    for (const a of [-1, 1]) for (const b of [-1, 1]) kit.box([0.1, 0.95, 0.1], [a * 0.38, 0.47, b * 0.88], DARK);
-    kit.box([0.36, 0.3, 0.3], [-0.15, 1.15, 0.55], "#a8503a");
-    kit.tube([0.24, 0.3, 0.24], [0.05, 1.12, -0.2], "#7a8494", [Math.PI / 2, 0.4, 0]);
-    kit.box([0.5, 0.05, 0.08], [0.15, 1.02, 0.15], "#c9c6c2", [0, 0.5, 0]);
-    kit.light([0.1, 0.1, 0.1], [0.05, 1.12, -0.38], "#6fd8ff");
-    kit.tube([0.2, 0.08, 0.26], [0, 1.03, -0.7], CREAM);
-    kit.solid([0.95, 1.1, 2], [0, 0.55, 0]);
-  });
-  kit.sign("NAN'S GARAGE", 1.3, 0.3, [-5.32, 2.05, -5.8], WARN, [0, -Math.PI / 2, 0]);
-  // The dog's bed. He has never used it.
-  kit.tube([1.3, 0.16, 1.15], [4.3, 0.08, -7.75], "#8c3f3a", undefined, 16);
-  kit.tube([1.0, 0.1, 1.0], [4.3, 0.15, -7.75], CREAM, undefined, 16);
-  kit.sign("RECEIPT", 0.8, 0.2, [5.32, 0.8, -7.75], NOTE, [0, Math.PI / 2, 0]);
+  kit.low([0.7, 0.8, 0.7], [-1.2, y + 0.3, 2.5]);
+  kit.low([0.7, 0.8, 0.7], [0.6, y + 0.3, 5.0]);
+  kit.low([0.4, 1.4, 0.4], [-2.3, y + 0.7, 1.5]);
+  // Dressing corner
+  kit.at(-W + 0.1, y, 7.75, WEST, () => F.mirror(kit));
+  kit.at(-W + 0.15, y, 6.15, WEST, () => F.wardrobe(kit));
+  kit.solid([0.7, 1.9, 1.9], [-W + 0.4, y + 0.9, 6.15]);
+  F.bulbs(kit, [-W + 0.1, y + 2.4, 1], [-W + 0.1, y + 2.4, 10], 16, 0.2);
+  F.bulbs(kit, [W - 0.1, y + 2.4, 1], [W - 0.1, y + 2.4, 10], 16, 0.2);
+  kit.at(W - 0.15, y, 8.3 - 0.6, EAST, () => F.jukebox(kit));
+  kit.low([0.7, 1.6, 1], [W - 0.45, y + 0.8, 7.7]);
+  kit.lamp([-2.4, y + 2.3, 6.4], "#ffd09a", 0.9, 8);
+  // Cockpit
+  F.cockpit(kit, 4.7, FRONT - 0.35, y);
+  kit.low([9.4, 1.1, 1.2], [0, y + 0.55, FRONT - 0.2]);
+  for (const s of [-1, 1]) kit.low([1.6, 1.1, 2.0], [s * 4.0, y + 0.55, 12.2], [0, s * 0.75, 0]);
+  F.mapTable(kit, 0, y, 9.9);
+  kit.low([0.9, 0.9, 0.9], [0, y + 0.45, 9.9]);
+  F.windowBars(kit, FRONT, 8.4, y + 0.82, y + 3.1, [-1.5, 1.5]);
+  F.dice(kit, -0.52, y + 3.1, FRONT - 0.4);
+  pipes(kit, EDGE + 0.4, FRONT - 0.3, W, y + 2.75);
 }
 
-/** Just married: bunting, a joint sign, and one chair too many. */
-function buildJust(kit: LevelKit): void {
+/** Party things: a wedding, a dinner by the big window. */
+function buildEvents(kit: ShipKit): void {
   kit.only("married", () => {
-    for (const z of [-4, 1, 6]) for (let i = 0; i < 11; i++) {
-      const x = -4.5 + i * 0.9;
-      kit.box([0.34, 0.4, 0.03], [x, 4.15 - 0.45 * (1 - (x / 4.6) ** 2), z], ["#e85f8a", "#ffd166", "#f4ecd8"][i % 3], [0, 0, Math.PI / 4]);
+    for (const z of [2.2, 5.6]) for (let i = 0; i < 11; i++) {
+      const x = -4.4 + i * 0.88;
+      kit.box([0.34, 0.4, 0.03], [x, UPPER + 2.75 - 0.45 * (1 - (x / 4.6) ** 2), z], ["#e85f8a", "#ffd166", "#f4ecd8"][i % 3], [0, 0, Math.PI / 4]);
     }
-    kit.sign("OUR SHIP (CREDITORS PERMITTING)", 2.3, 0.36, [-5.32, 3.1, 4.6], NOTE, [0, -Math.PI / 2, 0]);
+    kit.sign("OUR SHIP (CREDITORS PERMITTING)", 2.3, 0.36, [0, UPPER - 0.6, PARTITION - 0.16], NOTE);
   });
-  // Dinner for two, by the big window
-  kit.only("dinner", () => kit.at(1.75, 0, 9.5, 0, () => {
-    kit.tube([0.85, 0.06, 0.85], [0, 0.78, 0], CREAM, undefined, 16);
-    kit.tube([0.4, 0.78, 0.14], [0, 0.39, 0], DARK);
-    for (const s of [-1, 1]) kit.tube([0.22, 0.07, 0.3], [0, 0.85, s * 0.22], "#ffffff");
+  kit.only("dinner", () => kit.at(3.27, UPPER, 9.1, 0, () => {
+    kit.turn([[0, 0], [0.3, 0], [0.26, 0.05], [0.05, 0.1], [0.05, 0.74], [0, 0.74]], [0, 0, 0], C.steel, { kind: "metal" });
+    kit.turn([[0.45, 0.6], [0.43, 0.78], [0, 0.78]], [0, 0, 0], "#cbbfa8", { kind: "cloth" });
+    for (const s of [-1, 1]) kit.turn([[0, 0.01], [0.1, 0.015], [0.14, 0.03]], [s * 0.24, 0.78, 0], "#ffffff", { soft: true, kind: "smooth" });
     for (const s of [-1, 1]) {
-      kit.tube([0.05, 0.26, 0.05], [s * 0.2, 0.94, 0], "#f4ecd8");
-      kit.light([0.04, 0.08, 0.04], [s * 0.2, 1.11, 0], "#ffd166");
+      kit.tube([0.04, 0.22, 0.04], [0, 0.89, s * 0.2], "#f4ecd8");
+      kit.bulb(0.055, [0, 1.03, s * 0.2], "#ffc060");
     }
+    kit.low([0.8, 0.9, 0.8], [0, 0.45, 0]);
+    kit.lamp([0, 1.5, 0], "#ffb35a", 0.6, 5, "candles");
   }));
 }
 
 /** A shelf that remembers what you did. */
-function buildTrophies(kit: LevelKit): void {
-  kit.at(5.1, 0, 7.25, 0, () => {
-    for (const y of [1.15, 1.95]) kit.box([0.5, 0.07, 2.1], [0, y, 0], WOOD);
-    for (const z of [-1.03, 1.03]) kit.box([0.45, 1.2, 0.06], [0.02, 1.5, z], WOOD);
-    kit.sign("THINGS THAT HAPPENED", 1.95, 0.32, [0.2, 2.75, 0], NOTE, [0, Math.PI / 2, 0]);
+function buildTrophies(kit: ShipKit): void {
+  kit.at(-W + 0.35, UPPER, 9.4, Math.PI, () => {
+    kit.solid([0.6, 2.1, 2.3], [0, 1.05, 0]);
+    for (const y of [0.35, 0.75, 1.15, 1.95]) kit.r([0.5, 0.07, 2.1], [0, y, 0], C.woodL, 0.02, undefined, "wood");
+    for (const z of [-1.03, 1.03]) kit.r([0.46, 2, 0.06], [0.02, 1, z], C.wood, 0.02, undefined, "wood");
+    for (let i = 0; i < 17; i++) kit.r([0.2, 0.24 + (i % 4) * 0.02, 0.05 + (i % 3) * 0.012], [0.05, 0.52, -0.92 + i * 0.09], [C.rust, C.teal, C.mustard, C.plum, C.light, C.green, C.orange][(i * 3) % 7], 0.01);
+    kit.sign("THINGS THAT HAPPENED", 1.95, 0.32, [-0.08, 2.28, 0], NOTE, [0, Math.PI / 2, 0]);
     const label = (words: string, y: number, z: number) => kit.sign(words, 0.9, 0.17, [-0.26, y - 0.13, z], NOTE, [0, Math.PI / 2, 0]);
     kit.only("miners", () => {
       kit.tube([0.24, 0.2, 0.42], [0, 1.3, -0.52], "#d98a3a");
@@ -282,13 +409,13 @@ function buildTrophies(kit: LevelKit): void {
     });
     kit.only("company", () => {
       kit.tube([0.28, 0.32, 0.28], [0, 1.35, -0.52], "#f4f7fa");
-      kit.ring(0.2, 0.04, [0, 1.35, -0.87], "#f4f7fa", [0, 0, Math.PI / 2]);
+      kit.ring(0.2, 0.04, [0, 1.35, -0.69], "#f4f7fa", [0, 0, Math.PI / 2]);
       kit.box([0.02, 0.14, 0.16], [-0.14, 1.36, -0.52], "#ff5fa2");
       label("EMPLOYEE MUG", 1.15, -0.52);
     });
     kit.only("both", () => {
       kit.box([0.04, 0.42, 0.04], [0, 1.38, -0.52], "#6d7480");
-      kit.ball([0.15, 0.17, 0.15], [0, 1.64, -0.52], DARK);
+      kit.ball([0.15, 0.17, 0.15], [0, 1.64, -0.52], C.dark);
       label("20 MINUTES OF JOKES", 1.15, -0.52);
     });
     kit.only("open", () => {

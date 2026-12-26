@@ -83,9 +83,11 @@ export class HeroFighter implements Fighter {
 
   /** The casino's house rules can shorten the wait. */
   wellWait = 1;
+  /** What a good meal and a good night do. */
+  readonly comfort = { blade: 1, well: 1, xp: 1 };
 
   get wellCooldown(): number {
-    return this.wellWait * (this.upgrades.has("quickWell") ? UP.quickWell.cooldown : GRAVITY_WELL.cooldown);
+    return this.wellWait * this.comfort.well * (this.upgrades.has("quickWell") ? UP.quickWell.cooldown : GRAVITY_WELL.cooldown);
   }
 
   /** An enemy went down. */

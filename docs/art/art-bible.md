@@ -61,6 +61,16 @@
 
 `scripts/build-ship.py` (Blender). A beloved old junker: plates that don't match, one engine from another ship, tires as bumpers, luggage on the roof, Nan's flower box and washing line.
 
+### Inside the Second Notice (#49) · *2026-12-26, awaiting playtest*
+
+**Decided (Anthony, 2026-12-26): layout B, two levels,** from three previews (one deck, two levels, small and round).
+
+- **Same colors as outside:** cream plates, teal below, an orange line at hip height, plates that don't match. Metal floor in the hold, wood where people live.
+- **Every corner has its own lamp**, warm where people sit, cool only at the map and the controls. Never one light for the whole room.
+- **Round edges** on everything you could bump into (`kit.r`), turned shapes for pots, stools and lamps (`kit.turn`).
+- **Something always moves:** steam, buttons, dice, the crate on its hook, the little planets on the map table.
+- **Budget:** about 190,000 triangles for the whole ship, at most four lamps per part. Phones get one lamp per part.
+
 ## The modular hero (required from day one, GDD §4.4)
 
 - **Morph targets:** Strength → bulk, Skill → lean/tall, age stages.

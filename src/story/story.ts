@@ -10,6 +10,7 @@ import { DEEDS, FRIEND_PRICE, ITEMS, PLANET_IDS, type Deed, type DeedId, type En
 import { HOUSE_CARDS, HOUSE_ENDINGS, SLOT_PRICE, SLOT_RESULTS, TRIP_STAGES, type HouseEnding, type TripStage } from "../config/casinoData";
 import { FINAL_STAGES, VERDICT_CARDS, VERDICTS, type FinalStage, type Verdict } from "../config/officeData";
 import { DIGS, isCrewId, type CrewId } from "../config/crewData";
+import { MEAL, MEAL_IDS, type MealId } from "../config/homeData";
 import { OWNER_PRICE, SHOP_IDS, SHOPS, STANDING, type ShopId } from "../config/workData";
 import { clamp } from "../core/math";
 import { blankArt, canPaint, nextSpot, PAINTS, readArt, type Art, type ArtEnding, type PaintSpot } from "../config/paintData";
@@ -61,8 +62,10 @@ export class StoryState {
   aboard = false;
   /** Who has moved in. */
   crew = new Set<CrewId>();
-  /** Nan's stew, until the next knockout. */
-  fed = false;
+  /** What Nan has fed you. It lasts until the next knockout. */
+  meal: MealId | null = null;
+  /** Slept well: more experience in the next fight. */
+  rested = false;
   /** Holes the dog has already dug: "planet number". */
   dug = new Set<string>();
   /** Has been outside since the last flight. Circling in orbit fills no cargo bay. */
@@ -82,6 +85,7 @@ export class StoryState {
 
   /** Told after every change that the player should hear about. */
   onPaint: (spot: PaintSpot) => void = () => {};
+  onMeal: (meal: MealId) => void = () => {};
   onDeed: (deed: Deed) => void = () => {};
   onStage: (stage: Stage) => void = () => {};
   onTrip: (stage: TripStage) => void = () => {};
@@ -123,7 +127,10 @@ export class StoryState {
     else if (this.trip === "choose" && (e === "choseOpen" || e === "chosePartner" || e === "choseSwindle")) {
       this.house = e === "choseOpen" ? "open" : e === "chosePartner" ? "partner" : "swindle";
       this.travelTo("finale");
-    } else if (e === "ate") this.fed = true;
+    } else if (e === "ate" || e === "ate chili" || e === "ate tea") {
+      this.meal = e === "ate" ? "stew" : e === "ate chili" ? "chili" : "tea";
+      this.onMeal(this.meal);
+    }
     else if (e === "barShift") this.onWork(e, 0);
     else if (e === "delivered" || e === "kept" || e === "seized") {
       if (this.work.job?.kind === "cargo") this.onWork(e, this.work.box(e));
@@ -246,7 +253,8 @@ export class StoryState {
   /** @returns what the clinic charged */
   knockedOut(): number {
     this.scars++;
-    this.fed = false;
+    this.meal = null;
+    this.rested = false;
     if (this.crew.has("pip")) return 0;
     const bill = Math.min(CLINIC_BILL.credits, Math.floor(this.credits * CLINIC_BILL.share));
     this.credits -= bill;
@@ -289,8 +297,13 @@ export class StoryState {
     if (on) this.worn.add(id);
   }
 
+  /** Full of stew. */
+  get fed(): boolean {
+    return this.meal === "stew";
+  }
+
   get extraHealth(): number {
-    return (this.items.has("warranty") ? 25 : 0) + (this.items.has("lunch") ? 15 : 0) + (this.fed ? 20 : 0) + this.love.health;
+    return (this.items.has("warranty") ? 25 : 0) + (this.items.has("lunch") ? 15 : 0) + (this.fed ? MEAL.health : 0) + this.love.health;
   }
 
   /** What people call you. */
@@ -319,8 +332,8 @@ export class StoryState {
   }
 
   toJSON(): Record<string, unknown> {
-    const { name, stage, ending, good, factions, credits, renown, scars, deeds, items, worn, opinions, gestured, heardParcel, trip, house, heardHouse, planet, aboard, crew, fed, dug, hasLanded, work, love, fleet, scribbled, final, verdict, art } = this;
-    return { name, stage, ending, good, factions, credits, renown, scars, deeds, items: [...items], worn: [...worn], opinions, gestured: [...gestured], heardParcel, trip, house, heardHouse, planet, aboard, crew: [...crew], fed, dug: [...dug], hasLanded, work, love, fleet, scribbled: [...scribbled], final, verdict, art };
+    const { name, stage, ending, good, factions, credits, renown, scars, deeds, items, worn, opinions, gestured, heardParcel, trip, house, heardHouse, planet, aboard, crew, meal, rested, dug, hasLanded, work, love, fleet, scribbled, final, verdict, art } = this;
+    return { name, stage, ending, good, factions, credits, renown, scars, deeds, items: [...items], worn: [...worn], opinions, gestured: [...gestured], heardParcel, trip, house, heardHouse, planet, aboard, crew: [...crew], meal, rested, dug: [...dug], hasLanded, work, love, fleet, scribbled: [...scribbled], final, verdict, art };
   }
 
   /** Reads a save. Anything missing or strange keeps its starting value. */
@@ -370,7 +383,9 @@ export class StoryState {
     if (v.planet === "casino" || (v.planet === "office" && !["none", "mail", "fly"].includes(s.final))) s.planet = v.planet;
     s.aboard = v.aboard === true;
     if (Array.isArray(v.crew)) s.crew = new Set(v.crew.filter(isCrewId));
-    s.fed = v.fed === true;
+    // Saves from before there was a menu only know "fed".
+    s.meal = MEAL_IDS.find((m) => m === v.meal) ?? (v.fed === true ? "stew" : null);
+    s.rested = v.rested === true;
     s.hasLanded = v.hasLanded !== false;
     s.work.load(v.work);
     s.love.load(v.love);

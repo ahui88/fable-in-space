@@ -98,7 +98,11 @@ export class ChaseCamera {
     const c = TUNING.camera;
     const { dx, dy } = input.consumeMouseDelta(frameSeconds);
     const sensitivity = c.mouseSensitivity * lerp(1, c.aim.sensitivityMultiplier, this.aimBlend) * slow * this.lookSpeed;
-    if (dx !== 0 || dy !== 0) this.turning = null; // the player's own thumb always wins
+    if (dx !== 0 || dy !== 0) {
+      this.turning = null; // the player's own thumb always wins
+      this.sinceLook = 0;
+      this.levelPitch = null;
+    } else this.sinceLook += frameSeconds;
     if (this.turning) {
       const t = this.turning;
       // Worked out again every frame: the camera itself is sliding over the hero's shoulder meanwhile.
@@ -146,6 +150,8 @@ export class ChaseCamera {
     const distance = lerp(c.distance, c.aim.distance, aim);
     const shoulderOffset = lerp(c.shoulderOffset, c.aim.shoulderOffset, aim);
 
+    this.lookDownstairs(targetFeet, dt, aiming);
+
     // 1. Smoothly track a point at head height.
     const desiredPivot = targetFeet.add(new Vector3(0, c.pivotHeight, 0));
     if (!this.hasPivot) {
@@ -191,6 +197,30 @@ export class ChaseCamera {
     }
     this.camera.fov = shape < 1 ? 2 * Math.atan(Math.tan(fov / 2) * Math.min(1.7, 1 / shape)) : fov;
   }
+
+  /** Going down stairs, the steps behind you would block the view. So look down a little, and up again afterwards. */
+  private lookDownstairs(feet: Vector3, dt: number, aiming: boolean): void {
+    const down = this.lastFeet.y - feet.y;
+    const along = Math.hypot(feet.x - this.lastFeet.x, feet.z - this.lastFeet.z);
+    this.lastFeet.copyFrom(feet);
+    if (dt <= 0) return;
+    const isOnStairs = along > 0.01 && down > along * 0.35 && down < along * 1.1;
+    this.descending = clamp(this.descending + (isOnStairs ? dt : -dt * 1.5), 0, 0.3);
+    if (aiming || this.sinceLook < 0.5) return;
+    const { downstairsPitch, downstairsSpeed } = TUNING.camera;
+    if (this.descending > 0.12 && isOnStairs && this.pitch < downstairsPitch) {
+      this.levelPitch ??= this.pitch;
+      this.pitch += (downstairsPitch - this.pitch) * (1 - Math.exp(-downstairsSpeed * dt));
+    } else if (this.levelPitch !== null && this.descending === 0) {
+      this.pitch += (this.levelPitch - this.pitch) * (1 - Math.exp(-downstairsSpeed * 0.6 * dt));
+      if (Math.abs(this.levelPitch - this.pitch) < 0.01) this.levelPitch = null;
+    }
+  }
+  private readonly lastFeet = new Vector3();
+  private descending = 0;
+  private sinceLook = 9;
+  /** How he looked before the stairs. */
+  private levelPitch: number | null = null;
 
   /** Move from a point in a direction (length 1), stopping a little before anything solid. */
   private sweep(from: Vector3, direction: Vector3, length: number): Vector3 {

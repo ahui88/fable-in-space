@@ -88,7 +88,7 @@ export class Townsperson {
   private solid: PhysicsAggregate | null = null;
 
   /** Lives somewhere else from now on. Null: nowhere you can see. */
-  moveTo(home: { at: Vector3; yaw: number } | null): void {
+  moveTo(home: { at: Vector3; yaw: number; sits?: boolean } | null): void {
     this.solid?.transformNode.dispose();
     this.solid?.dispose();
     this.solid = null;
@@ -96,12 +96,14 @@ export class Townsperson {
     this.figure.root.setEnabled(this.isHere);
     if (!home) return;
     this.at.copyFrom(home.at);
+    this.sits = home.sits ?? false;
+    if (this.sits) this.figure.play("Sit");
     this.home = this.yaw = this.heading = home.yaw;
     this.turning = new Spring();
     this.figure.root.position.copyFrom(home.at);
     this.figure.root.rotation.y = home.yaw;
     const body = MeshBuilder.CreateCylinder(`${this.id} body`, { height: 1.8, diameter: 0.6 }, this.scene);
-    body.position.set(home.at.x, 0.9, home.at.z);
+    body.position.set(home.at.x, home.at.y + 0.9, home.at.z);
     body.isVisible = false;
     body.isPickable = false;
     this.solid = makeStatic(body, this.scene, PhysicsShapeType.CYLINDER);
@@ -109,9 +111,11 @@ export class Townsperson {
     this.solid.shape.filterCollideMask = LAYER.fighter;
   }
   private isHere = true;
+  /** On a chair: he only turns his head. */
+  sits = false;
 
   /** Above the head, for a speech bubble. */
-  readonly bubbleSpot = (): Vector3 => new Vector3(this.at.x, 2.12, this.at.z);
+  readonly bubbleSpot = (): Vector3 => new Vector3(this.at.x, this.at.y + (this.sits ? 1.7 : 2.12), this.at.z);
 
   show(on: boolean): void {
     this.figure.root.setEnabled(on && this.isHere);
@@ -131,7 +135,7 @@ export class Townsperson {
   }
 
   get head(): Vector3 {
-    return new Vector3(this.at.x, 1.6, this.at.z);
+    return new Vector3(this.at.x, this.at.y + (this.sits ? 1.15 : 1.6), this.at.z);
   }
 
   /** A line for someone passing by. @param mood how the story on this planet ended, or "ship" for a life on board */
@@ -149,7 +153,7 @@ export class Townsperson {
   }
 
   react(move: Move): void {
-    this.figure.play(move);
+    if (!this.sits) this.figure.play(move);
     this.actor.feel(this.isSmiling ? "forced" : (REACTIONS[move] ?? "calm"));
     this.reaction = Math.min(3, Math.max(0.9, this.figure.length(move)));
   }
@@ -160,7 +164,8 @@ export class Townsperson {
    * @param camera nobody sees a face from across the street
    */
   update(dt: number, hero: Vector3, eyes: Vector3 = hero.add(EYES_UP), camera: Vector3 = hero): void {
-    const distance = Math.hypot(hero.x - this.at.x, hero.z - this.at.z);
+    // Somebody on another floor is far away.
+    const distance = Math.hypot(hero.x - this.at.x, hero.z - this.at.z) + (Math.abs(hero.y - this.at.y) > 1.7 ? 6 : 0);
     this.figure.root.setEnabled(distance < 70);
     if (distance > FAR) return;
     const looks = (this.isTalking || distance < 4.2) && !(this.isSmiling && !this.isTalking);
@@ -173,7 +178,7 @@ export class Townsperson {
   /** Eyes first, then the head, and the feet only when they must. */
   private turnTo(dt: number, goal: number, looks: boolean): void {
     const off = Math.atan2(Math.sin(goal - this.heading), Math.cos(goal - this.heading));
-    if (Math.abs(off) > (looks ? (this.isTalking ? 0.3 : TURN) : 0.05)) this.heading += off;
+    if (!this.sits && Math.abs(off) > (looks ? (this.isTalking ? 0.3 : TURN) : 0.05)) this.heading += off;
     this.yaw = this.turning.step(this.heading - this.home, 0.95, dt) + this.home;
     this.figure.root.rotation.y = this.yaw;
   }
@@ -190,10 +195,11 @@ export class Townsperson {
   }
   /** Meters from their feet to their eyes. */
   get faceHeight(): number {
-    return (LOOKS[this.id].body === "woman" ? 1.65 : 1.7) * this.figure.root.scaling.y;
+    return (LOOKS[this.id].body === "woman" ? 1.65 : 1.7) * this.figure.root.scaling.y - (this.sits ? 0.45 : 0);
   }
 
   private pickMove(dt: number): void {
+    if (this.sits) return; // he's comfortable
     if (this.reaction > 0) {
       this.reaction -= dt;
       if (this.reaction > 0) return;

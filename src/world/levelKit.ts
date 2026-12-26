@@ -48,9 +48,9 @@ type Three = [number, number, number];
 
 export class LevelKit {
   /** Local coordinates for what comes next: set it to a building's place and turn. */
-  private frame = Matrix.Identity();
-  private group = "";
-  private painted = new Map<string, Mesh[]>();
+  protected frame = Matrix.Identity();
+  protected group = "";
+  protected painted = new Map<string, Mesh[]>();
   /** By color, because the glow around a lamp needs a material of that color. */
   private lit = new Map<string, Map<string, Mesh[]>>();
   private signs = new Map<string, Mesh[]>();
@@ -66,7 +66,7 @@ export class LevelKit {
    * @param rows shelves for signs: more words need a bigger picture
    * @param kinds what this place's colors are made of, where a guess from the color would be wrong
    */
-  constructor(readonly scene: Scene, private readonly shadows: ShadowGenerator, private readonly rows = 16, private readonly kinds: Readonly<Record<string, Kind>> = {}) {
+  constructor(readonly scene: Scene, protected readonly shadows: ShadowGenerator, private readonly rows = 16, private readonly kinds: Readonly<Record<string, Kind>> = {}) {
     this.paint = sharedSurface(scene, "world");
     this.atlas = new DynamicTexture("signs", { width: ATLAS, height: rows * ROW }, scene, true);
     this.atlas.anisotropicFilteringLevel = 8;
@@ -107,7 +107,7 @@ export class LevelKit {
     this.material = before;
   }
   private material: Kind | null = null;
-  private kindFor(color: string): Kind {
+  protected kindFor(color: string): Kind {
     return this.material ?? this.kinds[color] ?? kindOf(color);
   }
 
@@ -126,7 +126,16 @@ export class LevelKit {
 
   /** A box that shines. */
   light(size: Three, at: Three, color: string, turn?: Three): void {
-    this.add(MeshBuilder.CreateBox("l", { width: size[0], height: size[1], depth: size[2] }, this.scene), at, "#ffffff", turn, this.lit.get(color) ?? (this.lit.set(color, new Map()).get(color) as Map<string, Mesh[]>));
+    this.add(MeshBuilder.CreateBox("l", { width: size[0], height: size[1], depth: size[2] }, this.scene), at, "#ffffff", turn, this.lampsOf(color));
+  }
+
+  /** Where shining things of this color are kept. */
+  protected lampsOf(color: string): Map<string, Mesh[]> {
+    return this.lit.get(color) ?? (this.lit.set(color, new Map()).get(color) as Map<string, Mesh[]>);
+  }
+
+  protected nodes(): Iterable<TransformNode> {
+    return this.groups.values();
   }
 
   /** A natural-looking rock: lumps, ledges and cracks. Every seed gives another one. */
@@ -244,13 +253,13 @@ export class LevelKit {
     for (const s of this.solids.get(group) ?? []) s.shape.filterMembershipMask = visible ? LAYER.world : 0;
   }
 
-  private node(group: string): TransformNode {
+  protected node(group: string): TransformNode {
     let n = this.groups.get(group);
     if (!n) this.groups.set(group, (n = new TransformNode(`group ${group}`, this.scene)));
     return n;
   }
 
-  private add(m: Mesh, at: Three, color: string, turn?: Three, to = this.painted, shade: (x: number, y: number, z: number) => number = () => 1, kind = this.kindFor(color)): void {
+  protected add(m: Mesh, at: Three, color: string, turn?: Three, to = this.painted, shade: (x: number, y: number, z: number) => number = () => 1, kind = this.kindFor(color)): void {
     const c = Color3.FromHexString(color);
     const p = m.getVerticesData(VertexBuffer.PositionKind) as ArrayLike<number>;
     const colors = new Float32Array((p.length / 3) * 4);
@@ -264,7 +273,7 @@ export class LevelKit {
     this.keep(to, m);
   }
 
-  private keep(list: Map<string, Mesh[]>, m: Mesh): void {
+  protected keep(list: Map<string, Mesh[]>, m: Mesh): void {
     list.set(this.group, [...(list.get(this.group) ?? []), m]);
   }
 

@@ -462,6 +462,37 @@ Check again after the fixes:
 - Which ending did you pick, and did you notice what it changed without being told?
 - Did you want to fly back once it was done?
 
+### Ship interior on two levels, home comforts (#49) · 2026-12-26 · **QA findings fixed, awaiting playtest**
+
+Covered by `home-test.py`, the unit tests in `home.test.ts`, and a separate QA pass with about 120 looked-at screenshots:
+- The box on its stand and PEEK, all six trophies, bunting and the married sign, dinners with Nessa, Ferris and Dr. Maybe, weddings with all four, each of the four as a spouse on board.
+- A talk with everyone on both floors (Aunt Lou from the front and from behind), workbench, mirror, map from the seat, flying while seated, a space fight started from the seat, Continue, a save from before the menu.
+- Stove, bunk and seat pressed several times in a row, sleeping with a forbidden box, a knockout, a practice fight after a good night, the dummy with light and heavy swings, blaster, Gravity Well and chili.
+- Wicked and good views, light graphics, a phone sideways and upright, the camera going up and down the stairs, in corners and under the balcony.
+
+Found and fixed (2026-12-26):
+- **Medium:** pressing F twice at the pilot's seat (or opening another panel within 1.5 seconds) makes the map open again by itself, also after a flight, with the old planet on it.
+- **Medium:** going down the stairs, the potted plant and the top steps hide the hero. You also walk through the plant.
+- **Medium:** stars shine through the seams of the hull and around the outside door, also downstairs.
+- Low: the dummy swallows damage when his 100 health runs out, so his totals are too small. One Gravity Well gives no result at all.
+- Low: "OUR SHIP" covers "QUIET HOURS"; "THINGS THAT HAPPENED" is outside the hull; the mug's handle floats next to the mug.
+- Low: after a sleep the camera is so close that you don't see yourself.
+
+Not covered: real frame rate and feel (no graphics card here), a real phone, sound, losing a space fight, the workbench's purchases, the whole courting path (that's `love-test.py`), a rebound or gamepad layout.
+
+Check again after the fixes:
+- F, F at the seat, close the map, wait two seconds: it stays closed. The same after flying somewhere.
+- Walk down the stairs without touching the mouse: you see the hero all the way.
+- Look along the hull in the hold, behind the trophy shelf and behind your dinner guest: no stars, no pink lines.
+- With chili, ten swings at the dummy: no small numbers in between, and the total is right.
+- Married: both signs on the wall under the balcony can be read.
+
+**Playtest questions for Anthony**
+- Go up and down the stairs a few times. Did you ever lose sight of yourself or fight the camera?
+- Did you pick a meal because of how you wanted to fight, or just take the first one?
+- Do you sit down to fly, or walk to the map table? Is the pause before the map opens nice or in the way?
+- After ten minutes at home: where did you go by yourself, and which corner did you never visit?
+
 ### Milestone 6: work, shops and rumors (#34-#37) · 2026-12-25 · **automated checks pass, awaiting playtest**
 
 Covered by `work-test.py` (25 checks) and a separate QA pass with bots and simulated shifts.

@@ -3,6 +3,7 @@
 // No graphics in here, so tests can play a whole career in a millisecond.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { SLEEP } from "../config/homeData";
 import type { PlanetId } from "../config/storyData";
 import {
   BOUNTIES, CARGO, KEEP_PAY, LIE_LUCK, PAYDAY, PRICE_LEVELS, PRICE_MORALS, REPEAT_PAY, SEAL_TIP, SHOP_IDS, SHOPS, TIRED,
@@ -173,6 +174,16 @@ export class Work {
   }
 
   /** Time passes. @returns what came in, on a payday with something to pay */
+  /** Awake long enough to sleep. */
+  get isTired(): boolean {
+    return this.clock >= PAYDAY * SLEEP.tiredAfter;
+  }
+
+  /** Sleeps until the next payday. */
+  sleep(): { rent: number; good: number } | null {
+    return this.tick(Math.max(0, PAYDAY - this.clock));
+  }
+
   tick(seconds: number): { rent: number; good: number } | null {
     this.clock += seconds;
     if (this.clock < PAYDAY) return null;

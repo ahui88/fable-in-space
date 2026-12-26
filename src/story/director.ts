@@ -25,6 +25,7 @@ import { SUITORS, type SuitorId } from "../config/loveData";
 import type { LoveNews } from "./love";
 import { Statue } from "../world/statue";
 import { CREW, DOG_NAME, isCrewId, PETS, PETS_EVIL, type CrewId } from "../config/crewData";
+import { MEAL, MEALS, SLEEP } from "../config/homeData";
 import type { EmoteClip } from "../config/heroAnimData";
 import { Color3, Vector3, type Mesh, type Scene, Ray } from "../core/babylon";
 import type { Input } from "../core/input";
@@ -152,6 +153,7 @@ export class Director {
   private lastFeet = new Vector3();
   private sinceFight = Infinity;
   private emoteCooldown = 0;
+  private wasFighting = false;
   private startled = 0;
   /** The parcel or the House is about to speak up. */
   private voiceIn = -1;
@@ -181,6 +183,13 @@ export class Director {
     story.onPaint = (spot) => this.painted(spot);
     story.onWork = (what, credits) => this.workDone(what, credits);
     story.love.onNews = (what, who, credits) => this.loveNews(what, who, credits);
+    story.onMeal = (meal) => {
+      s.sounds.play("quest");
+      s.hud.toast(`${MEALS[meal].name}: ${MEALS[meal].effect}`, `${MEALS[meal].joke} It lasts until your next knockout.`, "#ffb866");
+      this.comfort();
+    };
+    s.world.onPractice = (p) => s.hud.toast(`${p.damage} damage in ${p.hits} hits`, `${p.perSecond === null ? "" : `${p.perSecond} a second. `}The hardest one: ${p.best}. The dummy says thank you.`, "#6fd8ff", "practice");
+    this.comfort();
     s.fighter.health.setMax(100 + story.extraHealth);
     for (const scar of SCARS.slice(0, story.scars)) s.hero.model.addScar(scar);
     const id = story.aboard ? "ship" : story.planet;
@@ -269,8 +278,9 @@ export class Director {
     for (const [id, home] of Object.entries(place.people) as [PersonId, Spot][]) {
       const isCrew = isCrewId(id) && story.crew.has(id);
       // Whoever you marry lives on the ship and still goes to work. They commute.
+      if (this.guest && id !== "nan" && id !== this.guest) continue; // the others have found something to do
       if (place.id === "ship" ? !isCrew && id !== "nan" && id !== story.love.spouse && id !== this.guest : isCrew) continue;
-      const spot = id === this.guest && place.id === "ship" ? dinnerSpot(place) : home;
+      const spot = id === this.guest && place.dinner ? place.dinner.guest : home;
       let p = this.everyone.get(id);
       if (p) p.moveTo(spot);
       else this.everyone.set(id, (p = new Townsperson(id, scene, people, spot)));
@@ -284,6 +294,7 @@ export class Director {
   private travel(title: string, text: string, isFlight: boolean, go: () => void, then: () => void = () => {}): void {
     const { hud, input, save } = this.s;
     if (this.isMoving) return;
+    this.forgetMap();
     this.isMoving = true;
     input.listen(() => {});
     void hud.curtain(title, text, isFlight, () => {
@@ -395,6 +406,18 @@ export class Director {
     else this.sinceBusy += dt;
     hero.isCalm = !world.isFighting && this.sinceBusy > 3 && !(place.isInYard(hero.feet) && this.sinceFight < 6);
     this.emoteCooldown = Math.max(0, this.emoteCooldown - dt);
+    if (this.untilMap > 0) {
+      this.untilMap -= dt;
+      if (!this.s.hero.isSitting) {
+        this.untilMap = 0; // changed his mind
+        this.s.cam.setShot(null);
+      } else if (this.untilMap <= 0) this.s.openPanel("map");
+    }
+    if (this.wasFighting && !this.s.world.isFighting && this.fightsLeft === 0 && this.story.rested) {
+      this.story.rested = false;
+      this.comfort();
+    }
+    this.wasFighting = this.s.world.isFighting;
     this.startled = Math.max(0, this.startled - dt);
     this.steps(dt);
     this.stayAboard();
@@ -436,8 +459,7 @@ export class Director {
     const { place } = this;
     if (place.id !== "ship") return;
     const { hero, cam } = this.s;
-    const [x, z] = [hero.feet.x - place.door.at.x, hero.feet.z - place.door.at.z];
-    if (Math.abs(x) < 6.2 && z > -3.8 && z < 21 && hero.feet.y > -1) return;
+    if (!place.holds || place.holds(hero.feet)) return;
     hero.placeAt(place.door.at, place.door.yaw);
     cam.jump(place.door.yaw);
   }
@@ -465,7 +487,11 @@ export class Director {
   /** The clock that brings paydays. It also runs while you work a shift. */
   passTime(dt: number): void {
     const payday = this.story.work.tick(dt);
-    if (payday) this.s.hud.toast(`Payday: +${payday.rent} credits`, payday.good > 0 ? "From your shops. People say you're kind. +1 good" : payday.good < 0 ? "From your shops. People say other things. +1 wicked" : "From your shops.", "#ffd166", "payday");
+    if (payday) this.showPayday(payday);
+  }
+
+  private showPayday(payday: { rent: number; good: number }): void {
+    this.s.hud.toast(`Payday: +${payday.rent} credits`, payday.good > 0 ? "From your shops. People say you're kind. +1 good" : payday.good < 0 ? "From your shops. People say other things. +1 wicked" : "From your shops.", "#ffd166", "payday");
   }
 
   /** Now and then people comment on what you've become. */
@@ -544,11 +570,12 @@ export class Director {
     const { hero, world, fighter } = this.s;
     const { place, dog } = this;
     if (world.isFighting || this.wheelLeft > 0 || fighter.isDown || this.isBusyTalking) return null;
-    const away = (at: Vector3) => Math.hypot(at.x - hero.feet.x, at.z - hero.feet.z);
+    // Upstairs is far away from downstairs.
+    const away = (at: Vector3) => Math.hypot(at.x - hero.feet.x, at.z - hero.feet.z) + (Math.abs(at.y - hero.feet.y) > 1.7 ? 99 : 0);
     let best: Townsperson | null = null;
     let nearest = TALK_DISTANCE;
     for (const p of this.folk.values()) if (away(p.at) < nearest) [best, nearest] = [p, away(p.at)];
-    const things = place.usables.filter((u) => away(u.at) < u.reach);
+    const things = place.usables.filter((u) => away(u.at) < u.reach).sort((a, b) => away(a.at) - away(b.at));
     // Someone two steps away doesn't get in the way of what's right in front of you.
     if (best && !things.some((u) => away(u.at) < nearest - 0.4)) {
       const { id } = best;
@@ -569,9 +596,13 @@ export class Director {
 
   private useOf(u: Usable): Use | null {
     const { story } = this;
+    const { hero } = this.s;
     if (u.id === "ship") return { words: "Board the Second Notice", short: "ENTER", act: () => this.board() };
     if (u.id === "outside") return { words: `Step out: ${PLANET_NAMES[story.planet]}`, short: "LEAVE", act: () => this.stepOut() };
     if (u.id === "map") return { words: "Look at the galaxy map", short: "MAP", act: () => this.s.openPanel("map") };
+    if (u.id === "seat") return hero.isSitting ? { words: "Where to?", short: "MAP", act: () => this.s.openPanel("map") } : { words: "Take the pilot's seat", short: "SIT", act: () => this.takeSeat() };
+    if (u.id === "stove") return { words: "See what's cooking", short: "EAT", act: () => this.talk(null, "stove") };
+    if (u.id === "bunk") return { words: story.work.isTired ? "Sleep until payday" : "Lie down for a minute", short: "SLEEP", act: () => this.sleepIn() };
     if (u.id === "garage") return { words: "Work on the ship", short: "BENCH", act: () => this.s.openPanel("garage") };
     if (u.id === "mirror") return { words: "Look in the mirror", short: "LOOK", act: () => this.s.openPanel("mirror") };
     if (u.id === "board") return { words: "Read the job board", short: "READ", act: () => this.s.openPanel("board") };
@@ -783,7 +814,7 @@ export class Director {
       return;
     }
     // From the hero's side of them, past whichever shoulder has the clearer view.
-    const yaw = Math.atan2(h.x - p.at.x, h.z - p.at.z);
+    const yaw = p.sits ? p.facing : Math.atan2(h.x - p.at.x, h.z - p.at.z);
     const wide = Math.max(1, 1.5 / Math.max(0.8, Math.hypot(h.x - p.at.x, h.z - p.at.z))); // standing close, his head would be in the way
     const shots = [-1, 1, -2.4, 2.4].map((side) => portrait(p, yaw, side * wide));
     cam.setShot(shots.find((s) => this.canSee(s.from, p)) ?? shots[0]);
@@ -851,6 +882,55 @@ export class Director {
     if (this.place.id === "office") return final === "review" ? REVIEW_FIGHTS : final === "finale" && verdict ? CHAIR_FIGHTS[verdict] : [];
     if (this.place.id === "casino") return trip === "pit" ? PIT_FIGHTS : trip === "finale" && house ? HOUSE_FINALES[house] : [];
     return [];
+  }
+
+  // ── Home ──────────────────────────────────────────────────────────────────
+
+  /** What Nan's cooking and a night's sleep do in a fight. */
+  private comfort(): void {
+    const { meal, rested } = this.story;
+    Object.assign(this.s.fighter.comfort, { blade: meal === "chili" ? MEAL.blade : 1, well: meal === "tea" ? MEAL.well : 1, xp: rested ? SLEEP.xp : 1 });
+  }
+
+  private sleepIn(): void {
+    const { hud, fighter, hero, cam, save } = this.s;
+    const { story, place } = this;
+    const isTired = story.work.isTired;
+    let payday: ReturnType<typeof story.work.sleep> = null;
+    this.travel(isTired ? "Good night" : "Forty winks", isTired ? "Somewhere, a pipe is snoring. It might be Nan." : "You count sheep. One of them owes you money.", false, () => {
+      if (isTired) {
+        payday = story.work.sleep();
+        story.rested = true;
+      }
+      fighter.health.refill();
+      this.comfort();
+      if (place.bedside) {
+        hero.placeAt(place.bedside.at, place.bedside.yaw);
+        cam.jump(place.bedside.yaw);
+        this.dog.come(hero.feet, place.bedside.yaw);
+      }
+      save();
+    }, () => {
+      hud.toast(isTired ? "Well rested" : "Not tired yet", isTired ? `${Math.round((SLEEP.xp - 1) * 100)}% more experience in your next fight.` : "Your health is full. Come back when the day is half over for a proper sleep.", "#8fd0ff");
+      if (payday) this.showPayday(payday);
+    });
+  }
+
+  /** Down into the chair, a look at the view, and then the map. */
+  private takeSeat(): void {
+    const { hero, cam, sounds } = this.s;
+    const { seat } = this.place;
+    if (!seat) return;
+    sounds.play("door");
+    hero.sit(seat.at, seat.yaw);
+    cam.jump(seat.yaw);
+    cam.setShot({ from: seat.at.add(new Vector3(2.3, 1.25, -3.1)), to: seat.at.add(new Vector3(0.35, 0.45, 1.4)) });
+    this.untilMap = 1.5;
+  }
+  private untilMap = 0;
+  /** Something else has the screen now, so the map won't open by itself any more. */
+  forgetMap(): void {
+    this.untilMap = 0;
   }
 
   /** Someone from the board is waiting in the arena here. */
@@ -949,9 +1029,9 @@ export class Director {
     this.isOut = true;
     this.travel(title, joke, false, () => {
       this.guest = who;
-      const table = this.s.places.enter("ship"); // so that we know where the window is
-      this.arrive("ship", { at: table.door.at.add(new Vector3(1.35, 0, 14.6)), yaw: 0.2 });
-      if (line.endsWith("wedding")) this.folk.get("nan")?.moveTo({ at: table.door.at.add(new Vector3(0.1, -1.2, 16)), yaw: 2.4 });
+      const { dinner } = this.s.places.enter("ship"); // so that we know where the table is
+      this.arrive("ship", dinner?.hero);
+      if (dinner && line.endsWith("wedding")) this.folk.get("nan")?.moveTo(dinner.nan);
     }, () => this.talk(who, line));
   }
 
@@ -1120,6 +1200,7 @@ export class Director {
     this.isPracticing = false;
     this.box.close(); // whoever was talking has stopped
     const bill = this.story.knockedOut();
+    this.comfort();
     const scar = SCARS[this.story.scars - 1];
     if (scar) hero.model.addScar(scar);
     place.setGate(this.gateIsOpen);
@@ -1421,11 +1502,6 @@ export class Director {
   get isInFight(): boolean {
     return this.fightsLeft > 0 || this.isPracticing;
   }
-}
-
-/** By the big window, looking at whoever paid for dinner. */
-function dinnerSpot(ship: Place): Spot {
-  return { at: ship.door.at.add(new Vector3(1.1, -1.2, 16.9)), yaw: Math.PI };
 }
 
 /** Seen from above: how far a place is from the line between two others. */

@@ -11,7 +11,7 @@ import type { Performer } from "./performer";
 import { PoseLayer } from "./pose";
 import { Wander } from "./random";
 
-export type Move = "Stand" | "Talk" | "FoldArms" | "Dance" | "Nod" | "ShakeHead" | "Punch" | "Zombie" | "Phone" | "Fix" | "Hurt" | "Walk";
+export type Move = "Stand" | "Talk" | "FoldArms" | "Dance" | "Nod" | "ShakeHead" | "Punch" | "Zombie" | "Phone" | "Fix" | "Hurt" | "Walk" | "Sit";
 
 /** Seconds to blend from one move into the next. */
 const BLEND = 0.55;
