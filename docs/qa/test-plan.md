@@ -17,6 +17,7 @@ python3 scripts/flight-test.py http://localhost:4173/ /tmp/shots        # compan
 python3 scripts/final-test.py http://localhost:4173/ /tmp/shots         # the letter, Head Office, all four endings, epilogue (14 checks)
 python3 scripts/full-test.py http://localhost:4173/ /tmp/shots          # one whole game in one go, from New game to the credits (9 checks)
 python3 scripts/look-test.py http://localhost:4173/ /tmp/shots          # good and evil change the view, the settings for it (11 checks)
+python3 scripts/playtest-test.py http://localhost:4173/ /tmp/shots      # the ?playtest panel, also on phones (20 checks)
 python3 scripts/ship-test.py http://localhost:4173/ /tmp/shots          # ship, flying, casino quest with all endings, crew, dog, slots, house rules (35 checks)
 python3 scripts/story-test.py http://localhost:4173/ /tmp/shots         # title, saves, settings, quest with all endings, body and wardrobe (46 checks)
 ```
@@ -39,7 +40,7 @@ The five browser scripts need Python Playwright and Chrome. The cloud workspace 
 | Physics | Walk into crates | Crates get pushed | 2026-12-22 |
 | Mouse look | Click, then move mouse | Camera turns; Esc releases | 2026-12-18 |
 | Builds | `typecheck`, `build`, `build:single` | All succeed | 2026-12-18 |
-| Unit tests | `npm test` | 230 pass | 2026-12-25 |
+| Unit tests | `npm test` | 232 pass | 2026-12-25 |
 | Smooth motion | Simulated 144 Hz walk at 5 m/s | Even 3.5 cm per frame | 2026-12-22 |
 
 ## Feature test sections
@@ -362,7 +363,7 @@ Found and fixed:
 
 Not checked: real frame rates, real phones, Safari and Firefox. This machine has no graphics card.
 
-**For Anthony:**
+**For Anthony** (quickest with `?playtest` at the end of the address, then P):
 - Does it run smoothly on your computer? (Settings has a Graphics choice.)
 - Make a big story choice. Does the jolt feel good, or like a glitch?
 - Ten minutes fully wicked on the ship: too dark?

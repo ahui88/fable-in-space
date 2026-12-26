@@ -10,7 +10,9 @@ import type { XpPools } from "../combat/xp";
 import { readNote, removeNote, writeNote } from "../core/storage";
 import { StoryState } from "./story";
 
-const NOTE = "fable-in-space.save";
+let NOTE = "fable-in-space.save";
+/** From now on, load and save the playtest's own adventure. Call it before anything is read. */
+export const useTestSave = (): void => void (NOTE = "fable-in-space.playtest");
 export const SAVE_VERSION = 1;
 
 export interface SaveFile {

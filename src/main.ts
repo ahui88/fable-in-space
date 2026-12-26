@@ -38,7 +38,7 @@ import { HeroLook } from "./hero/heroLook";
 import { HeroModel } from "./hero/heroModel";
 import { PeopleModels } from "./people/peopleModels";
 import { Director } from "./story/director";
-import { readSave, writeSave } from "./story/save";
+import { readSave, useTestSave, writeSave } from "./story/save";
 import type { PanelName } from "./story/director";
 import { StoryState } from "./story/story";
 import { transform, type Transformation } from "./story/transformation";
@@ -68,6 +68,7 @@ import { FINAL_OBJECTIVES } from "./config/officeData";
 import { Flight } from "./flight/flight";
 import { Garage } from "./ui/garage";
 import { buildShipInterior } from "./world/shipInterior";
+import { isPlaytest, Playtest, tester } from "./playtest/playtest";
 import { buildTestLevel } from "./world/testLevel";
 
 /** Seconds between automatic saves. Important moments save right away. */
@@ -75,6 +76,7 @@ const SAVE_EVERY = 20;
 
 async function start(): Promise<void> {
   const isRange = new URLSearchParams(location.search).has("range");
+  if (isPlaytest()) useTestSave();
   const canvas = document.getElementById("game") as HTMLCanvasElement;
   const hud = new Hud(document.getElementById("hud") as HTMLElement);
   const settings = new Settings();
@@ -180,7 +182,7 @@ async function start(): Promise<void> {
     refreshPrompt();
     if (panel === null) save();
   };
-  const isPanelOpen = () => menu.isOpen || mirror.isOpen || map.isOpen || book.isOpen || shift.isOpen || garage.isOpen;
+  const isPanelOpen = () => menu.isOpen || mirror.isOpen || map.isOpen || book.isOpen || shift.isOpen || garage.isOpen || (playtest?.isOpen ?? false);
   const menu = new UpgradeMenu(fighter.upgrades, fighter.xp, () => setPanel(null), () => sounds.play("buy"), () => setPanel("mirror"), () => body().years, isRange ? null : () => setPanel("work"));
   const mirror = new Mirror(body, () => director?.story ?? null, showBody, () => setPanel(null));
   const map = new GalaxyMap(() => director?.story ?? null, (to) => {
@@ -199,9 +201,37 @@ async function start(): Promise<void> {
   }, () => director?.jobDropped(), () => world.isFighting, () => setPanel(null));
   const shift = new ShiftScreens(() => director?.story ?? null, (sound) => sounds.play(sound), () => setPanel(null));
   const rays = new WorldRays(scene);
+  const playtest = !isPlaytest() || isRange ? null : new Playtest({
+    good: () => director?.story.good ?? 0,
+    setGood: (good, atOnce) => {
+      if (!director) return;
+      director.story.good = good;
+      if (atOnce) viewpoint.settle(good);
+      showBody();
+    },
+    place: () => places?.here.id ?? "overtime",
+    goTo: (to) => {
+      if (flight?.isOn) return "You're out flying. Land first.";
+      if (!director?.jump(to)) return "Not right now. Close this, wait a moment and try again.";
+      showBody();
+      return null;
+    },
+    setUnhurtable: (on) => (fighter.isUnhurtable = on),
+    fps: () => engine.getFps(),
+    open: () => {
+      if (menu.isOpen || mirror.isOpen || map.isOpen || book.isOpen || shift.isOpen || garage.isOpen) setPanel(null);
+      input.setMenu(true);
+      refreshPrompt();
+    },
+    close: () => {
+      input.setMenu(false);
+      refreshPrompt();
+      save();
+    },
+  });
   window.addEventListener("keydown", (e) => {
     const action = input.bindings.actionFor(e.code);
-    if (isPanelOpen() && !e.repeat && (action === "upgrades" || action === "mirror" || action === "work") && !shift.isOpen && !map.isOpen && !garage.isOpen) {
+    if (isPanelOpen() && !e.repeat && (action === "upgrades" || action === "mirror" || action === "work") && !playtest?.isOpen && !shift.isOpen && !map.isOpen && !garage.isOpen) {
       e.stopImmediatePropagation(); // or the same press would open it again
       const same = action === "upgrades" ? menu.isOpen : action === "work" ? book.isOpen : mirror.isOpen;
       setPanel(same ? null : action);
@@ -550,15 +580,16 @@ async function start(): Promise<void> {
     if (isNew) director.intro();
     save();
     game.director = director;
+    playtest?.ready();
   };
   if (places) {
     hud.setHidden(true);
     input.isAtTitle = true;
     hud.setPlaying(true, false);
     const saved = readSave();
-    const old = saved && StoryState.from(saved.story);
+    const old = (saved && StoryState.from(saved.story)) || (playtest && tester());
     menus.showTitle({
-      saved: old && { name: old.name, detail: `${old.final !== "none" ? FINAL_OBJECTIVES[old.final] : old.trip === "none" ? OBJECTIVES[old.stage].text : TRIP_OBJECTIVES[old.trip]} · ${Math.max(1, Math.round((saved?.played ?? 0) / 60))} min` },
+      saved: old && { name: old.name, detail: playtest ? "Playtest: your real adventure isn't touched" : `${old.final !== "none" ? FINAL_OBJECTIVES[old.final] : old.trip === "none" ? OBJECTIVES[old.stage].text : TRIP_OBJECTIVES[old.trip]} · ${Math.max(1, Math.round((saved?.played ?? 0) / 60))} min` },
       canStore: writeNote("fable-in-space.test", 1),
       onContinue: () => {
         fighter.xp.load(saved?.xp);
@@ -580,7 +611,7 @@ async function start(): Promise<void> {
   }
 
   // Handy for poking at things from the browser console: `game.hero`, `game.scene`, ...
-  const game: Record<string, unknown> = { viewpoint, film, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director };
+  const game: Record<string, unknown> = { viewpoint, film, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director, playtest };
   (window as unknown as { game: unknown }).game = game;
 
   engine.runRenderLoop(() => scene.render());

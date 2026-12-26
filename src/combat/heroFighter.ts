@@ -197,6 +197,9 @@ export class HeroFighter implements Fighter {
     this.heat.tick(dt, false);
   }
 
+  /** Only for playtesting. */
+  isUnhurtable = false;
+
   /**
    * Something tries to hurt the hero.
    * @param canParry some attacks can only be avoided
@@ -221,6 +224,7 @@ export class HeroFighter implements Fighter {
       world.heroParried(feet, from);
       return "parried";
     }
+    if (this.isUnhurtable) damage = 0; // still knocked about, so a fight feels the same
     if (damage >= this.health.current && this.upgrades.has("lastChance") && this.cooldowns.use(GRAVITY_WELL_NAME, this.wellCooldown)) {
       const { health, safeTime } = UP.lastChance;
       if (this.health.current > health) this.health.damage(this.health.current - health);

@@ -209,6 +209,40 @@ export class Director {
     sounds.music.play(this.mood);
   }
 
+  /** For playtests: be somewhere else at once, whatever was going on. Never in the middle of a curtain or a flight. */
+  jump(to: PlaceId | "boss"): boolean {
+    const { hud, input, hero, cam, world, fighter, save } = this.s;
+    if (this.isMoving || fighter.isDown) return false;
+    this.afterTalk = this.afterCard = this.heading = this.guest = null;
+    this.cards = [];
+    this.isCardOpen = this.isOut = this.customsTalk = false;
+    this.box.close();
+    hud.closeCard();
+    input.listen(null);
+    world.clearWave();
+    if (to === "boss") {
+      const { story } = this;
+      story.stage = "done";
+      story.ending ??= "miners";
+      story.trip = "done";
+      story.house ??= "open";
+      story.verdict = "close";
+      story.final = "finale";
+    }
+    this.arrive(to === "boss" ? "office" : to);
+    if (to === "boss") {
+      hero.placeAt(this.place.gateSpot.add(new Vector3(0, 0, 2)), 0);
+      cam.jump(0);
+      this.closeGate(true);
+      this.sinceContact = 0;
+      this.fightsLeft = 1; // straight to the last round
+      this.nextFight();
+    }
+    fighter.health.refill();
+    save();
+    return true;
+  }
+
   /** Puts people where they live. */
   private cast(): void {
     const { scene, people } = this.s;

@@ -72,7 +72,7 @@ npm run typecheck    # TypeScript check
 npm test             # unit tests (also run before every deploy)
 npm run build        # production build (dist/)
 npm run build:single # one shareable HTML file (dist-single/)
-# Browser tests, after `npm run preview`: smoke-test (movement), combat-input-test (mouse and keys), combat-test (the fight), story-test (first quest, all endings), ship-test (ship, casino quest, crew), work-test (jobs, shops, small games), love-test (courting, marriage, statues), flight-test (space combat, workbench), final-test (the last chapter, all four endings), full-test (one whole game), look-test (good and evil change the view), touch-test (phones)
+# Browser tests, after `npm run preview`: smoke-test (movement), combat-input-test (mouse and keys), combat-test (the fight), story-test (first quest, all endings), ship-test (ship, casino quest, crew), work-test (jobs, shops, small games), love-test (courting, marriage, statues), flight-test (space combat, workbench), final-test (the last chapter, all four endings), full-test (one whole game), look-test (good and evil change the view), playtest-test (the `?playtest` panel), touch-test (phones)
 python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots
 ```
 

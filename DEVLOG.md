@@ -17,6 +17,8 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 - *Bevels.* A thin rounded edge catches the light. It's most of the difference between "blocks" and "things".
 - *Triangle budgets.* The first version of the rocks doubled the work per picture. Nobody could see the difference to rocks with a third of the triangles.
 
+**Added later:** a playtest panel (`?playtest`, then P): slide between good and evil, go anywhere, fight the Chair. With its own save.
+
 **Next:** Anthony plays it on a real computer: does it run smoothly, and is each end strong enough?
 
 ---

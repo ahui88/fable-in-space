@@ -48,6 +48,7 @@
 | `src/ui/galaxyMap.ts` | Where to fly |
 | `src/world/miningTown.ts` | The planet Overtime: layout, decor per ending, gate |
 | `src/world/levelKit.ts` | Building blocks for levels; glues everything static into a few meshes; all signs share one picture |
+| `src/playtest/playtest.ts` | Playtest panel (`?playtest` in the address): good and evil slider, travel, final boss. Has its own save, so it never touches a real one |
 | `src/world/testLevel.ts` | Gray-box test range (`?range` in the address) |
 | `src/config/storyData.ts` | The quest as data: deeds, people, every line and choice |
 | `src/story/story.ts`, `conversation.ts`, `save.ts` | Rules of the story, walking through a conversation, the save file (all tested, no engine code) |

@@ -17,6 +17,8 @@ npm run dev      # starts the game at http://localhost:5173 with hot reload
 Open the URL and choose New game. The game saves by itself, in your browser.
 Add `?range` to the address for the test range: endless waves of robots, no story.
 
+Add `?playtest` for the playtest panel (P): be wicked or good at once, go anywhere, fight the final boss. It keeps its own save.
+
 | Key | Action |
 |---|---|
 | WASD / arrows | Move (relative to the camera) |
