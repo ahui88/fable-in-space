@@ -5,9 +5,8 @@
 // Put it against a wall with kit.at(x, y, z, yaw, () => galley(kit)).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { MeshBuilder } from "../core/babylon";
 import type { Kind } from "../look/surface";
-import { C, NOTE, SCREEN, WARN, type ShipKit, type V3 } from "./shipKit";
+import { C, NOTE, WARN, type ShipKit, type V3 } from "./shipKit";
 
 const PI = Math.PI;
 
@@ -40,10 +39,6 @@ export function rug(k: ShipKit, x: number, z: number, r: number, color: string, 
     color,
     { kind: "carpet" },
   );
-}
-export function runner(k: ShipKit, x: number, z0: number, z1: number, w: number, color = C.red) {
-  k.box([w, 0.03, z1 - z0], [x, 0.015, (z0 + z1) / 2], color);
-  for (const s of [-1, 1]) k.box([0.09, 0.035, z1 - z0], [x + s * (w / 2 - 0.12), 0.017, (z0 + z1) / 2], C.mustard);
 }
 export function pendant(k: ShipKit, x: number, y: number, z: number, top: number, color = C.orange, s = 1) {
   k.hose(
@@ -118,20 +113,6 @@ export function plant(k: ShipKit, x: number, y: number, z: number, s = 1, pot = 
       k.sheet(g, i % 3 ? "#5c8a48" : "#7ba65a", "leather");
     }
   });
-}
-export function porthole(k: ShipKit, r = 0.42) {
-  k.ring(2 * r + 0.1, 0.13, [0, 0, -0.08], C.brass, [PI / 2, 0, 0]);
-  k.raw(MeshBuilder.CreateSphere("g", { diameterX: 2 * r, diameterY: 2 * r, diameterZ: 0.12, segments: 12 }, k.scene), [0, 0, -0.02], "#10182e", undefined, "smooth");
-  const rn = [
-    [-0.2, 0.1],
-    [0.12, 0.22],
-    [0.2, -0.1],
-    [-0.05, -0.2],
-    [-0.24, -0.12],
-    [0.05, 0.04],
-  ];
-  for (const [x, y] of rn) k.light([0.014, 0.014, 0.01], [x * r * 2, y * r * 2, -0.09], "#dfe8ff");
-  for (let i = 0; i < 6; i++) k.ball([0.05, 0.05, 0.05], [Math.sin((i * PI) / 3) * (r + 0.05), Math.cos((i * PI) / 3) * (r + 0.05), -0.15], C.trim);
 }
 
 // ── Furniture. Its back is at z = 0, and it faces -z. ──
@@ -360,7 +341,7 @@ export function galley(k: ShipKit, L = 4.6) {
     k.sign("NOT YOURS", 0.3, 0.12, [-0.12, 1.65, -0.86], NOTE, [0, 0, 0.1]);
     k.sign("STILL NOT", 0.26, 0.12, [-0.16, 0.95, -0.86], NOTE, [0, 0, -0.08]);
   });
-  k.sign("NAN'S", 0.9, 0.24, [sc, 2.66, -0.1], { ink: "#ffb870", paper: "#1a1210" });
+  k.sign("NAN'S", 0.9, 0.24, [sc, 2.66, -0.2], { ink: "#ffb870", paper: "#1a1210" });
   k.lamp([sx, 1.75, -0.75], "#ffb262", 1.5, 7);
 }
 /** A curved bench around a table. */
@@ -557,10 +538,10 @@ export function bunks(k: ShipKit, a: string, b: string, L = 2.3) {
 }
 export function bench(k: ShipKit) {
   k.r([2.3, 0.09, 0.8], [0, 0.93, -0.4], C.wood, 0.03, undefined, "wood");
-  for (const s of [-1, 1]) k.r([0.5, 0.88, 0.7], [s * 0.85, 0.44, -0.38], C.rust, 0.05);
+  for (const s of [-1, 1]) k.r([0.5, 0.88, 0.7], [s * 0.85, 0.44, -0.38], "#55585a", 0.05);
   for (const s of [-1, 1])
     for (let i = 0; i < 3; i++) {
-      k.r([0.42, 0.24, 0.04], [s * 0.85, 0.2 + i * 0.27, -0.74], "#bb5a3f", 0.03);
+      k.r([0.42, 0.24, 0.04], [s * 0.85, 0.2 + i * 0.27, -0.74], "#6a6e71", 0.03);
       k.hose(
         [
           [s * 0.85 - 0.08, 0.2 + i * 0.27, -0.78],
@@ -673,15 +654,15 @@ export function barrel(k: ShipKit, x: number, z: number, color: string, y = 0) {
   );
 }
 export function cargo(k: ShipKit) {
-  crate(k, -1.0, 0, -0.65, 1.1, 0.05, C.mustard, "FRAGILE-ISH");
-  crate(k, 0.25, 0, -0.62, 1.0, -0.06, C.teal);
-  crate(k, -0.45, 0.9, -0.6, 0.85, 0.2, C.rust, "SOUP");
-  crate(k, 0.45, 0.83, -0.55, 0.55, -0.3, C.cream);
-  barrel(k, 1.15, -0.45, C.orange);
-  barrel(k, 1.35, -1.05, C.steel);
+  crate(k, -1.0, 0, -0.65, 1.1, 0.05, "#8a7a4c", "FRAGILE-ISH");
+  crate(k, 0.25, 0, -0.62, 1.0, -0.06, "#56625e");
+  crate(k, -0.45, 0.9, -0.6, 0.85, 0.2, "#74493a", "SOUP");
+  crate(k, 0.45, 0.83, -0.55, 0.55, -0.3, "#8f8b7e");
+  barrel(k, 1.15, -0.45, "#8f5a35");
+  barrel(k, 1.35, -1.05, "#7c8488");
   // One strap. It's holding everything, emotionally.
   k.r([3.3, 0.09, 0.03], [0, 1.75, -0.06], C.brass, 0.01, undefined, "cloth");
-  for (const x of [-1.6, 1.6]) k.ring(0.16, 0.03, [x, 1.75, -0.08], C.steel, [PI / 2, 0, 0]);
+  for (const x of [-1.6, 1.6]) k.ring(0.16, 0.03, [x, 1.75, -0.08], "#7c8488", [PI / 2, 0, 0]);
 }
 /** Where the dummy stands. He is an opponent of his own (enemies/enemyView.ts). */
 export function trainingMat(k: ShipKit) {
@@ -792,175 +773,6 @@ export function dogbed(k: ShipKit, x: number, z: number) {
     { soft: true, kind: "cloth" },
   );
 }
-export function seat(k: ShipKit, x: number, y: number, z: number, yaw: number, cloth = C.rust) {
-  k.at(x, y, z, yaw, () => {
-    k.turn(
-      [
-        [0, 0],
-        [0.32, 0],
-        [0.3, 0.05],
-        [0.07, 0.1],
-        [0.07, 0.26],
-      ],
-      [0, 0, 0],
-      C.steel,
-      { kind: "metal" },
-    );
-    k.r([0.66, 0.2, 0.62], [0, 0.35, 0], cloth, 0.09, undefined, "leather");
-    for (let i = 0; i < 4; i++) k.r([0.62 - i * 0.03, 0.21, 0.17], [0, 0.56 + i * 0.19, -0.29 - i * 0.035], cloth, 0.08, [-0.18, 0, 0], "leather");
-    k.r([0.36, 0.2, 0.14], [0, 1.36, -0.44], C.light, 0.07, [-0.15, 0, 0], "leather");
-    for (const s of [-1, 1]) {
-      k.r([0.1, 0.07, 0.46], [s * 0.4, 0.64, 0], C.dark, 0.03);
-      k.hose(
-        [
-          [s * 0.4, 0.62, -0.12],
-          [s * 0.34, 0.32, -0.12],
-        ],
-        0.025,
-        C.steel,
-        "metal",
-      );
-    }
-  });
-}
-/** The driver's end: curved desk, screens, two seats. Faces +z. */
-export function cockpit(k: ShipKit, W: number, z: number, y: number, seats = [-0.95, 0.95]) {
-  k.at(0, y, z, 0, () => {
-    const R = W * 0.95,
-      sp = 0.85;
-    const o2 = { a0: -sp, a1: sp, n: 26 };
-    k.at(0, 0, -R + 0.1, 0, () => {
-      k.turn(
-        [
-          [R - 0.1, 0],
-          [R - 0.06, 0.62],
-          [R - 0.5, 0.76],
-          [R - 0.52, 0.8],
-        ],
-        [0, 0, 0],
-        C.teal,
-        { ...o2, kind: "paint" },
-      );
-      k.turn(
-        [
-          [R - 0.52, 0.8],
-          [R - 0.05, 0.96],
-        ],
-        [0, 0, 0],
-        C.dark,
-        { ...o2, kind: "leather" },
-      );
-      k.turn(
-        [
-          [R - 0.05, 0.96],
-          [R - 0.02, 1.2],
-          [R + 0.35, 1.22],
-        ],
-        [0, 0, 0],
-        C.cream,
-        { ...o2 },
-      );
-      k.turn(
-        [
-          [R - 0.53, 0.76],
-          [R - 0.55, 0.79],
-          [R - 0.52, 0.82],
-        ],
-        [0, 0, 0],
-        C.orange,
-        { ...o2 },
-      );
-      let s = 77;
-      const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-      const cols = ["#ff5a4a", "#ffd166", "#6fe0a8", "#6fd8ff", "#ffe9c0"];
-      for (const half of ["", "blink 0", "blink 1"])
-        k.only(half, () => {
-          for (let i = 0; i < 32; i++) {
-            const a = -sp + 0.05 + rnd() * (2 * sp - 0.1),
-              t = 0.1 + rnd() * 0.8;
-            k.light([0.035 + (i % 4) * 0.012, 0.02, 0.035], [Math.sin(a) * (R - 0.52 + t * 0.47), 0.81 + t * 0.16, Math.cos(a) * (R - 0.52 + t * 0.47)], cols[i % 5], [-0.3, a, 0]);
-          }
-        });
-      for (const [a, words, w] of [
-        [-0.62, "FUEL\nLOW", 0.46],
-        [-0.36, "DEBTS 9,000", 0.56],
-        [0, "NEXT STOP\nOVERTIME", 0.7],
-        [0.36, "SPEED: SOME", 0.56],
-        [0.62, "CHECK\nENGINE", 0.46],
-      ] as const)
-        k.at(Math.sin(a) * (R - 0.1), 1.17, Math.cos(a) * (R - 0.1), a, () => {
-          k.r([w + 0.1, 0.36, 0.12], [0, 0, 0.04], C.light, 0.05);
-          k.sign(words, w, 0.27, [0, 0, -0.045], SCREEN, [0.12, 0, 0]);
-        });
-      for (let i = 0; i < 9; i++) {
-        const a = -0.25 + i * 0.0625;
-        k.hose(
-          [
-            [Math.sin(a) * (R - 0.4), 0.84, Math.cos(a) * (R - 0.4)],
-            [Math.sin(a) * (R - 0.44), 0.92, Math.cos(a) * (R - 0.44)],
-          ],
-          0.01,
-          C.steel,
-          "metal",
-          5,
-        );
-        k.ball([0.03, 0.03, 0.03], [Math.sin(a) * (R - 0.44), 0.93, Math.cos(a) * (R - 0.44)], C.orange);
-      }
-    });
-    for (const x of seats) {
-      seat(k, x, 0, -0.85, 0);
-      k.hose(
-        [
-          [x, 0.75, -0.02],
-          [x, 0.9, -0.3],
-        ],
-        0.03,
-        C.dark,
-        "metal",
-      );
-      k.ring(0.32, 0.035, [x, 0.92, -0.32], C.orange, [PI / 2 - 0.4, 0, 0]);
-    }
-    k.lamp([0, 1.5, -0.5], "#7fd8e8", 0.75, 6);
-  });
-}
-export function mapTable(k: ShipKit, x: number, y: number, z: number) {
-  k.at(x, y, z, 0, () => {
-    k.turn(
-      [
-        [0, 0],
-        [0.42, 0],
-        [0.36, 0.08],
-        [0.2, 0.2],
-        [0.2, 0.6],
-        [0.52, 0.76],
-        [0.56, 0.8],
-        [0.54, 0.86],
-        [0.46, 0.86],
-        [0.44, 0.82],
-        [0, 0.82],
-      ],
-      [0, 0, 0],
-      C.teal,
-      { n: 32 },
-    );
-    k.light([0.6, 0.01, 0.6], [0, 0.83, 0], "#2f9fb8");
-    k.moving("little stars", [0, 0, 0], () => {
-      for (const [r, t] of [
-        [0.5, 0.1],
-        [0.8, -0.12],
-      ])
-        k.ring(r, 0.008, [0, 1.25, 0], "#9fdcff", [t, 0, t]);
-      k.bulb(0.14, [0, 1.25, 0], "#ffd166");
-      for (const [a, b, c, s, q] of [
-        [0.25, 1.27, 0, 0.08, "#ff8a4a"],
-        [-0.3, 1.3, 0.24, 0.07, "#d18cff"],
-        [0.1, 1.2, -0.38, 0.06, "#6fe0a8"],
-      ] as const)
-        k.bulb(s, [a, b, c], q);
-    });
-    k.lamp([0, 1.35, 0], "#7fd8ff", 0.35, 4);
-  });
-}
 export function door(k: ShipKit, z: number) {
   k.at(0, 0, z, 0, () => {
     k.box([2.9, 3.1, 0.05], [0, 1.35, -0.16], C.dark); // no stars around the edges
@@ -976,9 +788,6 @@ export function door(k: ShipKit, z: number) {
   });
 }
 
-export function poster(k: ShipKit, x: number, y: number, z: number, yaw: number, words: string, ink: string, paper: string, w = 0.8, h = 0.5) {
-  k.sign(words, w, h, [x, y, z], { ink, paper }, [0, yaw, 0]);
-}
 
 /** A bench stops you in a curve: three boxes and a table. */
 export function boothSolids(k: ShipKit, x: number, y: number, z: number, yaw: number, R: number) {
@@ -1130,46 +939,4 @@ export function jukebox(k: ShipKit) {
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.light([0.06, 0.14, 0.03], [s * 0.4, 0.2 + i * 0.17, -0.63], i % 2 ? "#ffb13d" : "#ff6a8a");
   for (let i = 0; i < 6; i++) k.r([0.05, 0.42, 0.02], [-0.2 + i * 0.08, 0.36, -0.63], C.dark, 0.008);
   k.sign("BOTH SONGS", 0.5, 0.11, [0, 0.72, -0.66], WARN);
-}
-export function windowBars(k: ShipKit, z: number, w: number, y0: number, y1: number, xs: number[]) {
-  for (const x of xs)
-    k.hose(
-      [
-        [x * 1.04, y0, z],
-        [x, y1, z],
-      ],
-      0.07,
-      C.trim,
-      "metal",
-    );
-  k.hose(
-    [
-      [-w / 2, y0 + 0.05, z],
-      [w / 2, y0 + 0.05, z],
-    ],
-    0.05,
-    C.orange,
-    "metal",
-  );
-}
-/** Of course there are dice. */
-export function dice(k: ShipKit, x: number, y: number, z: number) {
-  k.moving("dice", [x, y, z], () => {
-    for (const [dx, dy] of [
-      [-0.09, 0.44],
-      [0.09, 0.57],
-    ]) {
-      k.hose(
-        [
-          [x + dx, y, z],
-          [x + dx, y - dy, z],
-        ],
-        0.006,
-        C.light,
-        "cloth",
-        4,
-      );
-      k.r([0.13, 0.13, 0.13], [x + dx, y - dy, z], "#d94a5a", 0.02, [0.4, dx * 9, 0.3]);
-    }
-  });
 }

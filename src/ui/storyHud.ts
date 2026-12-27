@@ -213,17 +213,19 @@ export class StoryHud {
     box.style.display = "grid";
   }
 
-  /** Everything goes dark, `work` happens where nobody can see it, and the light comes back. */
-  async curtain(title: string, text: string, isFlight: boolean, work: () => void): Promise<void> {
+  /** Everything goes dark, `work` happens where nobody can see it, and the light comes back when it's done. */
+  async curtain(title: string, text: string, isFlight: boolean, work: () => void | Promise<unknown>, isSudden = false): Promise<void> {
     const el = this.root.querySelector(".curtain") as HTMLElement;
     this.text(".curtain h2", title);
     this.text(".curtain p", text);
     el.classList.toggle("fly", isFlight);
+    el.style.transition = isSudden ? "none" : "";
     el.classList.add("on");
     const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
     await wait(isFlight ? 2600 : 420);
-    work();
+    await work();
     await wait(isFlight ? 300 : 350); // the first pictures of a new place are slow
+    el.style.transition = "";
     el.classList.remove("on");
   }
 

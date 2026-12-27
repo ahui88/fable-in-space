@@ -1,6 +1,6 @@
 // FLEET — your one ship: its parts, how often it has won, and who's waiting out there. Rules only.
 
-import { COMPANY, NAN_HELPS, PART_IDS, PART_PRICES, PARTS, ENCOUNTERS, patrolWaves, TOW, type CraftKind, type EncounterId, type PartId } from "../config/flightData";
+import { COMPANY, NAN_HELPS, PART_IDS, PART_PRICES, PARTS, ENCOUNTERS, NEWER_AT, patrolWaves, TOW, type CraftKind, type EncounterId, type PartId } from "../config/flightData";
 import type { ShipStats } from "../flight/dogfight";
 import type { PlanetId } from "../config/storyData";
 import type { StoryState } from "./story";
@@ -32,6 +32,12 @@ export class Fleet {
   /** What Nan has welded on, until the blockade is broken. */
   get extraHull(): number {
     return this.hasBroken ? 0 : Math.min(NAN_HELPS.most, Math.floor(this.tries / 2)) * NAN_HELPS.hull;
+  }
+
+  /** How the ship looks inside: 1 = junker, 2 = patched up, 3 = flagship. */
+  get condition(): 1 | 2 | 3 {
+    const done = PART_IDS.reduce((n, id) => n + this.parts[id], 0);
+    return done >= NEWER_AT[1] ? 3 : done >= NEWER_AT[0] ? 2 : 1;
   }
 
   price(id: PartId): number | null {

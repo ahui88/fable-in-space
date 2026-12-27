@@ -37,6 +37,12 @@ export const PARTS: Record<PartId, { name: string; text: string; unit: string; v
 };
 export const PART_IDS = Object.keys(PARTS) as PartId[];
 export const PART_PRICES = [150, 350, 700];
+/** From this many improvements on, the ship looks patched up inside, and then like a flagship. */
+export const NEWER_AT = [4, 9];
+export const REFITS: Record<number, { title: string; text: string } | undefined> = {
+  2: { title: "The ship is patched up", text: "New panels, new screens, real chairs. Nan says the old parts left on their own." },
+  3: { title: "The ship looks like new", text: "Nobody remembers it ever looking like this. Least of all the ship." },
+};
 
 export type CraftKind = "reminder" | "notice" | "agent" | "clause" | "contract";
 export interface Craft {

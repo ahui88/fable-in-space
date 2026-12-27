@@ -78,7 +78,7 @@ const table = KINDS.map((k) => `vec3(${FACTS[k].slice(0, 3).map(number).join(","
 const table2 = KINDS.map((k) => `vec3(${FACTS[k].slice(3).map(number).join(",")})`).join(",");
 
 class SurfacePlugin extends MaterialPluginBase {
-  constructor(material: PBRMaterial, private readonly isWorld: boolean, private readonly fixed: Kind | null, private readonly scale: number) {
+  constructor(material: PBRMaterial, private readonly isWorld: boolean, private readonly fixed: Kind | null, private readonly scale: number, private readonly own: Wear | null) {
     super(material, "Surface", 150, { SURFACE: false, SURFACE_WORLD: false, SURFACE_PAINT: false, SURFACE_RELIEF: false });
     plugins.add(this);
     material.onDisposeObservable.addOnce(() => plugins.delete(this));
@@ -112,7 +112,8 @@ class SurfacePlugin extends MaterialPluginBase {
   }
   override bindForSubMesh(ubo: UniformBuffer): void {
     if (!pictures) return;
-    ubo.updateFloat4("surfSeen", seen.wear, seen.dirt, seen.shine, seen.color);
+    const w = this.own ?? seen;
+    ubo.updateFloat4("surfSeen", w.wear, w.dirt, w.shine, seen.color * (this.own ? 0.74 : 1));
     ubo.updateFloat4("surfOwn", this.fixed === null ? -1 : KINDS.indexOf(this.fixed), this.scale, seen.light, this.isWorld ? 1 : 0);
     ubo.setTexture("surfFacts", pictures.facts);
     ubo.setTexture("surfRelief", pictures.relief);
@@ -241,14 +242,17 @@ export interface SurfaceOptions {
   kind?: Kind;
   /** Bigger: a finer pattern. */
   scale?: number;
+  /** Worn by its own story, not by how the hero sees the world. May change at any time. */
+  own?: Wear;
 }
+interface Wear { wear: number; dirt: number; shine: number }
 
 export function surface(name: string, scene: Scene, o: SurfaceOptions = {}): PBRMaterial {
   const m = new PBRMaterial(name, scene);
   m.albedoColor = Color3.White();
   m.metallic = 0;
   m.roughness = 0.8;
-  new SurfacePlugin(m, o.world ?? false, o.kind ?? null, o.scale ?? 1);
+  new SurfacePlugin(m, o.world ?? false, o.kind ?? null, o.scale ?? 1, o.own ?? null);
   return m;
 }
 

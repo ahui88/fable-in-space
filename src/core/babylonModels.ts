@@ -23,6 +23,7 @@ export type { Material } from "@babylonjs/core/Materials/material";
 export { RawTexture2DArray } from "@babylonjs/core/Materials/Textures/rawTexture2DArray";
 export type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
 export { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
+export { HDRCubeTexture } from "@babylonjs/core/Materials/Textures/hdrCubeTexture";
 export { RawCubeTexture } from "@babylonjs/core/Materials/Textures/rawCubeTexture";
 export { SphericalPolynomial } from "@babylonjs/core/Maths/sphericalPolynomial";
 export { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";

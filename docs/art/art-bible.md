@@ -174,7 +174,7 @@ Anthony's wish (2026-12-24). It works like a caricature artist, not like a scann
 
 ### The ship and the Golden Exit (M5, 2026-12-24)
 
-- **Three palettes, so you always know where you are:** Overtime is rust and dust; the ship is dark metal with warm lamps, wood and Nan's red runner; the casino is wine red, gold and pink neon under a violet night.
+- **Three palettes, so you always know where you are:** Overtime is rust and dust; the ship is dark metal with warm lamps, wood and Nan's red runner (inside, #50 changed this); the casino is wine red, gold and pink neon under a violet night.
 - **Everything is still built from code** with the level kit. The carpet, the wheel and the roulette floor are drawn on a canvas.
 - **The dog** is about thirty soft shapes in nine parts, moved by sine waves. Three coats: brown, golden (good), dark with red eyes and spikes (evil).
 - **The House** is only two eyes and a mouth on a wall of bulbs. It blinks. Nothing more is needed.
@@ -195,13 +195,32 @@ Anthony's idea (2026-12-25): the painterly storybook style as one special planet
 - **The portrait** is the hero's own body, as old, strong, good or evil as he is now, pressed flat into a frame.
 - Shapes are simple on purpose: flames for cypresses, clouds for trees. The brush does the detail.
 
+### The Second Notice, inside (#50) · *2026-12-26, awaiting playtest*
+
+**Decisions (Anthony, 2026-12-26):** realistic metal and machines in the whole ship, after a reference picture he sent; kitchen, bunks and lounge keep wood, fabric and warm light. She starts as a junker and gets newer as you upgrade her. Shapes flow, surfaces are sharp. This replaces "dark metal, wood and Nan's red runner" above.
+
+| Condition | Improvements at the workbench | What you see |
+|---|---|---|
+| **Junker** | 0–3 | Rust, bare edges, dead lamps, loose cables, tape, a bucket, Nan's armchair as a pilot's seat. Amber screens, one without signal |
+| **Patched up** | 4–8 | Clean gray, with orange and teal panels that came from other ships. Teal screens, every lamp works |
+| **Flagship** | 9–12 | Pale metal, no scratches, light in every rib. Blue screens |
+
+The rooms keep their shape. Only the condition changes, when you close the workbench. Limits: `NEWER_AT` in `src/config/flightData.ts`.
+
+**Why it looks less like blocks**
+- **One curve.** The cockpit's windows, ledges, ribs, pipes and desks are outlines pushed along the same curve. In the other rooms the walls bend into the ceiling, with a rib every 1.75 m.
+- **Drawn heights.** A surface starts as a picture of how high every spot is. Light, scratches, rust and dirt are worked out from it, so they sit where they would: bare metal on edges, dirt in grooves.
+- **Calculated light.** Blender follows the light through the rooms, off the walls and around the furniture, and saves the result as a picture (a light map). You and the crew still throw real shadows on it.
+
+**Changing it:** everything is in `scripts/ship-interior/`; its README says what to run. Colors of lamps and small things: `src/world/bakedShip.ts`. Words on the screens: `src/world/shipScreens.ts`.
+
 ### Overtime, the look
 
 Dusty red rock, a pale evening sky, low sun. Shops in worn colors with false fronts and big signs; ConEv is the only clean blue. Pink belongs to the Morale Adjuster: when the town turns pink, something is wrong.
 
 ## Asset pipeline
 
-- Formats: glTF/GLB. Textures power-of-two, ≤ 2048 px.
+- Formats: glTF/GLB. Textures power-of-two, ≤ 2048 px (the ship's light maps: 3072).
 - Sources: CC0 packs (Quaternius, Kenney, Poly Pizza), our own Blender models, AI generators for props only. No Mixamo: its files may not be passed on, and our repository is public.
 - Every asset gets a `CREDITS.md` entry in the same commit.
 

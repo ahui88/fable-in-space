@@ -59,7 +59,7 @@ export class LevelKit {
   private atlas: DynamicTexture;
   /** Signs go into the picture side by side, like books on shelves. */
   private shelf = { x: 0, y: 0 };
-  private paint: PBRMaterial;
+  protected paint: PBRMaterial;
   private signMat: StandardMaterial;
 
   /**

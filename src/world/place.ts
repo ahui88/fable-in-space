@@ -24,6 +24,9 @@ export interface Spot {
   sits?: boolean;
 }
 
+/** How new the ship looks inside. */
+export type ShipCondition = 1 | 2 | 3;
+
 /** What you can use, besides people. */
 export type UseId = "ship" | "outside" | "map" | "mirror" | "slots" | "house" | "board" | "vein" | "box" | "statue" | "garage" | "desk" | "bunk" | "stove" | "seat" | `easel ${PaintSpot}`;
 export interface Usable {
@@ -56,6 +59,8 @@ export interface Place extends Level {
   isInYard: (p: Vector3) => boolean;
   setGate: (open: boolean) => void;
   show: (group: string, visible: boolean) => void;
+  /** On the ship: 1 = junker, 2 = patched up, 3 = flagship. Done when it can be seen; false if it couldn't be loaded. */
+  renew?: (condition: ShipCondition) => Promise<boolean>;
   /** The wheel of house rules. Turns until it shows this rule. */
   spinWheel?: (rule: number) => void;
 }
@@ -83,7 +88,7 @@ export class Lighting {
   readonly shadows: ShadowGenerator;
   readonly glow: GlowLayer;
   private sky: HemisphericLight;
-  private sun: DirectionalLight;
+  readonly sun: DirectionalLight;
   private air: Air | null = null;
   private view: View = viewAt(0);
   private seen: Seen[] = [];

@@ -4,3 +4,5 @@ dist-single/
 .DS_Store
 *.log
 __pycache__/
+scripts/ship-interior/tex/
+scripts/ship-interior/out/

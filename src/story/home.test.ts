@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { PracticeLog } from "../combat/practice";
+import { PART_IDS } from "../config/flightData";
 import { MEAL_IDS, MEALS, POT_LINES, SLEEP } from "../config/homeData";
+import { CURVE, onCurve } from "../world/shipPlan";
 import { StoryState } from "./story";
 
 const DAY = 120;
@@ -69,5 +71,29 @@ describe("the training dummy", () => {
     expect(log.tick(5)).toBeNull();
     log.hit(40);
     expect(log.tick(5)?.damage).toBe(40);
+  });
+});
+
+describe("the ship gets newer", () => {
+  it("looks patched up after 4 improvements, like new after 9, whichever they are", () => {
+    const story = new StoryState();
+    const seen: number[] = [];
+    for (let n = 0; n <= 12; n++) {
+      seen.push(story.fleet.condition);
+      const part = PART_IDS.find((id) => story.fleet.parts[id] < 3);
+      if (part) story.fleet.parts[part]++;
+    }
+    expect(seen).toEqual([1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3]);
+  });
+});
+
+describe("the cockpit's curve", () => {
+  it("is the same one the models follow (scripts/ship-interior/geo.py)", () => {
+    expect(CURVE).toBeCloseTo(18.76, 1);
+    const chair = onCurve(3.9, 2);
+    expect(chair.x).toBeCloseTo(-2.62, 1);
+    expect(chair.z).toBeCloseTo(11.59, 1);
+    expect(onCurve(CURVE - 3.9, 2).x).toBeCloseTo(2.62, 1);
+    expect(onCurve(CURVE / 2, 0).yaw).toBeCloseTo(0, 2);
   });
 });

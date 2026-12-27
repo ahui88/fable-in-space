@@ -462,6 +462,42 @@ Check again after the fixes:
 - Which ending did you pick, and did you notice what it changed without being told?
 - Did you want to fly back once it was done?
 
+### The Second Notice, rebuilt inside (#50) · 2026-12-26 · **QA findings fixed, awaiting playtest**
+
+Covered by `home-test.py` (cockpit steps, three conditions, light graphics), the unit tests, and a separate QA pass with about 480 screenshots:
+- Every room from many sides in all three conditions, and a search for holes with space painted pink.
+- The workbench with real clicks: 3, 4, 8 and 9 improvements. The old rooms stay until the new ones are there, then the message comes.
+- The door with a slow connection (6 and more than 15 seconds) and with a missing file, then out and back in: the rooms are there again. Continue aboard.
+- Pit, chairs and consoles on foot and jumping, the dog, the pilot's seat, the day's box, all six trophies, dinner with all four, two weddings (Ferris, Vesper), each of the four as a spouse.
+- Light graphics, a phone upright and sideways (simulated), wicked and good views.
+
+Found and fixed (2026-12-26):
+- **Medium:** Continue from a save made aboard shows the furniture floating in space until the rooms have loaded. No curtain waits there.
+- **Medium:** in the pilot's seat you don't see yourself: the high back of the chair hides you. Only some hair shows.
+- **Medium:** shadows under people are so faint that they seem to float. Furniture upstairs (rug, plant, telescope) throws its shadow through the floor onto Nan's floor, and yours disappears in it.
+- Low: Dr. Maybe's white coat was far too bright at dinner.
+- Low: change the graphics while a refit is still loading and the ship keeps its old condition, without a message, until you come aboard again.
+- Low: if the refit's files can't be loaded, the message says "looks like new" anyway.
+- Low: the pit's handrail goes through both side chairs.
+- Low: thin gaps to space where the hold meets the living rooms, on both sides and both floors.
+- Low: ribs stick through four signs (THINGS THAT HAPPENED, NAN'S, DAYS SINCE LAST EXPLOSION, TRAINING).
+- Low: walking out of the pit, the plain backs of the hanging screens cover part of the view. You can walk through the plant at the balcony's rail. In the junker, the bucket stands under the dinner table. The crane's cable goes through a lamp (older than #50).
+
+Not covered: real frame rate and feel (no graphics card here), a real phone, its memory and loading times, sound, flicker while moving, buying on a phone.
+
+Check again after the fixes:
+- Continue aboard with a slow connection: no furniture in space.
+- Sit down in all three conditions: you see yourself.
+- Stand on Nan's rug: you have a shadow, and the rug upstairs doesn't.
+- Buy the fourth improvement, close, and change the graphics at once: the ship still gets patched up.
+
+**Playtest questions for Anthony**
+- Does the junker feel like yours, or just dirty? Did you want to upgrade her because of it?
+- When the ship changed after the workbench, did you notice at once? Did it feel earned?
+- Is it still home downstairs, next to all that metal?
+- Walk into the pit, around the consoles and out again. Did you bump into anything you didn't see?
+- How long is the first trip aboard on your computer and on your phone, and does it run smoothly?
+
 ### Ship interior on two levels, home comforts (#49) · 2026-12-26 · **QA findings fixed, awaiting playtest**
 
 Covered by `home-test.py`, the unit tests in `home.test.ts`, and a separate QA pass with about 120 looked-at screenshots:

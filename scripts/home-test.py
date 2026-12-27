@@ -78,18 +78,35 @@ async def main():
         await at(1, 3, 3.14, 4.4); await walk(2); edge = await ev("game.hero.feet.asArray()"); check("the rail holds", edge[1] > 3 and edge[2] > 0.5, edge)
         await ev("game.input.held.add('moveForward')"); await pg.keyboard.press("Space"); await ev("T.run(1.6); game.input.held.delete('moveForward')"); down = await ev("game.hero.feet.asArray()")
         check("jumping over it lands you in the hold", down[1] < 0.1 and down[2] < 0.6, down)
-        lost = await ev("""() => { const out = []; for (const [x, z, y] of [[0, -7, 1.2], [0, -2, 1.2], [3, -1.8, 1.2], [0, 2, 1.2], [0, 6, 1.2], [-2.5, 5.4, 1.2], [2.2, 1.5, 1.2], [0, 2.2, 4.4], [-3, 4.6, 4.4], [0, 7.5, 4.4], [3, 6, 4.4], [2, 11, 4.4], [-2.6, 10.8, 4.4]]) for (let a = 0; a < 12; a++) {
+        lost = await ev("""() => { const out = []; for (const [x, z, y] of [[0, -7, 1.2], [0, -2, 1.2], [3, -1.8, 1.2], [0, 2, 1.2], [0, 6, 1.2], [-2.5, 5.4, 1.2], [2.2, 1.5, 1.2], [0, 2.2, 4.4], [-3, 4.6, 4.4], [0, 7.5, 4.4], [3, 6, 4.4], [0, 9.3, 4.4], [-2.9, 9.4, 4.4], [3, 9.6, 4.4], [0, 10.9, 3.9]]) for (let a = 0; a < 12; a++) {
           T.put(600 + x, z, (a * Math.PI) / 6, y); const h = game.input.held; h.add('moveForward'); h.add('sprint'); T.run(1.2); const one = game.hero.feet.clone(); T.run(1.2); h.delete('moveForward'); h.delete('sprint'); const p = game.hero.feet;
-          if (!D().place.holds(p) || Math.abs(p.x - 600) > 5.1 || p.z > 13.3 || p.z < -9.9 || p.y < -0.2 || p.y > 4.6 || (y > 2 && p.y < 2.9 && p.z > 0.8)) out.push([x, z, a, p.x - 600, p.y, p.z].map((n) => Math.round(n * 10) / 10)); } return out; }""")
+          if (!D().place.holds(p) || Math.abs(p.x - 600) > 5.1 || p.z > 13.7 || p.z < -9.9 || p.y < -0.2 || p.y > 4.6 || (y > 2 && p.y < (p.z > 9.9 ? 2.5 : 2.9) && p.z > 0.8)) out.push([x, z, a, p.x - 600, p.y, p.z].map((n) => Math.round(n * 10) / 10)); } return out; }""")
         check("nobody gets through a wall, a floor or the window", lost == [], lost)
-        stuck = await ev("""() => { const out = []; for (const y of [1.2, 4.4]) for (let x = -4.6; x <= 4.7; x += 0.9) for (let z = y > 2 ? 1 : -9.3; z < (y > 2 ? 12.6 : 9); z += 0.9) { if (y < 2 && x < -3.6 && z > -2.4 && z < 0.6) continue; let best = 0; for (const a of [0, 1.57, 3.14, 4.71]) { T.put(600 + x, z, a, y); const from = game.hero.feet.clone(), h = game.input.held; h.add('moveForward'); T.run(0.5); h.delete('moveForward'); best = Math.max(best, Math.hypot(game.hero.feet.x - from.x, game.hero.feet.z - from.z)); } if (best < 0.7) for (const a of [0, 1.57, 3.14, 4.71]) { T.put(600 + x, z, a, y); const from = game.hero.feet.clone(), h = game.input.held; h.add('moveForward'); game.input.pressedForTick.add('jump'); T.run(1); h.delete('moveForward'); best = Math.max(best, Math.hypot(game.hero.feet.x - from.x, game.hero.feet.z - from.z)); } if (best < 0.7) out.push([x, z, y, best].map((n) => Math.round(n * 10) / 10)); } return out; }""")
+        stuck = await ev("""() => { const out = []; for (const y of [1.2, 4.4]) for (let x = -4.6; x <= 4.7; x += 0.9) for (let z = y > 2 ? 1 : -9.3; z < (y > 2 ? 11.2 : 9); z += 0.9) { if (y < 2 && x < -3.6 && z > -2.4 && z < 0.6) continue; if (z > 9.4 && Math.abs(x) > 2.4 && Math.hypot(x / 3.4, (z - 9.4) / 2.6) > 1) continue; /* inside a desk */ let best = 0; for (const a of [0, 1.57, 3.14, 4.71]) { T.put(600 + x, z, a, y); const from = game.hero.feet.clone(), h = game.input.held; h.add('moveForward'); T.run(0.5); h.delete('moveForward'); best = Math.max(best, Math.hypot(game.hero.feet.x - from.x, game.hero.feet.z - from.z)); } if (best < 0.7) for (const a of [0, 1.57, 3.14, 4.71]) { T.put(600 + x, z, a, y); const from = game.hero.feet.clone(), h = game.input.held; h.add('moveForward'); game.input.pressedForTick.add('jump'); T.run(1); h.delete('moveForward'); best = Math.max(best, Math.hypot(game.hero.feet.x - from.x, game.hero.feet.z - from.z)); } if (best < 0.7) out.push([x, z, y, best].map((n) => Math.round(n * 10) / 10)); } return out; }""")
         check("wherever you land, you can walk away", len(stuck) == 0, stuck)
-        near = await ev("""() => { const out = []; let low = 9; for (const [x, z, y] of [[-3.35, 5.2, 1.2], [0, 7.5, 1.2], [-4.35, -1.4, 3.2], [2, 3, 1.2], [-2.9, 7.5, 1.2], [4, 9.5, 4.4], [-4.2, 4.8, 4.4], [0, -8.5, 1.2], [3, 4.8, 4.4]]) for (let a = 0; a < 8; a++) { T.put(600 + x, z, (a * Math.PI) / 4, y); T.run(0.3); const c = game.cam.at, d = V3(c, game.hero.feet); if (Math.abs(c.x - 600) > 5.25 || c.y > 6.55 || c.z > 13.5 || c.z < -10.1 || c.y < 0 || (c.z > 0.6 && Math.abs(c.y - 2.95) < 0.12)) out.push([x, z, a, c.x - 600, c.y, c.z].map((n) => Math.round(n * 10) / 10)); } return out; function V3(a, b) { return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); } }""")
+        near = await ev("""() => { const out = []; let low = 9; for (const [x, z, y] of [[-3.35, 5.2, 1.2], [0, 7.5, 1.2], [-4.35, -1.4, 3.2], [2, 3, 1.2], [-2.9, 7.5, 1.2], [3.4, 9.3, 4.4], [0, 10.8, 3.9], [-4.2, 4.8, 4.4], [0, -8.5, 1.2], [3, 4.8, 4.4]]) for (let a = 0; a < 8; a++) { T.put(600 + x, z, (a * Math.PI) / 4, y); T.run(0.3); const c = game.cam.at, d = V3(c, game.hero.feet); if (Math.abs(c.x - 600) > 5.25 || c.y > 6.55 || c.z > 14.1 || c.z < -10.1 || c.y < 0 || (c.z > 0.6 && Math.abs(c.y - 2.95) < 0.12)) out.push([x, z, a, c.x - 600, c.y, c.z].map((n) => Math.round(n * 10) / 10)); } return out; function V3(a, b) { return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); } }""")
         check("the camera stays inside, and out of the floor", near == [], near)
+
+        # ── The cockpit ──
+        await at(0, 9.2, 0, 4.4); await walk(1.1); pit = await ev("game.hero.feet.asArray()"); check("down the steps into the pit", 2.5 < pit[1] < 2.7 and pit[2] > 10.6, pit)
+        await ev("T.put(game.hero.feet.x, game.hero.feet.z, Math.PI, 3.9)"); await walk(1.2); out = await ev("game.hero.feet.asArray()"); check("and up again without jumping", out[1] > 3.05 and out[2] < 10, out)
+        rooms = "game.scene.meshes.filter((m) => m.parent?.name === 'ship rooms' && m.getTotalVertices() > 0 && m.isEnabled())"
+        for _ in range(80):
+            if await ev(rooms + ".length") > 20: break
+            await pg.wait_for_timeout(500)
+        first = await ev(rooms + ".map((m) => m.uniqueId)"); check("walls, floors and cockpit are there", len(first) > 20, len(first))
+        await at(0, -6, 0); await shot("junker")
+        async def upgrade(n):
+            await ev("(n) => { const p = S().fleet.parts; for (const k in p) p[k] = 0; const ids = Object.keys(p); for (let i = 0; i < n; i++) p[ids[i % 4]]++; D().refit(); }", n)
+            await ev("Promise.race([game.places.here.renew(S().fleet.condition), new Promise((d) => setTimeout(d, 40000))])"); await ev("T.run(0.2)")
+        await upgrade(3); check("three improvements: still a junker", await ev(rooms + ".map((m) => m.uniqueId)") == first)
+        await upgrade(4); second = await ev(rooms + ".map((m) => m.uniqueId)"); t = await toast(); await shot("patched"); check("four: patched up, and the old rooms are gone", len(second) > 20 and not set(first) & set(second) and "patched up" in t, t)
+        await upgrade(9); t = await toast(); await shot("flagship"); check("nine: like new", "like new" in t, t)
+        textures = await ev("game.scene.textures.length"); await upgrade(0); await upgrade(9); await upgrade(0); check("changing back and forth leaves nothing behind", abs(await ev("game.scene.textures.length") - textures) <= 2, [textures, await ev("game.scene.textures.length")])
 
         # ── Upstairs is far from downstairs ──
         await at(3.3, 3.9, 0, 4.4); a = await words(); check("you don't talk through the floor", "Nan" not in a, a)
-        await at(-0.2, 9, 0); c = await words(); check("nor read the map from below", "map" not in c, c)
+        await at(-0.2, 7.3, 0); c = await words(); check("nor read the map from below", "map" not in c, c)
 
         # ── The stove ──
         await at(3.4, 2.7, 1.57); w = await words(); await key("KeyF"); await ev("T.run(4)"); await key("Space"); await shot("stove"); await key("Digit2"); await ev("T.run(0.4)")
@@ -116,12 +133,12 @@ async def main():
         check("tired: payday, and well rested", "Sleep" in w and await ev("S().rested") and await ev("game.fighter.comfort.xp") == 1.25 and await ev("S().credits") > credits and await ev("S().work.clock") < 20, [w, credits, await ev("S().credits")])
 
         # ── The pilot's seat ──
-        await at(-0.95, 11.2, 0, 4.4); w = await words(); await key("KeyF"); await ev("T.run(1)"); sits = await ev("game.hero.isSitting"); await shot("seat"); await ev("T.run(1)"); opened = await ev("game.map.isOpen"); await pg.keyboard.press("Escape"); await ev("T.run(0.2)")
+        await at(-0.8, 10.65, 0, 3.8); w = await words(); await key("KeyF"); await ev("T.run(1)"); sits = await ev("game.hero.isSitting"); await shot("seat"); await ev("T.run(1)"); opened = await ev("game.map.isOpen"); await pg.keyboard.press("Escape"); await ev("T.run(0.2)")
         await pg.wait_for_function("game.input.hasMouse", timeout=5000); still = await ev("game.hero.isSitting"); await walk(0.4); up = not await ev("game.hero.isSitting")
         check("sit down, the map opens, and walking gets you up", "seat" in w and sits and opened and still and up, [w, sits, opened, still, up])
-        await at(-0.95, 11.2, 0, 4.4); await key("KeyF"); await ev("T.run(0.3)"); await walk(0.5); await ev("T.run(2)"); check("getting up at once: no map", not await ev("game.map.isOpen"))
+        await at(-0.8, 10.65, 0, 3.8); await key("KeyF"); await ev("T.run(0.3)"); await walk(0.5); await ev("T.run(2)"); check("getting up at once: no map", not await ev("game.map.isOpen"))
 
-        await at(-0.95, 11.2, 0, 4.4); await key("KeyF"); await ev("T.run(0.3)"); await key("KeyF"); once = await ev("game.map.isOpen"); await pg.keyboard.press("Escape"); await pg.wait_for_function("game.input.hasMouse", timeout=5000); await ev("T.run(2.5)")
+        await at(-0.8, 10.65, 0, 3.8); await key("KeyF"); await ev("T.run(0.3)"); await key("KeyF"); once = await ev("game.map.isOpen"); await pg.keyboard.press("Escape"); await pg.wait_for_function("game.input.hasMouse", timeout=5000); await ev("T.run(2.5)")
         check("closed is closed: the map doesn't come back by itself", once and not await ev("game.map.isOpen"), once)
 
         # ── Light ──
@@ -130,6 +147,15 @@ async def main():
             check(f"lamps in {g} graphics", (n == 3) if g == "light" else 6 < n <= most, n)
         await ev("D().jump('overtime'); T.run(0.3)"); n = await ev("game.scene.lights.filter((l) => l.isEnabled()).length"); check("they're off when you're out", n == 2, n)
         meshes = await ev("game.scene.meshes.length"); await ev("for (let i = 0; i < 3; i++) { D().jump('ship'); T.run(0.2); D().jump('overtime'); T.run(0.2); }"); again = await ev("game.scene.meshes.length"); check("coming and going leaves nothing behind", abs(again - meshes) <= 20, [meshes, again])
+        # ── Continue aboard ──
+        await ev("D().jump('ship'); T.run(0.3)"); await ev("Promise.race([D().ready, new Promise((d) => setTimeout(d, 40000))])"); await pg.wait_for_timeout(300)
+        async def slow(route):
+            await asyncio.sleep(3); await route.continue_()
+        await ctx.route("**/rooms*.bin", slow); await open_title(); await pg.click("text=Continue")
+        seen = "[document.querySelector('#story .curtain').classList.contains('on'), game.scene.meshes.filter((m) => m.parent?.name === 'ship rooms' && m.getTotalVertices() > 0 && m.isEnabled()).length]"
+        await pg.wait_for_function("window.game?.director", timeout=60000); early = await ev(seen)
+        await pg.wait_for_function("!document.querySelector('#story .curtain').classList.contains('on')", timeout=60000); late = await ev(seen)
+        check("Continue aboard: the curtain stays until the walls are there", early == [True, 0] and late[1] > 20, [early, late]); await ctx.unroute("**/rooms*.bin")
         check("no errors", not errors, errors[:3])
         await b.close()
 

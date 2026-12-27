@@ -69,6 +69,7 @@ import { SHIP } from "./config/flightData";
 import { FINAL_OBJECTIVES } from "./config/officeData";
 import { Flight } from "./flight/flight";
 import { Garage } from "./ui/garage";
+import { prefetchShip } from "./world/bakedShip";
 import { buildShipInterior } from "./world/shipInterior";
 import { isPlaytest, Playtest, tester } from "./playtest/playtest";
 import { buildTestLevel } from "./world/testLevel";
@@ -173,7 +174,10 @@ async function start(): Promise<void> {
     garage.close();
     director?.clearView(null);
     director?.forgetMap();
-    if (panel === null) showBody();
+    if (panel === null) {
+      showBody();
+      director?.refit();
+    }
     if (panel === "upgrades") menu.open();
     if (panel === "map") map.open();
     if (panel === "work" || panel === "board") book.open(panel === "board");
@@ -586,6 +590,8 @@ async function start(): Promise<void> {
         storyHud.setFlying(false);
         hud.setHidden(false);
       } }, story);
+    if (story.aboard) director.wakeAboard();
+    else setTimeout(() => void prefetchShip(story.fleet.condition), 6000);
     begin();
     showBody();
     if (isNew) director.intro();

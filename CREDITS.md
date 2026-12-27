@@ -14,7 +14,7 @@ Before any public release, re-check each license (especially Mixamo and any AI-g
 
 ## Art, models, animations, audio
 
-_Everything not listed here is generated from code. The enemies are our own models, made by `scripts/build-enemies.py`. The hero is the Quaternius model; KayKit is only on the hero model test page (#16). Music and sounds are played live from rules, without recordings._
+_Everything not listed here is generated from code. The enemies are our own models, made by `scripts/build-enemies.py`. So is the inside of the ship (`src/assets/ship/`, by `scripts/ship-interior/`). The hero is the Quaternius model; KayKit is only on the hero model test page (#16). Music and sounds are played live from rules, without recordings._
 
 | Asset | Source | Author | License | Used for |
 |---|---|---|---|---|

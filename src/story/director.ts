@@ -19,7 +19,7 @@ import {
 } from "../config/casinoData";
 import { BOUNTIES, boxLine, CARGO, PRICE_LEVELS, SHOPS, type ShopId } from "../config/workData";
 import { CREDITS, epilogue, FINAL_NAME, FINAL_OBJECTIVES, OFFICE_PEOPLE, REVIEW_FIGHTS, CHAIR_FIGHTS, type FinalStage } from "../config/officeData";
-import { ENCOUNTERS, type EncounterId } from "../config/flightData";
+import { ENCOUNTERS, REFITS, type EncounterId } from "../config/flightData";
 import { FAME_AT, FAME_NEWS, statueOn } from "../config/fameData";
 import { SUITORS, type SuitorId } from "../config/loveData";
 import type { LoveNews } from "./love";
@@ -42,7 +42,7 @@ import type { StoryHud, StoryInfo } from "../ui/storyHud";
 import { jobWords } from "../ui/workBook";
 import type { Casino } from "../world/casino";
 import { CustomsDrone } from "../world/customsDrone";
-import type { Place, Places, Spot, Usable } from "../world/place";
+import type { Place, Places, ShipCondition, Spot, Usable } from "../world/place";
 import type { Feeling } from "../config/faceData";
 import { feelingsOf } from "../config/feelingData";
 import { nextSpot, PAINT_NEWS, PAINT_SPOTS, PAINT_PEOPLE, PAINT_QUEST, paintObjective, type PaintSpot } from "../config/paintData";
@@ -215,6 +215,8 @@ export class Director {
     const { places, world, hero, cam, sounds } = this.s;
     this.s.hud.hush();
     const place = places.enter(id);
+    this.condition = this.story.fleet.condition;
+    this.ready = place.renew?.(this.condition) ?? null;
     this.story.aboard = id === "ship";
     if (id !== "ship") {
       this.story.planet = id;
@@ -234,6 +236,23 @@ export class Director {
     this.untilBark = 2.5;
     this.voiceIn = this.voiceLine ? 2 : -1;
     sounds.music.play(this.mood);
+  }
+
+  /** Still loading, if anything: the rooms of the ship. */
+  private ready: Promise<unknown> | null = null;
+  private condition: ShipCondition = 1;
+
+  /** After the workbench: enough improvements, and the whole ship looks newer. */
+  refit(): void {
+    const { condition } = this.story.fleet;
+    const { renew } = this.place;
+    if (condition === this.condition || !renew) return;
+    const news = REFITS[condition], before = this.condition;
+    this.condition = condition;
+    void renew(condition).then((worked) => {
+      if (!worked) this.condition = before; // the next visit to the workbench tries again
+      else if (news && this.place.id === "ship" && this.condition === condition) this.s.hud.toast(news.title, news.text, "#8fd0ff");
+    });
   }
 
   /** For playtests: be somewhere else at once, whatever was going on. Never in the middle of a curtain or a flight. */
@@ -298,12 +317,28 @@ export class Director {
     this.isMoving = true;
     input.listen(() => {});
     void hud.curtain(title, text, isFlight, () => {
+      this.ready = null;
       go();
       this.s.showBody();
-      this.isMoving = false;
-      input.listen(null);
-      save();
+      const end = () => {
+        this.isMoving = false;
+        input.listen(null);
+        save();
+      };
+      if (!this.ready) return end();
+      return this.rooms(this.ready).then(end);
     }).then(then);
+  }
+
+  /** Waits for the ship's rooms, but not forever. */
+  private rooms(ready: Promise<unknown>): Promise<unknown> {
+    return Promise.race([ready, new Promise((done) => setTimeout(done, 15000))]);
+  }
+
+  /** The game goes on aboard: nobody should see the furniture before the ship. */
+  wakeAboard(): void {
+    const { ready } = this;
+    if (ready) void this.s.hud.curtain("The Second Notice", "Home, sweet home. Mind the crates.", false, () => this.rooms(ready), true);
   }
 
   board(): void {
@@ -924,7 +959,7 @@ export class Director {
     sounds.play("door");
     hero.sit(seat.at, seat.yaw);
     cam.jump(seat.yaw);
-    cam.setShot({ from: seat.at.add(new Vector3(2.3, 1.25, -3.1)), to: seat.at.add(new Vector3(0.35, 0.45, 1.4)) });
+    cam.setShot({ from: seat.at.add(new Vector3(-1.72, 1.7, -1.26)), to: seat.at.add(new Vector3(0.68, 0.2, 1.14)) });
     this.untilMap = 1.5;
   }
   private untilMap = 0;

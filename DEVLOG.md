@@ -4,6 +4,21 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-26 — The ship gets real (#50)
+
+**Built** (look chosen by Anthony after three rounds of previews; mode: Just build it)
+- **A new inside for the whole ship:** a curved cockpit with a pit for the pilots, ribs, pipes and rusty panels in the hold, wood and padding at home.
+- **Three conditions:** a junker, patched up after 4 improvements at the workbench, like new after 9.
+- You sit in a real pilot's seat now, next to Vesper. Pip works at the right-hand desk.
+
+**Learned (concepts)**
+- *Baking.* Light that bounces takes minutes to calculate. Walls and lamps never move, so we do it once and save the answer. Like a materialized view: slow to refresh, instant to read, and stale if you forget to refresh it after a change.
+- *One curve instead of many boxes.* Windows, ledges and desks are outlines pushed along the same line. That's where the flow comes from: nothing has to be lined up by hand.
+- *Two surfaces at the same height swallow each other's light.* A black strip around the cockpit floor was two sheets lying in exactly the same place.
+- *Match what was approved.* After the noise was cleaned out, everything came out far too bright. Only the approved pictures next to the new ones showed it.
+
+---
+
 ## 2026-12-26 — The ship, from inside (#49)
 
 **Built** (layout B of three previews, chosen by Anthony; mode: Just build it)

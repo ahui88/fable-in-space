@@ -38,7 +38,8 @@
 | `src/world/place.ts` | What a place is; building, entering and leaving places; shared light and shadows |
 | `src/world/casino.ts`, `src/world/shipInterior.ts` | The Golden Exit; the inside of the ship |
 | `src/look/` | How everything looks: `surface.ts` (the one material), `skies.ts`, `film.ts` (developing the picture), `viewpoint.ts` (good and evil, pure rules), `shapes.ts`, `shipModel.ts` |
-| `src/world/shipKit.ts`, `shipFurniture.ts`, `shipInterior.ts` | The ship inside. The kit sorts everything into hold, below and above by itself, and each lamp lights only its own part. Two lights follow the hero and copy the nearest lamps, so people never need more than four lights. `low()` stops feet but not the camera |
+| `src/world/shipKit.ts`, `shipFurniture.ts`, `shipInterior.ts` | The ship inside. The furniture. The kit sorts everything into hold, below, above and cockpit by itself, and each lamp lights only its own part. Two lights follow the hero and copy the nearest lamps, so people never need more than four lights. `low()` stops feet but not the camera |
+| `src/world/bakedShip.ts`, `shipPlan.ts`, `shipScreens.ts`, `src/assets/ship/` | Walls, floors, stairs and cockpit, modeled and lit beforehand (`scripts/ship-interior/`). The loader keeps one of three conditions in memory and swaps it after the workbench. The plan holds the numbers that models and collisions share |
 | `src/config/homeData.ts`, `src/combat/practice.ts` | Meals, sleep, and what the training dummy adds up (tested) |
 | `src/config/paintData.ts`, `src/world/paintedPlanet.ts`, `canvasArt.ts`, `src/look/brush.ts` | Still Life: words and rules (tested); the place; its painted sky and ground; the paint over the whole picture |
 | `src/config/viewData.ts` | The three ways of seeing, and how fast they change |
@@ -132,6 +133,9 @@ See `CLAUDE.md` and GDD §5. Not built yet: Deed event bus, save system, zone lo
 | 2026-12-26 | The painted look is two steps on the finished picture, attached only while you're on that planet | No second set of materials, and everything new is painted automatically. The picture is drawn at 60 to 75% size underneath, which saves more work than the paint costs |
 | 2026-12-26 | The hero's portrait is one body that gets restyled, never thrown away and made again | Clothes share materials with everyone. Disposing of a person can undress others |
 | 2026-12-26 | The conversation camera checks whether something hides the face and changes shoulders | Closer shots made signs and posts a problem |
+| 2026-12-26 | The ship's rooms use light maps: Blender calculates the light once, the game multiplies it on | Light that bounces is what makes a room look real, and no phone can calculate it live. Costs about 10 MB for each condition, and a new calculation (15 minutes) when a wall moves |
+| 2026-12-26 | On light-mapped surfaces, 62% of the light counts as coming from the sun, the rest from everywhere. Together they're always the same. Mirror pictures give no soft light of their own, and floors are painted rather than polished | So people still throw a shadow, without lighting anything twice. Reflections don't know about people |
+| 2026-12-26 | The curtain waits for the ship's rooms, 15 seconds at most; on a planet the browser fetches them ahead of time | You never see a ship without walls, and nobody is stuck behind a slow connection |
 
 ## Known technical debt
 
