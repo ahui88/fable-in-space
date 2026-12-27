@@ -42,7 +42,7 @@ export class Passersby {
 
   update(dt: number, isHere: boolean, hour: number, hero: Vector3): void {
     for (const w of this.walkers) {
-      const shows = isHere && realLook.on && hour > 5.8 && hour < w.until;
+      const shows = w.figure.real?.isReady === true && isHere && realLook.on && hour > 5.8 && hour < w.until;
       w.figure.root.setEnabled(shows);
       if (!shows) continue;
       const [x, z, yaw] = place(w.lane, w.at);
