@@ -11,11 +11,15 @@ export interface RealPart { name: string; alpha: boolean; normal: boolean; shine
  */
 class SkinPlugin extends MaterialPluginBase {
   constructor(m: PBRMaterial, private readonly soft: number, private readonly pores: RawTexture | null) {
-    super(m, "RealSkin", 160, { REALSKIN: true });
+    super(m, "RealSkin", 160, { REALSKIN: true, REALPORES: false });
     this._enable(true);
   }
   override getClassName(): string { return "RealSkin"; }
-  override prepareDefines(d: MaterialDefines): void { (d as unknown as Record<string, boolean>).REALSKIN = true; }
+  override prepareDefines(d: MaterialDefines): void {
+    const is = d as unknown as Record<string, boolean>;
+    is.REALSKIN = true;
+    is.REALPORES = this.pores !== null; // shaders are shared by their switches: skin with and without pores must differ in one
+  }
   override isReadyForSubMesh(): boolean { return !this.pores || this.pores.isReady(); }
   override getSamplers(s: string[]): void { if (this.pores) s.push("poreMap"); }
   override getActiveTextures(): void { /* shared */ }

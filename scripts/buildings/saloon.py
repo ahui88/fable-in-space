@@ -1,31 +1,11 @@
 # THE LAST STRAW, inside and out. X = out of the front door, Y = up the street, Z = up. Same numbers as src/config/townData.ts.
 from kit import *
+from shell import *
 W,D,F,TH=5.3,9.2,.16,.18              # half the width, depth, floor, thickness of the walls
 DOOR=(-.85,.85,F,2.62); WIN=[(-4.35,-1.95,1.05,2.75),(1.95,4.35,1.05,2.75)]; SIDE=(-6.4,-5.0,1.2,2.6); SKY=(-3.7,-2.3,-.75,.75)
 roof=lambda x:4.6+.085*x              # how high the roof is, x meters behind the front (x is negative there)
 r=R.uniform
 # ── Outside walls: boards, each a little crooked, overlapping like scales ──
-def siding(to,at,turn,length,top,holes,pitch=.19):
-    """In its own space: the wall runs along x from 0, z up, and faces -y."""
-    row=0; z=.1
-    with Frame(at,(0,0,turn)):
-        while z<max(top(0),top(length)):
-            h=pitch; spans=[(0,length)]
-            for a,b,c,d in holes:
-                if c-.02<z+h*.6 and z+h*.4<d+.02: spans=[q for s,e in spans for q in((s,min(e,a)),(max(s,b),e)) if q[1]-q[0]>.03]
-            for s,e in spans:
-                x=s
-                while x<e-.01:
-                    x2=min(e,x+r(1.6,3.6)); x2=e if e-x2<.5 else x2; hh=min(h+.025,top((x+x2)/2)-z)
-                    if hh>.04:
-                        q=(R.randrange(13)+.12)*.0765; w=WHERE['siding']; m=w['meters']; u0=r(0,3); dz=r(-.004,.004); dy=r(0,.006); lean=.022; n=max(1,int((x2-x)/.7)); P=part(to); gap=.0015
-                        for i in range(n):
-                            a,b=x+(x2-x-gap)*i/n,x+(x2-x-gap)*(i+1)/n; za,zb=min(z+hh,top(a)),min(z+hh,top(b)); v=q+.066
-                            P.quad([T((a,-lean-dy,z+dz)),T((b,-lean-dy,z+dz)),T((b,-dy,zb+dz)),T((a,-dy,za+dz))],[(u0+a/m,q),(u0+b/m,q),(u0+b/m,v),(u0+a/m,v)],w['layer'])
-                            P.quad([T((a,0,z+dz)),T((b,0,z+dz)),T((b,-lean-dy,z+dz)),T((a,-lean-dy,z+dz))],[(u0+a/m,q-.008),(u0+b/m,q-.008),(u0+b/m,q),(u0+a/m,q)],w['layer'])
-                        P.quad([T((x2-gap,-lean-dy,z+dz)),T((x2-gap,0,z+dz)),T((x2-gap,-dy,za+dz))],[(u0,q),(u0+.01,q),(u0,v)],w['layer'])
-                    x=x2
-            z+=h; row+=1
 siding('out',(0,-W,0),math.pi/2,2*W,lambda x:4.5,[(a+W,b+W,c,d) for a,b,c,d in[DOOR]+WIN])           # front (faces +X)
 siding('out',(-D,-W,0),0,D,lambda x:roof(x-D),[(SIDE[0]+D,SIDE[1]+D,SIDE[2],SIDE[3])])                  # faces -Y
 siding('out',(0,W,0),math.pi,D,lambda x:roof(-x),[(-SIDE[1],-SIDE[0],SIDE[2],SIDE[3])])                 # faces +Y
@@ -70,22 +50,6 @@ rod('out',[(-7.95,4.35,3.5),(-7.95,4.35,5.6)],.09,'rust',14); lathe('out',[(.0,.
 rod('out',[(-7.2,-3.6,3.9),(-7.2,-3.6,6.6)],.02,'rust',6)
 for z,l in((6.5,.9),(6.2,.7),(5.9,.5)): rod('out',[(-7.2,-3.6-l/2,z),(-7.2,-3.6+l/2,z)],.009,'rust',5)
 # ── Windows and doors ──
-def window(a,b,c,d,at,turn,n=3,m=2,sill=True):
-    """The opening from x=a to b, z=c to d. In its own space the wall faces -y and is TH thick."""
-    with Frame(at,(0,0,turn)):
-        cx,cz=(a+b)/2,(c+d)/2
-        for s,x in((-1,a),(1,b)): board('out',(.13,.045,d-c+.26),(x+s*.06,-.045,cz),'peel',grain=2,seg=.7,shift=(r(0,1),r(0,1))); board('in',(.12,.03,d-c+.24),(x+s*.055,TH+.02,cz),'beam',grain=2)
-        board('out',(b-a+.34,.05,.15),(cx,-.05,d+.07),'peel',seg=.7); board('in',(b-a+.3,.035,.13),(cx,TH+.02,d+.06),'beam')
-        board('out',(b-a+.4,.17,.05),(cx,-.07,c-.025),'peel',seg=.7,turn=(.08,0,0)); board('in',(b-a+.3,.16,.04),(cx,TH+.06,c-.02),'beam',seg=.8)
-        for s,x in((-1,a),(1,b)): board('in',(.03,TH,d-c),(x-s*.0-s*.01,TH/2,cz),'peel',grain=2)
-        board('in',(b-a,TH,.03),(cx,TH/2,d-.01),'peel'); board('in',(b-a,TH,.03),(cx,TH/2,c+.005),'peel')
-        for i in range(n+1): 
-            x=a+.03+(b-a-.06)*i/n; board('out',(.05 if i in(0,n) else .028,.045,d-c),(x,.06,cz),'peel',grain=2,seg=.6)
-        for j in range(m+1): 
-            z=c+.03+(d-c-.06)*j/m; board('out',(b-a,.045,.06 if j in(0,m) else .028),(cx,.06,z),'peel',seg=.6)
-        for i in range(n):
-            for j in range(m):
-                x0,x1=a+(b-a)*i/n,a+(b-a)*(i+1)/n; z0,z1=c+(d-c)*j/m,c+(d-c)*(j+1)/m; t=r(-.004,.004); sheet('glass',[(x0,.06+t,z0),(x1,.06-t,z0),(x1,.06,z1),(x0,.06,z1)],'top',uv=[(0,0),(1,0),(1,1),(0,1)])
 for a,b,c,d in WIN: window(a,b,c,d,(0,0,0),math.pi/2,4,3)
 window(*SIDE,(0,-W,0),0,2,2); window(-SIDE[1],-SIDE[0],SIDE[2],SIDE[3],(0,W,0),math.pi,2,2)
 sheet('glass',[(SKY[0],SKY[2],roof(SKY[0])+.21),(SKY[1],SKY[2],roof(SKY[1])+.21),(SKY[1],SKY[3],roof(SKY[1])+.21),(SKY[0],SKY[3],roof(SKY[0])+.21)],'top',uv=[(0,0),(1,0),(1,1),(0,1)])
@@ -137,12 +101,6 @@ thing('out','utility_box_01',(-1.2,W+.27,.0),yaw=math.pi); thing('out','propane_
 rod('out',[(-1.2,W+.06,1.1),(-1.2,W+.06,3.1),(-.9,W+.06,3.3),(-.9,W+.06,4.3)],.02,'rust',8); rod('out',[(-2.1,W+.35,.5),(-2.1,W+.3,.7),(-2.1,W+.05,.8)],.014,'rust',6)
 sheet('out',[(1.1,-.55,F+.012),(1.75,-.55,F+.012),(1.75,.55,F+.012),(1.1,.55,F+.012)],'top',uv=None) if False else sign('out',[(1.7,-.6,F+.014),(1.7,.6,F+.014),(1.12,.6,F+.014),(1.12,-.6,F+.014)],'mat')
 # ── Inside: walls, floor, ceiling (these get their own picture of the light) ──
-def rects(a,b,c,d,holes):
-    """The wall from a to b and c to d, in pieces around its holes."""
-    xs=sorted({a,b,*[h for q in holes for h in q[:2] if a<h<b]}); zs=sorted({c,d,*[h for q in holes for h in q[2:] if c<h<d]})
-    for x0,x1 in zip(xs,xs[1:]):
-        for z0,z1 in zip(zs,zs[1:]):
-            if not any(q[0]<=x0+1e-6 and q[1]>=x1-1e-6 and q[2]<=z0+1e-6 and q[3]>=z1-1e-6 for q in holes): yield x0,x1,z0,z1
 CH=1.12
 def inner(place,a,b,top,holes):
     for lo,hi,mat in((F,CH,'panel'),(CH,None,'wall')):
@@ -188,16 +146,7 @@ for y,cell in((-1.95,'brown'),(-1.55,'clear')):
     rod('in',[(BX-.12,y,BH+.38),(BX-.09,y,BH+.56)],[.012,.024],'top',8); sign('in',[(BX-.07,y-.09,BH+.42),(BX-.07,y+.09,BH+.42),(BX-.075,y+.09,BH+.50),(BX-.075,y-.09,BH+.50)],cell); board('in',(.012,.19,.09),(BX-.081,y,BH+.46),'beam')
 board('in',(.2,.75,.012),(BX+.05,-1.75,BH+.006),'rust',cut=.003)
 thing('in','CashRegister_01',(BX-.02,1.35,BH),yaw=-math.pi/2+.0,keep=.45,scale=.85); sign('in',[(BX+.2,.62,BH+.004),(BX+.2,.86,BH+.004),(BX+.06,.86,BH+.004),(BX+.06,.62,BH+.004)],'tab')
-def glass(at,full='brown',h=.13,r0=.032,r1=.038):
-    """A tumbler: thick bottom, and what's left in it."""
-    lathe('glassy',[(r0,0),(r1,h),(r1-.004,h),(r0-.004,.012),(0,.012)],at,'top',12); 
-    if full: lathe('in',[(r0-.005,.014),(r0-.002,h*.55),(0,h*.55)],at,'rust' if full=='brown' else 'peel',12)
 for y,f in((-2.9,'brown'),(-2.75,None),(-.95,'brown'),(.2,'brown'),(.95,None),(1.9,'clear')): glass((BX+r(-.05,.18),y,BH),f)
-def bottle(at,mat,h=.3,w=.036,label=None,lean=0):
-    w*=r(.92,1.1); h*=r(.92,1.08); lathe('in',[(0,.004),(w*.9,0),(w,.012),(w,h*.55),(w*.75,h*.66),(w*.34,h*.76),(w*.32,h*.95),(w*.42,h*.955),(w*.42,h),(0,h)],at,mat,10)
-    if label:
-        x,y,ww,hh=WHERE['sign']['cells'][label]; A=[-.9+1.8*i/5 for i in range(6)]; t=r(-.5,.5); P=part('in')
-        for i in range(5): q=[(at[0]+(w+.001)*math.cos(a+t),at[1]+(w+.001)*math.sin(a+t),at[2]+z) for a,z in((A[i],h*.14),(A[i+1],h*.14),(A[i+1],h*.44),(A[i],h*.44))]; P.quad([T(p) for p in q],[(x+ww*u,1-y-hh+hh*v) for u,v in((i/5,0),((i+1)/5,0),((i+1)/5,1),(i/5,1))],WHERE['sign']['layer'])
 # The wall behind it: cupboards, three shelves, a mirror that has seen things
 SX=-D+TH
 board('room',(.5,5.7,.05),(SX+.27,-.85,F+.98),'top',grain=1,cut=.012); sheet('room',[(SX+.5,-3.68,F),(SX+.5,1.98,F),(SX+.5,1.98,F+.955),(SX+.5,-3.68,F+.955)],'panel')
@@ -253,3 +202,4 @@ with Frame((SX+.24,2.95,2.27),(0,0,math.pi/2+.25),1.15): sign("in",[(-.265,-.222
 # The fan: its own part, around its axle. The rod stays.
 thing('fan','ceiling_fan',(0,0,0),only=('blades',),keep=.5); thing('in','ceiling_fan',(-4.6,0,3.72),only=('ceiling_fan',),skip=('blades',),keep=.25); rod('in',[(-4.6,0,3.6),(-4.6,0,roof(-4.6))],.013,'rust',8)
 LAMPS=dict(inside=[(x,y,roof(x)-1.52,170) for x,y in((-2.55,2.9),(-2.35,-2.9),(-5.9,-2.4),(-5.9,1.2))]+[(-7.6,4.05,F+.45,22)],porch=[(.27,-1.45,2.36,22),(.27,1.45,2.36,22),(.5,1.6,F+1.32,7)],sign=[(.80,-1.9,6.1,34),(.80,1.9,6.1,34)],neon=[(.05,2.9,1.42,6)])
+HINGE=dict(doorL=(-.09,-.835,.72),doorR=(-.09,.835,.72),fan=(-4.6,0,3.72))

@@ -2,7 +2,7 @@
 import type { Move } from "../people/crowd";
 
 export const REAL_WOMEN = new Set(["dot", "doc", "nessa", "tilly", "nan", "lou", "odette", "flo", "wren", "ottoline", "ida", "walker2", "walker4", "patron3"]);
-export const REAL_MEN = new Set(["hero", "pip", "gus", "marl", "bo", "vesper", "ferris", "moss", "barnaby", "hollis", "bertram", "walker1", "walker3", "walker5", "patron1", "patron2"]);
+export const REAL_MEN = new Set(["hero", "pip", "gus", "marl", "bo", "vesper", "ferris", "moss", "barnaby", "hollis", "bertram", "walker1", "walker3", "walker5", "patron1", "patron2", "patient1", "patient2"]);
 export const isReal = (id: string): boolean => REAL_MEN.has(id) || REAL_WOMEN.has(id);
 
 /** What the recorded movement is called for each thing people do. Several: one is picked each time. */

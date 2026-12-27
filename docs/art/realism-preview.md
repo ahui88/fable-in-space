@@ -13,13 +13,29 @@
 ## The Last Straw (2026-12-27)
 Anthony: "Get started with The Last Straw, we'll also like to be able to enter buildings so build that out."
 
-- **You walk in** through two swinging doors: no button, no loading screen. Gus stands behind his bar. Three regulars come and go by the hour. Doors, collisions, light on people: `src/world/saloon.ts`. Numbers: `src/config/townData.ts`.
+- **You walk in** through two swinging doors: no button, no loading screen. Gus stands behind his bar. Three regulars come and go by the hour. Doors, collisions, light on people: `src/world/house.ts`. Numbers: `src/config/townData.ts`.
 - **What it's made of:** scanned planks, iron and furniture (Poly Haven, CC0). Every surface is a layer in one stack of pictures, so one material draws it all (`src/world/built.ts`).
 - **Light:** how much sky and how much lamplight reaches each spot is worked out beforehand and mixed by the hour. The sun is real: it moves, and falls in through windows and skylight.
 - **With today's look (B)** the old house stands there, and Gus in front of it.
 - **Make another building:** `scripts/buildings/`: `kit.py` (carpentry), `saloon.py` (this one), `layers.py` and `signs.py` (pictures), then `light.py saloon look 12` for test pictures, `light.py saloon bake 48` for the light (8 minutes), `light.py saloon look 160 mirror`, `pack.py saloon`. Test: `scripts/saloon-test.py`.
 
-**Not yet:** the other four houses stay closed. The mirror shows the empty room, not you. You can't sit down or break anything.
+**Not yet:** the mirror shows the empty room, not you. You can't sit down or break anything.
+
+## The Walk-It-Off Clinic (2026-12-27)
+Anthony: "Do the clinic."
+
+- **You walk in** up a ramp, through two sliding doors. The right one sticks for a moment. They open for people; closed, they stop the camera and shots.
+- **You wake up in here after a knockout:** on the edge of a bed, until you move (`wake` in `townData.ts`, `Director.wakeUp`). The dog waits in front of you. Only in the town and only with the new look: other places and today's look keep their old spot.
+- **Doc works inside.** One patient waits (number 4016, now serving 3), one lies on the other bed, day and night.
+- **What's in it:** two beds, one license (expired) and a drawer you'd better not open, as her lines say. Her operating chair was a barber's.
+- **With today's look (B)** the old clinic stands there, with Doc in front of it.
+- **Test:** `scripts/clinic-test.py`.
+- **One kind of building:** the saloon's code is now for any building. `src/config/townData.ts` has the numbers, `src/world/houseShapes.ts` what's solid, `src/world/house.ts` doors, people and light. `scripts/buildings/shell.py` has walls and windows for all, `clinic.py` this one.
+- **The stack of pictures is full:** 32 layers is all the shader's numbering allows. The next building uses what's there, or the numbering gets more room first (`code` in `pack.py` and `built.ts`).
+
+**Not yet:** three houses stay closed (bunkhouse, store, office). Doc doesn't walk around or treat anybody. Patients don't talk.
+
+**Fixed on the way:** skin with and without pores shared one shader, whichever was made first. By chance, a body part could be missing after starting the game (`src/real/skin.ts`).
 
 ## Rebuild the people
 `scripts/real-people/`: `cast.py` (who plays whom), `build.py` (Blender), `pack.mjs`, `moves.py`, `ground.py`. Publish build: `npx vite build -c vite.preview.config.ts`.

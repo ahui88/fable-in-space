@@ -93,6 +93,8 @@ const RECIPES = {
   ],
   /** Two dry hinges and a slap of wood. */
   hinge: [{ type: "triangle", from: 520, to: 340, length: 0.16, volume: 0.05 }, { type: "triangle", from: 360, to: 610, length: 0.2, volume: 0.045, delay: 0.17 }, { type: "noise", from: 900, to: 260, length: 0.09, volume: 0.16, delay: 0.06 }],
+  /** Doors in a rail: one goes, one thinks about it. */
+  slide: [{ type: "noise", from: 700, to: 1500, length: 0.28, volume: 0.13 }, { type: "triangle", from: 95, to: 60, length: 0.09, volume: 0.2, delay: 0.27 }, { type: "triangle", from: 300, to: 330, length: 0.45, volume: 0.03, delay: 0.3 }, { type: "noise", from: 700, to: 1300, length: 0.16, volume: 0.1, delay: 0.85 }],
   door: [{ type: "noise", from: 2600, to: 500, length: 0.35, volume: 0.25 }, { type: "triangle", from: 180, to: 90, length: 0.2, volume: 0.3, delay: 0.25 }],
   throwWell: [{ type: "sine", from: 190, to: 520, length: 0.24, volume: 0.35 }],
   well: [{ type: "sine", from: 62, to: 190, length: 2, volume: 0.55 }],

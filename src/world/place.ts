@@ -42,8 +42,8 @@ export interface Place extends Level {
   usables: Usable[];
   /** Where you stand after coming through the ship's door. */
   door: Spot;
-  /** Where the hero wakes up after a knockout. */
-  wake: Spot;
+  /** Where the hero wakes up after a knockout: standing, or on the edge of a bed. `view`: where the camera looks. */
+  wake: Spot & { sits?: boolean; view?: number };
   /** On the ship: the pilot's seat, where you stand after a sleep, and who stands where at a dinner. */
   seat?: Spot;
   bedside?: Spot;

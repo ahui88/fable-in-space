@@ -26,9 +26,9 @@ def make(n,p):
     for i,f in enumerate(p.f):
         k=len(f); cn[at:at+k]=NORMALS.get((n,i),[fn[i]]*k); at+=k
     me.polygons.foreach_set('use_smooth',[True]*len(me.polygons)); me.normals_split_custom_set(cn.tolist()); OBS[n]=ob; return ob
-HINGE=dict(doorL=(-.09,-.835,.72),doorR=(-.09,.835,.72),fan=(-4.6,0,3.72))
+HINGE=ns['HINGE']  # where moving parts are fastened
 for n,p in PARTS.items():
-    if n in('glass','glassy'): continue
+    if n.startswith('glass'): continue
     ob=make(n,p); ob.location=HINGE.get(n,(0,0,0))
 w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; bg=w.node_tree.nodes['Background']
 # The ground throws light back up (only in the test pictures: in the game, the sky light has a lower half for that)
@@ -39,14 +39,14 @@ def lamps(on):
     for o in lights: bpy.data.objects.remove(o)
     lights.clear()
     for k,L in LAMPS.items():
-        for x,y,z,p in L if on else():
-            l=bpy.data.lights.new('p','POINT'); l.color=(1,.25,.10) if k=='neon' else (1,.60,.30); l.energy=p; l.shadow_soft_size=.06; o=bpy.data.objects.new('p',l); sc.collection.objects.link(o); o.location=(x,y,z); lights.append(o)
+        for x,y,z,p,*tone in L if on else():
+            l=bpy.data.lights.new('p','POINT'); l.color=tone[0] if tone else (1,.25,.10) if k=='neon' else (1,.60,.30); l.energy=p; l.shadow_soft_size=.06; o=bpy.data.objects.new('p',l); sc.collection.objects.link(o); o.location=(x,y,z); lights.append(o)
 def sky(on): bg.inputs[0].default_value=(1,1,1,1); bg.inputs[1].default_value=1 if on else 0
 if MODE=='look':
     sc.view_settings.view_transform='AgX'; sc.view_settings.exposure=.6; sc.cycles.use_denoising=False; sky(True); bg.inputs[0].default_value=(.5,.62,.9,1); bg.inputs[1].default_value=.8; lamps(True)
     s=bpy.data.lights.new('s','SUN'); s.energy=5; s.angle=.01; s.color=(1,.85,.65); so=bpy.data.objects.new('s',s); sc.collection.objects.link(so); so.rotation_euler=(Vector((-.55,-.55,-.62))).to_track_quat('-Z','Y').to_euler()
     cam=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',cam); sc.collection.objects.link(co); sc.camera=co; sc.render.resolution_x,sc.render.resolution_y=960,540
-    V=dict(a=((11,-6,1.8),(0,.2,3.0),.95),b=((5.2,1.6,1.7),(-2,.0,1.75),1.2),c=((-.5,.35,1.75),(-8,.2,1.6),1.35),d=((-5.4,-1.2,1.7),(-9,-.6,1.55),1.25),e=((-6.0,-3.4,1.75),(-2.8,4.4,1.3),1.35),f=((-.7,4.6,2.0),(-7,-3.6,1.0),1.35))
+    V=ns.get('VIEWS') or dict(a=((11,-6,1.8),(0,.2,3.0),.95),b=((5.2,1.6,1.7),(-2,.0,1.75),1.2),c=((-.5,.35,1.75),(-8,.2,1.6),1.35),d=((-5.4,-1.2,1.7),(-9,-.6,1.55),1.25),e=((-6.0,-3.4,1.75),(-2.8,4.4,1.3),1.35),f=((-.7,4.6,2.0),(-7,-3.6,1.0),1.35))
     if len(sys.argv)>4 and sys.argv[4]=='mirror':
         # What the mirror behind the bar shows: the room, from as far behind the wall as you'd stand in front of it
         SX=-9.02; bpy.data.objects.remove(so); cam.clip_start=2.32; co.location=(SX-2.2,-.85,1.93); co.rotation_euler=(math.pi/2,0,-math.pi/2); sc.render.resolution_x,sc.render.resolution_y=480,768; cam.sensor_fit='VERTICAL'; cam.angle=2*math.atan(.575/2.25); sc.view_settings.view_transform='Standard'; sc.view_settings.exposure=.9; sc.render.filepath='/tmp/t/mirror.png'; bpy.ops.render.render(write_still=True)

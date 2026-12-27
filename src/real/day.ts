@@ -9,7 +9,7 @@
 import { Color3, Matrix, PointLight, Vector3, type Camera, type DirectionalLight, type HemisphericLight, type Scene } from "../core/babylon";
 import "@babylonjs/core/Rendering/depthRendererSceneComponent";
 import { Effect, PostProcess } from "../core/babylonModels";
-import { STRAW } from "../config/townData";
+import { OPEN_HOUSES } from "../config/townData";
 import { VIEWS } from "../config/viewData";
 import type { Film } from "../look/film";
 import { film as shared, surroundings, type SkyLook } from "../look/skies";
@@ -63,9 +63,9 @@ const LAMPS: RGB[] = [];
 for (const z of [-21, -8, 14]) for (const s of [-1, 1]) LAMPS.push([s * 5.45, 3.75, z]);
 for (const [x, z] of [[-16.5, 26], [16.5, 34.5], [-16.8, 31]]) LAMPS.push([x - Math.sign(x) * 0.95, 3.75, z]);
 
-/** Those on the saloon's porch hang low: people stand right under them. */
+/** Those on porches hang low: people stand right under them. */
 const STREET = LAMPS.length;
-for (const [x, y, z] of STRAW.porchLamps) LAMPS.push([STRAW.at[0] + x, y, STRAW.at[2] + z]);
+for (const { at, porchLamps } of OPEN_HOUSES) for (const [x, y, z] of porchLamps) LAMPS.push([at[0] + x, y, at[2] + z]);
 
 Effect.ShadersStore.hazeFragmentShader = `precision highp float; varying vec2 vUV; uniform sampler2D textureSampler, depthSampler; uniform mat4 inv; uniform vec3 eye, sun, hazeA, hazeB; uniform vec4 k; uniform vec2 far;
  void main(){ vec4 c=texture2D(textureSampler,vUV); float d=texture2D(depthSampler,vUV).r; vec4 q=inv*vec4(vUV*2.0-1.0,1.0,1.0); vec3 r=normalize(q.xyz/q.w-eye);

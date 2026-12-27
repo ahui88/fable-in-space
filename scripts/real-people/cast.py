@@ -6,5 +6,7 @@ CAST = dict(hero='Medical_Male_02', pip='Business_Male_02', dot='Female_Adult_09
   # Passers-by in the town
   walker1='Construction_Male_05', walker2='Female_Adult_04', walker3='Male_Adult_04', walker4='Female_Adult_12', walker5='Male_Adult_20',
   # Regulars at The Last Straw
-  patron1='Male_Adult_13', patron2='Construction_Male_02', patron3='Female_Adult_13')
+  patron1='Male_Adult_13', patron2='Construction_Male_02', patron3='Female_Adult_13',
+  # At the clinic: one waits, one has been helped
+  patient1='Construction_Male_07', patient2='Male_Adult_08')
 REPO = 'https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/HEAD/'

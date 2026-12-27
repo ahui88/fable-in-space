@@ -1246,9 +1246,10 @@ export class Director {
     const scar = SCARS[this.story.scars - 1];
     if (scar) hero.model.addScar(scar);
     place.setGate(this.gateIsOpen);
-    hero.placeAt(place.wake.at, place.wake.yaw);
-    this.s.cam.yaw = place.wake.yaw;
-    this.dog.come(hero.feet, place.wake.yaw);
+    if (place.wake.sits) hero.sit(place.wake.at, place.wake.yaw);
+    else hero.placeAt(place.wake.at, place.wake.yaw);
+    this.s.cam.yaw = place.wake.view ?? place.wake.yaw;
+    this.dog.come(hero.feet, place.wake.yaw + (place.wake.sits ? 3.5 : 0)); // in front of the bed, not in it
     this.s.fighter.health.setMax(100 + this.story.extraHealth);
     hud.toast(CLINICS[place.id], `${scar ? SCAR_NEWS[scar] : "Dr. Maybe has run out of spare parts. She gave you a sticker."} ${this.story.crew.has("pip") ? "Pip has disputed the bill." : `The bill: ${bill} credits.`}`, "#ff6a5a");
     this.consolation();

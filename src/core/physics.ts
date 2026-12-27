@@ -32,9 +32,9 @@ function havokSource(): { wasmBinary: ArrayBuffer } | { locateFile: () => string
 /**
  * Collision layers. Fighters (hero and enemies) collide with the world but not
  * with each other: a dodge can roll through an enemy, and nobody gets stuck on
- * anybody. Enemies keep apart by steering instead (enemies/enemy.ts).
+ * anybody. A closed door only stops the camera and shots: it opens for people. Enemies keep apart by steering instead (enemies/enemy.ts).
  */
-export const LAYER = { world: 1, fighter: 2, crate: 4, person: 8 } as const;
+export const LAYER = { world: 1, fighter: 2, crate: 4, person: 8, door: 16 } as const;
 
 export interface RayHit {
   point: Vector3;
@@ -50,7 +50,7 @@ export class WorldRays {
   constructor(private readonly scene: Scene) {}
 
   /** @param layers what counts as solid. Default: everything but fighters. */
-  cast(from: Vector3, to: Vector3, layers: number = LAYER.world | LAYER.crate): RayHit | null {
+  cast(from: Vector3, to: Vector3, layers: number = LAYER.world | LAYER.crate | LAYER.door): RayHit | null {
     const engine = this.scene.getPhysicsEngine() as PhysicsEngine; // Havok = physics v2 engine
     engine.raycastToRef(from, to, this.result, { collideWith: layers });
     if (!this.result.hasHit) return null;

@@ -47,7 +47,7 @@ def world_sheet(to,P,mat,ax,ay,flip=False):
     w=WHERE[mat]; m=w['meters']; part(to).quad([T(p) for p in P],[(p[ax]/m,p[ay]/m) for p in P],w['layer'])
 def sign(to,P,cell,glow=0):
     """Words. P: lower left, lower right, upper right, upper left, seen from the front."""
-    x,y,w,h=WHERE['sign']['cells'][cell]; q=.0015; part(to).quad([T(p) for p in P],[(x+q,1-y-h+q),(x+w-q,1-y-h+q),(x+w-q,1-y-q),(x+q,1-y-q)],WHERE['sign']['layer'],glow)
+    n=next(k for k in WHERE if k.startswith('sign') and cell in WHERE[k]['cells']); x,y,w,h=WHERE[n]['cells'][cell]; q=.0015; part(to).quad([T(p) for p in P],[(x+q,1-y-h+q),(x+w-q,1-y-h+q),(x+w-q,1-y-q),(x+q,1-y-q)],WHERE[n]['layer'],glow)
 def rod(to,path,r,mat,k=10,caps=True,uvk=None,glow=0):
     path=[Vector(p) for p in path]; w=WHERE[mat]; m=w['meters']; P=part(to); n=len(path); rr=r if hasattr(r,'__len__') else [r]*n; t=[(path[min(i+1,n-1)]-path[max(i-1,0)]).normalized() for i in range(n)]; up=Vector((0,0,1)) if abs(t[0].z)<.9 else Vector((1,0,0)); a=t[0].cross(up).normalized(); G=[];l=0;U=[]
     for i,p in enumerate(path):
@@ -78,7 +78,8 @@ def _asset(name,keep,only,skip):
                 bpy.context.view_layer.objects.active=o; d=o.modifiers.new('d','DECIMATE'); d.ratio=keep; d.use_collapse_triangulate=True; o2=o.evaluated_get(bpy.context.evaluated_depsgraph_get()); me=bpy.data.meshes.new_from_object(o2)
             me.calc_loop_triangles(); uv=me.uv_layers[0].data; no=me.corner_normals
             for t in me.loop_triangles:
-                mt=me.materials[t.material_index].name.split('.')[0] if me.materials else name; 
+                mt=me.materials[t.material_index].name.split('.')[0] if me.materials else name
+                if 'mat:'+mt in skip: continue
                 if mt.endswith('glass') or mt.endswith('_lamp') and False: 
                     if 'keepglass' not in skip: continue
                 out.append((mt,[tuple(me.vertices[me.loops[l].vertex_index].co) for l in t.loops],[tuple(uv[l].uv) for l in t.loops],[tuple(no[l].vector) for l in t.loops]))
@@ -96,3 +97,37 @@ def thing(to,name,at,yaw=0,scale=1,keep=1.,tilt=(0,0),only=None,skip=(),glow={})
             x,y,s=w['box']; q=.001; f=lambda t: min(1-q,max(q,t-math.floor(t) if not 0<=t<=1 else t)); NORMALS[(to,len(P.f))]=[tuple((rot@Vector(v)).normalized()) for v in ns]
             P.quad([T(p) for p in ps],[(x+f(u)*s,1-y-s+f(v)*s) for u,v in us],w['layer'],glow.get(mt,0)); n+=1
     return n
+def cushion(to,size,at,mat,e=.35,n=12,bend=None,turn=0):
+    """Something soft: between a box and an egg. bend(point) -> point, in its own space."""
+    w=WHERE[mat]; m=w['meters']; P=part(to); sg=lambda x,k:math.copysign(abs(x)**k,x); G=[];U=[]
+    with Frame(at,(0,0,turn)):
+        for i in range(n+1):
+            v=-math.pi/2+math.pi*i/n; row=[];ur=[]
+            for j in range(2*n+1):
+                u=-math.pi+math.pi*j/n; p=[size[0]/2*sg(math.cos(v),e)*sg(math.cos(u),e),size[1]/2*sg(math.cos(v),e)*sg(math.sin(u),e),size[2]/2*sg(math.sin(v),e)]
+                if bend: p=bend(p)
+                row.append(p); ur.append(((p[0]+p[2]*.7)/m,(p[1]+p[2]*.7)/m))
+            G.append(row); U.append(ur)
+        nr=lambda i,j:(Vector(G[min(i+1,n)][j])-Vector(G[max(i-1,0)][j])).cross(Vector(G[i][(j+1)%(2*n) if j<2*n else 1])-Vector(G[i][j-1 if j else 2*n-1]))
+        N=[[None]*(2*n+1) for _ in range(n+1)]; rot=Frame.M.to_3x3().inverted().transposed()
+        for i in range(n+1):
+            for j in range(2*n+1): q=-nr(i,j); q=Vector((0,0,1 if i==n else -1)) if q.length<1e-9 or i in(0,n) else q.normalized(); N[i][j]=tuple((rot@q).normalized())
+        for i in range(n):
+            for j in range(2*n):
+                k=[(i,j),(i,j+1),(i+1,j+1),(i+1,j)]
+                if i==0: k=k[1:] if False else [k[0],k[2],k[3]]
+                elif i==n-1: k=k[:3]
+                NORMALS[(to,len(P.f))]=[N[a][b] for a,b in k]; P.quad([T(G[a][b]) for a,b in k],[U[a][b] for a,b in k],w['layer'])
+def drape(to,path,z0,z1,mat,wave=.16,deep=.035,rows=5):
+    """A curtain hanging from a rail: path = where the rail goes. Both sides."""
+    w=WHERE[mat]; m=w['meters']; P=part(to); path=[Vector((*p,0)) for p in path]; L=[0]
+    for a,b in zip(path,path[1:]): L.append(L[-1]+(b-a).length)
+    n=int(L[-1]/wave*6); pts=[]
+    for i in range(n+1):
+        s=L[-1]*i/n; k=max(0,min(len(path)-2,next((j-1 for j,q in enumerate(L) if q>=s and j),0))); d=(path[k+1]-path[k]).normalized(); p=path[k]+d*(s-L[k]); pts.append((p,Vector((-d.y,d.x,0)),s))
+    for i in range(n):
+        for j in range(rows):
+            q=[]
+            for a,b in((i,j),(i+1,j),(i+1,j+1),(i,j+1)):
+                p,o,s=pts[a]; h=z0+(z1-z0)*b/rows; amp=deep*(1.15-.45*b/rows); f=s/wave*2*math.pi; q.append(((p.x+o.x*amp*math.sin(f+.6*math.sin(s*3)),p.y+o.y*amp*math.sin(f+.6*math.sin(s*3)),h),(s*1.5/m,h/m)))
+            c=[T(x[0]) for x in q]; u=[x[1] for x in q]; P.quad(c,u,w['layer']); P.quad(c[::-1],u[::-1],w['layer'])

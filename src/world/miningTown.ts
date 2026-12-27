@@ -42,7 +42,7 @@ export function buildMiningTown(scene: Scene, lighting: Lighting): Place {
   // On the clinic's roof, where nobody can miss it
   kit.at(-12.2, 7.1, -15.2, 0, () => {
     const ad = (group: string, lines: [string, string], style: SignStyle, mood: "plain" | "good" | "evil") => kit.only(group, () => {
-      for (const s of [-1, 1]) kit.box([0.2, 3.6, 0.2], [s * 2.6, -2.2, 0.35], WOOD, [0.12, 0, 0]);
+      for (const s of [-1, 1]) kit.box([0.2, 3.0, 0.2], [s * 2.6, -1.9, 0.35], WOOD, [0.12, 0, 0]);
       billboard(kit, lines, style, mood);
     });
     ad("ad0", ["SEEN THIS COURIER?", "HE HAS OUR PARCEL"], SHOP, "plain");
@@ -161,9 +161,9 @@ export function buildCliffs(kit: LevelKit, light = ROCK, dark = ROCK_DARK, north
     const side = rand() < 0.5 ? -1 : 1;
     const s = 0.5 + rand() * 1.3;
     const at = [side * (18.5 + rand() * 4), s * 0.25, -43 + rand() * 62] as const;
-    if (side < 0 && at[2] > -9 && at[2] < 5) {
+    if (side < 0 && at[2] > -20 && at[2] < 5) {
       rand(); // the others stay where they are
-      continue; // there's a saloon in the way
+      continue; // there's a building you can walk into in the way
     }
     kit.rock([s * 1.5, s, s * 1.3], [...at], light, rand() * 50);
     kit.solid([s * 1.1, s * 1.3, s * 0.95], [...at]);
@@ -223,12 +223,12 @@ function house(kit: LevelKit, o: House): void {
 function buildStreet(kit: LevelKit): void {
   const west = (z: number, work: () => void) => kit.at(-12.5, 0, z, -Math.PI / 2, work);
   const east = (z: number, work: () => void) => kit.at(12.5, 0, z, Math.PI / 2, work);
-  west(-14, () => {
+  // The clinic and The Last Straw as they were before you could walk in (world/house.ts). Press B in the preview.
+  west(-14, () => kit.only("old clinic", () => {
     house(kit, { w: 8.5, d: 7, h: 3.7, wall: "#d9d0bb", roof: RUST, trim: "#b04a3f", name: "WALK-IT-OFF CLINIC", style: { ink: "#b03a30", paper: "#f6f0e2" } });
     kit.light([0.28, 0.9, 0.1], [3.3, 2.45, -3.62], "#ff5648");
     kit.light([0.9, 0.28, 0.1], [3.3, 2.45, -3.62], "#ff5648");
-  });
-  // The Last Straw as it was before you could walk in (world/saloon.ts). Press B in the preview.
+  }));
   west(-2, () => kit.only("old straw", () => {
     house(kit, { w: 9.5, d: 7, h: 3.5, wall: RUST, roof: WOOD, trim: "#5a3626", name: "THE LAST STRAW", style: { ink: "#ffd27a", paper: "#4a2a1e" } });
     kit.at(2.7, 0, -5.9, 0.3, () => table(kit));

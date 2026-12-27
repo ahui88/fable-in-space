@@ -59,7 +59,7 @@ import { buildCasino } from "./world/casino";
 import { buildPaintedPlanet } from "./world/paintedPlanet";
 import { buildHeadOffice } from "./world/headOffice";
 import { buildMiningTown } from "./world/miningTown";
-import { Lighting, Places } from "./world/place";
+import { Lighting, Places, type Place } from "./world/place";
 import { Brush } from "./look/brush";
 import { Film } from "./look/film";
 import { ShipModel } from "./look/shipModel";
@@ -76,8 +76,8 @@ import { isPlaytest, Playtest, tester } from "./playtest/playtest";
 import { Day } from "./real/day";
 import { ground } from "./real/body";
 import { realLook } from "./real/look";
-import { STRAW } from "./config/townData";
-import { Saloon, type Lit } from "./world/saloon";
+import { OPEN_HOUSES } from "./config/townData";
+import { House, type Lit } from "./world/house";
 import { buildTownGround, townHeight } from "./real/townGround";
 import { Passersby } from "./real/passersby";
 import { PreviewPanel } from "./real/panel";
@@ -131,33 +131,48 @@ async function start(): Promise<void> {
     ground.height = here && realLook.on ? townHeight : () => 0;
   };
   const panel = day && new PreviewPanel(day);
-  const saloon = places && new Saloon(scene, level.shadows, people, () => viewpointColor(), () => sounds.play("hinge"));
   const viewpointColor = () => viewAt(viewpoint.mood).color;
-  const gusAt = { old: { at: new Vector3(-6.9, 0, -2), yaw: Math.PI / 2 }, bar: { at: new Vector3(STRAW.at[0] + STRAW.gus.at[0], STRAW.floor, STRAW.at[2] + STRAW.gus.at[1]), yaw: STRAW.gus.yaw } };
+  const houses = places ? OPEN_HOUSES.map((h) => new House(h, scene, level.shadows, people, viewpointColor, () => sounds.play(h.door.kind === "swing" ? "hinge" : "slide"))) : [];
+  /** Where you used to wake up: beside the clinic, in the street. */
+  let oldWake: Place["wake"] | null = null;
   const lit: Lit[] = [];
-  /** The saloon you can walk into, or the house that used to stand there. */
-  const showSaloon = (dt: number) => {
-    if (!saloon || !day || !places) return;
-    const isHere = places.here.id === "overtime" && !places.isAsleep;
-    if (isHere) void saloon.load(film.graphics === "light").catch((e) => console.warn("The saloon didn't load", e));
-    const isIn = isHere && saloon.isShown && Saloon.holds(hero.feet);
-    const wants = saloon.isReady && isHere && (realLook.on || isIn);
-    if (wants !== saloon.isShown && isHere) {
-      saloon.show(wants);
-      if (!wants) saloon.empty();
-      places.here.show("old straw", !wants);
-      places.here.people.gus = wants ? gusAt.bar : gusAt.old;
-      director?.resettle("gus");
-    } else if (!isHere && saloon.isShown) saloon.show(false);
-if (director && seenDirector !== director) {
+  /** The buildings you can walk into, or the houses that used to stand there. */
+  const showHouses = (dt: number) => {
+    if (!day || !places) return;
+    const { here } = places;
+    const isHere = here.id === "overtime" && !places.isAsleep;
+    if (isHere) void loadHouses();
+    if (director && seenDirector !== director) {
       seenDirector = director;
       lit.length = 0;
       const { dog } = director;
       lit.push({ at: hero.root.position, meshes: () => hero.root.getChildMeshes() }, { at: dog.at, meshes: () => dog.parts });
     }
-    const gus = director?.folk.get("gus");
-    if (gus && !lit.some((l) => l.at === gus.at)) lit.push({ at: gus.at, meshes: () => gus.everything, isGone: () => !saloon.isShown });
-    saloon.update(dt, day.hour, day.dark, scene.imageProcessingConfiguration.exposure, lit);
+    for (const house of houses) {
+      const { at, floor, old, keeper, wake } = house.house;
+      const isIn = isHere && house.isShown && house.holds(hero.feet);
+      const wants = house.isReady && isHere && (realLook.on || isIn);
+      const spot = ([x, z]: readonly [number, number], y: number) => new Vector3(at[0] + x, y, at[2] + z);
+      if (wants !== house.isShown && isHere) {
+        house.show(wants);
+        if (!wants) house.empty();
+        here.show(old, !wants);
+        here.people[keeper.id] = wants ? { at: spot(keeper.at, floor), yaw: keeper.yaw } : { at: new Vector3(keeper.before.at[0], 0, keeper.before.at[1]), yaw: keeper.before.yaw };
+        oldWake ??= here.wake;
+        if (wake) here.wake = wants ? { at: spot(wake.at, floor + 1), yaw: wake.yaw, view: wake.view, sits: true } : oldWake;
+        director?.resettle(keeper.id);
+      } else if (!isHere && house.isShown) house.show(false);
+      const owner = director?.folk.get(keeper.id);
+      if (owner && !lit.some((l) => l.at === owner.at)) lit.push({ at: owner.at, meshes: () => owner.everything, isGone: () => !house.isShown });
+      house.update(dt, day.hour, day.dark, scene.imageProcessingConfiguration.exposure, lit);
+    }
+  };
+  let isLoadingHouses = false;
+  /** One after the other: the first one brings the pictures that all of them use. */
+  const loadHouses = async () => {
+    if (isLoadingHouses) return;
+    isLoadingHouses = true;
+    for (const h of houses) await h.load(film.graphics === "light").catch((e) => console.warn(`The ${h.house.name} didn't load`, e));
   };
   let seenDirector: Director | null = null;
   const passersby = places && new Passersby(people);
@@ -486,7 +501,7 @@ if (director && seenDirector !== director) {
     (places?.here ?? level).update?.(isWaiting ? 0 : step, center);
     day?.update(isWaiting ? 0 : step, places?.here.id === "overtime" && !places.isAsleep, center);
     showLand();
-    showSaloon(isWaiting ? 0 : step);
+    showHouses(isWaiting ? 0 : step);
     if (day) passersby?.update(isWaiting ? 0 : step, places?.here.id === "overtime" && !places.isAsleep, day.hour, hero.position);
     panel?.update(menus.isTitleOpen, director?.box.isOpen ?? false);
     places?.lighting.follow(center);
@@ -690,7 +705,7 @@ if (director && seenDirector !== director) {
   }
 
   // Handy for poking at things from the browser console: `game.hero`, `game.scene`, ...
-  const game: Record<string, unknown> = { day, saloon, passersby, viewpoint, film, brush, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director, playtest };
+  const game: Record<string, unknown> = { day, houses, passersby, viewpoint, film, brush, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director, playtest };
   (window as unknown as { game: unknown }).game = game;
 
   engine.runRenderLoop(() => scene.render());

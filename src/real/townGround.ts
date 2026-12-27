@@ -5,7 +5,7 @@ import "@babylonjs/core/Meshes/thinInstanceMesh";
 import { Color3, Matrix, Mesh, MeshBuilder, Quaternion, Texture, Vector3, type Scene, type ShadowGenerator } from "../core/babylon";
 import { PBRMaterial, VertexBuffer, VertexData } from "../core/babylonModels";
 import { kindNumber, surface } from "../look/surface";
-import { Saloon } from "../world/saloon";
+import { isOnFloor } from "../config/townData";
 import col from "../assets/real/dirt-col.webp?url";
 import nrm from "../assets/real/dirt-nrm.webp?url";
 import orm from "../assets/real/dirt-orm.webp?url";
@@ -30,7 +30,7 @@ const rut = (x: number, z: number) => Math.abs(x + 0.5 * Math.sin(z * 0.12) + 0.
 /** Meters above the flat floor. */
 export function townHeight(x: number, z: number): number {
   if (x < AREA.x0 || x > AREA.x1 || z < AREA.z0 || z > AREA.z1) return 0;
-  if (Saloon.covers(x, z)) return 0;
+  if (isOnFloor(x, z)) return 0;
   const road = Math.exp(-((x / 4.6) ** 2));
   const r = rut(x, z);
   const edge = Math.exp(-(((r - 0.33) / 0.15) ** 2)) + 0.6 * Math.exp(-(((r + 0.34) / 0.16) ** 2));
