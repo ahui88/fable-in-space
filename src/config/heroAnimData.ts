@@ -56,8 +56,21 @@ export const HERO_ANIM = {
   /** Seconds to blend into a new move. Quick moves need quick blends, or the start gets lost. */
   blend: { swing: 0.05, roll: 0.05, plunge: 0.06, slam: 0.03, parry: 0.05, down: 0.1, air: 0.09, move: 0.16, upper: 0.09 },
 
-  /** The blade is short at rest and grows for a swing. 1 = full length. */
-  restingBlade: 0.62,
+  /** The sword. Seconds it takes to unfold when a fight starts, when an attack can't wait, and to fold up. */
+  sword: {
+    unfold: 0.42,
+    unfoldNow: 0.07,
+    fold: 0.6,
+    /** Seconds from hip to hand and back, and the same in a hurry (attacking, or raising the blaster). */
+    draw: 0.2,
+    drawNow: 0.05,
+    putAway: 0.22,
+    stowNow: 0.08,
+    /** How hot the edge is while ready. 1 = in a swing. */
+    readyHeat: 0.45,
+    /** In a swing the plates spread out along the wire: extra meters in every gap. */
+    spread: 0.012,
+  },
   /** Seconds the light behind the blade stays, and how late in the windup it starts. */
   trail: { seconds: 0.1, fromWindup: 0.75 },
 };

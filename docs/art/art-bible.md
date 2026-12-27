@@ -109,8 +109,8 @@
 ### The hero in the game (#17)
 
 - White suit, orange belt and cuffs, dark gloves and boots, all painted on by `scripts/build-hero-models.mjs`.
-- **Blade:** in the right hand. Short and turned away from the body at rest (or running would swing it through his face), full length in a fight. It leaves a trail of light only while it can hurt someone.
-- **Blaster:** replaces the blade while aiming. The tip turns red when overheated, gold with double damage.
+- **Sword:** see "The sword" below. In the right hand while there's something to fight, turned away from the body between swings (or running would swing it through his face). It leaves a trail of light only while it can hurt someone.
+- **Blaster:** replaces the sword while aiming; the hilt waits on his hip. The tip turns red when overheated, gold with double damage.
 
 ### The robots (2026-12-24)
 
@@ -226,3 +226,14 @@ Dusty red rock, a pale evening sky, low sun. Shops in worn colors with false fro
 
 ## Open questions
 
+### The sword, "Overhead" (#51) · *2026-12-26, awaiting playtest*
+
+**Decisions (Anthony, 2026-12-26):** this design from four previews (Red Ink, Night Shift, Night Shift heated, Overhead), with more glow and heat like the heated Night Shift; smaller than in the preview; it folds away smoothly, and when not in use only the hilt hangs on his hip.
+
+- **What it is:** painted plates from an old ship's hull on a glowing teal wire, a ground steel edge, a cargo strap with a buckle for a grip. The steel has turned straw, violet and blue, as steel does after getting hot many times.
+- **Size:** 1.02 m in all, blade 75 cm, handle 23 cm. The preview was 1.46 m.
+- **Heat:** the edge glows red while ready, orange in a swing, nearly white at the top of a heavy. The light behind a swing is orange too; it was blue.
+- **Folding:** like a carpenter's ruler, in a wave from the tip to the hand; then the stack slides into the hilt. 0.6 s to fold, 0.42 s to unfold, 0.07 s when an attack can't wait. In a swing the plates spread a little and show more wire.
+- **Where it is:** in his hand while there are enemies, or for 3 seconds after a swing. Otherwise the hilt is on his right hip, also while aiming the blaster.
+- **Extended Reach Program:** two more plates, a quarter more blade.
+- **Changing it:** shape in `scripts/sword/model.py`, surfaces in `scripts/sword/tex.py` (run either with `python3`), colors of the glow in `src/hero/swordModel.ts`, timing in `src/config/heroAnimData.ts` under `sword`. If plates get longer, change `STEP` in `src/hero/swordFold.ts` as well.

@@ -62,14 +62,17 @@ async def main():
         near = lambda a, b, tol: abs(a - b) <= tol
 
         # ── Animation (#17): the picture has to agree with the rules ──
-        anim = """const h = g.hero, mdl = h.model; const at = (n) => { const m = mdl.bones.find((b) => b.node.name === n)?.node ?? g.scene.getMeshByName(n); m.computeWorldMatrix(true); return m; };
+        anim = """const h = g.hero, mdl = h.model; const at = (n) => { const m = mdl.bones.find((b) => b.node.name === n)?.node ?? g.scene.getMeshByName(n) ?? g.scene.getTransformNodeByName(n); m.computeWorldMatrix(true); return m; };
             const local = (p) => { const d = p.subtract(h.root.position), y = h.facingYaw; return { x: d.x * Math.cos(y) - d.z * Math.sin(y), y: d.y, z: d.x * Math.sin(y) + d.z * Math.cos(y) }; };
-            const tip = () => local(V.TransformCoordinates(new V(0, 0, 0.5), at('bladeEdge').getWorldMatrix()));"""
+            const tip = () => local(V.TransformCoordinates(V.Zero(), at('bladeTip').getWorldMatrix()));"""
         await check("every swing: the blade is in front of the hero when damage lands, and reaches", anim + """T.clear(); T.put(0, -9, 0); const seen = {}; let last = '';
             const note = () => { const b = g.fighter.blade; if (b.phase !== 'active') return; const t = tip(); (seen[b.swing.name] ??= []).push([Math.atan2(t.x, t.z) * 57.3, Math.hypot(t.x, t.z)]); };
             T.run(1.7, (i) => { if (i % 6 === 0 && i < 60) g.input.press('attack'); else g.input.held.delete('attack'); note(); }); T.clear(); T.hold('attack'); T.run(1.4, note); T.release('attack');
             return Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, { first: Math.round(v[0][0]), to: Math.round(Math.min(...v.map((x) => x[0]))), reach: +Math.max(...v.map((x) => x[1])).toFixed(2) }]));""",
-            lambda r: len(r) == 4 and all(abs(s["first"]) < 45 and s["to"] < 0 and s["reach"] > 1.6 for s in r.values()))
+            lambda r: len(r) == 4 and all(abs(s["first"]) < 45 and s["to"] < 0 and s["reach"] > 1.35 for s in r.values()))
+        await check("the sword: open for a fight, on the hip while aiming or with nobody to fight, back in time for a swing", anim + """T.clear(); T.put(0, -9, 0); const w = mdl.weapons, seen = () => [w.open, w.inHand, w.sword.parent.name].map((x) => typeof x === 'number' ? +x.toFixed(2) : x); T.run(1.5); const ready = seen();
+            T.hold('aim'); T.run(0.4); const aiming = seen(); T.release('aim'); T.run(1); h.isCalm = true; T.run(1.5); const calm = seen(); T.tap('attack'); let atHit = null; T.run(0.3, () => { if (!atHit && g.fighter.blade.phase === 'active') atHit = seen(); }); T.run(3); const after = seen(); h.isCalm = false; return { ready, aiming, calm, atHit, after };""",
+            lambda r: r["ready"] == [1, 1, "hand_r"] and r["atHit"] == [1, 1, "hand_r"] and all(r[k] == [0, 0, "hip"] for k in ("aiming", "calm", "after")))
         for how, keys, yaw in [("running", "'moveForward'", 0), ("sprinting", "'moveForward', 'sprint'", 0), ("strafing while aiming", "'aim', 'moveRight'", 0), ("backing up while aiming", "'aim', 'moveBack'", 3.1416)]:
             await check(f"feet on the floor don't slide much when {how}", anim + f"""T.clear(); T.put(0, -9, {yaw}); T.hold({keys}); T.run(0.7); let slide = 0, n = 0, low = 9, went = 0; let was = null; T.run(0.8, () => {{ const f = ['ball_l', 'ball_r'].map((b) => at(b).getAbsolutePosition().clone()); const root = h.root.position.clone();
                 if (was) {{ const v = [0, 1].map((i) => Math.hypot(f[i].x - was.f[i].x, f[i].z - was.f[i].z) * 60); if (Math.min(f[0].y, f[1].y) - root.y < 0.06) {{ slide += Math.min(...v); n++; }} }} low = Math.min(low, f[0].y - root.y, f[1].y - root.y); if (was) went += V.Distance(root, was.root); was = {{ f, root }}; }}); T.release({keys}); return {{ slide: +(slide / n).toFixed(2), speed: +(went / 0.8).toFixed(1), n, low: +low.toFixed(2) }};""",

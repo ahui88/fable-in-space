@@ -9,7 +9,7 @@ npm test                                  # unit tests, no browser
 npm run build && npm run preview          # serves on http://localhost:4173
 python3 scripts/smoke-test.py http://localhost:4173/ /tmp/shots         # boots, moves, jumps, takes pictures
 python3 scripts/combat-input-test.py http://localhost:4173/ /tmp/shots  # stances, buttons, mouse capture (26 checks)
-python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (86 checks)
+python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (87 checks)
 python3 scripts/touch-test.py http://localhost:4173/ /tmp/shots         # touch controls and the quest on phone shapes (50 checks)
 python3 scripts/work-test.py http://localhost:4173/ /tmp/shots          # job boards, bounties, cargo, customs, bar, vein, shops, rumors (25 checks)
 python3 scripts/love-test.py http://localhost:4173/ /tmp/shots          # courting, presents, dinners, weddings, break-ups, statues, billboards (23 checks)
@@ -528,6 +528,28 @@ Check again after the fixes:
 - Did you pick a meal because of how you wanted to fight, or just take the first one?
 - Do you sit down to fly, or walk to the map table? Is the pause before the map opens nice or in the way?
 - After ten minutes at home: where did you go by yourself, and which corner did you never visit?
+
+### #51 The sword, "Overhead" · 2026-12-27 · **Pass with notes, awaiting fixes and playtest**
+
+Covered by `swordFold.test.ts`, one check in `combat-test.py`, and a QA pass that stepped the game and took pictures.
+
+Open:
+- **Medium:** knocked out, the sword sinks into the ground: from about 1.2 s until he wakes up you don't see it at all.
+- **Medium:** the glow around the edge is hard to see on "Full" graphics and clear on "Light".
+- **Medium:** between hip and hand the sword is a mirror image of itself, so the edge jumps to the other side when it arrives. Shows most in a quick draw and when raising the blaster.
+- Low: the hilt's lower end is inside his thigh and touches his fist when he stands still.
+- Low: if `sword.bin` can't be loaded, or the browser is too old to unzip it, the game doesn't start.
+
+Fine: 700 random presses (never open on the hip, always ends right), pausing, upgrade bought and refunded mid-fight, pilot's seat, all five places, good and evil, tuxedo, builds from thin to bulky, the single file opened from disk.
+
+Not covered: real frame rate and feel, a real phone, dinners and sleeping (only read in the code).
+
+**Playtest questions for Anthony**
+- Attack with the sword on your hip. Does it feel instant, and do you see it unfold?
+- Swing at a robot just out of reach. Does a hit beyond the tip feel fair?
+- Is there enough glow in daylight, on the graphics setting you normally use?
+- Tap aim quickly in a fight. Does the switch between sword and blaster look clean?
+- Let a robot knock you out and watch the sword.
 
 ### Milestone 6: work, shops and rumors (#34-#37) · 2026-12-25 · **automated checks pass, awaiting playtest**
 

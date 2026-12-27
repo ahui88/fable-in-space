@@ -1,47 +1,76 @@
-// WEAPON VIEW — the blade and the blaster in the hero's right hand, and the light the blade leaves behind.
+// WEAPON VIEW — the sword and the blaster, and the light the sword leaves behind.
 // Only looks. The rules live in combat/.
+//
+// The sword is open in his hand while there is something to fight. Otherwise it folds into
+// its hilt, and the hilt hangs on his hip.
 
 import { HERO_ANIM } from "../config/heroAnimData";
-import { Color3, Color4, MeshBuilder, StandardMaterial, TransformNode, Vector3, type Mesh, type Scene, type ShadowGenerator } from "../core/babylon";
+import { Color3, Color4, Matrix, MeshBuilder, Quaternion, StandardMaterial, TransformNode, Vector3, type Mesh, type Scene, type ShadowGenerator } from "../core/babylon";
 import { PBRMaterial, type Material } from "../core/babylonModels";
 import type { FighterPose } from "./heroAnimator";
+import { swordLength } from "./swordFold";
+import type { SwordModel } from "./swordModel";
 
-const BLADE_COLOR = new Color3(0.35, 0.9, 1);
+const BOLT_COLOR = new Color3(0.35, 0.9, 1);
+const TRAIL_COLOR = new Color3(1, 0.5, 0.16);
 const GOLD = new Color3(1, 0.8, 0.25);
 const HOT = new Color3(1, 0.35, 0.1);
 
 /** Where the grip sits in the hand. */
 const GRIP = new Vector3(0, 0.09, 0.03);
-/** At rest the blade points away from the body, or running would swing it through his face. In a fight it points straight ahead. */
+/** Between swings the sword points away from the body, or running would swing it through his face. In a fight it points straight ahead. */
 const REST_TURN = new Vector3(-0.2, 1, 0);
-/** The full blade, from the hilt to the tip. */
-const BLADE = { from: 0.14, length: 1.15 };
+/** The hilt on his right hip, seen from the hero (his right is +x), and which way it points: up, a little forward. */
+const HIP = { at: new Vector3(0.215, 0.925, -0.03), turn: new Vector3(-Math.PI / 2 + 0.22, 0, -0.12) };
+/** Extra meters outward for the bulkiest build. */
+const BULKY_HIP = 0.05;
+/** The light trail begins this far along the sword. */
+const TRAIL_FROM = 0.42;
 
 export class WeaponView {
-  private blade: TransformNode;
-  private edge: Mesh;
-  private bladeMat: StandardMaterial;
+  private sword: TransformNode;
+  private hip: TransformNode;
+  private tip: TransformNode;
   private gun: TransformNode;
   private gunTipMat: StandardMaterial;
   private trail: Trail;
-  private length = HERO_ANIM.restingBlade;
-  /** 1 = at rest, 0 = fighting. */
+  /** 0 = only the hilt, 1 = a sword. */
+  private open = 0;
+  /** 0 = on the hip, 1 = in the hand. */
+  private inHand = 0;
+  /** 1 = between swings, 0 = swinging. */
   private rest = 1;
+  private heat = 0;
+  private spread = 0;
   private clock = 0;
+  /** How bulky he is, -1 to 1. Bulky hips push the hilt outward. */
+  build = 0;
 
-  constructor(scene: Scene, hand: TransformNode, shadows: ShadowGenerator) {
-    this.bladeMat = glowing(scene, "bladeMat", BLADE_COLOR);
-    this.gunTipMat = glowing(scene, "gunTipMat", BLADE_COLOR);
+  /**
+   * @param hips the bone the hilt hangs on
+   * @param hero what "his right" and "up" are measured from
+   */
+  constructor(scene: Scene, private readonly model: SwordModel, private readonly hand: TransformNode, hips: TransformNode, hero: TransformNode, shadows: ShadowGenerator) {
+    this.gunTipMat = glowing(scene, "gunTipMat", BOLT_COLOR);
     const metal = new PBRMaterial("weaponMetal", scene);
     metal.albedoColor = new Color3(0.12, 0.13, 0.16);
     metal.metallic = 0.85;
     metal.roughness = 0.32;
 
-    this.blade = new TransformNode("blade", scene);
-    this.blade.parent = hand;
-    this.blade.position.copyFrom(GRIP);
-    box(scene, "hilt", 0.05, 0.05, 0.28, Vector3.Zero(), metal, this.blade);
-    this.edge = box(scene, "bladeEdge", 0.035, 0.09, 1, Vector3.Zero(), this.bladeMat, this.blade);
+    this.sword = model.root;
+    this.sword.rotationQuaternion = new Quaternion();
+    model.castShadows(shadows);
+    this.tip = new TransformNode("bladeTip", scene);
+    this.tip.parent = this.sword;
+
+    // Where the hip is, worked out once while he stands still. After that it follows the bone.
+    this.hip = new TransformNode("hip", scene);
+    this.hip.parent = hips;
+    const place = Matrix.Compose(Vector3.One(), Quaternion.FromEulerVector(HIP.turn), HIP.at).multiply(hero.computeWorldMatrix(true));
+    const local = place.multiply(Matrix.Invert(hips.computeWorldMatrix(true)));
+    this.hip.rotationQuaternion = new Quaternion();
+    local.decompose(this.hip.scaling, this.hip.rotationQuaternion, this.hip.position);
+    this.sword.parent = this.hip;
 
     this.gun = new TransformNode("gun", scene);
     this.gun.parent = hand;
@@ -56,38 +85,73 @@ export class WeaponView {
   }
 
   /**
-   * @param hitting the blade is cutting through the air: that's when it leaves a trail
+   * @param hitting the sword is cutting through the air: that's when it leaves a trail
+   * @param isReady there's something to fight. If not, the sword is on his hip
    * @param clock game time in seconds. It stands still during hit-stop, and so do we.
    */
-  show(p: FighterPose, aiming: boolean, hitting: boolean, clock: number): void {
+  show(p: FighterPose, aiming: boolean, hitting: boolean, isReady: boolean, clock: number): void {
+    const S = HERO_ANIM.sword;
     const dt = Math.max(0, clock - this.clock);
     this.clock = clock;
     const soon = (perSecond: number) => 1 - Math.exp(-perSecond * dt);
-    const fighting = p.action !== null && p.action.kind !== "roll" && p.action.kind !== "down";
-    const showGun = aiming && !fighting;
+    const kind = p.action?.kind;
+    const cuts = kind === "swing" || kind === "parry" || kind === "plunge" || kind === "slam";
+    const showGun = aiming && !cuts;
     this.gun.setEnabled(showGun);
-    this.gunTipMat.emissiveColor = p.overheated ? HOT : p.boosted ? GOLD : BLADE_COLOR;
+    this.gunTipMat.emissiveColor = p.overheated ? HOT : p.boosted ? GOLD : BOLT_COLOR;
 
-    this.blade.setEnabled(!showGun);
-    const goal = fighting ? p.bladeLength : HERO_ANIM.restingBlade;
-    this.length += (goal - this.length) * soon(goal > this.length ? 55 : 8); // out in a flash, back slowly
-    this.rest += ((fighting ? 0 : 1) - this.rest) * soon(fighting ? 55 : 8);
-    REST_TURN.scaleToRef(this.rest, this.blade.rotation);
-    this.edge.scaling.z = BLADE.length * this.length;
-    this.edge.position.z = BLADE.from + this.edge.scaling.z / 2;
-    this.bladeMat.emissiveColor = Color3.Lerp(BLADE_COLOR.scale(fighting ? 0.85 : 0.6), Color3.White(), p.bladePower);
+    // Out: hand first, then it unfolds. Away: it folds, then goes to the hip. In a hurry both happen at once.
+    const wanted = cuts || (isReady && !showGun && kind !== "down"); // lying down, it would stick into the ground
+    const toward = (now: number, goal: number, seconds: number) => (goal > now ? Math.min(goal, now + dt / seconds) : Math.max(goal, now - dt / seconds));
+    if (wanted) {
+      this.inHand = toward(this.inHand, 1, cuts ? S.drawNow : S.draw);
+      if (cuts || this.inHand > 0.8) this.open = toward(this.open, 1, cuts ? S.unfoldNow : S.unfold);
+    } else {
+      this.open = toward(this.open, 0, showGun ? S.stowNow : S.fold);
+      if (showGun || this.open <= 0) this.inHand = toward(this.inHand, 0, showGun ? S.stowNow : S.putAway);
+    }
 
+    this.rest += ((cuts ? 0 : 1) - this.rest) * soon(cuts ? 55 : 8);
+    this.heat += ((cuts ? 1 + p.bladePower : S.readyHeat) - this.heat) * soon(cuts ? 30 : 3);
+    this.spread += ((hitting ? S.spread : 0) - this.spread) * soon(hitting ? 60 : 10);
+    const isLong = p.bladeLength > 1;
+    this.model.show(this.open, isLong, this.heat, this.spread);
+    this.hold();
+
+    const length = swordLength(isLong, this.spread);
+    this.tip.position.z = length;
     if (hitting && dt > 0) {
-      this.blade.computeWorldMatrix(true);
-      const at = (z: number) => Vector3.TransformCoordinates(new Vector3(0, 0, z), this.blade.getWorldMatrix());
-      this.trail.add(at(BLADE.from + BLADE.length * this.length * 0.35), at(BLADE.from + BLADE.length * this.length), clock);
+      this.sword.computeWorldMatrix(true);
+      const at = (z: number) => Vector3.TransformCoordinates(new Vector3(0, 0, z), this.sword.getWorldMatrix());
+      this.trail.add(at(TRAIL_FROM * length), at(length), clock);
     }
     if (dt > 0) this.trail.fade(clock);
   }
 
-  putAway(): void {
-    this.blade.setEnabled(false);
-    this.gun.setEnabled(false);
+  /** Puts the sword in his hand, on his hip, or on its way from one to the other. */
+  private hold(): void {
+    const turn = this.sword.rotationQuaternion as Quaternion;
+    const inHand = () => Quaternion.FromEulerVectorToRef(REST_TURN.scale(this.rest), turn);
+    if (this.inHand >= 1) {
+      this.sword.parent = this.hand;
+      this.sword.position.copyFrom(GRIP);
+      inHand();
+      return;
+    }
+    this.sword.parent = this.hip;
+    const out = BULKY_HIP * Math.max(0, this.build);
+    this.sword.position.set(out, 0, 0);
+    turn.copyFromFloats(0, 0, 0, 1);
+    if (this.inHand <= 0) return;
+    inHand();
+    const there = Matrix.Compose(Vector3.One(), turn, GRIP).multiply(this.hand.computeWorldMatrix(true)).multiply(Matrix.Invert(this.hip.computeWorldMatrix(true)));
+    const [size, goal, at] = [new Vector3(), new Quaternion(), new Vector3()];
+    there.decompose(size, goal, at);
+    // The hand's space is mirrored, the hip's isn't. Half a turn puts the edge on the same side in both.
+    if (size.x * size.y * size.z < 0) goal.multiplyInPlace(Quaternion.RotationAxis(Vector3.Forward(), Math.PI));
+    const k = this.inHand * this.inHand * (3 - 2 * this.inHand);
+    Vector3.LerpToRef(this.sword.position, at, k, this.sword.position);
+    Quaternion.SlerpToRef(Quaternion.Identity(), goal, k, turn);
   }
 
   newMove(): void {
@@ -110,7 +174,7 @@ class Trail {
     this.outer = Array.from({ length: count }, (_, i) => new Vector3(0, 0.001, i * 0.001));
     const glow = (strength: number) => this.inner.map((_, i) => new Color4(1, 1, 1, strength * (i / (count - 1)) ** 1.5));
     this.mesh = MeshBuilder.CreateRibbon("bladeTrail", { pathArray: [this.inner, this.outer], updatable: true, colors: [...glow(0), ...glow(0.45)] }, scene);
-    const mat = glowing(scene, "trailMat", BLADE_COLOR);
+    const mat = glowing(scene, "trailMat", TRAIL_COLOR);
     mat.disableLighting = true;
     mat.backFaceCulling = false;
     this.mesh.material = mat;

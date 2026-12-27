@@ -114,6 +114,8 @@ Works on the ground only in M1. An air dash is an upgrade-tree candidate.
 
 **Player fantasy:** a fast, weighty energy-blade dance where every swing feels like it was meant to land.
 
+**The sword itself (#51, 2026-12-26):** folds into its hilt, which hangs on his hip, whenever there's nobody to fight. That is only for show: pressing LMB swings exactly as fast from the hip as from the hand. The sword is shorter than the old beam, but **the reach below is unchanged**, so a hit can land a bit beyond the tip; the arc of light shows how far.
+
 ### Light combo (tap LMB)
 
 | Hit | Windup | Active | Recovery | Damage | Reach / arc | Lunge |

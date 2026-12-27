@@ -7,6 +7,8 @@ export type { AssetContainer } from "@babylonjs/core/assetContainer";
 export { MorphTarget } from "@babylonjs/core/Morph/morphTarget";
 export { MorphTargetManager } from "@babylonjs/core/Morph/morphTargetManager";
 export { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+export { Bone } from "@babylonjs/core/Bones/bone";
+export { Skeleton } from "@babylonjs/core/Bones/skeleton";
 export { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 export type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 export type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";

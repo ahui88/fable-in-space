@@ -36,6 +36,7 @@ import { Sounds } from "./fx/sounds";
 import { Hero } from "./hero/hero";
 import { HeroLook } from "./hero/heroLook";
 import { HeroModel } from "./hero/heroModel";
+import { SwordModel } from "./hero/swordModel";
 import { PeopleModels } from "./people/peopleModels";
 import { Director } from "./story/director";
 import { readSave, useTestSave, writeSave } from "./story/save";
@@ -97,8 +98,8 @@ async function start(): Promise<void> {
   const input = new Input(canvas, settings.bindings);
   const places = isRange ? null : new Places(scene, new Lighting(scene), { overtime: buildMiningTown, casino: buildCasino, office: buildHeadOffice, painted: buildPaintedPlanet, ship: buildShipInterior });
   const level: Level = places?.enter("overtime") ?? buildTestLevel(scene);
-  const [people, enemyModels] = await Promise.all([PeopleModels.load(scene, level.shadows), EnemyModels.load(scene)]);
-  const hero = new Hero(scene, level.spawnPoint, HeroModel.create(scene, people, level.shadows));
+  const [people, enemyModels, sword] = await Promise.all([PeopleModels.load(scene, level.shadows), EnemyModels.load(scene), SwordModel.load(scene)]);
+  const hero = new Hero(scene, level.spawnPoint, HeroModel.create(scene, people, sword, level.shadows));
   const cam = new ChaseCamera(scene);
   scene.activeCamera = cam.camera;
   const film = new Film(scene, cam.camera);

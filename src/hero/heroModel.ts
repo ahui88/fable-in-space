@@ -18,6 +18,7 @@ import { Performer } from "../people/performer";
 import { PoseLayer } from "../people/pose";
 import { Spring } from "../people/random";
 import type { FighterPose, Layer, Shot } from "./heroAnimator";
+import type { SwordModel } from "./swordModel";
 import { Track } from "./track";
 import { WeaponView } from "./weaponView";
 
@@ -69,7 +70,7 @@ export class HeroModel {
     this.root = new TransformNode("heroModel", scene);
   }
 
-  static create(scene: Scene, people: PeopleModels, shadows: ShadowGenerator): HeroModel {
+  static create(scene: Scene, people: PeopleModels, sword: SwordModel, shadows: ShadowGenerator): HeroModel {
     const model = new HeroModel(scene);
     model.person = people.create({ ...HERO_LOOK, beard: true }, "hero"); // the beard waits until he's old enough (heroLook.ts)
     model.person.restyle(HERO_LOOK);
@@ -80,7 +81,7 @@ export class HeroModel {
       const tracks = (from: Map<string, Track>) => model.bones.map((b) => from.get(b.node.name) ?? null);
       model.clips.set(name as Clip, { length: clip.length, turns: tracks(clip.turns), places: tracks(clip.places) });
     }
-    model.weapons = new WeaponView(scene, model.bone(BONES.hand).node, shadows);
+    model.weapons = new WeaponView(scene, sword, model.bone(BONES.hand).node, model.bone(BONES.hips).node, model.root, shadows);
     return model;
   }
 
@@ -152,15 +153,15 @@ export class HeroModel {
     if (isSeen) this.person.face().pose(this.actor.face.now, this.actor.eyes);
   }
 
-  /** @param away nobody to fight: the weapons are put away */
+  /** @param away nobody to fight: the sword is folded up on his hip */
   showWeapons(p: FighterPose, aiming: boolean, away = false): void {
     const a = p.action;
     const swinging = a?.kind === "swing" && (a.phase === "active" || (a.phase === "windup" && a.progress > HERO_ANIM.trail.fromWindup));
     const hitting = swinging || p.action?.kind === "plunge" || (p.action?.kind === "slam" && p.action.seconds < 0.08);
     if (p.action?.kind !== this.lastPose?.kind) this.weapons.newMove();
     this.lastPose = p.action;
-    this.weapons.show(p, aiming, hitting, this.clock);
-    if (away && !p.action && !aiming) this.weapons.putAway();
+    this.weapons.build = this.person.look.build ?? 0;
+    this.weapons.show(p, aiming, hitting, !away, this.clock);
   }
 
   /**

@@ -11,7 +11,7 @@
 
 import { Color3, HemisphericLight, Mesh, StandardMaterial, Texture, TransformNode, Vector3, type AbstractMesh, type Scene } from "../core/babylon";
 import { HDRCubeTexture, PBRMaterial, SphericalPolynomial, VertexBuffer } from "../core/babylonModels";
-import { dataUrlBytes } from "../core/dataUrl";
+import { unpack } from "../core/packed";
 import { film } from "../look/skies";
 import type { Lighting, ShipCondition } from "./place";
 import { drawInstruments } from "./shipScreens";
@@ -309,15 +309,6 @@ export async function prefetchShip(condition: ShipCondition): Promise<void> {
 
 function drop(look: Look): void {
   for (const x of look.drop.reverse()) x.dispose();
-}
-
-/** The file is zipped: a third of the size. */
-async function unpack(from: string): Promise<ArrayBuffer> {
-  const inside = dataUrlBytes(from);
-  const answer = inside ? null : await fetch(from);
-  if (answer && !answer.ok) throw new Error(`${from}: ${answer.status}`);
-  const stream = new Blob([inside ?? (await (answer as Response).arrayBuffer())]).stream().pipeThrough(new DecompressionStream("gzip"));
-  return new Response(stream).arrayBuffer();
 }
 
 /** Phones: the same picture with fewer pixels. @param most its new width */

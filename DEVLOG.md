@@ -4,6 +4,20 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-26 — A sword called Overhead (#51)
+
+**Built** (design chosen by Anthony from four previews; mode: Just build it)
+- **Hull plates on a live wire,** with an edge that gets hotter as you fight. A third smaller than in the preview.
+- **It folds up** when there's nobody to fight, and only the hilt hangs on his hip.
+- Sitting in the pilot's seat no longer opens the map by itself.
+
+**Learned (concepts)**
+- *Bones aren't just for bodies.* Every plate of the sword is a bone, like a finger. The graphics card moves them all at once.
+- *Show can be slow, rules can't.* Unfolding takes 0.4 s when there's time and 0.07 s when you attack. The hit always lands on the same tick.
+- *Cheat where nobody looks.* Each folded plate shrinks a little so the stack fits inside the hilt.
+
+---
+
 ## 2026-12-26 — The ship gets real (#50)
 
 **Built** (look chosen by Anthony after three rounds of previews; mode: Just build it)
