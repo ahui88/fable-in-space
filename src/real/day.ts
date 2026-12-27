@@ -84,6 +84,7 @@ export class Day {
   /** 0..1: how much the street lamps are needed. */
   dark = 0;
   private haze: PostProcess | null = null;
+  private isHazy = false;
   private lamps: PointLight[] = [];
   private isOn = false;
   private detail: Film["graphics"] | null = null;
@@ -173,7 +174,11 @@ export class Day {
     if (ip.colorCurves) ip.colorCurves.globalSaturation = now.saturation + v.saturation - plain.saturation;
     if (this.film.graphics === "full" && !this.haze) this.makeHaze();
     if (this.film.graphics !== "full" && this.haze) this.dropHaze();
-    const mode = this.haze ? 0 : 2;
+    if (this.haze && !this.isHazy && this.haze.isReady()) {
+      this.camera.attachPostProcess(this.haze, 0); // not before: while its shader is being made, there'd be no picture to work on
+      this.isHazy = true;
+    }
+    const mode = this.isHazy ? 0 : 2;
     if (scene.fogMode !== mode) scene.fogMode = mode;
     scene.fogDensity = now.thick * 0.8 * v.haze;
     scene.fogColor.set(...(now.haze.map((v) => Math.pow(v, 1 / 1.6)) as RGB));
@@ -205,6 +210,7 @@ export class Day {
   private makeHaze(): void {
     const { scene, camera } = this;
     const depth = scene.enableDepthRenderer(camera, false, true);
+    let age = 0; // it fades in: the first pictures don't know yet how far away things are, and would be all fog
     const p = (this.haze = new PostProcess("haze", "haze", ["inv", "eye", "sun", "hazeA", "hazeB", "k", "far"], ["depthSampler"], 1, null, 2, scene.getEngine(), false, null, 2));
     p.onApply = (e) => {
       const { now } = this;
@@ -213,15 +219,15 @@ export class Day {
       e.setVector3("sun", this.toSun);
       e.setFloat3("hazeA", ...now.haze);
       e.setFloat3("hazeB", ...now.glare);
-      e.setFloat4("k", now.thick * (this.film.seen?.haze ?? 1), 0.09, this.isNight ? 0 : 1, 0);
+      e.setFloat4("k", now.thick * (this.film.seen?.haze ?? 1) * Math.min(1, Math.max(0, age++ - 15) / 25), 0.09, this.isNight ? 0 : 1, 0);
       e.setFloat2("far", camera.minZ, camera.maxZ);
       e.setTexture("depthSampler", depth.getDepthMap());
     };
-    camera.attachPostProcess(p, 0);
   }
   private dropHaze(): void {
     if (!this.haze) return;
-    this.camera.detachPostProcess(this.haze);
+    if (this.isHazy) this.camera.detachPostProcess(this.haze);
+    this.isHazy = false;
     this.haze.dispose(this.camera);
     this.haze = null;
     this.scene.disableDepthRenderer(this.camera);

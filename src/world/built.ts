@@ -33,8 +33,12 @@ async function loadStack(scene: Scene, size: number): Promise<Stack> {
     const at = url(name);
     if (!at) return null;
     const image = new Image();
-    image.src = at;
-    await image.decode();
+    // Not image.decode(): that would unpack all of them at once, a few hundred MB
+    await new Promise((done, fail) => {
+      image.onload = done;
+      image.onerror = () => fail(new Error(`${name} didn't load`));
+      image.src = at;
+    });
     return image;
   };
   const read = (image: HTMLImageElement, to: number): Uint8ClampedArray => {
