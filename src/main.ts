@@ -76,6 +76,8 @@ import { isPlaytest, Playtest, tester } from "./playtest/playtest";
 import { Day } from "./real/day";
 import { ground } from "./real/body";
 import { realLook } from "./real/look";
+import { STRAW } from "./config/townData";
+import { Saloon, type Lit } from "./world/saloon";
 import { buildTownGround, townHeight } from "./real/townGround";
 import { Passersby } from "./real/passersby";
 import { PreviewPanel } from "./real/panel";
@@ -129,6 +131,35 @@ async function start(): Promise<void> {
     ground.height = here && realLook.on ? townHeight : () => 0;
   };
   const panel = day && new PreviewPanel(day);
+  const saloon = places && new Saloon(scene, level.shadows, people, () => viewpointColor(), () => sounds.play("hinge"));
+  const viewpointColor = () => viewAt(viewpoint.mood).color;
+  const gusAt = { old: { at: new Vector3(-6.9, 0, -2), yaw: Math.PI / 2 }, bar: { at: new Vector3(STRAW.at[0] + STRAW.gus.at[0], STRAW.floor, STRAW.at[2] + STRAW.gus.at[1]), yaw: STRAW.gus.yaw } };
+  const lit: Lit[] = [];
+  /** The saloon you can walk into, or the house that used to stand there. */
+  const showSaloon = (dt: number) => {
+    if (!saloon || !day || !places) return;
+    const isHere = places.here.id === "overtime" && !places.isAsleep;
+    if (isHere) void saloon.load(film.graphics === "light").catch((e) => console.warn("The saloon didn't load", e));
+    const isIn = isHere && saloon.isShown && Saloon.holds(hero.feet);
+    const wants = saloon.isReady && isHere && (realLook.on || isIn);
+    if (wants !== saloon.isShown && isHere) {
+      saloon.show(wants);
+      if (!wants) saloon.empty();
+      places.here.show("old straw", !wants);
+      places.here.people.gus = wants ? gusAt.bar : gusAt.old;
+      director?.resettle("gus");
+    } else if (!isHere && saloon.isShown) saloon.show(false);
+if (director && seenDirector !== director) {
+      seenDirector = director;
+      lit.length = 0;
+      const { dog } = director;
+      lit.push({ at: hero.root.position, meshes: () => hero.root.getChildMeshes() }, { at: dog.at, meshes: () => dog.parts });
+    }
+    const gus = director?.folk.get("gus");
+    if (gus && !lit.some((l) => l.at === gus.at)) lit.push({ at: gus.at, meshes: () => gus.everything, isGone: () => !saloon.isShown });
+    saloon.update(dt, day.hour, day.dark, scene.imageProcessingConfiguration.exposure, lit);
+  };
+  let seenDirector: Director | null = null;
   const passersby = places && new Passersby(people);
 
   // ── Combat ───────────────────────────────────────────────────────────────
@@ -455,6 +486,7 @@ async function start(): Promise<void> {
     (places?.here ?? level).update?.(isWaiting ? 0 : step, center);
     day?.update(isWaiting ? 0 : step, places?.here.id === "overtime" && !places.isAsleep, center);
     showLand();
+    showSaloon(isWaiting ? 0 : step);
     if (day) passersby?.update(isWaiting ? 0 : step, places?.here.id === "overtime" && !places.isAsleep, day.hour, hero.position);
     panel?.update(menus.isTitleOpen, director?.box.isOpen ?? false);
     places?.lighting.follow(center);
@@ -658,7 +690,7 @@ async function start(): Promise<void> {
   }
 
   // Handy for poking at things from the browser console: `game.hero`, `game.scene`, ...
-  const game: Record<string, unknown> = { day, passersby, viewpoint, film, brush, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director, playtest };
+  const game: Record<string, unknown> = { day, saloon, passersby, viewpoint, film, brush, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director, playtest };
   (window as unknown as { game: unknown }).game = game;
 
   engine.runRenderLoop(() => scene.render());

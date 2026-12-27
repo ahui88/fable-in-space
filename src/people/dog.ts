@@ -88,6 +88,10 @@ export class Dog {
   private root: TransformNode;
   private nodes = {} as Record<Part, TransformNode>;
   private meshes: Mesh[] = [];
+  /** What he's made of. */
+  get parts(): readonly Mesh[] {
+    return this.meshes;
+  }
   private mat: PBRMaterial;
   private trail: Vector3[] = [];
   private yaw = 0;

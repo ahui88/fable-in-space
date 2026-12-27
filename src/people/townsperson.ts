@@ -130,6 +130,11 @@ export class Townsperson {
     return this.figure.person.meshes;
   }
 
+  /** Every mesh of him, the lifelike body's too. */
+  get everything(): AbstractMesh[] {
+    return this.figure.root.getChildMeshes();
+  }
+
   get isAround(): boolean {
     return this.isHere;
   }

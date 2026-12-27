@@ -309,6 +309,12 @@ export class Director {
     if (place.id === "casino") this.crowd ??= (place as Casino).crowd.map((x) => new Bystander(people, x.look, x, x.dances));
   }
 
+  /** Somebody's spot has changed: go there. */
+  resettle(id: PersonId): void {
+    const spot = this.place.people[id];
+    if (spot) this.folk.get(id)?.moveTo(spot);
+  }
+
   /** Through a door, or across the galaxy. */
   private travel(title: string, text: string, isFlight: boolean, go: () => void, then: () => void = () => {}): void {
     const { hud, input, save } = this.s;

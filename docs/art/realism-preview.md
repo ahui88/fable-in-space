@@ -10,6 +10,17 @@
 - **Ground** (`townGround.ts`): ruts, stones, dry grass. Up to a few centimeters, only for the eye. Feet follow it.
 - **Passers-by** (`passersby.ts`), **panel** (`panel.ts`): a clock, and the switch.
 
+## The Last Straw (2026-12-27)
+Anthony: "Get started with The Last Straw, we'll also like to be able to enter buildings so build that out."
+
+- **You walk in** through two swinging doors: no button, no loading screen. Gus stands behind his bar. Three regulars come and go by the hour. Doors, collisions, light on people: `src/world/saloon.ts`. Numbers: `src/config/townData.ts`.
+- **What it's made of:** scanned planks, iron and furniture (Poly Haven, CC0). Every surface is a layer in one stack of pictures, so one material draws it all (`src/world/built.ts`).
+- **Light:** how much sky and how much lamplight reaches each spot is worked out beforehand and mixed by the hour. The sun is real: it moves, and falls in through windows and skylight.
+- **With today's look (B)** the old house stands there, and Gus in front of it.
+- **Make another building:** `scripts/buildings/`: `kit.py` (carpentry), `saloon.py` (this one), `layers.py` and `signs.py` (pictures), then `light.py saloon look 12` for test pictures, `light.py saloon bake 48` for the light (8 minutes), `light.py saloon look 160 mirror`, `pack.py saloon`. Test: `scripts/saloon-test.py`.
+
+**Not yet:** the other four houses stay closed. The mirror shows the empty room, not you. You can't sit down or break anything.
+
 ## Rebuild the people
 `scripts/real-people/`: `cast.py` (who plays whom), `build.py` (Blender), `pack.mjs`, `moves.py`, `ground.py`. Publish build: `npx vite build -c vite.preview.config.ts`.
 

@@ -9,6 +9,7 @@
 import { Color3, Matrix, PointLight, Vector3, type Camera, type DirectionalLight, type HemisphericLight, type Scene } from "../core/babylon";
 import "@babylonjs/core/Rendering/depthRendererSceneComponent";
 import { Effect, PostProcess } from "../core/babylonModels";
+import { STRAW } from "../config/townData";
 import { VIEWS } from "../config/viewData";
 import type { Film } from "../look/film";
 import { film as shared, surroundings, type SkyLook } from "../look/skies";
@@ -62,6 +63,10 @@ const LAMPS: RGB[] = [];
 for (const z of [-21, -8, 14]) for (const s of [-1, 1]) LAMPS.push([s * 5.45, 3.75, z]);
 for (const [x, z] of [[-16.5, 26], [16.5, 34.5], [-16.8, 31]]) LAMPS.push([x - Math.sign(x) * 0.95, 3.75, z]);
 
+/** Those on the saloon's porch hang low: people stand right under them. */
+const STREET = LAMPS.length;
+for (const [x, y, z] of STRAW.porchLamps) LAMPS.push([STRAW.at[0] + x, y, STRAW.at[2] + z]);
+
 Effect.ShadersStore.hazeFragmentShader = `precision highp float; varying vec2 vUV; uniform sampler2D textureSampler, depthSampler; uniform mat4 inv; uniform vec3 eye, sun, hazeA, hazeB; uniform vec4 k; uniform vec2 far;
  void main(){ vec4 c=texture2D(textureSampler,vUV); float d=texture2D(depthSampler,vUV).r; vec4 q=inv*vec4(vUV*2.0-1.0,1.0,1.0); vec3 r=normalize(q.xyz/q.w-eye);
  vec4 f0=inv*vec4(0.0,0.0,1.0,1.0); vec3 fw=normalize(f0.xyz/f0.w-eye); bool sky=d>0.999||d<=0.0; float L=sky?260.0:max(0.0,d*(far.y+far.x)-far.x)/max(dot(r,fw),0.2);
@@ -76,6 +81,8 @@ export class Day {
   hour = 16.4;
   /** Game hours per real second. A whole day takes sixteen minutes. */
   pace = 24 / (16 * 60);
+  /** 0..1: how much the street lamps are needed. */
+  dark = 0;
   private haze: PostProcess | null = null;
   private lamps: PointLight[] = [];
   private isOn = false;
@@ -173,13 +180,14 @@ export class Day {
 
     // The two nearest lamps shine for real. The others only look like it.
     const dark = Math.min(1, Math.max(0, (now.exposure - 1.02) / 0.14)) * (this.hour > 12 || this.hour < 7 ? 1 : 0);
-    const near = LAMPS.map((p) => ({ p, d: Math.hypot(p[0] - hero.x, p[2] - hero.z) })).sort((a, b) => a.d - b.d);
+    this.dark = dark;
+    const near = LAMPS.map((p, k) => ({ p, power: k < STREET ? 150 : 34, d: Math.hypot(p[0] - hero.x, p[2] - hero.z) })).sort((a, b) => a.d - b.d);
     this.lamps.forEach((l, i) => {
-      const { p, d } = near[i];
+      const { p, d, power } = near[i];
       l.position.set(...p);
       // Fades out before another one takes its place
       const next = near[this.lamps.length].d;
-      l.intensity = 150 * dark * Math.min(1, Math.max(0, (next - d) / 3 + (i === 0 ? 0.4 : 0)));
+      l.intensity = power * dark * Math.min(1, Math.max(0, (next - d) / 3 + (i === 0 ? 0.4 : 0)));
     });
   }
 
