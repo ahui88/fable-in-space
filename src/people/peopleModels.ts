@@ -88,7 +88,7 @@ export class PeopleModels {
   private mouths!: Record<Body, Uint8Array>;
   private suit!: { parts: Uint8ClampedArray; facts: Uint8ClampedArray; look: Texture; relief: Texture };
 
-  private constructor(private readonly scene: Scene, private readonly shadows: ShadowGenerator) {
+  private constructor(readonly scene: Scene, readonly shadows: ShadowGenerator) {
     this.partMat = surface("parts", scene, { scale: 2.5 });
   }
 

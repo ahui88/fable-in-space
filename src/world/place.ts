@@ -164,6 +164,19 @@ export class Lighting {
     scene.environmentIntensity = 0.55 * (a.look?.mirror ?? 1) * (0.75 + 0.6 * this.view.shine);
   }
 
+  /** Back to how this place looks by itself. */
+  again(): void {
+    for (const s of this.seen) s.see(this.view);
+    this.apply();
+  }
+
+  /** The day moved on: the skies again, and what polished things mirror. */
+  repaint(pictures: Uint8Array[], strength: number): void {
+    for (const s of this.seen) s.see(this.view);
+    this.mirror?.update(pictures, 5, 0, false);
+    this.scene.environmentIntensity = strength;
+  }
+
   follow(hero: Vector3): void {
     this.sun.position.copyFrom(hero).subtractInPlace(this.sun.direction.scale(55));
   }
@@ -197,6 +210,10 @@ export class Places {
   }
 
   /** Switches off where you are, without going anywhere. enter() with the same place wakes it up. */
+  get isAsleep(): boolean {
+    return this.asleep.has(this.here.id);
+  }
+
   sleep(): void {
     this.leave(this.here.id);
   }

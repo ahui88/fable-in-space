@@ -66,6 +66,10 @@ export class Film {
     if (this.view) this.see(this.view);
   }
 
+  again(): void {
+    if (this.view) this.see(this.view);
+  }
+
   see(v: View): void {
     this.view = v;
     const ip = this.scene.imageProcessingConfiguration;

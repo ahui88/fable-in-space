@@ -73,6 +73,13 @@ import { Garage } from "./ui/garage";
 import { prefetchShip } from "./world/bakedShip";
 import { buildShipInterior } from "./world/shipInterior";
 import { isPlaytest, Playtest, tester } from "./playtest/playtest";
+import { Day } from "./real/day";
+import { ground } from "./real/body";
+import { realLook } from "./real/look";
+import { buildTownGround, townHeight } from "./real/townGround";
+import { Passersby } from "./real/passersby";
+import { PreviewPanel } from "./real/panel";
+import { TOWN_SKY } from "./world/miningTown";
 import { buildTestLevel } from "./world/testLevel";
 
 /** Seconds between automatic saves. Important moments save right away. */
@@ -105,6 +112,24 @@ async function start(): Promise<void> {
   const film = new Film(scene, cam.camera);
   const brush = new Brush(scene, cam.camera);
   const viewpoint = new Viewpoint();
+
+  // ── The lifelike preview ─────────────────────────────────────────────────
+  const day = places && new Day(scene, cam.camera, places.lighting, film, TOWN_SKY.look, TOWN_SKY.sun, TOWN_SKY.planets);
+  const land = places ? buildTownGround(scene, level.shadows) : [];
+  const flat = scene.getMeshByName("ground");
+  const showLand = () => {
+    const here = places?.here.id === "overtime" && !places.isAsleep;
+    for (const m of land) if (m.isEnabled() !== (here && realLook.on)) m.setEnabled(here && realLook.on);
+    const low = realLook.on ? -0.12 : 0;
+    if (flat && here && flat.position.y !== low) {
+      flat.unfreezeWorldMatrix();
+      flat.position.y = low;
+      flat.freezeWorldMatrix();
+    }
+    ground.height = here && realLook.on ? townHeight : () => 0;
+  };
+  const panel = day && new PreviewPanel(day);
+  const passersby = places && new Passersby(people);
 
   // ── Combat ───────────────────────────────────────────────────────────────
   const fx = new Effects(scene);
@@ -264,6 +289,7 @@ async function start(): Promise<void> {
     const view = viewAt(seenMood);
     places?.lighting.see(view);
     film.see(view);
+    day?.refresh();
     const side = viewpoint.lasting > SEEN_NEWS.at ? "good" : viewpoint.lasting < -SEEN_NEWS.at ? "evil" : null;
     if (side && director && !told.has(side) && !isPanelOpen()) {
       if (viewpoint.age > 5) storyHud.toast(SEEN_NEWS[side].title, SEEN_NEWS[side].text, side === "good" ? "#8fe6e0" : "#c9a37a");
@@ -427,6 +453,10 @@ async function start(): Promise<void> {
     if (menus.isTitleOpen) showTown((titleTime += step));
     const center = menus.isTitleOpen ? new Vector3(0, 0, -8) : hero.position;
     (places?.here ?? level).update?.(isWaiting ? 0 : step, center);
+    day?.update(isWaiting ? 0 : step, places?.here.id === "overtime" && !places.isAsleep, center);
+    showLand();
+    if (day) passersby?.update(isWaiting ? 0 : step, places?.here.id === "overtime" && !places.isAsleep, day.hour, hero.position);
+    panel?.update(menus.isTitleOpen);
     places?.lighting.follow(center);
     director?.box.setPaused(isWaiting);
     if (director && !isWaiting) director.frame(step);
@@ -628,7 +658,7 @@ async function start(): Promise<void> {
   }
 
   // Handy for poking at things from the browser console: `game.hero`, `game.scene`, ...
-  const game: Record<string, unknown> = { viewpoint, film, brush, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director, playtest };
+  const game: Record<string, unknown> = { day, passersby, viewpoint, film, brush, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director, playtest };
   (window as unknown as { game: unknown }).game = game;
 
   engine.runRenderLoop(() => scene.render());

@@ -8,6 +8,8 @@ import type { Clip } from "./clips";
 import type { PeopleModels, Person } from "./peopleModels";
 import type { Watched } from "./gaze";
 import type { Performer } from "./performer";
+import { isReal } from "../real/cast";
+import { RealBody } from "../real/body";
 import { PoseLayer } from "./pose";
 import { Wander } from "./random";
 
@@ -37,8 +39,11 @@ export class Figure {
   /** Above 0: how lively the recorded move is, 1 as recorded. */
   liveliness = 1;
 
+  private real: RealBody | null = null;
+
   constructor(private readonly people: PeopleModels, look: Look, name: string) {
     this.person = people.create(look, name);
+    if (isReal(name)) this.real = new RealBody(this.person, name, people.scene, people.shadows);
     this.turns = this.person.bones.map((b) => b.rotationQuaternion?.clone() ?? new Quaternion());
     this.layer = new PoseLayer(this.person.bones.map((b, i) => ({ name: b.name, turn: this.turns[i].clone() })));
     this.late = this.person.bones.map((b) => (LATE.find(([name]) => name.test(b.name)) as [RegExp, number])[1]);
@@ -96,10 +101,11 @@ export class Figure {
       if (this.stoop && /^spine_0[23]$/.test(b.name)) shown.multiplyInPlace(Quaternion.RotationAxis(X, this.stoop / 2));
       if (this.stoop && b.name === "neck_01") shown.multiplyInPlace(Quaternion.RotationAxis(X, -this.stoop * 0.7));
     });
-    if (!actor) return;
+    if (!actor) return void this.real?.update(dt, { move: this.move, isSeen: false }, null);
     actor.update(dt, you, this.layer.faces);
     this.layer.bend(this.person.bones.map((b) => b.rotationQuaternion as Quaternion), actor.posture);
-    if (showsFace) this.person.face().pose(actor.face.now, actor.eyes);
+    if (showsFace && !this.real?.isReady) this.person.face().pose(actor.face.now, actor.eyes);
+    this.real?.update(dt, { move: this.move, isSeen: showsFace }, actor);
   }
 
   /** Hold still at this moment of the move, like a picture of it. */

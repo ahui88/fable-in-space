@@ -18,6 +18,7 @@ import { Performer } from "../people/performer";
 import { PoseLayer } from "../people/pose";
 import { Spring } from "../people/random";
 import type { FighterPose, Layer, Shot } from "./heroAnimator";
+import { RealBody } from "../real/body";
 import type { SwordModel } from "./swordModel";
 import { Track } from "./track";
 import { WeaponView } from "./weaponView";
@@ -56,6 +57,8 @@ export class HeroModel {
   private clips = new Map<Clip, ClipTracks>();
   private weapons!: WeaponView;
   person!: Person;
+  real!: RealBody;
+  private shotKey = "";
   /** His face, eyes and posture. */
   readonly actor = new Performer("hero");
   private layer!: PoseLayer;
@@ -81,7 +84,8 @@ export class HeroModel {
       const tracks = (from: Map<string, Track>) => model.bones.map((b) => from.get(b.node.name) ?? null);
       model.clips.set(name as Clip, { length: clip.length, turns: tracks(clip.turns), places: tracks(clip.places) });
     }
-    model.weapons = new WeaponView(scene, sword, model.bone(BONES.hand).node, model.bone(BONES.hips).node, model.root, shadows);
+    model.real = new RealBody(model.person, "hero", scene, shadows);
+    model.weapons = new WeaponView(scene, sword, model.real.bone(BONES.hand), model.real.bone(BONES.hips), model.root, shadows);
     return model;
   }
 
@@ -100,7 +104,14 @@ export class HeroModel {
       for (const m of old.meshes) this.person.remove(m);
       this.worn.delete(extra);
     }
-    if (on && !this.worn.has(extra)) this.worn.set(extra, { hairColor, meshes: this.person.wear({ ...HERO_LOOK, extras: [extra], hairColor }) });
+    if (on && !this.worn.has(extra)) {
+      const meshes = this.person.wear({ ...HERO_LOOK, extras: [extra], hairColor });
+      this.worn.set(extra, { hairColor, meshes });
+      for (const m of meshes) {
+        this.real.keep(m);
+        m.parent = this.real.bone(m.name.split(" ").at(-2) ?? "Head");
+      }
+    }
     for (const m of this.worn.get(extra)?.meshes ?? []) m.setEnabled(on);
   }
 
@@ -111,6 +122,7 @@ export class HeroModel {
   /** @param pitch how far down the camera looks, for aiming */
   show(shot: Shot, pitch: number): void {
     this.clock = shot.clock;
+    this.shotKey = shot.key;
     // A new move: remember the pose we're in and blend away from it.
     if (shot.key !== this.key) {
       this.key = shot.key;
@@ -150,7 +162,8 @@ export class HeroModel {
   perform(dt: number, you: Watched | null, atEase: boolean, isSeen: boolean): void {
     this.actor.update(dt, you, this.layer.faces);
     this.layer.bend(this.bones.map((b) => b.node.rotationQuaternion as Quaternion), this.actor.posture, this.atEase.step(atEase ? 1 : 0, atEase ? 0.7 : 0.15, dt));
-    if (isSeen) this.person.face().pose(this.actor.face.now, this.actor.eyes);
+    if (isSeen && !this.real.isReady) this.person.face().pose(this.actor.face.now, this.actor.eyes);
+    this.real.update(dt, { moves: /^(move|calm)$/.test(this.shotKey) ? 1 : 0, isSeen }, this.actor);
   }
 
   /** @param away nobody to fight: the sword is folded up on his hip */

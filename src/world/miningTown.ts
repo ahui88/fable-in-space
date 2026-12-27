@@ -12,7 +12,7 @@ import {
 } from "../core/babylon";
 import { LAYER } from "../core/physics";
 import { softBox } from "../look/shapes";
-import { Planet, Sky } from "../look/skies";
+import { Planet, Sky, type SkyLook } from "../look/skies";
 import { sharedSurface, surface, tint } from "../look/surface";
 import { LevelKit, makeCrate, makeStatic, type SignStyle } from "./levelKit";
 import { parkedShip } from "./parkedShip";
@@ -620,10 +620,16 @@ function buildDust(scene: Scene): Mesh {
 }
 
 /** Late afternoon on a dry planet, with a striped neighbor. */
+/** Changed as the day goes by (real/day.ts). */
+export const TOWN_SKY: { look: SkyLook; sun: Vector3; planets: Vector3 } = {
+  look: { top: "#1f5f92", middle: "#5f9fb4", horizon: "#f3cfa2", below: "#a5694a", glow: "#ffb070", reach: 0.8, clouds: 0.42, cloudColor: "#fff0dc", cloudShade: "#b98a86", stars: 0.12 },
+  sun: new Vector3(0.62, -0.42, -0.5), // where it hangs in the sky, not exactly where the light comes from
+  planets: new Vector3(0.75, -0.35, 0.55),
+};
+
 function buildSky(scene: Scene, lighting: Lighting): Mesh[] {
-  const sun = new Vector3(0.62, -0.42, -0.5); // where it hangs in the sky, not exactly where the light comes from
-  const sky = new Sky(scene, { top: "#1f5f92", middle: "#5f9fb4", horizon: "#f3cfa2", below: "#a5694a", glow: "#ffb070", reach: 0.8, clouds: 0.42, cloudColor: "#fff0dc", cloudShade: "#b98a86", stars: 0.12 }, sun);
-  const front = new Vector3(0.75, -0.35, 0.55);
+  const { sun, planets: front } = TOWN_SKY;
+  const sky = new Sky(scene, TOWN_SKY.look, sun);
   const neighbor = new Planet(scene, "moon", { kind: "stripes", colors: ["#a9786f", "#d6a48f", "#f0d3bb"], air: "#ffe0c4", ring: "#f5d9bd" }, new Vector3(-70, 150, 340), 118, front, 0.3, "#a9bcbc");
   const small = new Planet(scene, "small moon", { kind: "rock", colors: ["#7f8f96", "#a9b9bb", "#dfe6e2"], air: "#e8f2f2" }, new Vector3(150, 175, 320), 24, front, 0.3, "#a9bcbc");
   lighting.watch(sky, neighbor, small);

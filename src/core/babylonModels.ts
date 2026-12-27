@@ -14,6 +14,7 @@ export type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 export type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 
 import "@babylonjs/core/Animations/animatable"; // playing animations
+import "@babylonjs/loaders/glTF/2.0/Extensions/KHR_mesh_quantization";
 import "@babylonjs/loaders/glTF/2.0/glTFLoader"; // .glb files
 import "@babylonjs/loaders/glTF/2.0/Extensions/EXT_texture_webp"; // small textures
 
