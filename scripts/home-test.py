@@ -133,10 +133,10 @@ async def main():
         check("tired: payday, and well rested", "Sleep" in w and await ev("S().rested") and await ev("game.fighter.comfort.xp") == 1.25 and await ev("S().credits") > credits and await ev("S().work.clock") < 20, [w, credits, await ev("S().credits")])
 
         # ── The pilot's seat ──
-        await at(-0.8, 10.65, 0, 3.8); w = await words(); await key("KeyF"); await ev("T.run(1)"); sits = await ev("game.hero.isSitting"); await shot("seat"); await ev("T.run(1)"); opened = await ev("game.map.isOpen"); await pg.keyboard.press("Escape"); await ev("T.run(0.2)")
-        await pg.wait_for_function("game.input.hasMouse", timeout=5000); still = await ev("game.hero.isSitting"); await walk(0.4); up = not await ev("game.hero.isSitting")
-        check("sit down, the map opens, and walking gets you up", "seat" in w and sits and opened and still and up, [w, sits, opened, still, up])
-        await at(-0.8, 10.65, 0, 3.8); await key("KeyF"); await ev("T.run(0.3)"); await walk(0.5); await ev("T.run(2)"); check("getting up at once: no map", not await ev("game.map.isOpen"))
+        await at(-0.8, 10.65, 0, 3.8); w = await words(); await key("KeyF"); await ev("T.run(6)"); sits = await ev("game.hero.isSitting"); alone = not await ev("game.map.isOpen"); framed = await ev("game.cam.hasShot"); await shot("seat"); check("sit down: only the view, no map", "seat" in w and sits and alone and framed, [w, sits, alone, framed])
+        w = await words(); await key("KeyF"); opened = await ev("game.map.isOpen"); await pg.keyboard.press("Escape"); await pg.wait_for_function("game.input.hasMouse", timeout=5000); await ev("T.run(2)")
+        still = await ev("game.hero.isSitting && game.cam.hasShot && !game.map.isOpen"); check("use it again: the map. Close it: still sitting, same view", "Where to" in w and opened and still, [w, opened, still])
+        await walk(0.4); check("walking gets you up, and the camera comes along", not await ev("game.hero.isSitting") and not await ev("game.cam.hasShot"))
 
         await at(-0.8, 10.65, 0, 3.8); await key("KeyF"); await ev("T.run(0.3)"); await key("KeyF"); once = await ev("game.map.isOpen"); await pg.keyboard.press("Escape"); await pg.wait_for_function("game.input.hasMouse", timeout=5000); await ev("T.run(2.5)")
         check("closed is closed: the map doesn't come back by itself", once and not await ev("game.map.isOpen"), once)

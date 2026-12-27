@@ -78,6 +78,10 @@ export class ChaseCamera {
   }
   private wantsShot = false;
 
+  get hasShot(): boolean {
+    return this.wantsShot;
+  }
+
   /** The hero is suddenly somewhere else: be there too, don't glide. */
   jump(yaw: number): void {
     this.yaw = yaw;

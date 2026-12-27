@@ -313,7 +313,6 @@ export class Director {
   private travel(title: string, text: string, isFlight: boolean, go: () => void, then: () => void = () => {}): void {
     const { hud, input, save } = this.s;
     if (this.isMoving) return;
-    this.forgetMap();
     this.isMoving = true;
     input.listen(() => {});
     void hud.curtain(title, text, isFlight, () => {
@@ -441,13 +440,7 @@ export class Director {
     else this.sinceBusy += dt;
     hero.isCalm = !world.isFighting && this.sinceBusy > 3 && !(place.isInYard(hero.feet) && this.sinceFight < 6);
     this.emoteCooldown = Math.max(0, this.emoteCooldown - dt);
-    if (this.untilMap > 0) {
-      this.untilMap -= dt;
-      if (!this.s.hero.isSitting) {
-        this.untilMap = 0; // changed his mind
-        this.s.cam.setShot(null);
-      } else if (this.untilMap <= 0) this.s.openPanel("map");
-    }
+    this.seatView();
     if (this.wasFighting && !this.s.world.isFighting && this.fightsLeft === 0 && this.story.rested) {
       this.story.rested = false;
       this.comfort();
@@ -959,13 +952,21 @@ export class Director {
     sounds.play("door");
     hero.sit(seat.at, seat.yaw);
     cam.jump(seat.yaw);
-    cam.setShot({ from: seat.at.add(new Vector3(-1.72, 1.7, -1.26)), to: seat.at.add(new Vector3(0.68, 0.2, 1.14)) });
-    this.untilMap = 1.5;
+    this.isSeated = true;
+    this.seatView();
   }
-  private untilMap = 0;
-  /** Something else has the screen now, so the map won't open by itself any more. */
-  forgetMap(): void {
-    this.untilMap = 0;
+  private isSeated = false;
+
+  /** In the pilot's seat the camera shows him and the view, also after a look at the map or a flight. Getting up ends it. */
+  private seatView(): void {
+    if (!this.isSeated) return;
+    const { hero, cam } = this.s;
+    const { seat } = this.place;
+    const isTalking = this.isBusyTalking;
+    if (!seat || !hero.isSitting) {
+      this.isSeated = false;
+      if (!isTalking) cam.setShot(null);
+    } else if (!isTalking && !cam.hasShot) cam.setShot({ from: seat.at.add(new Vector3(-1.72, 1.7, -1.26)), to: seat.at.add(new Vector3(0.68, 0.2, 1.14)) });
   }
 
   /** Someone from the board is waiting in the arena here. */
