@@ -456,7 +456,7 @@ async function start(): Promise<void> {
     day?.update(isWaiting ? 0 : step, places?.here.id === "overtime" && !places.isAsleep, center);
     showLand();
     if (day) passersby?.update(isWaiting ? 0 : step, places?.here.id === "overtime" && !places.isAsleep, day.hour, hero.position);
-    panel?.update(menus.isTitleOpen);
+    panel?.update(menus.isTitleOpen, director?.box.isOpen ?? false);
     places?.lighting.follow(center);
     director?.box.setPaused(isWaiting);
     if (director && !isWaiting) director.frame(step);

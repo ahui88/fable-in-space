@@ -66,6 +66,11 @@ export class Film {
     if (this.view) this.see(this.view);
   }
 
+  /** How the hero sees the world just now. */
+  get seen(): View | null {
+    return this.view;
+  }
+
   again(): void {
     if (this.view) this.see(this.view);
   }

@@ -17,7 +17,7 @@ export class PreviewPanel {
     const style = document.createElement("style");
     style.textContent = `#real-panel{position:fixed;left:50%;top:calc(3px + env(safe-area-inset-top));transform:translateX(-50%);z-index:9;display:flex;gap:10px;align-items:center;padding:3px 10px;border-radius:10px;background:#14100ed0;color:#f3e6d2;font:500 13px/1.2 system-ui,sans-serif;white-space:nowrap}
       #real-panel button{font:inherit;color:inherit;background:#ffffff1c;border:0;border-radius:7px;padding:5px 10px;cursor:pointer}#real-panel button:focus-visible,#real-panel input:focus-visible{outline:2px solid #ffb070}#real-panel input{width:150px;accent-color:#e8853a}#real-panel b{font-variant-numeric:tabular-nums;min-width:42px}
-      #real-panel kbd{font:600 11px system-ui;border:1px solid #ffffff55;border-radius:4px;padding:1px 5px;margin-right:5px}@media (max-width:700px){#real-panel{padding:5px 8px;gap:7px}#real-panel input{width:84px}#real-panel kbd{display:none}}`;
+      #real-panel kbd{font:600 11px system-ui;border:1px solid #ffffff55;border-radius:4px;padding:1px 5px;margin-right:5px}@media (pointer:coarse),(max-width:700px){#real-panel{left:calc(12px + env(safe-area-inset-left));top:calc(84px + env(safe-area-inset-top));transform:none;flex-direction:column;align-items:stretch;gap:5px;padding:6px 8px;width:126px;font-size:12px}#real-panel input{width:100%;height:22px;margin:0}#real-panel button{padding:7px 4px}#real-panel kbd{display:none}}@media (pointer:coarse) and (orientation:landscape){#real-panel.talk{top:8px}}@media (pointer:coarse) and (orientation:portrait),(max-width:700px) and (orientation:portrait){#real-panel{top:calc(170px + env(safe-area-inset-top))}}`;
     document.head.append(style);
     this.box.id = "real-panel";
     this.box.innerHTML = `<b></b><input type="range" min="0" max="24" step="0.05" aria-label="Time of day"><button type="button"></button><button type="button"></button>`;
@@ -46,8 +46,9 @@ export class PreviewPanel {
     this.isRunning = !this.isRunning;
   }
 
-  update(isHidden: boolean): void {
+  update(isHidden: boolean, isTalking: boolean): void {
     this.box.style.display = isHidden ? "none" : "flex";
+    this.box.classList.toggle("talk", isTalking);
     // Hold T: an hour in half a second
     this.day.pace = this.held ? 2 : this.isRunning ? this.pace : 0;
     if (this.held) this.day.refresh();
@@ -55,7 +56,7 @@ export class PreviewPanel {
     const text = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
     if (this.clock.textContent !== text) this.clock.textContent = text;
     if (document.activeElement !== this.slider) this.slider.value = String(this.day.hour);
-    const [run, look] = [`<kbd>T</kbd>${this.isRunning ? "Stop the clock" : "Run the clock"}`, `<kbd>B</kbd>${realLook.on ? "Show today's look" : "Show the lifelike look"}`];
+    const [run, look] = [`<kbd>T</kbd>${this.isRunning ? "Stop the clock" : "Run the clock"}`, `<kbd>B</kbd>${realLook.on ? "Show today's look" : "Show lifelike look"}`];
     if (this.run.innerHTML !== run) this.run.innerHTML = run;
     if (this.look.textContent !== look.replace(/<[^>]+>/g, "")) this.look.innerHTML = look;
   }

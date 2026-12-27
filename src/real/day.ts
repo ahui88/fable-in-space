@@ -9,6 +9,7 @@
 import { Color3, Matrix, PointLight, Vector3, type Camera, type DirectionalLight, type HemisphericLight, type Scene } from "../core/babylon";
 import "@babylonjs/core/Rendering/depthRendererSceneComponent";
 import { Effect, PostProcess } from "../core/babylonModels";
+import { VIEWS } from "../config/viewData";
 import type { Film } from "../look/film";
 import { film as shared, surroundings, type SkyLook } from "../look/skies";
 import type { Lighting } from "../world/place";
@@ -149,22 +150,25 @@ export class Day {
     else this.toSun.set(Math.cos(way) * 0.66, Math.sin(way) * 0.92 + 0.05, -Math.cos(way) * 0.75).normalize(); // it sets at the end of the street
     // A shadow that creeps along shimmers. A tenth of a degree at a time doesn't.
     if (Vector3.Dot(sun.direction, this.toSun) > -0.999998) sun.direction = this.toSun.scale(-1);
-    sun.intensity = now.sun;
+    const [v, plain] = [this.film.seen ?? VIEWS.plain, VIEWS.plain];
+    sun.intensity = now.sun * (v.sun / plain.sun);
     sun.diffuse.set(...now.sunColor);
-    sky.intensity = now.sky;
+    sky.intensity = now.sky * (v.ambient / plain.ambient);
     sky.diffuse.set(...now.skyColor);
     sky.groundColor.set(...now.ground);
     const ip = scene.imageProcessingConfiguration;
     // Every change here makes Babylon look at all materials again: rarely, and in small steps
-    const bright = Math.round(now.exposure * 50) / 50;
+    // Good and evil still color what the hero sees, on top of the hour
+    const contrast = Math.round(1.12 * (v.contrast / plain.contrast) * 50) / 50;
+    const bright = Math.round(now.exposure * (v.exposure / plain.exposure) * 50) / 50;
     if (Math.abs(ip.exposure - bright) > 0.001) ip.exposure = shared.exposure = bright;
-    if (ip.contrast !== 1.12) ip.contrast = shared.contrast = 1.12;
-    if (ip.colorCurves) ip.colorCurves.globalSaturation = now.saturation;
+    if (Math.abs(ip.contrast - contrast) > 0.001) ip.contrast = shared.contrast = contrast;
+    if (ip.colorCurves) ip.colorCurves.globalSaturation = now.saturation + v.saturation - plain.saturation;
     if (this.film.graphics === "full" && !this.haze) this.makeHaze();
     if (this.film.graphics !== "full" && this.haze) this.dropHaze();
     const mode = this.haze ? 0 : 2;
     if (scene.fogMode !== mode) scene.fogMode = mode;
-    scene.fogDensity = now.thick * 0.8;
+    scene.fogDensity = now.thick * 0.8 * v.haze;
     scene.fogColor.set(...(now.haze.map((v) => Math.pow(v, 1 / 1.6)) as RGB));
 
     // The two nearest lamps shine for real. The others only look like it.
@@ -201,7 +205,7 @@ export class Day {
       e.setVector3("sun", this.toSun);
       e.setFloat3("hazeA", ...now.haze);
       e.setFloat3("hazeB", ...now.glare);
-      e.setFloat4("k", now.thick, 0.09, this.isNight ? 0 : 1, 0);
+      e.setFloat4("k", now.thick * (this.film.seen?.haze ?? 1), 0.09, this.isNight ? 0 : 1, 0);
       e.setFloat2("far", camera.minZ, camera.maxZ);
       e.setTexture("depthSampler", depth.getDepthMap());
     };
