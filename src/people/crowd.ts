@@ -39,7 +39,7 @@ export class Figure {
   /** Above 0: how lively the recorded move is, 1 as recorded. */
   liveliness = 1;
 
-  private real: RealBody | null = null;
+  real: RealBody | null = null;
 
   constructor(private readonly people: PeopleModels, look: Look, name: string) {
     this.person = people.create(look, name);
