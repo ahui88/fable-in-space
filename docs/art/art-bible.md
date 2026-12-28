@@ -235,6 +235,21 @@ Dusty red rock, a pale evening sky, low sun. Shops in worn colors with false fro
 - **Where it is:** on his left hip with the muzzle down, in his hand in 0.13 s when he aims.
 - **Changing it:** shape in `scripts/guns/designs.py`, then `python3 scripts/guns/build.py D returnToSender` (four minutes; needs `pip install bpy opencv-python-headless`). Colors, words and numbers in `src/config/gunData.ts`. Where it sits in the fist and on the hip: the top of `src/hero/weaponView.ts`. A picture of any of the five: `python3 scripts/guns/shot.py <A..E> <hot 0 or 1> 40 1200 750 out.png`.
 
+### The other four blasters (#53) · *2026-12-28, awaiting playtest*
+
+Same rules as the starter: a real thing somebody would have lying around, worn, and you can read the heat on the gun itself.
+
+| Gun | Made of | How it shows heat | The shot |
+|---|---|---|---|
+| **Formal Complaint** | Blued steel, brass, walnut; its name engraved on the barrel | One of eight cells lights up per shot, and the cylinder turns. From 75% they're red | A long, pale blue bar. The biggest flash |
+| **Soup of the Day** | Copper pipe, a green enamel flask, a valve wheel | The coil glows from dark red to orange, a gauge needle climbs into the red | Six orange drops. They leave soup, noodles and carrot on the robot |
+| **Underhand** | The sword's hull plates on a glowing wire, cargo-strap grip | The plates slide apart, and the wire goes from teal over white to orange. Six bars on the back fill up, teal, then orange | A thin bar that turns from teal to nearly white |
+| **Kind Regards** | Teal enamel, chrome, ivory. A smile on each side | Four rings light up one by one, and with them a ring around the tail, for the one who holds it. The bulb at the tip goes from cream to orange | A blue ring that flies hole first |
+
+- **From behind first:** the player sees the back of the gun nearly all the time. Heat has to read from there, the sides are a bonus.
+- **Changing one:** shape in `scripts/guns/designs.py`, then `python3 scripts/guns/build.py <A, B, C or E> <name>` (about four minutes each). `part('...')` in there names what the game lights up or moves; `src/hero/gunModel.ts` knows what to do with `meter`, `spin`, `needle`, `plate 1` to `plate 7`, `label` and everything listed under `lights`.
+- **Never glow brighter than about 1.7** in one color: above that the film look turns orange into yellow.
+
 ## Open questions
 
 ### The sword, "Overhead" (#51) · *2026-12-26, awaiting playtest*

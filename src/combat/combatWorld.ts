@@ -12,7 +12,7 @@ import { BLASTER, ENDLESS_WAVE, ENEMIES, GRAVITY_WELL, MELEE_ATTACKERS_AT_ONCE, 
 import type { Gun } from "../config/gunData";
 import { TUNING } from "../config/tuning";
 import { UPGRADE_VALUES as UP } from "../config/upgradeData";
-import { Color3, MeshBuilder, StandardMaterial, Vector3, type Mesh, type PhysicsBody, type Scene } from "../core/babylon";
+import { Color3, Matrix, MeshBuilder, StandardMaterial, Vector3, type Mesh, type PhysicsBody, type Scene } from "../core/babylon";
 import { LAYER, WorldRays } from "../core/physics";
 import { PracticeLog, type PracticeResult } from "./practice";
 import { Enemy } from "../enemies/enemy";
@@ -52,6 +52,10 @@ interface Bolt {
   homing: Enemy | null;
   /** Which gun of the hero's fired it. */
   gun: Gun | null;
+  /** Meters it has flown. */
+  flown: number;
+  /** What it does to the next robot, if it jumps there. */
+  jump: number;
   mesh: Mesh;
 }
 
@@ -80,6 +84,10 @@ interface Hit {
   hitStop: number;
   shake: number;
   sound: SoundName | null;
+  /** Bolts: how much this wears down a shield. */
+  wear?: number;
+  /** One of many drops: add it up instead of showing a number each. */
+  tally?: boolean;
 }
 
 const heading = (yaw: number) => new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
@@ -90,6 +98,13 @@ export interface Wanted {
   mod: EnemyMod;
   /** All of them are the target, not only the first. */
   all: boolean;
+}
+
+/** Soup cools down on the way: how much of the damage is left after this many meters. */
+export function farShare(gun: Gun | null, meters: number): number {
+  if (!gun?.spray) return 1;
+  const { near, far, least } = gun.spray;
+  return 1 - (1 - least) * Math.min(1, Math.max(0, (meters - near) / (far - near)));
 }
 
 export class CombatWorld {
@@ -127,7 +142,9 @@ export class CombatWorld {
   private heroOnGround = true;
   /** The last tick was frozen by hit-stop. */
   private isFrozen = false;
-  private boltMats = new Map<Gun, StandardMaterial>();
+  private boltMats = new Map<string, StandardMaterial>();
+  /** Drops of one shot count as one number on the screen. */
+  private tally = new Map<Enemy, { damage: number; top: Vector3 }>();
   private stickers = new Map<Gun, Stickers>();
   private enemyBoltMat: StandardMaterial;
   private goldBoltMat: StandardMaterial;
@@ -368,22 +385,35 @@ export class CombatWorld {
     return best;
   }
 
-  fireHeroBolt(feet: Vector3, yaw: number, spreadDegrees: number): void {
+  fireHeroBolt(feet: Vector3, yaw: number, spreadDegrees: number, heat: number): void {
     const hand = this.hand(feet, yaw);
     const look = this.cam.lookDirection;
     let dir = this.aim(feet).point.subtract(hand).normalize();
     if (Vector3.Dot(dir, look) < 0.3) dir = look; // aiming at something closer than the gun itself
     const spread = (spreadDegrees * Math.PI) / 180;
-    const wobble = () => (Math.random() * 2 - 1) * spread;
-    dir = dir.add(new Vector3(wobble(), wobble(), wobble()).scale(0.7)).normalize();
+    const off = (by: number) => new Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).scale(by * 0.7);
+    dir = dir.add(off(spread)).normalize();
     const { gun } = this.hero;
-    const bolt = this.addBolt(hand, dir.scale(gun.boltSpeed), BLASTER.range, null);
-    bolt.gun = gun;
-    bolt.damage = this.hero.boltDamage;
-    bolt.pierce = this.hero.upgrades.has("piercing") ? 1 : 0;
-    if (this.hero.isBoosted) bolt.mesh.material = this.goldBoltMat;
+    const { spray } = gun;
+    for (let i = 0; i < (spray?.drops ?? 1); i++) {
+      // The first drop goes where you aim, the others around it.
+      const way = spray && i > 0 ? dir.add(off((spray.cone * Math.PI) / 180 / 0.7)).normalize() : dir;
+      const speed = gun.boltSpeed * (spray ? 0.9 + 0.2 * Math.random() : 1);
+      const bolt = this.addBolt(hand.clone(), way.scale(speed), spray?.range ?? BLASTER.range, null, null, heat);
+      bolt.gun = gun;
+      bolt.damage = this.hero.shotDamage(heat);
+      bolt.pierce = this.hero.upgrades.has("piercing") ? 1 : 0;
+      bolt.jump = (gun.jump?.damage ?? 0) * this.hero.boost;
+      if (this.hero.isBoosted) this.gild(bolt);
+    }
     this.sounds.play(gun.shot.sound);
-    this.cam.addShake(0.08);
+    this.cam.addShake(gun.kick);
+  }
+
+  /** Double damage: gold, and bigger. */
+  private gild(b: Bolt): void {
+    b.mesh.material = this.goldBoltMat;
+    b.mesh.scaling.setAll(1.35);
   }
 
   throwWell(feet: Vector3, yaw: number): void {
@@ -571,12 +601,15 @@ export class CombatWorld {
   }
 
   private tickBolts(dt: number): void {
+    this.tally.clear();
+    const jumped: Bolt[] = [];
     this.bolts = this.bolts.filter((b) => {
       if (b.homing && this.enemies.includes(b.homing)) {
         const speed = b.velocity.length();
         b.velocity = b.homing.center.subtract(b.position).normalize().scale(speed);
         b.mesh.lookAt(b.position.add(b.velocity));
       }
+      if (b.gun?.spray && !b.homing) b.velocity.y -= b.gun.spray.fall * dt;
       const to = b.position.add(b.velocity.scale(dt));
       const wall = this.rays.cast(b.position, to);
       const end = wall ? wall.point : to;
@@ -584,16 +617,23 @@ export class CombatWorld {
         for (let hit = this.firstEnemyHit(b.position, end, b.hit); hit; hit = this.firstEnemyHit(b.position, end, b.hit)) {
           b.hit.add(hit.enemy);
           const result = this.damageEnemy(hit.enemy, {
-            damage: b.damage,
+            damage: b.damage * farShare(b.gun, b.flown),
             style: b.style,
             from: b.position.subtract(b.velocity.scale(0.1)),
-            knockback: BLASTER.knockback,
+            knockback: b.gun?.knockback ?? BLASTER.knockback,
+            wear: b.gun?.shieldWear,
+            tally: b.gun?.spray !== undefined,
             staggers: false,
             hitStop: 0,
             shake: 0,
             sound: "hit",
           });
           if (b.gun) this.label(b.gun, hit.enemy, b.position, b.velocity);
+          if (result === "hit" && b.jump > 0) {
+            const next = this.passOn(b, hit.enemy, hit.point);
+            if (next) jumped.push(next);
+            b.jump = 0;
+          }
           if (result === "blocked" || b.pierce-- <= 0) return this.endBolt(b, hit.point);
         }
       } else if (lineHitsCapsule(b.position, end, this.heroFeet, TUNING.hero.height, TUNING.hero.radius) !== null) {
@@ -609,11 +649,35 @@ export class CombatWorld {
         return this.endBolt(b, wall.point);
       }
       b.position = to;
+      b.flown += b.velocity.length() * dt;
       b.rangeLeft -= b.velocity.length() * dt;
       if (b.rangeLeft > 0) return true;
       b.mesh.dispose();
       return false;
     });
+    this.bolts.push(...jumped);
+    for (const { top, damage } of this.tally.values()) this.hud.showDamage(top, damage, false);
+  }
+
+  /** Kind Regards: the shot is copied in to the nearest other robot it can see. */
+  private passOn(b: Bolt, from: Enemy, at: Vector3): Bolt | null {
+    const range = b.gun?.jump?.range ?? 0;
+    let next: Enemy | null = null;
+    let nearest = range;
+    for (const e of this.enemies) {
+      const d = Vector3.Distance(at, e.center);
+      if (e === from || b.hit.has(e) || d >= nearest || !this.rays.isClear(from.center, e.center, LAYER.world)) continue;
+      [next, nearest] = [e, d];
+    }
+    if (!next) return null;
+    const speed = b.velocity.length();
+    const copy = this.makeBolt(at.clone(), next.center.subtract(at).normalize().scale(speed), range * 2, null);
+    copy.gun = b.gun;
+    copy.damage = b.jump;
+    copy.homing = next;
+    copy.hit.add(from);
+    if (b.mesh.material === this.goldBoltMat) this.gild(copy);
+    return copy;
   }
 
   private endBolt(b: Bolt, at: Vector3): false {
@@ -624,9 +688,9 @@ export class CombatWorld {
 
   /** The hit leaves its paperwork. */
   private label(gun: Gun, enemy: Enemy, from: Vector3, velocity: Vector3): void {
-    if (!gun.labels) return;
+    if (!gun.marks) return;
     let stickers = this.stickers.get(gun);
-    if (!stickers) this.stickers.set(gun, (stickers = new Stickers(this.scene, gun.labels)));
+    if (!stickers) this.stickers.set(gun, (stickers = new Stickers(this.scene, gun.marks)));
     enemy.stick(stickers, from, velocity);
   }
 
@@ -719,7 +783,7 @@ export class CombatWorld {
     let share = 1;
     if (hit.shield !== "ignores" && e.blocks(hit.from)) {
       const spot = e.center.add(heading(e.facing).scale(e.data.radius + 0.3));
-      const breaks = hit.shield === "breaks" || (hit.style === "skill" && e.wearShield());
+      const breaks = hit.shield === "breaks" || (hit.style === "skill" && e.wearShield(hit.wear));
       this.fx.burst(spot, STEEL, breaks ? 18 : 5, breaks ? 9 : 5);
       this.sounds.play(breaks ? "shieldBreak" : "clang");
       if (!breaks) {
@@ -750,7 +814,8 @@ export class CombatWorld {
     e.push(heading(away).scale(hit.knockback * (this.rule?.knockback ?? 1)));
     e.flash();
 
-    this.hud.showDamage(top, dealt, hit.staggers);
+    if (hit.tally) this.tally.set(e, { damage: (this.tally.get(e)?.damage ?? 0) + dealt, top });
+    else this.hud.showDamage(top, dealt, hit.staggers);
     this.fx.burst(e.center, hit.style === "will" ? VIOLET : hit.style === "skill" ? CYAN : ORANGE, hit.staggers ? 8 : 4, 5);
     this.hitStop = Math.max(this.hitStop, hit.hitStop);
     if (hit.shake > 0) this.cam.addShake(hit.shake);
@@ -822,22 +887,37 @@ export class CombatWorld {
     return this.rays.isClear(chest, muzzle) ? muzzle : chest;
   }
 
-  private addBolt(from: Vector3, velocity: Vector3, range: number, enemyDamage: number | null, owner: Enemy | null = null): Bolt {
-    const fromHero = enemyDamage === null;
-    const { shot } = this.hero.gun;
-    const mesh = MeshBuilder.CreateBox("bolt", fromHero ? { width: shot.width, height: shot.height, depth: shot.length } : { width: 0.2, height: 0.2, depth: 0.5 }, this.scene);
-    mesh.material = fromHero ? this.boltMat(this.hero.gun) : this.enemyBoltMat;
-    mesh.isPickable = false;
-    mesh.position.copyFrom(from);
-    mesh.lookAt(from.add(velocity));
-    const bolt: Bolt = { position: from, velocity, rangeLeft: range, enemyDamage, owner, style: "skill", damage: 0, pierce: 0, hit: new Set(), homing: null, gun: null, mesh };
+  private addBolt(from: Vector3, velocity: Vector3, range: number, enemyDamage: number | null, owner: Enemy | null = null, heat = 0): Bolt {
+    const bolt = this.makeBolt(from, velocity, range, enemyDamage, owner, heat);
     this.bolts.push(bolt);
     return bolt;
   }
 
-  private boltMat(gun: Gun): StandardMaterial {
-    let m = this.boltMats.get(gun);
-    if (!m) this.boltMats.set(gun, (m = this.glow("heroBolt", new Color3(...gun.shot.color))));
+  private makeBolt(from: Vector3, velocity: Vector3, range: number, enemyDamage: number | null, owner: Enemy | null = null, heat = 0): Bolt {
+    const fromHero = enemyDamage === null;
+    const { shot } = this.hero.gun;
+    let mesh: Mesh;
+    if (!fromHero) mesh = MeshBuilder.CreateBox("bolt", { width: 0.2, height: 0.2, depth: 0.5 }, this.scene);
+    else if (shot.shape === "drop") mesh = MeshBuilder.CreateSphere("bolt", { diameterX: shot.width, diameterY: shot.height, diameterZ: shot.length, segments: 4 }, this.scene);
+    else if (shot.shape === "ring") {
+      mesh = MeshBuilder.CreateTorus("bolt", { diameter: shot.width, thickness: shot.height, tessellation: 20 }, this.scene);
+      mesh.bakeTransformIntoVertices(Matrix.RotationX(Math.PI / 2)); // flies hole first
+    } else mesh = MeshBuilder.CreateBox("bolt", { width: shot.width, height: shot.height, depth: shot.length }, this.scene);
+    mesh.material = fromHero ? this.boltMat(this.hero.gun, heat) : this.enemyBoltMat;
+    mesh.isPickable = false;
+    mesh.position.copyFrom(from);
+    mesh.lookAt(from.add(velocity));
+    const bolt: Bolt = { position: from, velocity, rangeLeft: range, enemyDamage, owner, style: "skill", damage: 0, pierce: 0, hit: new Set(), homing: null, gun: null, flown: 0, jump: 0, mesh };
+    return bolt;
+  }
+
+  /** One material per gun, and a few steps in between for one whose shots get hotter. */
+  private boltMat(gun: Gun, heat: number): StandardMaterial {
+    const { color, hotColor } = gun.shot;
+    const step = hotColor ? Math.round(heat * 4) / 4 : 0;
+    const key = `${gun.name} ${step}`;
+    let m = this.boltMats.get(key);
+    if (!m) this.boltMats.set(key, (m = this.glow("heroBolt", Color3.Lerp(new Color3(...color), new Color3(...(hotColor ?? color)), step))));
     return m;
   }
 

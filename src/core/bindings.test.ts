@@ -9,10 +9,10 @@ describe("Bindings", () => {
   });
   it("a new key replaces the old one", () => {
     const b = new Bindings();
-    expect(b.set("parry", "KeyR")).toBeNull();
-    expect(b.actionFor("KeyR")).toBe("parry");
+    expect(b.set("parry", "KeyT")).toBeNull();
+    expect(b.actionFor("KeyT")).toBe("parry");
     expect(b.actionFor("KeyE")).toBeUndefined();
-    expect(b.label("parry")).toBe("R");
+    expect(b.label("parry")).toBe("T");
   });
   it("says who loses the key when two actions want it", () => {
     const b = new Bindings();

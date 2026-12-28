@@ -48,6 +48,7 @@ export class Hud {
   private powerKey = "Q";
   private ready = false;
   private numbers: DamageNumber[] = [];
+  private gunTimer = 0;
   private announceTimer = 0;
   private lastText = new Map<HTMLElement, string>();
 
@@ -56,6 +57,7 @@ export class Hud {
       <style>
         #hud { position: fixed; inset: 0; pointer-events: none; overflow: hidden; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; color: #cfe6ff; }
         #hud > * { position: absolute; }
+        #hud .gun { left: 0; right: 0; top: calc(50% + 54px); text-align: center; font-weight: 700; letter-spacing: .03em; color: #fff3d8; text-shadow: 0 1px 3px #000, 0 0 10px #000; opacity: 0; transition: opacity .25s; }
         #hud .crosshair { left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px;
           border-radius: 50%; background: var(--c, #7fe3ff); box-shadow: 0 0 8px var(--c, #3fc8ff); opacity: .85; }
         #hud .crosshair::after { content: ""; position: absolute; inset: -10px; border: 2px solid var(--c, #7fe3ff); border-radius: 50%;
@@ -132,6 +134,7 @@ export class Hud {
       <svg class="heat" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" stroke-dasharray="0 ${RING}"/></svg>
       <div class="overheated">OVERHEATED</div>
       <div class="boost">DOUBLE DAMAGE</div>
+      <div class="gun"></div>
       <div class="title"><b>FABLE IN SPACE</b> · TEST RANGE</div>
       <div class="help"></div>
       <div class="debug"></div>
@@ -159,7 +162,7 @@ export class Hud {
     const move = (["moveForward", "moveLeft", "moveBack", "moveRight"] as const).map((a) => b.label(a)).join("");
     const rows: [string, string][] = [
       [move, "move"], [b.label("sprint"), "sprint"], [b.label("jump"), "jump"], [b.label("dodge"), "dodge"], [b.label("parry"), "parry (red eyes: yes, purple: dodge!)"],
-      [b.label("attack"), "blade (keep holding: heavy)"], [b.label("aim"), `aim, then ${b.label("attack").toLowerCase()} fires`], [b.label("power1"), "Gravity Well"],
+      [b.label("attack"), "blade (keep holding: heavy)"], [b.label("aim"), `aim, then ${b.label("attack").toLowerCase()} fires`], [b.label("nextGun"), "next blaster (or the wheel)"], [b.label("power1"), "Gravity Well"],
       [b.label("interact"), this.isStory ? "talk, use" : "start a wave"], [b.label("upgrades"), "upgrades"], [b.label("mirror"), "look at your hero"], ...(this.isStory ? [[b.label("work"), "jobs and shops"] as [string, string]] : []), [b.label("mute"), "sound on/off"],
       ...(this.isStory ? [[["emote1", "emote2", "emote3", "emote4"].map((e) => b.label(e as "emote1")).join(" "), "nod, dance, mock, threaten"] as [string, string]] : []),
       [b.label("toggleDebug"), "show/hide this"], ["Esc", "release the mouse"],
@@ -240,6 +243,14 @@ export class Hud {
       this.$(".boss").classList.toggle("raging", c.boss.raging);
     }
     this.text(".wave", c.wave + (c.muted ? "  ·  sound off" : ""));
+  }
+
+  /** Which blaster is in his hand now, for a moment. */
+  showGun(name: string): void {
+    this.text(".gun", name);
+    this.$(".gun").style.opacity = "1";
+    clearTimeout(this.gunTimer);
+    this.gunTimer = window.setTimeout(() => (this.$(".gun").style.opacity = "0"), 1300);
   }
 
   /** A big message in the middle that fades by itself. */

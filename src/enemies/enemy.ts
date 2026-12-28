@@ -111,13 +111,13 @@ export class Enemy {
     return this.data.speed === 0;
   }
 
-  /** A bolt hit the shield. @returns true when that was one too many. */
-  wearShield(): boolean {
+  /** A bolt hit the shield. @param by most guns count as one bolt. @returns true when that was one too many. */
+  wearShield(by = 1): boolean {
     const { shield } = this.data;
     if (!shield) return false;
-    this.shieldWear = this.sinceShieldHit > shield.recoverTime ? 1 : this.shieldWear + 1;
+    this.shieldWear = this.sinceShieldHit > shield.recoverTime ? by : this.shieldWear + by;
     this.sinceShieldHit = 0;
-    if (this.shieldWear < shield.bolts) return false;
+    if (this.shieldWear < shield.bolts - 1e-6) return false;
     this.shieldWear = 0;
     return true;
   }

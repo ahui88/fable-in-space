@@ -574,6 +574,31 @@ Not covered: real frame rate and feel, sound, a real phone, dinners (only read i
 - Tap aim and fire at the same moment. Does the first shot feel right?
 - Read the labels in a real fight. Funny, or too small?
 
+### #53 Four more blasters · 2026-12-28 · **Pass, awaiting playtest**
+
+Covered by `guns.test.ts`, the checks per gun in `combat-test.py`, and a QA pass that played the story path by script, stepped fights with a bot and took pictures. Everything under "Done when" works.
+
+Fixed the same day, and checked again with tests and pictures:
+- Medium: switching got around overheating (28 soup shots in 20 s without a lockout). The wait before cooling now belongs to the gun that fired last; `guns.test.ts` plays the trick and overheats after six.
+- Medium: Underhand and Kind Regards hid their heat from the player. Underhand has six bars on its back, Kind Regards a ring around its tail that closes in four steps.
+- Medium: not equal when you hold the trigger (9.4 to 18.9 a second). Soup is weaker (15 per shot, not 18); now 9.4 to 15.7, and the test checks both ways of playing.
+- Low: the workbench says how to switch; the wheel does nothing in flight; one flick on a touchpad is one step; Shift + wheel works sideways too; the message names the wheel if R is taken; SWAP has its own place on phones (no overlap at 844 x 390, 390 x 844, 320 x 568); a gun whose file didn't come is tried again every 10 s; Formal Complaint shoots pale blue and its cells have clean edges.
+
+Open:
+- Low: a splash of soup can hang in the air next to a drone's thin arm.
+- To judge by playing: soup and Underhand are still the strongest against one big robot, the starter and Kind Regards the weakest. Soup pays for it at a distance, Kind Regards gets it back with a second robot.
+
+Fine: the whole path (Nessa with 399 credits: no sale; 400; half price if you own the store; three bounties, not after two; workbench with 449 and with enough; Former Employee), message, sound, save and reload; a save without `guns` and with beaten bounties gets both guns and both messages; R while rolling, swinging, jumping and knocked out; not while someone is talking; a held R counts once; 1500 random presses (always exactly one gun, the right one, never away from him); a slow connection; hip and hand standing, running, jumping, rolling, sitting, knocked out, bulky; lettering the right way round in the hand; both graphics modes, good and evil; soup never on the eyes, also when aimed at them; soup and hot Underhand shots don't look like robots' bolts; Formal Complaint doesn't keep a Rusher from attacking (7 attacks in 15 s with every gun); Two-for-One Offer with Kind Regards hits the second robot twice, as written; double damage doubles every gun; nothing left behind after three rounds of 50 s fire (195 meshes, 108 materials, 51 textures each time); 0.6 ms for a soup shot and 8 more draw calls while the drops fly; Underhand itself costs about 13 more than the starter (its plates).
+
+Not covered: real frame rate and feel, how anything sounds, a real phone, a real mouse wheel or touchpad (sent by script), the casino's house rules with each gun, dinners, the wheel with a menu open (only read in the code: it's ignored), lettering on the hip (too small in the pictures).
+
+**Playtest questions for Anthony**
+- Fight a wave with Underhand without looking at the ring around the crosshair. Do you know how hot it is?
+- Beat the Regional Manager with soup, then with the starter. Is soup too good, or is walking up to him price enough?
+- Scroll the wheel in the middle of a fight, also while sprinting. Do you get the gun you wanted?
+- Formal Complaint on Overtime, at noon: do you see where your shots go?
+- Which one do you keep using after ten minutes, and which one never?
+
 ### Milestone 6: work, shops and rumors (#34-#37) · 2026-12-25 · **automated checks pass, awaiting playtest**
 
 Covered by `work-test.py` (25 checks) and a separate QA pass with bots and simulated shifts.

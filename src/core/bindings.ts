@@ -8,7 +8,7 @@
 
 export type Action =
   | "moveForward" | "moveBack" | "moveLeft" | "moveRight" | "sprint" | "jump" | "dodge"
-  | "attack" | "aim" | "parry" | "power1"
+  | "attack" | "aim" | "nextGun" | "parry" | "power1"
   | "interact" | "upgrades" | "mirror" | "work"
   | "emote1" | "emote2" | "emote3" | "emote4"
   | "mute" | "toggleDebug";
@@ -24,6 +24,7 @@ export const DEFAULT_KEYS: Record<Action, readonly string[]> = {
   dodge: ["AltLeft"],
   attack: ["Mouse0"],
   aim: ["Mouse2"],
+  nextGun: ["KeyR"],
   parry: ["KeyE"],
   power1: ["KeyQ"],
   interact: ["KeyF"],
@@ -41,7 +42,7 @@ export const DEFAULT_KEYS: Record<Action, readonly string[]> = {
 export const ACTION_NAMES: Record<Action, string> = {
   moveForward: "Move forward", moveBack: "Move back", moveLeft: "Move left", moveRight: "Move right",
   sprint: "Sprint", jump: "Jump", dodge: "Dodge",
-  attack: "Blade / fire", aim: "Aim", parry: "Parry", power1: "Gravity Well",
+  attack: "Blade / fire", aim: "Aim", nextGun: "Next blaster", parry: "Parry", power1: "Gravity Well",
   interact: "Talk / use", upgrades: "Upgrades", mirror: "Your hero", work: "Jobs and shops",
   emote1: "Emote: nod", emote2: "Emote: dance", emote3: "Emote: mock", emote4: "Emote: threaten",
   mute: "Sound on/off", toggleDebug: "Debug info",
@@ -116,6 +117,9 @@ export class Bindings {
     this.keys = next;
   }
 }
+
+/** "R or the wheel", or just the wheel for someone who uses R for something else. */
+export const gunKeys = (b: Bindings): string => (b.codes("nextGun").length ? `${b.label("nextGun")} or the wheel` : "The mouse wheel");
 
 const NAMES: Record<string, string> = {
   Mouse0: "Left click", Mouse1: "Middle click", Mouse2: "Right click", Mouse3: "Mouse 4", Mouse4: "Mouse 5",

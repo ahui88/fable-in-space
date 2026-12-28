@@ -4,6 +4,20 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-28 — Four more blasters (#53)
+
+**Built** (mode: Just build it)
+- **Formal Complaint, Soup of the Day, Underhand and Kind Regards.** Each shoots its own way, shows its heat its own way, and has to be earned, bought or built.
+- **R or the scroll wheel** switches, even in a fight. Phones have a SWAP button.
+- **Your hero's screen** lists your blasters, and says how to get the others.
+
+**Learned (concepts)**
+- *A test can hold a promise.* "Different, not better" is easy to say. Now a test plays a minute with each gun and fails if one does much more than the others.
+- *It caught a real mistake.* A gun that shoots slowly had time to cool between two shots, so it never overheated. On paper the numbers looked fine. Like a KPI: you only see that the definition is wrong when you run it on real data.
+- *Close the loophole in the rule, not in the code.* If switching cooled the gun, everybody would just keep switching. One sentence, "they share a battery", settles it.
+
+---
+
 ## 2026-12-27 — A blaster called Return to Sender (#52)
 
 **Built** (chosen by Anthony from five previews; mode: Just build it)
@@ -17,7 +31,7 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 - *Colors are rules.* A scanner's light is red, but red bolts mean "dodge". So this one shoots green.
 
 **Next**
-- The other four blasters, one by one: Formal Complaint, Soup of the Day, Underhand, Kind Regards.
+- The other four blasters: Formal Complaint, Soup of the Day, Underhand, Kind Regards.
 
 ---
 

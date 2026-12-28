@@ -7,6 +7,7 @@
 // Canon and tone: docs/narrative/story-bible.md.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { GunId } from "./gunData";
 import type { StoryState } from "../story/story";
 import { CASINO_LINES, CASINO_PEOPLE, HOUSE_NAME, type CasinoPersonId, type HouseEnding } from "./casinoData";
 import { CARGO, shopChoices, WORK_LINES, type ShopId } from "./workData";
@@ -256,7 +257,7 @@ export interface Line {
   note?: (s: StoryState) => string;
 }
 
-export type ItemId = "hardHat" | "moustache" | "warranty" | "lunch" | "shades" | "tuxedo" | "topHat" | "monocle" | "goldSuit" | "dogBow";
+export type ItemId = "hardHat" | "moustache" | "warranty" | "lunch" | "shades" | "tuxedo" | "topHat" | "monocle" | "goldSuit" | "dogBow" | "soupGun";
 export interface Item {
   name: string;
   price: number;
@@ -265,6 +266,8 @@ export interface Item {
   slot?: "head" | "eyes" | "face" | "body" | "dog";
   /** Who sells it. */
   shop: "nessa" | "odette";
+  /** Not to wear, but to shoot with. */
+  gun?: GunId;
 }
 export const ITEMS: Record<ItemId, Item> = {
   hardHat: { name: "Hard Hat (protects your image)", price: 30, shop: "nessa", slot: "head", thanks: "Suits you! Everything suits you. No refunds." },
@@ -273,6 +276,7 @@ export const ITEMS: Record<ItemId, Item> = {
   tuxedo: { name: "Tuxedo, barely haunted", price: 220, shop: "nessa", slot: "body", thanks: "Previous owner left it at the altar. And the altar, and the planet." },
   warranty: { name: "Extended Warranty (+25 health)", price: 150, shop: "nessa", thanks: "You're now covered against most of the things that'll happen to you." },
   lunch: { name: "Motivational Lunch (+15 health)", price: 80, shop: "nessa", thanks: "Don't ask what's motivating it." },
+  soupGun: { name: "Soup of the Day (blaster, hot)", price: 400, shop: "nessa", gun: "soupOfTheDay", thanks: "Point it away from your face. It bites back. The soup, I mean." },
   topHat: { name: "Top Hat (adds status)", price: 90, shop: "odette", slot: "head", thanks: "Taller already! Mind the chandeliers. They're on a tab." },
   monocle: { name: "Monocle (for half the problem)", price: 70, shop: "odette", slot: "eyes", thanks: "Now you can look at people the way we look at people." },
   goldSuit: { name: "Golden Suit, cooled by regret", price: 320, shop: "odette", slot: "body", thanks: "It's real gold paint! Don't sweat. Don't bend. Don't check the label." },
@@ -426,7 +430,7 @@ export const LINES: Record<string, Line> = {
   // ── The shop ──
   "nessa hello": { who: "nessa", text: "Company Store! Everything you need, at prices you'll remember. What can I sell you?", choices: [
     { text: "Something to wear.", to: "nessa wear", if: (s) => WEARABLE.some((id) => ITEMS[id].shop === "nessa" && !s.items.has(id)) },
-    { text: "Something that isn't clothes.", to: "nessa health", if: (s) => !s.items.has("lunch") || !s.items.has("warranty") || s.work.isOpen("overtime") },
+    { text: "Something that isn't clothes.", to: "nessa health", if: (s) => !s.items.has("lunch") || !s.items.has("warranty") || !s.items.has("soupGun") || s.work.isOpen("overtime") },
     heartChoice("nessa"),
     ...shopChoices("store"),
     { text: "Just looking.", to: "nessa bye" },
@@ -436,7 +440,7 @@ export const LINES: Record<string, Line> = {
     { text: "On second thought, no.", to: "nessa bye" },
   ] },
   "nessa health": { who: "nessa", text: "Smart. Your health is our most popular product. We're always running low.", choices: [
-    buy("lunch"), buy("warranty"), presentChoice("nessa"),
+    buy("lunch"), buy("warranty"), buy("soupGun"), presentChoice("nessa"),
     { text: "On second thought, no.", to: "nessa bye" },
   ] },
   "nessa bye": { who: "nessa", text: "Looking's two credits. I'm joking! It's three.", to: null },

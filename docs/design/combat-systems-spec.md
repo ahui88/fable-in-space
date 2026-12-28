@@ -196,21 +196,27 @@ That's 8 safe shots; the 9th overheats. Cooling down from 8 shots takes ~1.9 s, 
 ---
 
 
-## The five blasters · **approved 2026-12-27**, the starter built (#52), awaiting playtest
+## The five blasters · **approved 2026-12-27**, all built (#52, #53), awaiting playtest
 
-Anthony, 2026-12-27: likes all five designs. **Return to Sender is the starter.** The others are bought or earned from jobs and quests.
+Anthony, 2026-12-27: likes all five designs. **Return to Sender is the starter.** The others are bought or earned from jobs and quests, and each shoots differently at about equal damage. Switch with **R or the scroll wheel**, any time, also in a fight.
 
-**Rule: a new gun is a different way to fight, not a better number.** Over a whole fight each does about the same damage (11 to 17 a second, counting the cooling), so the starter never becomes junk. Heat, cooling, overheating and the Skill upgrades work the same on all of them. Numbers are first guesses, *to tune*.
+**Rule: a new gun is a different way to fight, not a better number.** Over a whole fight each does about the same damage, counting the cooling: `src/combat/guns.test.ts` checks that all five stay between 9 and 16 a second against one robot, both for someone careful and for someone who never lets go of the trigger. Overheating and the Skill upgrades work the same on all of them. All numbers live in `src/config/gunData.ts`. *To tune.*
 
-| Gun | How it shoots | Shots/s | Damage | Heat | How you get it |
+| Gun | How it shoots | Shots/s | Damage | Safe shots | How you get it |
 |---|---|---|---|---|---|
-| **Return to Sender** | Exactly today's blaster. Every hit leaves a label on the robot | 6 | 5 | 12% | You start with it |
-| **Formal Complaint** | Slow and heavy. One cell lights up per shot. Counts double against shields | 2.5 | 9 | 12% | Reward: all three bounties on Overtime |
-| **Soup of the Day** | Six drops in a cone. Strong up close, weak past 8 m | 1.4 | 6 x 3 | 19% | For sale in the Company Store |
-| **Underhand** | Hits harder the hotter it is. Best kept close to overheating | 6 | 3 cold, 9 hot | 12% | Built at the ship's workbench |
-| **Kind Regards** | The shot jumps on to a second robot ("cc") | 4.5 | 5, then 3 | 12% | Reward: the Former Employee of the Month bounty |
+| **Return to Sender** | Every hit leaves a label on the robot | 6 | 5 | 8 | You start with it |
+| **Formal Complaint** | Slow and heavy, pushes robots back. One cell lights up per shot. Four hits crack a shield, not eight | 2.5 | 9 | 8 | Beat all three bounties on Overtime, in any order |
+| **Soup of the Day** | Six drops in a cone. Full damage up to 8 m, a third from 16 m. The drops fall a little | 1.4 | 6 x 2.5 | 5 | Company Store, 400 credits (discounts count) |
+| **Underhand** | Hits harder the hotter it is. Best kept close to overheating | 6 | 3 cold, 9 hot | 8 | Workbench on the ship, 450 credits |
+| **Kind Regards** | The shot jumps on to the nearest second robot within 8 m that it can see | 4.5 | 5, then 3 | 8 | Beat the Former Employee of the Month at the Golden Exit |
 
-**Built first (#52): the starter.** Its numbers are exactly those of the old blaster. Heat shows on the gun: eight bars on the small screen, vents and window that start to glow. Labels are only looks: they stay on the robot until it's gone, at most 14 on one, and never cover its eyes, because eyes warn you. Guns are data (`src/config/gunData.ts`), so the next is a row, a model and one rule. How you switch guns is decided with the second one.
+- **They share a battery.** Switching doesn't cool the gun and doesn't end a lockout, and it cools only after the pause of the gun that fired last, so it's never a way around overheating. It does mean you can warm up with one gun and finish with Underhand.
+- **Slow guns wait longer before they cool** (0.45 s and 0.8 s, the others 0.3 s). Otherwise the pause between two shots would be enough, and they'd never overheat.
+- **A new gun goes straight into his hand,** with a message saying what it is and how to switch back. An old save that has already beaten the bounties gets the guns a moment after loading.
+- **Piercing** (Two-for-One Offer) works on all of them. With Kind Regards the shot goes through *and* jumps, once.
+- **Soup** adds up its drops: one number on the screen, not six. All drops of one shot together count as two bolts against a shield.
+- **On the test range** you have all five.
+- **Your hero's screen** (C) lists what you own, and how to get the rest.
 
 ## Health & damage (#6) · *built 2026-12-23, awaiting playtest*
 
@@ -331,7 +337,7 @@ Crates are pulled and thrown too. The dummy is bolted down. Walls block both the
 | | Scheduled Layover | 100 | Extended Reach | The full 3-hit combo in mid-air, hanging there meanwhile |
 | | Asset Liquidation | 150 | Extended Reach | Finishing an enemy with the blade restores 12 health |
 | | Downward Trend | 220 | Layover | Keep holding attack in mid-air (0.25 s): slam down, 30 damage within 3.5 m, once every 4 s |
-| **Skill** | Discount Thermal Paste | 60 | | 25% less heat per shot: 11 safe shots, not 8 |
+| **Skill** | Discount Thermal Paste | 60 | | 25% less heat per shot, with every blaster: 11 safe shots with the first one, not 8 |
 | | Frequent Flyer | 100 | Thermal Paste | One dodge in mid-air |
 | | Two-for-One Offer | 150 | Thermal Paste | Bolts go through the first enemy |
 | | Just-in-Time Delivery | 220 | Frequent Flyer | Roll through an attack: cold blaster and double blaster damage for 3 s |

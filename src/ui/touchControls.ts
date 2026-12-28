@@ -13,7 +13,7 @@ import { TUNING } from "../config/tuning";
 import type { Action, Input } from "../core/input";
 import { readStick } from "../core/stick";
 
-type ButtonId = "attack" | "aim" | "dodge" | "parry" | "jump" | "power1" | "interact" | "upgrades" | "mute" | "pause" | "emotes" | "emote1" | "emote2" | "emote3" | "emote4";
+type ButtonId = "attack" | "aim" | "nextGun" | "dodge" | "parry" | "jump" | "power1" | "interact" | "upgrades" | "mute" | "pause" | "emotes" | "emote1" | "emote2" | "emote3" | "emote4";
 
 /** Everything that can change on the buttons while playing. */
 export interface TouchInfo {
@@ -26,6 +26,8 @@ export interface TouchInfo {
   /** There are people to gesture at. */
   hasEmotes: boolean;
   canUpgrade: boolean;
+  /** He has more than one blaster. */
+  canSwap: boolean;
   muted: boolean;
   /** In the ship: the same buttons do other things. */
   flying: boolean;
@@ -64,6 +66,7 @@ export class TouchControls {
         #touch button { font: inherit; letter-spacing: inherit; color: inherit; padding: 0; margin: 0; background: #0b1430a8; border: 2px solid #8fc7ff88; touch-action: none; -webkit-tap-highlight-color: transparent; }
         #touch .fight button { position: absolute; width: 60px; height: 60px; border-radius: 50%; transform: translate(50%, 50%); }
         #touch .fight button[data-id="attack"] { width: 86px; height: 86px; font-size: 14px; border-color: #7fe3ff; background: #0e3a55b8; }
+        #touch .fight button[data-id="nextGun"] { width: 48px; height: 48px; font-size: 10px; border-color: #b8f06a; }
         #touch .fight button[data-id="parry"] { border-color: #ffcf5a; }
         #touch .fight button[data-id="power1"] { border-color: #b98cff; }
         #touch .top button { min-width: 44px; height: 40px; padding: 0 12px; border-radius: 8px; }
@@ -83,7 +86,7 @@ export class TouchControls {
         #touch .stick.resting { opacity: .55; }
       </style>
       <div class="stick resting"><i></i></div>
-      <div class="fight">${button("attack", "BLADE")}${button("aim", "AIM")}${button("dodge", "DODGE")}${button("parry", "PARRY")}${button("jump", "JUMP")}${button("power1", "WELL")}</div>
+      <div class="fight">${button("attack", "BLADE")}${button("aim", "AIM")}${button("nextGun", "SWAP")}${button("dodge", "DODGE")}${button("parry", "PARRY")}${button("jump", "JUMP")}${button("power1", "WELL")}</div>
       <div class="top">${button("interact", "")}${button("emotes", "EMOTE")}${button("upgrades", "UPGRADES")}${button("mute", "SOUND")}${button("pause", "PAUSE")}</div>
       <div class="emotes">${button("emote1", "NOD")}${button("emote2", "DANCE")}${button("emote3", "MOCK")}${button("emote4", "THREATEN")}</div>`;
     document.body.append(this.root);
@@ -91,7 +94,7 @@ export class TouchControls {
     this.parts.set("stick", this.root.querySelector(".stick") as HTMLElement);
     this.parts.set("knob", this.root.querySelector(".stick i") as HTMLElement);
     // Where each button's middle sits, measured from the bottom right corner: an arc around the thumb.
-    const places: [ButtonId, number, number][] = [["attack", 70, 72], ["dodge", 156, 46], ["parry", 146, 116], ["aim", 70, 160], ["jump", 226, 46], ["power1", 140, 186]];
+    const places: [ButtonId, number, number][] = [["attack", 70, 72], ["dodge", 156, 46], ["parry", 146, 116], ["aim", 70, 160], ["nextGun", 204, 108], ["jump", 226, 46], ["power1", 140, 186]];
     for (const [id, right, bottom] of places) {
       const b = this.part(id);
       b.style.right = `${right}px`;
@@ -118,12 +121,13 @@ export class TouchControls {
   update(playing: boolean, t: TouchInfo): void {
     if (!playing && this.fingers.size > 0) this.letGo();
     const wait = Math.ceil(t.powerWait * 40) / 40;
-    const now = JSON.stringify([playing, t.aiming, wait, Math.ceil(t.powerLeft), t.use, t.hasEmotes, this.emotesOpen, t.canUpgrade, t.muted, t.flying]);
+    const now = JSON.stringify([playing, t.aiming, wait, Math.ceil(t.powerLeft), t.use, t.hasEmotes, this.emotesOpen, t.canUpgrade, t.canSwap, t.muted, t.flying]);
     if (now === this.last) return;
     this.last = now;
     this.root.classList.toggle("waiting", !playing);
     this.flying = t.flying;
     for (const id of ["parry", "jump", "upgrades"] as const) this.part(id).style.display = t.flying ? "none" : "";
+    this.part("nextGun").style.display = t.canSwap && !t.flying ? "" : "none";
     this.label("attack", t.aiming || t.flying ? "FIRE" : "BLADE");
     this.label("aim", t.flying ? "JUNK" : "AIM");
     this.label("dodge", t.flying ? "ROLL" : "DODGE");

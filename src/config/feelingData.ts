@@ -76,7 +76,7 @@ const LINES: Record<string, string> = {
 
   // ── Nessa ──
   "nessa hello": "happy > warm", "nessa wear": "proud > dry", "nessa health": "smug > dry", "nessa bye": "dry > laugh > smug", "nessa poor": "sad > smug", "nessa presents": "happy > smug",
-  "bought hardHat": "happy > dry", "bought moustache": "smug", "bought shades": "dry", "bought tuxedo": "dry > worried", "bought warranty": "proud > dry", "bought lunch": "worried", "bought topHat": "happy > dry", "bought monocle": "smug", "bought goldSuit": "proud > worried", "bought dogBow": "fond",
+  "bought hardHat": "happy > dry", "bought moustache": "smug", "bought shades": "dry", "bought tuxedo": "dry > worried", "bought warranty": "proud > dry", "bought lunch": "worried", "bought soupGun": "happy > worried > dry", "bought topHat": "happy > dry", "bought monocle": "smug", "bought goldSuit": "proud > worried", "bought dogBow": "fond",
   "got flowers": "dry", "got chocolates": "proud > dry", "got form27": "happy > puzzled", "got bell": "warm > dry", "got xray": "dry > warm", "got chandelier": "proud > dry", "got ring": "shocked > happy > smug",
   "nessa heart 0": "shocked > warm", "nessa heart 1": "happy > fond", "nessa heart 2": "fond > smug > laugh", "nessa heart 3": "fond > proud", "nessa heart 4": "dry > annoyed", "nessa heart 5": "annoyed > angry > sad",
   "nessa chat 0": "smug", "nessa chat 0 yes": "shocked > fond", "nessa chat 0 no": "sad > laugh", "nessa chat 1": "smug", "nessa chat 1 yes": "happy > smug", "nessa chat 1 no": "shocked > worried", "nessa chat 2": "thinking > smug", "nessa chat 2 yes": "angry > fond", "nessa chat 2 no": "laugh > warm",

@@ -4,9 +4,10 @@
 // The sword is open in his hand while there is something to fight. Otherwise it folds into
 // its hilt, and the hilt hangs on his right hip. The blaster hangs on the left one, until he aims.
 
+import type { GunId } from "../config/gunData";
 import { HERO_ANIM } from "../config/heroAnimData";
 import { Color3, Color4, Matrix, MeshBuilder, Quaternion, StandardMaterial, TransformNode, Vector3, type Mesh, type Scene, type ShadowGenerator } from "../core/babylon";
-import type { GunModel } from "./gunModel";
+import type { GunModel, GunRack } from "./gunModel";
 import type { FighterPose } from "./heroAnimator";
 import { swordLength } from "./swordFold";
 import type { SwordModel } from "./swordModel";
@@ -38,6 +39,7 @@ export class WeaponView {
   private hip: TransformNode;
   private tip: TransformNode;
   private holster: TransformNode;
+  private gun: GunModel | null = null;
   /** 0 = the blaster is on his hip, 1 = in his hand. */
   private gunInHand = 0;
   private trail: Trail;
@@ -57,7 +59,7 @@ export class WeaponView {
    * @param hips the bone the hilt hangs on
    * @param hero what "his right" and "up" are measured from
    */
-  constructor(scene: Scene, private readonly model: SwordModel, private readonly gun: GunModel, private readonly hand: TransformNode, hips: TransformNode, hero: TransformNode, shadows: ShadowGenerator) {
+  constructor(scene: Scene, private readonly model: SwordModel, private readonly rack: GunRack, private readonly hand: TransformNode, hips: TransformNode, hero: TransformNode, shadows: ShadowGenerator) {
     this.sword = model.root;
     this.sword.rotationQuaternion = new Quaternion();
     model.castShadows(shadows);
@@ -77,10 +79,6 @@ export class WeaponView {
     this.hip = onHip("hip", HIP);
     this.holster = onHip("holster", HOLSTER);
     this.sword.parent = this.hip;
-
-    gun.root.rotationQuaternion = new Quaternion();
-    gun.root.scaling.setAll(GUN_SIZE);
-    gun.castShadows(shadows);
 
     this.trail = new Trail(scene);
   }
@@ -116,10 +114,11 @@ export class WeaponView {
     const isLong = p.bladeLength > 1;
     this.model.show(this.open, isLong, this.heat, this.spread);
     this.hold();
+    this.takeOut(p.gun);
     const inAHurry = p.sinceShot < 0.05; // the first shot doesn't wait for the hand
     this.gunInHand = showGun ? (inAHurry ? 1 : Math.min(1, this.gunInHand + dt / GUN_DRAW)) : Math.max(0, this.gunInHand - dt / GUN_STOW);
     this.holdGun();
-    this.gun.show(p, this.gunInHand >= 1);
+    this.gun?.show(p, this.gunInHand >= 1);
 
     const length = swordLength(isLong, this.spread);
     this.tip.position.z = length;
@@ -129,6 +128,19 @@ export class WeaponView {
       this.trail.add(at(TRAIL_FROM * length), at(length), clock);
     }
     if (dt > 0) this.trail.fade(clock);
+  }
+
+  /** Another blaster: the old one is gone, the new one comes from the hip. */
+  private takeOut(id: GunId): void {
+    const gun = this.rack.get(id);
+    if (gun === this.gun) return;
+    this.gun?.root.setEnabled(false);
+    this.gun = gun;
+    this.gunInHand = 0;
+    if (!gun) return;
+    gun.root.setEnabled(true);
+    gun.root.rotationQuaternion ??= new Quaternion();
+    gun.root.scaling.setAll(GUN_SIZE);
   }
 
   /** Puts the sword in his hand, on his hip, or on its way from one to the other. */
@@ -152,6 +164,7 @@ export class WeaponView {
 
   /** The same for the blaster. Its lettering would read backwards in one of the two spaces, so there it's mirrored. */
   private holdGun(): void {
+    if (!this.gun) return;
     const { root } = this.gun;
     const turn = root.rotationQuaternion as Quaternion;
     if (this.gunInHand >= 1) {

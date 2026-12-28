@@ -7,7 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { BLASTER } from "../config/combatData";
-import type { Gun, Light } from "../config/gunData";
+import { gunOf, type Gun, type GunId, type Light } from "../config/gunData";
 import { Mesh, StandardMaterial, Texture, TransformNode, type Scene, type ShadowGenerator } from "../core/babylon";
 import { PBRMaterial, VertexBuffer } from "../core/babylonModels";
 import { unpack } from "../core/packed";
@@ -23,6 +23,8 @@ const GOLD_BAR: Light = [1.05, 0.4, 0.01];
 /** Seconds the printer takes to push out the next label. */
 const PRINT_TIME = 0.12;
 const FLASH_TIME = 0.055;
+/** Seconds the cylinder takes for one step. */
+const SPIN_TIME = 0.16;
 
 interface Part {
   name: string;
@@ -40,6 +42,12 @@ export class GunModel {
   private readonly parts = new Map<string, { mesh: Mesh; part: Part }>();
   private readonly lights = new Map<string, StandardMaterial>();
   private readonly flash: Mesh[] = [];
+  /** The metal that glows when it's hot. */
+  private hotPaint: PBRMaterial | null = null;
+  /** How far the plates have slid apart, 0 to 1. */
+  private gape = 0;
+  /** All its files arrived. */
+  isWhole = false;
 
   private constructor(private readonly scene: Scene, private readonly gun: Gun) {
     this.root = new TransformNode("gun", scene);
@@ -51,6 +59,7 @@ export class GunModel {
     for (let tries = 0; tries < 3; tries++) {
       try {
         await model.build();
+        model.isWhole = true;
         break;
       } catch (e) {
         console.warn("The blaster didn't load", e);
@@ -62,35 +71,54 @@ export class GunModel {
   }
 
   castShadows(shadows: ShadowGenerator): void {
-    const body = this.parts.get("body");
-    if (body) shadows.addShadowCaster(body.mesh);
+    for (const { mesh, part } of this.parts.values()) if (part.name === "body" || part.name.startsWith("plate")) shadows.addShadowCaster(mesh);
   }
 
   /** @param inHand only a gun that's in the hand can flash */
   show(p: FighterPose, inHand: boolean): void {
-    const { window, vents, meter } = this.gun.look;
+    const { look } = this.gun;
     const hot = p.overheated ? 1 : p.heat ** 2;
     // Full graphics tone the picture down afterwards, like film. There it needs more light.
     const bright = film.mode === "light" ? 1 : 1.5;
     // Locked, it blinks: that's what "not now" looks like.
     const blink = p.overheated ? 0.55 + 0.45 * Math.sin(p.sinceShot * 22) : 1;
-    this.light("window", p.boosted ? GOLD : mix(window, p.overheated ? blink : 0), bright);
-    this.light("vents", mix(vents, hot), bright);
-    this.light("meter", p.overheated ? scale(meter[1], blink) : p.boosted ? GOLD_BAR : meter[p.heat >= BLASTER.heat.warnAt ? 1 : 0], bright);
-
-    const bars = this.parts.get("meter");
-    if (bars) {
-      const { steps = 1, indices } = bars.part;
-      const lit = Math.min(steps, Math.max(1, Math.ceil(p.heat * steps - 1e-6))); // one bar says "on"
-      bars.mesh.subMeshes[0].indexCount = (indices / steps) * lit;
+    for (const [name, l] of Object.entries(look.lights)) {
+      const gold = p.boosted && (name === "window" || name === "wire");
+      this.light(name, gold ? GOLD : mix([l.cold, l.hot], l.on === "heat" ? hot : p.overheated ? blink : 0), bright);
+    }
+    if (look.meter) {
+      const { safe, warn, rest } = look.meter;
+      this.light("meter", p.overheated ? scale(warn, blink) : p.boosted ? GOLD_BAR : p.heat >= BLASTER.heat.warnAt ? warn : safe, bright);
+      this.with("meter", (mesh, { steps = 1, indices }) => {
+        const lit = Math.min(steps, Math.max(rest, Math.ceil(p.heat * steps - 1e-6)));
+        mesh.setEnabled(lit > 0);
+        mesh.subMeshes[0].indexCount = (indices / steps) * lit;
+      });
+    }
+    if (this.hotPaint) this.hotPaint.emissiveColor.set(1.5 * hot * bright, 0.2 * hot ** 1.5 * bright, 0.01 * hot * bright);
+    // The cylinder moves up by one: the cells turn into place, so the newest is always on top.
+    if (look.spins) {
+      const left = (1 - Math.min(1, p.sinceShot / SPIN_TIME)) ** 2;
+      for (const name of ["spin", "meter"]) this.turn(name, 2, (left * Math.PI) / 4);
+    }
+    if (look.needle) {
+      const [cold, full] = look.needle;
+      const shiver = p.overheated ? Math.sin(p.sinceShot * 60) * 0.06 : 0;
+      this.turn("needle", 0, -(cold + (full - cold) * (p.overheated ? 1 : p.heat) + shiver));
+    }
+    if (look.spread !== undefined) {
+      // The hotter, the wider: the plates slide along the wire, and the wire comes along.
+      this.gape += ((p.overheated ? 1.15 : p.heat) - this.gape) * 0.25;
+      const gap = this.gape * look.spread;
+      for (let i = 2; i <= 7; i++) this.with(`plate ${i}`, (m) => (m.position.z = gap * (i - 1)));
+      this.with("wire", (m) => (m.scaling.z = 1 + (gap * 6) / look.muzzle[1]));
     }
     // The label slides out of the printer again after every shot.
-    const label = this.parts.get("label");
-    if (label) {
+    this.with("label", (mesh, { at }) => {
       const k = Math.min(1, p.sinceShot / PRINT_TIME);
-      label.mesh.scaling.z = 0.15 + 0.85 * k;
-      label.mesh.position.z = label.part.at[2] * (1 - label.mesh.scaling.z) - 0.03 * (1 - k);
-    }
+      mesh.scaling.z = 0.15 + 0.85 * k;
+      mesh.position.z = at[2] * (1 - mesh.scaling.z) - 0.03 * (1 - k);
+    });
     const flashing = inHand && p.sinceShot < FLASH_TIME && !p.action;
     for (const [i, m] of this.flash.entries()) {
       m.setEnabled(flashing);
@@ -103,6 +131,25 @@ export class GunModel {
       const [r, g, b] = p.boosted ? GOLD : this.gun.shot.color;
       (this.flash[0].material as StandardMaterial).emissiveColor.set(r * bright, g * bright, b * bright);
     }
+  }
+
+  private with(name: string, then: (mesh: Mesh, part: Part) => void): void {
+    const p = this.parts.get(name);
+    if (p) then(p.mesh, p.part);
+  }
+
+  /** Turns a part around its own middle. @param axis 0 = x, 2 = z */
+  private turn(name: string, axis: 0 | 2, angle: number): void {
+    this.with(name, (m, { at: [x, y, z] }) => {
+      const c = Math.cos(angle), s = Math.sin(angle);
+      if (axis === 0) {
+        m.rotation.x = angle;
+        m.position.set(0, y - (y * c - z * s), z - (y * s + z * c));
+      } else {
+        m.rotation.z = angle;
+        m.position.set(x - (x * c - y * s), y - (x * s + y * c), 0);
+      }
+    });
   }
 
   private light(name: string, [r, g, b]: Light, bright: number): void {
@@ -132,8 +179,9 @@ export class GunModel {
       m.parent = this.root;
       m.isPickable = false;
       m.metadata = { dark: true };
-      if (part.name === "body" || part.name === "label") {
+      if (!(part.name in gun.look.lights) && part.name !== "meter") {
         m.material = paint;
+        if (part.name === gun.look.glowing) m.material = this.hotPaint = paint.clone("gun hot metal");
         m.receiveShadows = true;
       } else {
         const lamp = this.lamp(`gun ${part.name}`);
@@ -177,6 +225,7 @@ export class GunModel {
     mat.alpha = 0.999;
     mat.disableDepthWrite = true;
     const [up, forward] = this.gun.look.muzzle;
+    const size = 0.8 + this.gun.kick * 2.5; // a heavier shot, a bigger flash
     for (const depth of [0.02, 0.1]) {
       const m = new Mesh("gun flash", this.scene);
       const points = 7;
@@ -184,7 +233,7 @@ export class GunModel {
       for (let i = 0; i < points * 2; i++) {
         const a = (i / (points * 2)) * Math.PI * 2;
         const r = i % 2 ? 0.03 : 0.1 + 0.05 * ((i * 7) % 5) / 4;
-        places.push(Math.cos(a) * r * 1.5, Math.sin(a) * r, 0);
+        places.push(Math.cos(a) * r * 1.5 * size, Math.sin(a) * r * size, 0);
         colors.push(0, 0, 0, 1);
         indices.push(0, i + 1, ((i + 1) % (points * 2)) + 1);
       }
@@ -209,4 +258,35 @@ function mix([a, b]: [Light, Light], k: number): Light {
 
 function scale(a: Light, k: number): Light {
   return [a[0] * k, a[1] * k, a[2] * k];
+}
+
+/** Milliseconds before trying again to get a gun that didn't load. */
+const RETRY = 10000;
+
+/** The hero's guns. One is loaded when he gets it, so nobody downloads what he doesn't have. */
+export class GunRack {
+  private readonly ready = new Map<GunId, GunModel>();
+  private readonly loading = new Set<GunId>();
+
+  constructor(private readonly scene: Scene, private readonly shadows: ShadowGenerator) {}
+
+  /** @returns null while it's still on its way */
+  get(id: GunId): GunModel | null {
+    if (!this.ready.has(id)) void this.load(id);
+    return this.ready.get(id) ?? null;
+  }
+
+  async load(id: GunId): Promise<void> {
+    if (this.loading.has(id)) return;
+    this.loading.add(id);
+    const gun = await GunModel.load(this.scene, gunOf(id));
+    if (!gun.isWhole) {
+      gun.root.dispose();
+      setTimeout(() => this.loading.delete(id), RETRY); // the connection may come back
+      return;
+    }
+    gun.castShadows(this.shadows);
+    gun.root.setEnabled(false);
+    this.ready.set(id, gun);
+  }
 }

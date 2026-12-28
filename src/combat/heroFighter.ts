@@ -11,10 +11,11 @@
 
 import { Vector3 } from "../core/babylon";
 import { BLADE, BLASTER, GRAVITY_WELL, HERO_COMBAT, PARRY, XP, type SwingData } from "../config/combatData";
-import { FIRST_GUN, GUNS, type Gun } from "../config/gunData";
+import type { Gun } from "../config/gunData";
 import { UPGRADE_VALUES as UP } from "../config/upgradeData";
 import type { Fighter, FightContext, FightMotion } from "../hero/hero";
 import type { FighterPose, HeroAction } from "../hero/heroAnimator";
+import { Arsenal } from "./arsenal";
 import { Blade } from "./blade";
 import { BlasterHeat, heatOf } from "./blasterHeat";
 import type { CombatWorld } from "./combatWorld";
@@ -35,8 +36,9 @@ export class HeroFighter implements Fighter {
   readonly blade = new Blade({ ...BLADE, bufferTime: HERO_COMBAT.bufferTime });
   readonly dodge = new Dodge(HERO_COMBAT.dodge, HERO_COMBAT.dodgeBufferTime);
   readonly parry = new Parry(PARRY, HERO_COMBAT.bufferTime);
-  readonly gun: Gun = GUNS[FIRST_GUN];
-  readonly heat = new BlasterHeat(heatOf(this.gun));
+  /** His blasters. In the story this is the one from the save. */
+  arsenal = new Arsenal();
+  readonly heat = new BlasterHeat(heatOf(this.arsenal.gun));
   readonly cooldowns = new Cooldowns();
   readonly xp = new XpPools();
   readonly upgrades = new Upgrades(this.xp);
@@ -79,8 +81,18 @@ export class HeroFighter implements Fighter {
     return this.boostLeft > ALMOST_ZERO;
   }
 
-  get boltDamage(): number {
-    return this.gun.damage * (this.isBoosted ? UP.perfectDodge.damage : 1);
+  get gun(): Gun {
+    return this.arsenal.gun;
+  }
+
+  /** @param heat of the gun just before the shot */
+  shotDamage(heat: number): number {
+    const { damage, hotDamage = damage } = this.gun;
+    return (damage + (hotDamage - damage) * heat) * this.boost;
+  }
+
+  get boost(): number {
+    return this.isBoosted ? UP.perfectDodge.damage : 1;
   }
 
   /** The casino's house rules can shorten the wait. */
@@ -172,12 +184,14 @@ export class HeroFighter implements Fighter {
     if (this.blade.phase === "active") world.bladeSweep(this.swing, this.blade.swingId, ctx.feet, this.swingYaw);
 
     // ── Blaster ──
+    this.heat.use(heatOf(this.gun));
+    const heatBefore = this.heat.heat;
     this.heat.shotHeat = this.upgrades.has("coolRunning") ? UP.coolRunning.heat : 1;
     const trigger = intent.firing && !this.dodge.isRolling && !this.blade.isBusy;
     if (this.heat.tick(dt, trigger)) {
       this.sinceShot = 0;
       const moving = steer.lengthSquared() > 0.01;
-      world.fireHeroBolt(ctx.feet, ctx.cameraYaw, !onGround ? BLASTER.spread.airborne : moving ? BLASTER.spread.moving : BLASTER.spread.standing);
+      world.fireHeroBolt(ctx.feet, ctx.cameraYaw, !onGround ? BLASTER.spread.airborne : moving ? BLASTER.spread.moving : BLASTER.spread.standing, heatBefore);
     }
     if (this.heat.isOverheated && !this.wasOverheated) world.sounds.play("overheat");
     this.wasOverheated = this.heat.isOverheated;
@@ -290,6 +304,7 @@ export class HeroFighter implements Fighter {
       bladePower: b.isBusy && b.isHeavy && b.phase !== "recovery" ? (b.phase === "windup" ? b.progress : 1) : 0,
       bladeLength: this.upgrades.has("longBlade") ? UP.longBlade.reach : 1,
       boosted: this.isBoosted,
+      gun: this.arsenal.held,
       heat: this.heat.heat,
       overheated: this.heat.isOverheated,
       sinceShot: this.sinceShot,

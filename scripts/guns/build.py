@@ -5,7 +5,8 @@
 import sys,os,json,gzip; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
 from designs import *; import cv2
 K,name=sys.argv[1:3]; SIZE=1024; SPP=int(sys.argv[3]) if len(sys.argv)>3 else 48; OUT=HERE+'/../../src/assets/guns/'; os.makedirs(OUT,exist_ok=True)
-ALL[K](0); GLOWS={'window','vents','meter','cells','wire','coil','rings'}
+STEPS={'E':4}     # a ring and a piece of the tail light each
+ALL[K](0); GLOWS={'window','vents','meter','wire','lamp'}
 dg=bpy.context.evaluated_depsgraph_get
 for o in OBS:                                             # fewer rounded corners than in the pictures
     for m in o.modifiers:
@@ -16,6 +17,7 @@ for o in OBS:                                             # fewer rounded corner
 solid=[o for o in OBS if o['part'] not in GLOWS]; glow=[o for o in OBS if o['part'] in GLOWS]
 def join(l):
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in l]; bpy.context.view_layer.objects.active=l[0]; bpy.ops.object.join(); return bpy.context.view_layer.objects.active
+print(sorted(((len(o.data.polygons),i,o.data.materials[0].name,o['part']) for i,o in enumerate(solid)),reverse=True)[:7])
 body=join(solid); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(60),island_margin=.0025,area_weight=.3,correct_aspect=True); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=.002,rotate=True); bpy.ops.object.mode_set(mode='OBJECT')
 # ── Bake: color, then roughness and metal, then the small bumps ──
 sc.render.engine='CYCLES'; sc.cycles.samples=SPP; sc.view_settings.view_transform='Raw'; sc.render.bake.margin=6; IM={}
@@ -47,11 +49,11 @@ def numbers(o,which=None):
 pad=lambda b:b+b'\0'*(-len(b)%4); parts=[]; blob=b''
 def add(nm,q,ix,**k):
     global blob
-    assert len(q)<65536 and np.abs(q[:,:3]).max()<.327; parts.append(dict(name=nm,corners=len(q),indices=len(ix),at=[round(float(v),4) for v in (q[:,:3].min(0)+q[:,:3].max(0))/2],**k))
+    assert len(q)<65536 and np.abs(q[:,:3]).max()<.327; at=PIVOT.get(nm); parts.append(dict(name=nm,corners=len(q),indices=len(ix),at=[round(at[1]*.01,4),round(at[2]*.01,4),round(at[0]*.01,4)] if at else [round(float(v),4) for v in (q[:,:3].min(0)+q[:,:3].max(0))/2],**k))
     blob+=pad(np.round(q[:,:3]*1e5).astype(np.int16).tobytes())+pad(np.round(q[:,3:6]*127).astype(np.int8).tobytes())+pad(np.round(q[:,6:8]*65535).astype(np.uint16).tobytes())+pad(ix.astype(np.uint16).tobytes())
 for i,p in enumerate(order):
-    if p in {o['part'] for o in solid if False} or p not in GLOWS: q,ix=numbers(body,i); add(p or 'body',q,ix)
+    if p not in GLOWS: q,ix=numbers(body,i); add(p or 'body',q,ix)
 for p in dict.fromkeys(o['part'] for o in glow):
-    Q=[numbers(o) for o in glow if o['part']==p]; at=np.cumsum([0]+[len(q) for q,_ in Q]); add(p,np.vstack([q for q,_ in Q]),np.concatenate([ix+a for (_,ix),a in zip(Q,at)]),**({'steps':len(Q)} if p in('meter','cells') else {}))
+    Q=[numbers(o) for o in glow if o['part']==p]; at=np.cumsum([0]+[len(q) for q,_ in Q]); add(p,np.vstack([q for q,_ in Q]),np.concatenate([ix+a for (_,ix),a in zip(Q,at)]),**({'steps':STEPS.get(K,len(Q))} if p=='meter' else {}))
 h=json.dumps(parts).encode(); h+=b' '*(-len(h)%4); z=gzip.compress(np.uint32(len(h)).tobytes()+h+blob,9,mtime=0); open(f'{OUT}{name}.bin','wb').write(z)
 print({p['name']:(p['corners'],p['indices']//3) for p in parts},len(z)//1024,'KB',[os.path.getsize(f'{OUT}{name}-{k}.webp')//1024 for k in('col','orm','nrm')])

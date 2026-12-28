@@ -6,6 +6,8 @@
 // good or evil, reputation, money and renown, so those can never disagree.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { Arsenal } from "../combat/arsenal";
+import { gunOf, type GunId } from "../config/gunData";
 import { DEEDS, FRIEND_PRICE, ITEMS, PLANET_IDS, type Deed, type DeedId, type Ending, type Faction, type ItemId, type PersonId, type Stage, type PlanetId, type StoryEvent } from "../config/storyData";
 import { HOUSE_CARDS, HOUSE_ENDINGS, SLOT_PRICE, SLOT_RESULTS, TRIP_STAGES, type HouseEnding, type TripStage } from "../config/casinoData";
 import { FINAL_STAGES, VERDICT_CARDS, VERDICTS, type FinalStage, type Verdict } from "../config/officeData";
@@ -41,6 +43,9 @@ export class StoryState {
   /** What was clearly done, in order. */
   deeds: DeedId[] = [];
   items = new Set<ItemId>();
+  /** His blasters. */
+  readonly guns = new Arsenal();
+  onGun: (id: GunId) => void = () => {};
   /** What he has on. */
   worn = new Set<ItemId>();
   opinions: Partial<Record<PersonId, number>> = {};
@@ -285,8 +290,33 @@ export class StoryState {
     if (this.items.has(id) || this.credits < this.price(id)) return false;
     this.credits -= this.price(id);
     this.items.add(id);
-    if (ITEMS[id].slot) this.wear(id, true);
+    const { slot, gun } = ITEMS[id];
+    if (slot) this.wear(id, true);
+    if (gun) this.gainGun(gun);
     return true;
+  }
+
+  /** What the workbench asks for a blaster. Null: it isn't built there, or he has it. */
+  gunPrice(id: GunId): number | null {
+    const { from } = gunOf(id);
+    return from.by === "bench" && !this.guns.has(id) ? from.price : null;
+  }
+
+  buildGun(id: GunId): boolean {
+    const price = this.gunPrice(id);
+    if (price === null || this.credits < price) return false;
+    this.credits -= price;
+    this.gainGun(id);
+    return true;
+  }
+
+  /** Blasters he has just earned with bounties. They're his from now on. */
+  collectGuns(): void {
+    for (const id of this.guns.due(this.work.beaten)) this.gainGun(id);
+  }
+
+  private gainGun(id: GunId): void {
+    if (this.guns.add(id)) this.onGun(id);
   }
 
   /** Put something on or take it off. Two hats don't fit on one head. */
@@ -332,8 +362,8 @@ export class StoryState {
   }
 
   toJSON(): Record<string, unknown> {
-    const { name, stage, ending, good, factions, credits, renown, scars, deeds, items, worn, opinions, gestured, heardParcel, trip, house, heardHouse, planet, aboard, crew, meal, rested, dug, hasLanded, work, love, fleet, scribbled, final, verdict, art } = this;
-    return { name, stage, ending, good, factions, credits, renown, scars, deeds, items: [...items], worn: [...worn], opinions, gestured: [...gestured], heardParcel, trip, house, heardHouse, planet, aboard, crew: [...crew], meal, rested, dug: [...dug], hasLanded, work, love, fleet, scribbled: [...scribbled], final, verdict, art };
+    const { name, stage, ending, good, factions, credits, renown, scars, deeds, items, worn, opinions, gestured, heardParcel, trip, house, heardHouse, planet, aboard, crew, meal, rested, dug, hasLanded, work, love, fleet, scribbled, final, verdict, art, guns } = this;
+    return { name, stage, ending, good, factions, credits, renown, scars, deeds, items: [...items], worn: [...worn], opinions, gestured: [...gestured], heardParcel, trip, house, heardHouse, planet, aboard, crew: [...crew], meal, rested, dug: [...dug], hasLanded, work, love, fleet, scribbled: [...scribbled], final, verdict, art, guns };
   }
 
   /** Reads a save. Anything missing or strange keeps its starting value. */
@@ -390,6 +420,8 @@ export class StoryState {
     s.work.load(v.work);
     s.love.load(v.love);
     s.fleet.load(v.fleet);
+    s.guns.load(v.guns);
+    for (const id of s.items) if (ITEMS[id].gun && !s.guns.has(ITEMS[id].gun)) s.guns.add(ITEMS[id].gun);
     if (Array.isArray(v.scribbled)) s.scribbled = new Set(v.scribbled.filter((p): p is PlanetId => PLANET_IDS.includes(p as PlanetId)));
     if (Array.isArray(v.dug)) s.dug = new Set(v.dug.filter((d): d is string => typeof d === "string").slice(0, 50));
     return s;

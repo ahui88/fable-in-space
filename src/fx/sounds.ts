@@ -41,6 +41,32 @@ const RECIPES = {
     { type: "sawtooth", from: 1100, to: 240, length: 0.1, volume: 0.14 },
     { type: "noise", from: 5000, to: 1500, length: 0.04, volume: 0.12 },
   ],
+  /** Formal Complaint: a stamp coming down on a desk, next door to a cannon. */
+  complaint: [
+    { type: "triangle", from: 190, to: 48, length: 0.22, volume: 0.6 },
+    { type: "noise", from: 2600, to: 240, length: 0.16, volume: 0.5 },
+    { type: "square", from: 900, to: 620, length: 0.03, volume: 0.1 },
+  ],
+  splash: [
+    { type: "noise", from: 1300, to: 260, length: 0.26, volume: 0.55 },
+    { type: "sine", from: 240, to: 90, length: 0.16, volume: 0.4 },
+    { type: "sine", from: 420, to: 760, length: 0.07, volume: 0.12, delay: 0.1 },
+  ],
+  zip: [
+    { type: "sawtooth", from: 1500, to: 380, length: 0.09, volume: 0.14 },
+    { type: "triangle", from: 640, to: 300, length: 0.08, volume: 0.16 },
+  ],
+  /** Kind Regards: polite, then not. */
+  regards: [
+    { type: "sine", from: 1320, to: 1310, length: 0.14, volume: 0.14 },
+    { type: "sine", from: 1760, to: 1750, length: 0.18, volume: 0.09, delay: 0.05 },
+    { type: "triangle", from: 900, to: 240, length: 0.1, volume: 0.16 },
+  ],
+  /** Another blaster. */
+  swap: [
+    { type: "noise", from: 2400, to: 1200, length: 0.05, volume: 0.16 },
+    { type: "square", from: 300, to: 420, length: 0.05, volume: 0.07, delay: 0.06 },
+  ],
   enemyShot: [{ type: "square", from: 620, to: 170, length: 0.16, volume: 0.12 }],
   warning: [{ type: "square", from: 480, to: 760, length: 0.12, volume: 0.09 }],
   overheat: [

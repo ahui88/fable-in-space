@@ -41,6 +41,8 @@ def glass(name,col,glow=0):
     MAT[name]=m; return m
 OBS=[]; PART=['']; GAME='build.py' in sys.argv[0]     # in the game parts are lit and moved by code
 def part(name=''): PART[0]=name
+PIVOT={}
+def pivot(name,at): PIVOT[name]=at     # what a part turns around
 def put(me,m,at=(0,0,0),rot=(0,0,0),bevel=.12,seg=3,angle=32,smooth=True,sub=0,name='p'):
     o=bpy.data.objects.new(name,me); sc.collection.objects.link(o); o.location=at; o.rotation_euler=rot; me.materials.append(m if not isinstance(m,str) else MAT[m]); OBS.append(o); o['part']=PART[0]
     if sub: s=o.modifiers.new('s','SUBSURF'); s.levels=s.render_levels=sub
@@ -60,6 +62,7 @@ def prism(P,w,m,y=0,bevel=.15,taper=None,**k):
 AX=dict(x=(0,pi/2,0),y=(-pi/2,0,0),z=(0,0,0))
 def lathe(prof,at,m,axis='x',n=40,bevel=.08,**k):
     """prof: (how far along, radius)."""
+    if GAME and n>=40: n=max(12,min(28,int(10+max(r for _,r in prof)*6)))
     V=[];F=[]; rows=[]
     for a,r in prof:
         if r<1e-4: rows.append([len(V)]); V.append((0,0,a))
@@ -79,6 +82,7 @@ def smoothpath(P,n=60):
         i=min(k-2,max(0,int(np.searchsorted(d,x)-1))); u=(x-d[i])/(d[i+1]-d[i]); a,b,c,e=Q[i],Q[i+1],Q[i+2],Q[i+3]; out.append(.5*((2*b)+(-a+c)*u+(2*a-5*b+4*c-e)*u*u+(-a+3*b-3*c+e)*u**3))
     return np.array(out)
 def tube(P,r,m,k=14,smooth=True,n=60,**kw):
+    if GAME: k=min(k,8 if (r(0) if callable(r) else r)>.4 else 6); n=min(n,24)
     P=smoothpath(P,n) if smooth else np.array(P,float); V=[];F=[]; T=np.gradient(P,axis=0); T/=np.linalg.norm(T,axis=1)[:,None]; a=np.cross(T[0],(0,0,1) if abs(T[0][2])<.9 else (0,1,0)); a/=np.linalg.norm(a); rr=r if callable(r) else lambda t:r
     for i,p in enumerate(P): a=a-T[i]*a.dot(T[i]); a/=np.linalg.norm(a); b=np.cross(T[i],a); q=rr(i/(len(P)-1)); V+=[p+(a*cos(w)+b*sin(w))*q for w in np.linspace(0,2*pi,k,endpoint=False)]
     for i in range(len(P)-1): F+=[(i*k+j,i*k+(j+1)%k,(i+1)*k+(j+1)%k,(i+1)*k+j) for j in range(k)]
@@ -92,7 +96,7 @@ def grip(m,secs,lean=.26,**k):
     """The part the hand holds. secs: (how far down, half length front to back, half thickness, how far forward)."""
     return loft([oval((f-d*lean,0,-d),a,b,(cos(lean),0,-sin(lean)) if False else (1,0,0),(0,1,0)) for d,a,b,f in secs],m,bevel=.12,**k)
 def text(t,size,at,m,rot=(pi/2,0,0),font='/usr/share/fonts/opentype/inter/Inter-Black.otf',depth=.02,align='CENTER'):
-    c=bpy.data.curves.new('t','FONT'); c.body=t; c.size=size; c.resolution_u=2 if GAME else 12; c.extrude=depth; c.align_x=align; c.align_y='CENTER'; c.font=bpy.data.fonts.load(font,check_existing=True); o=bpy.data.objects.new('t',c); sc.collection.objects.link(o); me=bpy.data.meshes.new_from_object(o); bpy.data.objects.remove(o); return put(me,m,at,rot,bevel=0,smooth=False)
+    c=bpy.data.curves.new('t','FONT'); c.body=t; c.size=size; rye=GAME and 'rye' in font.lower(); c.resolution_u=1 if rye else 2 if GAME else 12; c.extrude=0 if rye else depth; c.align_x=align; c.align_y='CENTER'; c.font=bpy.data.fonts.load(font,check_existing=True); o=bpy.data.objects.new('t',c); sc.collection.objects.link(o); me=bpy.data.meshes.new_from_object(o); bpy.data.objects.remove(o); return put(me,m,at,rot,bevel=0,smooth=False)
 def bolt(at,m,r=.35,axis='y',l=.3): 
     o=lathe([(-l/2,r),(l/2,r)],at,m,axis,n=6,bevel=.05); return o
 def guard(m,x0=1.6,x1=7.2,top=6.2,low=1.6,r=.28): return tube([(x1,0,top),(x1+.15,0,top-1.6),(x1-.9,0,low+.4),((x0+x1)/2,0,low),(x0+1.0,0,low+.1),(x0+.1,0,low+.5)],r,m,k=12)

@@ -30,8 +30,9 @@
 | `src/hero/heroModel.ts`, `track.ts` | Mixes clips, bends the bones. Upper and lower body can do different things |
 | `src/hero/weaponView.ts` | Sword in the hand or on the hip, blaster, light trail |
 | `src/hero/swordFold.ts`, `swordModel.ts`, `src/assets/sword/` | The folding sword: where each plate is (only math, tested), and the model (`scripts/sword/`). Every plate is a bone, so the whole sword is seven things to draw |
-| `src/config/gunData.ts`, `src/hero/gunModel.ts`, `src/assets/guns/` | The blasters: numbers and colors, and the model (`scripts/guns/`). One body with baked paint; window, vents and meter are lit by code. The meter draws only its first few boxes |
-| `src/enemies/stickers.ts` | The labels on robots: copies of four small meshes that share one picture, so they cost one draw per kind |
+| `src/config/gunData.ts`, `src/hero/gunModel.ts`, `src/assets/guns/` | The blasters: numbers and colors, and the model (`scripts/guns/`). One body with baked paint; what shines or moves is a part of its own, driven by the heat. A gun is downloaded when the hero gets it (`GunRack`) |
+| `src/combat/arsenal.ts`, `guns.test.ts` | Which blasters he owns and holds, saved with the story. The tests also keep the five balanced |
+| `src/enemies/stickers.ts` | Labels and soup on robots: copies of a few small meshes that share one picture, so they cost one draw per kind |
 | `src/hero/jumpAssist.ts` | Coyote time + jump buffer timers (no Babylon, unit-tested) |
 | `src/camera/chaseCamera.ts` | Over-the-shoulder camera, raycast wall collision |
 | `src/people/performer.ts` | The actor: feelings, words, eyes, breath and posture together (tested, no Babylon). Uses `expression.ts` (muscles, blinks), `gaze.ts` (eyes and head), `speech.ts` (text → mouth), `random.ts` (springs, wandering) |

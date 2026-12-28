@@ -32,7 +32,7 @@ export const UPGRADES: Upgrade[] = [
   { id: "bladeHeal", style: "strength", name: "Asset Liquidation", description: "Finishing an enemy with the blade restores 12 health.", cost: 150, needs: "longBlade" },
   { id: "plunge", style: "strength", name: "Downward Trend", description: "Keep holding attack in mid-air to slam down, hurting everyone around you. Works once every 4 seconds.", cost: 220, needs: "airCombo" },
 
-  { id: "coolRunning", style: "skill", name: "Discount Thermal Paste", description: "Shots build 25% less heat: 11 safe shots instead of 8.", cost: 60 },
+  { id: "coolRunning", style: "skill", name: "Discount Thermal Paste", description: "Shots build 25% less heat, with every blaster: 11 safe shots instead of 8 with your first one.", cost: 60 },
   { id: "airDodge", style: "skill", name: "Frequent Flyer", description: "Dodge once in mid-air.", cost: 100, needs: "coolRunning" },
   { id: "piercing", style: "skill", name: "Two-for-One Offer", description: "Bolts pass through the first enemy and hit the next.", cost: 150, needs: "coolRunning" },
   { id: "perfectDodge", style: "skill", name: "Just-in-Time Delivery", description: "Roll through an attack to cool the blaster and deal double blaster damage for 3 seconds.", cost: 220, needs: "airDodge" },

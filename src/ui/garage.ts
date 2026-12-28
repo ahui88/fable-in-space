@@ -1,13 +1,14 @@
 // GARAGE — the workbench on the ship: four parts, three improvements each, paid in credits.
 
 import { PART_IDS, PARTS, type PartId } from "../config/flightData";
+import { GUN_IDS, gunOf, type GunId } from "../config/gunData";
 import type { StoryState } from "../story/story";
 
 export class Garage {
   isOpen = false;
   private root = document.createElement("div");
 
-  constructor(private readonly story: () => StoryState | null, private readonly onBuy: () => void, private readonly onClose: () => void) {
+  constructor(private readonly story: () => StoryState | null, private readonly onBuy: () => void, private readonly gunKeys: () => string, private readonly onClose: () => void) {
     this.root.id = "garage";
     this.root.setAttribute("role", "dialog");
     this.root.setAttribute("aria-label", "Workbench");
@@ -16,6 +17,11 @@ export class Garage {
     this.root.addEventListener("click", (e) => {
       const b = (e.target as HTMLElement).closest("button");
       if (b?.dataset.do === "close") return this.onClose();
+      const gun = b?.dataset.gun as GunId | undefined;
+      if (gun && this.story()?.buildGun(gun)) {
+        this.onBuy();
+        this.draw("[data-do=close]");
+      }
       const id = b?.dataset.part as PartId | undefined;
       if (!id || !this.story()?.fleet.buy(id)) return;
       this.onBuy();
@@ -59,7 +65,13 @@ export class Garage {
           return `<div class="card"><h2>${p.name}</h2><span class="pips" role="img" aria-label="Level ${level} of 3">${"■".repeat(level)}${"□".repeat(3 - level)}</span><p>${p.text}</p>
             <div>${p.values[level]} ${p.unit}${price === null ? "" : ` → <b>${p.values[level + 1]}</b>`}</div>
             <button type="button" data-part="${id}" ${price === null || s.credits < price ? "disabled" : ""}>${price === null ? "As good as it gets" : `${p.levels[level]} · ${price}`}</button></div>`;
-        }).join("")}</div></div>`;
+        }).join("")}</div>
+        ${GUN_IDS.filter((id) => gunOf(id).from.by === "bench").map((id) => {
+          const gun = gunOf(id);
+          const price = s.gunPrice(id);
+          return `<h2 style="margin-top:24px">For your other hip</h2><div class="grid"><div class="card" style="grid-column: 1 / -1"><h2>${gun.name}</h2><p>${gun.description} Made of whatever fell off the hull.${price === null ? ` <b>${this.gunKeys()} changes blasters.</b>` : ""}</p>
+            <button type="button" data-gun="${id}" ${price === null || s.credits < price ? "disabled" : ""}>${price === null ? "It's yours" : `Weld it together · ${price}`}</button></div></div>`;
+        }).join("")}</div>`;
     (this.root.querySelector<HTMLElement>(`${focus}:not(:disabled)`) ?? this.root.querySelector<HTMLElement>("[data-do=close]"))?.focus({ preventScroll: true });
   }
 }
