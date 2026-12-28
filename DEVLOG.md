@@ -8,6 +8,7 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 **Built** (chosen by Anthony from five ideas; mode: Just build it)
 - **V calls two interns made of light.** For 6 seconds they copy every swing and shot. They pick robots of their own, walk around shields, and roll when you roll.
+- **Their kills heal you too, at 40%**, like their damage (Anthony's call after reading the QA report).
 - **Bought with Will XP** (120). The test range has it for free.
 
 **Learned (concepts)**

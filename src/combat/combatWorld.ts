@@ -82,6 +82,8 @@ interface Well {
 
 interface Hit {
   damage: number;
+  /** An intern's blade: this much of what a kill with his own would heal. */
+  bladeShare?: number;
   style: Style;
   /** Pushed away from here. */
   from: Vector3;
@@ -394,7 +396,7 @@ export class CombatWorld {
       if (e.position.y > feet.y + 2.4 || e.position.y + e.data.height < feet.y - 0.3) continue;
       if (!inSweep(feet, yaw, swing.reach, swing.arc, e.position, e.data.radius) || !this.rays.isClear(chest, e.center)) continue;
       e.lastSwingHit[who] = swingId;
-      this.damageEnemy(e, { damage: swing.damage * DELEGATION.share, style: "will", from: feet, knockback: swing.knockback * DELEGATION.share, staggers: false, hitStop: 0, shake: 0, sound: "hit" });
+      this.damageEnemy(e, { damage: swing.damage * DELEGATION.share, style: "will", from: feet, knockback: swing.knockback * DELEGATION.share, staggers: false, hitStop: 0, shake: 0, sound: "hit", bladeShare: DELEGATION.share });
     }
   }
 
@@ -974,7 +976,7 @@ export class CombatWorld {
       return "hit";
     }
     this.earn(hit.style, e.data.killXp);
-    this.hero.onKill(hit.style);
+    this.hero.onKill(hit.style === "strength" ? 1 : hit.bladeShare ?? 0);
     this.fx.burst(e.center, ORANGE, 18, 9);
     this.fx.blast(e.center, 1.4, ORANGE);
     this.sounds.play("death");

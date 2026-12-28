@@ -26,7 +26,7 @@ import { Parry } from "./parry";
 import { angleBetween, flatDistance, pickTarget, yawTo } from "./targeting";
 import { ALMOST_ZERO, Cooldowns, PressBuffer } from "./timers";
 import { Upgrades } from "./upgrades";
-import { XpPools, type Style } from "./xp";
+import { XpPools } from "./xp";
 
 export const GRAVITY_WELL_NAME = "gravityWell";
 export const DELEGATION_NAME = "delegation";
@@ -114,9 +114,9 @@ export class HeroFighter implements Fighter {
     return this.wellWait * this.comfort.well * (this.upgrades.has("quickWell") ? UP.quickWell.cooldown : GRAVITY_WELL.cooldown);
   }
 
-  /** An enemy went down. */
-  onKill(style: Style): void {
-    if (style === "strength" && this.upgrades.has("bladeHeal")) this.health.heal(UP.bladeHeal.health);
+  /** An enemy went down. @param bladeShare 1 for his own blade, an intern's part for theirs, 0 for anything else */
+  onKill(bladeShare: number): void {
+    if (this.upgrades.has("bladeHeal")) this.health.heal(UP.bladeHeal.health * bladeShare);
   }
 
   get isDown(): boolean {

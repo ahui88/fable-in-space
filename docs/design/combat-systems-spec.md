@@ -328,7 +328,7 @@ All numbers live in `src/config/combatData.ts`. One brain runs every enemy: idle
 
 - **Blade:** each steps up to a robot of his own within 4.5 m and makes the same swing. If there's only yours, all three hit it. They walk around shields. Their hits throw nobody off balance and break no shield. Your own hit always counts first.
 - **Blaster:** they fire the gun he holds, at what he aims at. Shields stop those shots without wearing down.
-- **XP:** their damage counts as Will. Asset Liquidation (healing) and Nan's chili only work for your own hits.
+- **XP:** their damage counts as Will. A kill by an intern's blade heals 40% of Asset Liquidation (4.8 instead of 12), like the damage (Anthony, 2026-12-28). Nan's chili only works for your own hits.
 - Robots neither see nor hurt them. They don't copy a Gravity Well or a plunge's damage, and they don't push crates.
 - Never inside a wall. They leave after 6 s, a knockout, when you talk to someone or go somewhere else.
 
