@@ -223,7 +223,7 @@ async function start(): Promise<void> {
 
   // ── What he has become (Milestone 4) ─────────────────────────────────────
   const heroLook = new HeroLook(scene, hero.model, fx);
-  const body = (): Transformation => transform(fighter.upgrades, director?.story.good ?? 0);
+  const body = (): Transformation => transform(fighter.upgrades.bought, director?.story.good ?? 0);
   let before: Transformation | null = null;
   const celebrated = new Set<number>();
   /** Rebuilds the hero if anything changed, and tells the player about the big moments. */

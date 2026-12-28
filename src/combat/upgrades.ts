@@ -16,6 +16,9 @@ export class Upgrades {
     return this.owned.has(id) || this.gifts.has(id);
   }
 
+  /** What he paid for, and what shows on his body. A gift costs no years. */
+  readonly bought = { has: (id: UpgradeId): boolean => this.owned.has(id) };
+
   state(u: Upgrade): BuyState {
     if (this.has(u.id)) return "owned";
     if (u.needs && !this.has(u.needs)) return "locked";
