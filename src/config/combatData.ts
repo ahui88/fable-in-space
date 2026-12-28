@@ -61,16 +61,13 @@ export const BLADE = {
   assist: { range: 6, halfAngle: 45, maxLunge: 2.5, stopDistance: 1.3, turnTime: 0.1 },
 };
 
+/** What every blaster shares. What makes one different is in gunData.ts. */
 export const BLASTER = {
-  shotsPerSecond: 6,
-  damage: 5,
-  boltSpeed: 60,
   range: 80,
   knockback: 0.6,
   /** Random spread in degrees. */
   spread: { standing: 0, moving: 1.5, airborne: 3 },
   heat: {
-    perShot: 0.12,
     coolPerSecond: 0.6,
     coolDelay: 0.3,
     /** Overheated: can't fire for this long, while the heat ticks down from 100% to this level. */
@@ -82,17 +79,23 @@ export const BLASTER = {
 
 export const GRAVITY_WELL = {
   cooldown: 10,
-  throwSpeed: 24,
-  throwRange: 18,
-  /** Pull: how long, how wide, and how fast enemies slide in. */
+  /** How far from the hero it can be placed. */
+  castRange: 12,
+  /** From the hand to the ground. */
+  flightTime: 0.3,
+  /** Pull: how long, how wide, and how fast enemies are dragged in. */
   duration: 2,
   radius: 6,
   pullSpeed: 7,
   cratePull: 260,
+  /** Once inside, they circle: how far from the middle, how high their feet, and how fast (radians per second). */
+  orbit: { radius: 1.8, height: 0.9, bob: 0.25, spin: 2.6 },
   /** The pop at the end. */
   popRadius: 4,
   popDamage: 25,
   popKnockback: 10,
+  /** The geyser also throws them up, in m/s. */
+  popLift: 6,
   hitStop: 0.08,
   shake: 0.6,
 };

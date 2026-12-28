@@ -11,7 +11,6 @@ import {
   Color3,
   Color4,
   DirectionalLight,
-  DynamicTexture,
   HemisphericLight,
   MeshBuilder,
   PhysicsShapeType,
@@ -23,6 +22,7 @@ import {
   type PhysicsBody,
   type Scene,
 } from "../core/babylon";
+import { PaintedTexture } from "../look/painted";
 import { makeCrate, makeGlow, makeStatic, type Level } from "./levelKit";
 
 export function buildTestLevel(scene: Scene): Level {
@@ -223,7 +223,7 @@ function solidMaterial(scene: Scene, name: string, color: Color3, emissive = fal
 /** A material with a drawn grid so you can judge distance and speed while moving. */
 function gridMaterial(scene: Scene, name: string, base: string, line: string, cells: number): StandardMaterial {
   const size = 256;
-  const tex = new DynamicTexture(`${name}Tex`, size, scene, true);
+  const tex = new PaintedTexture(`${name}Tex`, size, scene, true);
   const ctx = tex.getContext() as CanvasRenderingContext2D;
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, size, size);
@@ -258,7 +258,7 @@ function setUV(mat: StandardMaterial, repeat: number): void {
 /** Starfield + a big ringed planet hanging in the sky. */
 function buildSky(scene: Scene): Mesh[] {
   const size = 2048;
-  const tex = new DynamicTexture("starsTex", { width: size, height: size / 2 }, scene, true);
+  const tex = new PaintedTexture("starsTex", { width: size, height: size / 2 }, scene, true);
   const ctx = tex.getContext() as CanvasRenderingContext2D;
   const grad = ctx.createLinearGradient(0, 0, 0, size / 2);
   grad.addColorStop(0, "#03030a");

@@ -26,6 +26,7 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 | 2026-12-22 | Blaster cooling 35 → 60%/s after 0.3 s, overheat lockout 1.5 → 2.5 s, so overheating is a penalty, not a shortcut |
 | 2026-12-22 | Key binds will be changeable in a settings menu (M3) |
 | 2026-12-24 | "Build the rest" (Anthony): parry on E as proposed; Compliance officer, Regional Manager and all enemy models are Claude's first version, to be judged by playing |
+| 2026-12-27 | Five blasters (Anthony). **Return to Sender** is the starter, the other four are bought or earned. Each is a different way to fight, with about the same damage over a whole fight |
 | 2026-12-24 | The heavy is the only swing that breaks a shield |
 | 2026-12-24 | M3 in Just build it mode: story systems below are Claude's first version, to be judged by playing |
 | 2026-12-24 | M6 (Anthony): bounties, cargo, bartending, mining; buy shops and set prices; subtle reactions |
@@ -35,6 +36,8 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 | 2026-12-23 | Upgrade trees built in Just build it mode; the 12 upgrades, names and costs are Claude's first version. Air combo and plunge come from Anthony's idea of 2026-12-18 |
 | 2026-12-23 | Anthony, after playing: overheating no longer resets the heat to 0. It locks the blaster briefly, then you can shoot again while it's still hot |
 | 2026-12-23 | Anthony asked Claude to build the rest of M1. The health, enemy, Gravity Well, feedback and XP numbers below are Claude's first version, to be judged by playing |
+| 2026-12-28 | Gravity Well (Anthony): **Q to arm, left click to cast, limited range**; look "Down the Drain". The 12 m, the lift and the circling are Claude's first version |
+| 2026-12-28 | Second power (Anthony, from five ideas): **Delegation**, two interns made of light who copy him. Own key (V) and bought with Will XP as proposed; the numbers are Claude's first version. The other ideas, for later: Forklift Certified (lift and throw things), Hostile Takeover (a robot fights for you), Paid Leave (time stops in a bubble), Golden Handcuffs (chained robots share damage) |
 
 ## Movement (M0, shipped)
 
@@ -64,7 +67,7 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 | **Ready** (default) | — | Blade light attack on press; *keep holding* for heavy | Full speed, sprint allowed | Normal chase cam |
 | **Aim** | Hold RMB / release | Fire blaster (hold = auto-fire) | Strafe at 60% walk (3.0 m/s), no sprint; hero faces the crosshair | Zoomed over-shoulder |
 
-`Q` throws Gravity Well toward the crosshair in either stance (spec in #7).
+`Q` arms the Gravity Well in either stance, the next LMB casts it (see Gravity Well).
 
 ### Aim camera
 
@@ -194,6 +197,29 @@ That's 8 safe shots; the 9th overheats. Cooling down from 8 shots takes ~1.9 s, 
 
 ---
 
+
+## The five blasters · **approved 2026-12-27**, all built (#52, #53), awaiting playtest
+
+Anthony, 2026-12-27: likes all five designs. **Return to Sender is the starter.** The others are bought or earned from jobs and quests, and each shoots differently at about equal damage. Switch with **R or the scroll wheel**, any time, also in a fight.
+
+**Rule: a new gun is a different way to fight, not a better number.** Over a whole fight each does about the same damage, counting the cooling: `src/combat/guns.test.ts` checks that all five stay between 9 and 16 a second against one robot, both for someone careful and for someone who never lets go of the trigger. Overheating and the Skill upgrades work the same on all of them. All numbers live in `src/config/gunData.ts`. *To tune.*
+
+| Gun | How it shoots | Shots/s | Damage | Safe shots | How you get it |
+|---|---|---|---|---|---|
+| **Return to Sender** | Shoots labels. They stay on the robot | 6 | 5 | 8 | You start with it |
+| **Formal Complaint** | Slow and heavy, pushes robots back. One cell lights up per shot. Four hits crack a shield, not eight | 2.5 | 9 | 8 | Beat all three bounties on Overtime, in any order |
+| **Soup of the Day** | Six drops in a cone. Full damage up to 8 m, a third from 16 m. The drops fall a little | 1.4 | 6 x 2.5 | 5 | Company Store, 400 credits (discounts count) |
+| **Underhand** | Hits harder the hotter it is. Best kept close to overheating | 6 | 3 cold, 9 hot | 8 | Workbench on the ship, 450 credits |
+| **Kind Regards** | The shot jumps on to the nearest second robot within 8 m that it can see | 4.5 | 5, then 3 | 8 | Beat the Former Employee of the Month at the Golden Exit |
+
+- **They share a battery.** Switching doesn't cool the gun and doesn't end a lockout, and it cools only after the pause of the gun that fired last, so it's never a way around overheating. It does mean you can warm up with one gun and finish with Underhand.
+- **Slow guns wait longer before they cool** (0.45 s and 0.8 s, the others 0.3 s). Otherwise the pause between two shots would be enough, and they'd never overheat.
+- **A new gun goes straight into his hand,** with a message saying what it is and how to switch back. An old save that has already beaten the bounties gets the guns a moment after loading.
+- **Piercing** (Two-for-One Offer) works on all of them. With Kind Regards the shot goes through *and* jumps, once.
+- **Soup** adds up its drops: one number on the screen, not six. All drops of one shot together count as two bolts against a shield.
+- **On the test range** you have all five.
+- **Your hero's screen** (C) lists what you own, and how to get the rest.
+
 ## Health & damage (#6) · *built 2026-12-23, awaiting playtest*
 
 **Player fantasy:** you can take a few hits, and every one of them is your own fault.
@@ -265,18 +291,46 @@ All numbers live in `src/config/combatData.ts`. One brain runs every enemy: idle
 - He never uses the same attack three times in a row.
 - Beating him sends his helpers home. Knocked out: the wave starts over with a fresh boss.
 
-## Gravity Well (#7) · *built 2026-12-23, awaiting playtest*
+## Gravity Well (#7, #56) · *built 2026-12-23, new casting and look 2026-12-28, awaiting playtest*
 
 **Player fantasy:** gather everyone in one spot, then decide what to do about it.
 
+**Decided by Anthony, 2026-12-28:** the look is **Down the Drain** (from five previews, see the art bible). **Q arms it, left click casts it, and it can only be placed within a limited range.**
+
 | Value | Number |
 |---|---|
-| Throw | Q, straight at the crosshair, up to 18 m; opens where it lands |
+| Arm | Q shows the outline of the pull on the ground, where you look. Nothing is used up yet |
+| Cast | Left click. That click never swings or shoots, even when held. 0.3 s later it opens |
+| Put away | Q again, or raise the blaster. Free. Being knocked out or talking to someone does it too |
+| Range | 12 m from the hero (it used to fly up to 18 m). Point farther and it stays at the limit, with a dashed outline |
 | Pull | 2 s, 6 m radius; enemies can't act while caught |
-| Pop | 25 damage within 4 m, 10 m/s knockback |
-| Cooldown | 10 s from the throw |
+| Hold | They're lifted 0.9 m and circle the middle at 1.8 m, apart from each other. The blade reaches them |
+| Geyser | 25 damage within 4 m, 10 m/s outward, 6 m/s up |
+| Cooldown | 10 s from the cast |
 
-Crates are pulled and thrown too. The dummy is bolted down. Walls block both the pull and the pop. Pressed during a roll, it goes off when the roll ends.
+- It always opens on the ground. Pointing at a robot means under that robot. It never opens behind a wall, and walls block the pull and the blast.
+- You can arm and cast it while the blaster is already raised, and walk, jump, roll and parry with it armed. Pressed during a roll or parry, a button counts right after it.
+- Crates are pulled and thrown too. The dummy is bolted down, the boss is too heavy.
+- **Phones:** WELL arms it and turns to the nearest robot in range, the big button says CAST.
+- Damage, pull radius and cooldown are as they were. Shorter range and an extra click make it a bit slower to use; the lift means caught robots need a moment to land. To be judged by playing.
+
+## Delegation (#57) · *built 2026-12-28, awaiting playtest*
+
+**Player fantasy:** be three people. Two of them are unpaid.
+
+| Value | Number |
+|---|---|
+| Get it | 120 Will XP in the upgrade menu, needs nothing first. The test range has it for free |
+| Call | V, at once, also in the middle of a swing, a roll or a jump. No aiming |
+| How long | 6 s, ready again 18 s after the call |
+| Damage | Each does 40% of yours, so 1.8 times in all at best |
+| Where | 1.6 m to either side. While you aim: 2.3 m, a step ahead, out of the camera's way |
+
+- **Blade:** each steps up to a robot of his own within 4.5 m and makes the same swing. If there's only yours, all three hit it. They walk around shields. Their hits throw nobody off balance and break no shield. Your own hit always counts first.
+- **Blaster:** they fire the gun he holds, at what he aims at. Shields stop those shots without wearing down.
+- **XP:** their damage counts as Will. A kill by an intern's blade heals 40% of Asset Liquidation (4.8 instead of 12), like the damage (Anthony, 2026-12-28). Nan's chili only works for your own hits.
+- Robots neither see nor hurt them. They don't copy a Gravity Well or a plunge's damage, and they don't push crates.
+- Never inside a wall. They leave after 6 s, a knockout, when you talk to someone or go somewhere else.
 
 ## Hit feedback & sounds (#10) · *built 2026-12-23, awaiting playtest*
 
@@ -285,7 +339,7 @@ Crates are pulled and thrown too. The dummy is bolted down. Walls block both the
 | Light | 0.04 s | 0.12 | White flash, sparks, number |
 | Finisher | 0.08 s | 0.3 | Bigger number, knockback 4 m/s |
 | Heavy | 0.1 s | 0.4 | Bigger number, knockback 8 m/s |
-| Gravity Well pop | 0.08 s | 0.6 | Blast bubble |
+| Gravity Well geyser | 0.08 s | 0.6 | A column of light, a wave along the ground |
 | Being hurt | 0.05 s | 0.35+ | Red screen edges, a shove |
 
 - Buttons pressed during a freeze still count.
@@ -313,13 +367,14 @@ Crates are pulled and thrown too. The dummy is bolted down. Walls block both the
 | | Scheduled Layover | 100 | Extended Reach | The full 3-hit combo in mid-air, hanging there meanwhile |
 | | Asset Liquidation | 150 | Extended Reach | Finishing an enemy with the blade restores 12 health |
 | | Downward Trend | 220 | Layover | Keep holding attack in mid-air (0.25 s): slam down, 30 damage within 3.5 m, once every 4 s |
-| **Skill** | Discount Thermal Paste | 60 | | 25% less heat per shot: 11 safe shots, not 8 |
+| **Skill** | Discount Thermal Paste | 60 | | 25% less heat per shot, with every blaster: 11 safe shots with the first one, not 8 |
 | | Frequent Flyer | 100 | Thermal Paste | One dodge in mid-air |
 | | Two-for-One Offer | 150 | Thermal Paste | Bolts go through the first enemy |
 | | Just-in-Time Delivery | 220 | Frequent Flyer | Roll through an attack: cold blaster and double blaster damage for 3 s |
 | **Will** | Economies of Scale | 60 | | Gravity Well pull and blast 35% bigger |
 | | Express Processing | 100 | Economies | Cooldown 7 s, not 10 |
 | | Margin Call | 150 | Economies | Caught enemies take 50% more damage from everything |
+| | Delegation | 120 | | A second power: two interns copy you for 6 s, see Delegation |
 | | Golden Parachute | 220 | Express | A knockout blow sets off the well instead (if it's ready) and leaves you at 25 health |
 
 Wave 1 earns about 120 XP in total, so the first upgrade comes early and a whole tree (530 XP) takes a while.
@@ -459,7 +514,7 @@ The look is worked out from what you did (upgrades, good/evil), never stored. So
 | Buy Strength upgrades | Lean at the start, very muscular with the full tree |
 | Buy Skill upgrades | Taller and leaner (up to 5%), gloves and boots turn blue |
 | Buy Will upgrades | Glowing lines across chest, back and arms |
-| Buy anything | A year older per 37 XP: 22 at the start, 67 with all twelve. Gray from 36, a beard at 50, wrinkles |
+| Buy anything | A year older per 37 XP: 22 at the start, 70 with all thirteen. Gray from 36, a beard at 50, wrinkles |
 | Be good (from +15, complete at +70) | Whiter suit, gold gloves and boots, bright eyes, a slightly crooked halo |
 | Be evil (from -15, complete at -70) | Dark suit, red eyes and veins, pale skin, horns, sparking metal shards |
 | Get knocked out | Scars, as in M3 |

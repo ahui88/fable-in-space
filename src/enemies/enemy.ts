@@ -23,6 +23,7 @@ import { Brain, type Move } from "./brain";
 import type { EnemyModels } from "./enemyModels";
 import { EnemyView } from "./enemyView";
 import type { Navigation } from "./nav";
+import type { Stickers } from "./stickers";
 
 const DOWN = new Vector3(0, -1, 0);
 const NO_GRAVITY = Vector3.Zero();
@@ -46,8 +47,8 @@ export class Enemy {
   /** Feet position at the latest tick. */
   readonly position = new Vector3();
   facing = 0;
-  /** The last swing that hit this enemy, so one swing hits it once. */
-  lastSwingHit = -1;
+  /** The last swing that hit this enemy, so one swing hits it once: the hero's, and each intern's. */
+  readonly lastSwingHit = [-1, -1, -1];
   /** This attack has already hit the hero. */
   attackLanded = false;
   /** Just ran into a wall. The fight notices, and makes some noise. */
@@ -64,6 +65,9 @@ export class Enemy {
   private walk = new Vector3();
   private knock = new Vector3();
   private fallSpeed = 0;
+  /** Seconds left in which the ground doesn't count: just thrown into the air. */
+  private liftOff = 0;
+  private isAirborne = false;
   /** Which way around obstacles, and around the hero, this one prefers. */
   private side = Math.random() < 0.5 ? 1 : -1;
   /** Where to walk next, and seconds until looking for a way again. */
@@ -78,6 +82,11 @@ export class Enemy {
   private sinceShieldHit = Infinity;
   /** Seconds a charge has been stuck against something. */
   private blockedFor = 0;
+
+  /** A shot leaves a label. */
+  stick(stickers: Stickers, from: Vector3, velocity: Vector3, kind?: number): void {
+    this.view.stick(stickers, from, velocity, this.center, kind);
+  }
 
   repaint(color: Color3): void {
     this.view.repaint(color);
@@ -105,13 +114,13 @@ export class Enemy {
     return this.data.speed === 0;
   }
 
-  /** A bolt hit the shield. @returns true when that was one too many. */
-  wearShield(): boolean {
+  /** A bolt hit the shield. @param by most guns count as one bolt. @returns true when that was one too many. */
+  wearShield(by = 1): boolean {
     const { shield } = this.data;
     if (!shield) return false;
-    this.shieldWear = this.sinceShieldHit > shield.recoverTime ? 1 : this.shieldWear + 1;
+    this.shieldWear = this.sinceShieldHit > shield.recoverTime ? by : this.shieldWear + by;
     this.sinceShieldHit = 0;
-    if (this.shieldWear < shield.bolts) return false;
+    if (this.shieldWear < shield.bolts - 1e-6) return false;
     this.shieldWear = 0;
     return true;
   }
@@ -199,6 +208,14 @@ export class Enemy {
     if (this.knock.length() > limit) this.knock.normalize().scaleInPlace(limit);
   }
 
+  /** Thrown straight up, in m/s. Hovering ones find their own way back down. */
+  launch(speed: number): void {
+    if (this.isRooted || this.data.heavyweight || this.data.hover > 0) return;
+    this.fallSpeed = -speed;
+    this.liftOff = 0.1;
+    this.caughtBy = null; // the well lets go on this very tick
+  }
+
   /**
    * Can a melee attack reach a hero at this height? A hero standing on something low
    * (crates, a beacon) is in reach. One in the middle of a jump isn't: that's a fair dodge.
@@ -220,7 +237,8 @@ export class Enemy {
       windup: this.brain.windupProgress,
       raging: this.brain.phase === 2,
       health: this.health.fraction,
-      speed: Math.hypot(this.walk.x, this.walk.z),
+      speed: this.caughtTicks > 0 ? 0 : Math.hypot(this.walk.x, this.walk.z),
+      tumbles: this.caughtTicks > 0 || this.isAirborne,
     });
   }
 
@@ -338,11 +356,13 @@ export class Enemy {
       this.controller.setVelocity(v);
       this.controller.integrate(dt, support, NO_GRAVITY);
     } else {
-      const onGround = support.supportedState === CharacterSupportedState.SUPPORTED;
-      this.fallSpeed = onGround ? 0.5 : this.fallSpeed + TUNING.world.gravity * dt;
-      v.y = -this.fallSpeed;
+      this.liftOff = Math.max(0, this.liftOff - dt);
+      const onGround = support.supportedState === CharacterSupportedState.SUPPORTED && this.liftOff === 0;
+      this.fallSpeed = this.caughtBy ? 0 : onGround ? 0.5 : this.fallSpeed + TUNING.world.gravity * dt;
+      this.isAirborne = !onGround && (this.isAirborne || this.liftOff > 0 || this.caughtBy !== null);
+      v.y = this.caughtBy ? this.caughtBy.y : -this.fallSpeed;
       this.controller.setVelocity(v);
-      this.controller.integrate(dt, support, new Vector3(0, -TUNING.world.gravity, 0));
+      this.controller.integrate(dt, support, this.caughtBy ? NO_GRAVITY : new Vector3(0, -TUNING.world.gravity, 0));
     }
     this.readPosition();
   }

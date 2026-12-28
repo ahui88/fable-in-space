@@ -14,7 +14,7 @@ import type { Style } from "../combat/xp";
 export type UpgradeId =
   | "longBlade" | "airCombo" | "bladeHeal" | "plunge"
   | "coolRunning" | "airDodge" | "piercing" | "perfectDodge"
-  | "bigWell" | "quickWell" | "vulnerable" | "lastChance";
+  | "bigWell" | "quickWell" | "vulnerable" | "lastChance" | "delegation";
 
 export interface Upgrade {
   id: UpgradeId;
@@ -32,7 +32,7 @@ export const UPGRADES: Upgrade[] = [
   { id: "bladeHeal", style: "strength", name: "Asset Liquidation", description: "Finishing an enemy with the blade restores 12 health.", cost: 150, needs: "longBlade" },
   { id: "plunge", style: "strength", name: "Downward Trend", description: "Keep holding attack in mid-air to slam down, hurting everyone around you. Works once every 4 seconds.", cost: 220, needs: "airCombo" },
 
-  { id: "coolRunning", style: "skill", name: "Discount Thermal Paste", description: "Shots build 25% less heat: 11 safe shots instead of 8.", cost: 60 },
+  { id: "coolRunning", style: "skill", name: "Discount Thermal Paste", description: "Shots build 25% less heat, with every blaster: 11 safe shots instead of 8 with your first one.", cost: 60 },
   { id: "airDodge", style: "skill", name: "Frequent Flyer", description: "Dodge once in mid-air.", cost: 100, needs: "coolRunning" },
   { id: "piercing", style: "skill", name: "Two-for-One Offer", description: "Bolts pass through the first enemy and hit the next.", cost: 150, needs: "coolRunning" },
   { id: "perfectDodge", style: "skill", name: "Just-in-Time Delivery", description: "Roll through an attack to cool the blaster and deal double blaster damage for 3 seconds.", cost: 220, needs: "airDodge" },
@@ -41,6 +41,7 @@ export const UPGRADES: Upgrade[] = [
   { id: "quickWell", style: "will", name: "Express Processing", description: "Gravity Well is ready again after 7 seconds instead of 10.", cost: 100, needs: "bigWell" },
   { id: "vulnerable", style: "will", name: "Margin Call", description: "Enemies caught in a Gravity Well take 50% more damage from everything.", cost: 150, needs: "bigWell" },
   { id: "lastChance", style: "will", name: "Golden Parachute", description: "If a hit would knock you out and Gravity Well is ready, it goes off around you instead and leaves you at 25 health.", cost: 220, needs: "quickWell" },
+  { id: "delegation", style: "will", name: "Delegation", description: "A second power, with its own button. For 6 seconds, two interns made of light copy every swing and shot you make, at 40% of your damage each. Ready again after 18 seconds.", cost: 120 },
 ];
 
 export const UPGRADE_VALUES = {

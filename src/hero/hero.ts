@@ -63,6 +63,8 @@ export interface FightMotion {
 export interface Fighter {
   tick(dt: number, ctx: FightContext): FightMotion;
   readonly pose: FighterPose;
+  /** The next click casts a power. */
+  readonly wantsClick: boolean;
   respawned(): void;
 }
 
@@ -86,7 +88,7 @@ export class Hero {
   private emote: { clip: EmoteClip; seconds: number; length: number } | null = null;
 
   private controller: PhysicsCharacterController;
-  private body: TransformNode;
+  readonly body: TransformNode;
   private animator: HeroAnimator;
   /** In the air because of a jump, not a ledge. */
   private hasJumped = false;
@@ -213,6 +215,8 @@ export class Hero {
       attackHeld: input.isHeld("attack"),
       aimHeld: input.isHeld("aim"),
       power1Pressed: input.wasPressedThisTick("power1"),
+      power2Pressed: input.wasPressedThisTick("power2"),
+      placing: this.fighter?.wantsClick ?? false,
     });
 
     // 1. Is there ground under us?

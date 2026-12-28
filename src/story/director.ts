@@ -6,6 +6,8 @@
 // and lets the town look the way your choices made it.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { gunOf, type GunId } from "../config/gunData";
+import { gunKeys } from "../core/bindings";
 import type { ChaseCamera, Shot } from "../camera/chaseCamera";
 import type { CombatWorld } from "../combat/combatWorld";
 import type { HeroFighter } from "../combat/heroFighter";
@@ -183,6 +185,7 @@ export class Director {
     story.onPaint = (spot) => this.painted(spot);
     story.onWork = (what, credits) => this.workDone(what, credits);
     story.love.onNews = (what, who, credits) => this.loveNews(what, who, credits);
+    story.onGun = (id) => this.gunArrived(id);
     story.onMeal = (meal) => {
       s.sounds.play("quest");
       s.hud.toast(`${MEALS[meal].name}: ${MEALS[meal].effect}`, `${MEALS[meal].joke} It lasts until your next knockout.`, "#ffb866");
@@ -995,8 +998,17 @@ export class Director {
       const pay = this.story.work.wonBounty();
       hud.toast(`${b.name}: done`, `+${pay} credits. The poster has been taken down. The nail is still there.`, "#ffd166");
       this.s.sounds.play("coins");
+      setTimeout(() => this.story.collectGuns(), 1200); // a bounty can come with a blaster
       this.s.save();
     }, Color3.FromHexString(b.paint), b.name, null, { name: b.name, mod: b.mod, all: "all" in b });
+  }
+
+  /** However he got it: what it is, and how to change back. */
+  private gunArrived(id: GunId): void {
+    const { hud, sounds, input, isTouch, save } = this.s;
+    hud.toast(`New blaster: ${gunOf(id).name}`, `${gunOf(id).description} ${isTouch() ? "SWAP" : gunKeys(input.bindings)} changes blasters.`, "#b8f06a");
+    sounds.play("quest");
+    save();
   }
 
   /** From the board. The first steps, in one line. */
@@ -1309,8 +1321,8 @@ export class Director {
 
   private get fightHint(): string {
     const b = this.s.input.bindings;
-    if (this.s.isTouch()) return "BLADE to swing. AIM, then FIRE, to shoot. WELL throws a Gravity Well";
-    return `${b.label("attack")}: blade · hold ${b.label("aim").toLowerCase()}: aim and shoot · ${b.label("dodge")}: dodge · ${b.label("power1")}: Gravity Well`;
+    if (this.s.isTouch()) return "BLADE to swing. AIM, then FIRE, to shoot. WELL, then CAST, for a Gravity Well";
+    return `${b.label("attack")}: blade · hold ${b.label("aim").toLowerCase()}: aim and shoot · ${b.label("dodge")}: dodge · ${b.label("power1")}, then ${b.label("attack").toLowerCase()}: Gravity Well`;
   }
 
   private deedDone(d: Deed): void {

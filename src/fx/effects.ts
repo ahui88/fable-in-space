@@ -41,7 +41,7 @@ export class Effects {
   }
 
   /** The glowing arc a blade leaves behind. */
-  slash(feet: Vector3, facing: number, reach: number, arcDegrees: number, leftToRight: boolean, strong: boolean): void {
+  slash(feet: Vector3, facing: number, reach: number, arcDegrees: number, leftToRight: boolean, strong: boolean, color = strong ? new Color3(1, 0.8, 0.45) : new Color3(1, 0.5, 0.16)): void {
     const inner: Vector3[] = [];
     const outer: Vector3[] = [];
     const half = (arcDegrees * Math.PI) / 360;
@@ -54,7 +54,7 @@ export class Effects {
       inner.push(feet.add(dir.scale(reach - width * (strong ? 1 : 0.6))).addInPlaceFromFloats(0, 1.1, 0));
     }
     const mesh = MeshBuilder.CreateRibbon("slash", { pathArray: [inner, outer], sideOrientation: 2 }, this.scene);
-    mesh.material = this.glow(strong ? new Color3(1, 0.8, 0.45) : new Color3(1, 0.5, 0.16), 0.75);
+    mesh.material = this.glow(color, 0.75);
     this.add(mesh, strong ? 0.24 : 0.16, (p, t) => (p.mesh.visibility = 1 - t));
   }
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ENEMIES } from "../config/combatData";
 import { enemyPose, type EnemyMood } from "./enemyPose";
 
-const calm: EnemyMood = { state: "chase", attack: null, seconds: 1, windup: 0, raging: false, health: 1, speed: 0 };
+const calm: EnemyMood = { state: "chase", attack: null, seconds: 1, windup: 0, raging: false, health: 1, speed: 0 , tumbles: false};
 
 describe("enemy poses", () => {
   it("every warning of the boss looks different", () => {

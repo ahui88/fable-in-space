@@ -30,6 +30,9 @@
 | `src/hero/heroModel.ts`, `track.ts` | Mixes clips, bends the bones. Upper and lower body can do different things |
 | `src/hero/weaponView.ts` | Sword in the hand or on the hip, blaster, light trail |
 | `src/hero/swordFold.ts`, `swordModel.ts`, `src/assets/sword/` | The folding sword: where each plate is (only math, tested), and the model (`scripts/sword/`). Every plate is a bone, so the whole sword is seven things to draw |
+| `src/config/gunData.ts`, `src/hero/gunModel.ts`, `src/assets/guns/` | The blasters: numbers and colors, and the model (`scripts/guns/`). One body with baked paint; what shines or moves is a part of its own, driven by the heat. A gun is downloaded when the hero gets it (`GunRack`) |
+| `src/combat/arsenal.ts`, `guns.test.ts` | Which blasters he owns and holds, saved with the story. The tests also keep the five balanced |
+| `src/enemies/stickers.ts` | Labels and soup on robots: copies of a few small meshes that share one picture, so they cost one draw per kind |
 | `src/hero/jumpAssist.ts` | Coyote time + jump buffer timers (no Babylon, unit-tested) |
 | `src/camera/chaseCamera.ts` | Over-the-shoulder camera, raycast wall collision |
 | `src/people/performer.ts` | The actor: feelings, words, eyes, breath and posture together (tested, no Babylon). Uses `expression.ts` (muscles, blinks), `gaze.ts` (eyes and head), `speech.ts` (text → mouth), `random.ts` (springs, wandering) |
@@ -78,6 +81,10 @@
 | `src/combat/heroFighter.ts` | The hero's fighting half: decides which action wins, and how it changes movement |
 | `src/combat/combatWorld.ts` | Enemies, bolts, wells, waves; all damage goes through `damageEnemy` |
 | `src/enemies/` | `brain` (decisions, tested; every enemy has a list of attacks), `enemy` (body and steering), `nav` (pathfinding), `enemyModels` (loads the robots), `enemyPose` (how they hold themselves, tested), `enemyView` (moves the parts, eyes, health bar) |
+| `src/combat/interns.ts` | Delegation: where the two helpers stand and which robot each takes (tested) |
+| `src/hero/internView.ts` | Draws them: the hero's own meshes and bones again, somewhere else |
+| `src/combat/whirl.ts` | Gravity Well math: how far it may be placed, and how the caught ones circle (tested) |
+| `src/fx/drain.ts` | What a Gravity Well looks like: whirlpool, twister, pebbles, geyser, and the outline |
 | `src/combat/parry.ts` | Timing of the parry (tested) |
 | `scripts/build-enemies.py` | Models the robots in Blender |
 | `src/fx/` | `effects` (sparks, trails, blasts) and `sounds` (generated audio) |
@@ -137,6 +144,13 @@ See `CLAUDE.md` and GDD §5. Not built yet: Deed event bus, save system, zone lo
 | 2026-12-26 | The ship's rooms use light maps: Blender calculates the light once, the game multiplies it on | Light that bounces is what makes a room look real, and no phone can calculate it live. Costs about 10 MB for each condition, and a new calculation (15 minutes) when a wall moves |
 | 2026-12-26 | On light-mapped surfaces, 62% of the light counts as coming from the sun, the rest from everywhere. Together they're always the same. Mirror pictures give no soft light of their own, and floors are painted rather than polished | So people still throw a shadow, without lighting anything twice. Reflections don't know about people |
 | 2026-12-26 | The curtain waits for the ship's rooms, 15 seconds at most; on a planet the browser fetches them ahead of time | You never see a ship without walls, and nobody is stuck behind a slow connection |
+| 2026-12-28 | Pictures the game paints itself are a `PaintedTexture` (`src/look/painted.ts`), never a plain `DynamicTexture` | When the graphics card resets, browsers wipe ordinary canvases, so signs and clothes turned black (#55). An offscreen canvas kept in ordinary memory survives. `reset-test.py` proves it with a real crash |
+| 2026-12-28 | After a reset the ship's rooms are fetched again; the sky mirror is put on Babylon's rebuild list by hand | Babylon 9 forgets raw cube textures, and rebuilds HDR ones in the wrong format |
+| 2026-12-28 | An armed power changes what the attack button means, and `CombatInput` decides that | One place knows what a click is for. The click that casts is "spent" until the button is let go, so it can't also swing or shoot |
+| 2026-12-28 | The whirlpool is a cloth with a ray under every corner: 281 rays for the outline (only when it moves), 433 once when it opens (1.2 ms) | It follows stairs and stops at ledges. Patches that would hang down a wall like a curtain are left out. A flat disc would float or sink in |
+| 2026-12-28 | The interns share the hero's skeleton instead of having their own | Same pose at the same moment for free: no second set of animations, nothing to keep in step. The price: they can't be a beat late |
+| 2026-12-28 | `enemy.lastSwingHit` has one place per attacker | With a single number, two people hitting the same robot would each hit it again on every tick |
+| 2026-12-28 | A new action whose default key is already taken in an older save gets a spare key | Otherwise a player who uses V for something else would buy the power and have no way to call it |
 
 ## Known technical debt
 

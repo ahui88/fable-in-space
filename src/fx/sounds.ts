@@ -35,6 +35,38 @@ const RECIPES = {
     { type: "sawtooth", from: 1250, to: 260, length: 0.1, volume: 0.16 },
     { type: "noise", from: 5000, to: 1500, length: 0.04, volume: 0.12 },
   ],
+  /** Return to Sender: the beep of a till, and what comes after it. */
+  scan: [
+    { type: "square", from: 2100, to: 2060, length: 0.045, volume: 0.07 },
+    { type: "sawtooth", from: 1100, to: 240, length: 0.1, volume: 0.14 },
+    { type: "noise", from: 5000, to: 1500, length: 0.04, volume: 0.12 },
+  ],
+  /** Formal Complaint: a stamp coming down on a desk, next door to a cannon. */
+  complaint: [
+    { type: "triangle", from: 190, to: 48, length: 0.22, volume: 0.6 },
+    { type: "noise", from: 2600, to: 240, length: 0.16, volume: 0.5 },
+    { type: "square", from: 900, to: 620, length: 0.03, volume: 0.1 },
+  ],
+  splash: [
+    { type: "noise", from: 1300, to: 260, length: 0.26, volume: 0.55 },
+    { type: "sine", from: 240, to: 90, length: 0.16, volume: 0.4 },
+    { type: "sine", from: 420, to: 760, length: 0.07, volume: 0.12, delay: 0.1 },
+  ],
+  zip: [
+    { type: "sawtooth", from: 1500, to: 380, length: 0.09, volume: 0.14 },
+    { type: "triangle", from: 640, to: 300, length: 0.08, volume: 0.16 },
+  ],
+  /** Kind Regards: polite, then not. */
+  regards: [
+    { type: "sine", from: 1320, to: 1310, length: 0.14, volume: 0.14 },
+    { type: "sine", from: 1760, to: 1750, length: 0.18, volume: 0.09, delay: 0.05 },
+    { type: "triangle", from: 900, to: 240, length: 0.1, volume: 0.16 },
+  ],
+  /** Another blaster. */
+  swap: [
+    { type: "noise", from: 2400, to: 1200, length: 0.05, volume: 0.16 },
+    { type: "square", from: 300, to: 420, length: 0.05, volume: 0.07, delay: 0.06 },
+  ],
   enemyShot: [{ type: "square", from: 620, to: 170, length: 0.16, volume: 0.12 }],
   warning: [{ type: "square", from: 480, to: 760, length: 0.12, volume: 0.09 }],
   overheat: [
@@ -98,8 +130,25 @@ const RECIPES = {
   /** Doors in a rail: one goes, one thinks about it. */
   slide: [{ type: "noise", from: 700, to: 1500, length: 0.28, volume: 0.13 }, { type: "triangle", from: 95, to: 60, length: 0.09, volume: 0.2, delay: 0.27 }, { type: "triangle", from: 300, to: 330, length: 0.45, volume: 0.03, delay: 0.3 }, { type: "noise", from: 700, to: 1300, length: 0.16, volume: 0.1, delay: 0.85 }],
   door: [{ type: "noise", from: 2600, to: 500, length: 0.35, volume: 0.25 }, { type: "triangle", from: 180, to: 90, length: 0.2, volume: 0.3, delay: 0.25 }],
+  // Two people clear their throats
+  interns: [
+    { type: "triangle", from: 330, to: 494, length: 0.16, volume: 0.24 },
+    { type: "triangle", from: 440, to: 659, length: 0.2, volume: 0.24, delay: 0.09 },
+    { type: "noise", from: 900, to: 3200, length: 0.22, volume: 0.14 },
+  ],
+  clockOut: [
+    { type: "triangle", from: 659, to: 440, length: 0.14, volume: 0.18 },
+    { type: "triangle", from: 494, to: 294, length: 0.2, volume: 0.18, delay: 0.09 },
+  ],
+  wellReady: [{ type: "sine", from: 240, to: 360, length: 0.12, volume: 0.2 }],
+  wellAway: [{ type: "sine", from: 330, to: 200, length: 0.12, volume: 0.16 }],
   throwWell: [{ type: "sine", from: 190, to: 520, length: 0.24, volume: 0.35 }],
-  well: [{ type: "sine", from: 62, to: 190, length: 2, volume: 0.55 }],
+  // Water going down a very big drain
+  well: [
+    { type: "sine", from: 62, to: 190, length: 2, volume: 0.5 },
+    { type: "noise", from: 260, to: 1500, length: 2, volume: 0.3 },
+    { type: "triangle", from: 96, to: 240, length: 1.8, volume: 0.16, delay: 0.2 },
+  ],
   pop: [
     { type: "noise", from: 2600, to: 90, length: 0.6, volume: 0.8 },
     { type: "sine", from: 170, to: 28, length: 0.6, volume: 0.9 },

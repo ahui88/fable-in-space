@@ -20,6 +20,9 @@ export class Input {
   private pressedThisFrame = new Set<Action>();
   /** Presses waiting for the next gameplay tick (see wasPressedThisTick). */
   private pressedForTick = new Set<Action>();
+  private wheel = 0;
+  private lastWheel = 0;
+  private lastNotch = 0;
   private mouseDX = 0;
   private mouseDY = 0;
   private edgeX = 0;
@@ -87,6 +90,20 @@ export class Input {
       if (action) this.held.delete(action);
     });
     canvas.addEventListener("contextmenu", (e) => e.preventDefault()); // right mouse is ours
+
+    // One notch of a wheel is one step. A touchpad sends a flood of small ones: a whole flick is one step.
+    canvas.addEventListener("wheel", (e) => {
+      if (!this.hasMouse || this.listener) return;
+      e.preventDefault();
+      const by = e.deltaY || e.deltaX; // with Shift held (sprinting), some systems scroll sideways
+      const now = performance.now();
+      const isNotch = e.deltaMode !== 0 || Math.abs(by) >= 90;
+      const isNew = isNotch ? now - this.lastNotch > 90 : now - this.lastWheel > 200;
+      this.lastWheel = now;
+      if (!isNew || Math.abs(by) < 2) return;
+      this.lastNotch = now;
+      this.wheel = Math.sign(by);
+    }, { passive: false });
 
     // Losing focus (Alt+Tab) or the mouse (Esc) releases everything, so the
     // hero doesn't keep running, aiming or firing by itself.
@@ -190,6 +207,13 @@ export class Input {
       d.dy += this.edgeY * EDGE_SPEED * frameSeconds;
     }
     return d;
+  }
+
+  /** 1 = the wheel went down one step, -1 = up. Reading it resets it. */
+  consumeWheel(): number {
+    const w = this.wheel;
+    this.wheel = 0;
+    return w;
   }
 
   /** Call at the very end of each gameplay tick. */

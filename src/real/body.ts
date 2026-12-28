@@ -49,6 +49,9 @@ const FACE: Record<Muscle, [string, number][]> = {
   press: [["AK_36_MouthPressLeft", 0.7], ["AK_37_MouthPressRight", 0.7]], fv: [["AA_VI_02_FF", 0.8]], chin: [["AK_42_MouthShrugLower", 0.8]], aside: [["AK_33_MouthLeft", 0.5], ["AK_39_MouthRight", -0.5]],
 };
 const RAD = Math.PI / 180;
+/** How far each joint of a finger bends around a grip, in degrees: index, middle, ring, little finger. */
+const GRIP: [number, number[]][] = [[1, [50, 70, 40]], [2, [58, 82, 45]], [3, [62, 84, 45]], [4, [64, 84, 45]]];
+const GRIP_AXIS = new Vector3(0, 0, 1);
 const UP = new Vector3(0, 1, 0);
 
 interface Joint {
@@ -257,6 +260,7 @@ export class RealBody {
     if (this.hero) this.roam(dt, doing.moves ?? 0);
     else this.play(dt, doing.move ?? "Stand");
     this.settle(dt);
+    this.closeHand();
     walk(this.joints);
     this.stepOnGround(dt);
     if (actor) this.act(actor, doing.isSeen);
@@ -492,6 +496,24 @@ export class RealBody {
   private pulls = new Map<string, number>();
   private neckAndShoulders: number[] | null = null;
   private headRest: Quaternion | null = null;
+  /** What he holds in his right hand, 0 to 1: a blaster (the index finger stays at the trigger) or the sword (everything closes). */
+  readonly holds = { gun: 0, sword: 0 };
+  /** Fingers around the grip. The recorded hands know nothing of what's in them. */
+  private closeHand(): void {
+    const { gun, sword } = this.holds;
+    const how = Math.max(gun, sword);
+    if (how <= 0) return;
+    for (const [finger, bends] of GRIP) {
+      const strength = finger === 1 ? sword + gun * 0.45 * (1 - sword) : 1;
+      bends.forEach((bend, k) => {
+        const j = this.joints.find((x) => x.name === `Bip01 R Finger${finger}${k || ""}`);
+        if (!j) return;
+        const goal = j.restTurn.multiply(Quaternion.RotationAxis(GRIP_AXIS, bend * RAD * strength));
+        Quaternion.SlerpToRef(j.turn, goal, how, j.turn);
+      });
+    }
+  }
+
   private restOf(i: number): Quaternion {
     let q = Quaternion.Identity();
     for (let k = i; k >= 0; k = this.joints[k].parent) q = this.joints[k].restTurn.multiply(q);

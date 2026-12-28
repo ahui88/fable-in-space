@@ -10,6 +10,7 @@
 // No Babylon in here. heroModel.ts turns a Shot into bent arms and legs.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { GunId } from "../config/gunData";
 import { PARRY } from "../config/combatData";
 import { HERO_ANIM as A, SWING_CLIPS, type Clip } from "../config/heroAnimData";
 import type { BladePhase } from "../combat/blade";
@@ -37,6 +38,9 @@ export interface FighterPose {
   bladeLength: number;
   /** Double damage: the gun glows gold. */
   boosted: boolean;
+  gun: GunId;
+  /** The blaster: 0 cold, 1 too hot. */
+  heat: number;
   overheated: boolean;
   /** Seconds since these last happened. */
   sinceShot: number;

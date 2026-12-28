@@ -19,6 +19,7 @@ import { PoseLayer } from "../people/pose";
 import { Spring } from "../people/random";
 import type { FighterPose, Layer, Shot } from "./heroAnimator";
 import { RealBody } from "../real/body";
+import type { GunRack } from "./gunModel";
 import type { SwordModel } from "./swordModel";
 import { Track } from "./track";
 import { WeaponView } from "./weaponView";
@@ -73,7 +74,7 @@ export class HeroModel {
     this.root = new TransformNode("heroModel", scene);
   }
 
-  static create(scene: Scene, people: PeopleModels, sword: SwordModel, shadows: ShadowGenerator): HeroModel {
+  static create(scene: Scene, people: PeopleModels, sword: SwordModel, guns: GunRack, shadows: ShadowGenerator): HeroModel {
     const model = new HeroModel(scene);
     model.person = people.create({ ...HERO_LOOK, beard: true }, "hero"); // the beard waits until he's old enough (heroLook.ts)
     model.person.restyle(HERO_LOOK);
@@ -85,7 +86,7 @@ export class HeroModel {
       model.clips.set(name as Clip, { length: clip.length, turns: tracks(clip.turns), places: tracks(clip.places) });
     }
     model.real = new RealBody(model.person, "hero", scene, shadows);
-    model.weapons = new WeaponView(scene, sword, model.real.bone(BONES.hand), model.real.bone(BONES.hips), model.root, shadows);
+    model.weapons = new WeaponView(scene, sword, guns, model.real.bone(BONES.hand), model.real.bone(BONES.hips), model.root, shadows);
     return model;
   }
 
@@ -175,6 +176,8 @@ export class HeroModel {
     this.lastPose = p.action;
     this.weapons.build = this.person.look.build ?? 0;
     this.weapons.show(p, aiming, hitting, !away, this.clock);
+    this.real.holds.gun = this.weapons.gunInHand;
+    this.real.holds.sword = this.weapons.inHand;
   }
 
   /**

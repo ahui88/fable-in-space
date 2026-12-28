@@ -10,6 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Color3, DynamicTexture, Mesh, Texture, TransformNode, Vector3, type HemisphericLight, type Scene } from "../core/babylon";
+import { PaintedTexture } from "../look/painted";
 import { MaterialPluginBase, PBRMaterial, RawTexture2DArray, VertexBuffer, type MaterialDefines, type UniformBuffer } from "../core/babylonModels";
 import { unpack } from "../core/packed";
 
@@ -265,7 +266,7 @@ export async function loadBuilt(scene: Scene, name: string, at: Vector3, lamp: r
 
 /** A soft dark spot, for under people where no sun reaches. */
 export function makeSpot(scene: Scene): DynamicTexture {
-  const t = new DynamicTexture("spot", 64, scene, true);
+  const t = new PaintedTexture("spot", 64, scene, true);
   const ctx = t.getContext() as CanvasRenderingContext2D;
   const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 31);
   g.addColorStop(0, "rgba(255,255,255,1)");

@@ -8,7 +8,7 @@
 
 export type Action =
   | "moveForward" | "moveBack" | "moveLeft" | "moveRight" | "sprint" | "jump" | "dodge"
-  | "attack" | "aim" | "parry" | "power1"
+  | "attack" | "aim" | "nextGun" | "parry" | "power1" | "power2"
   | "interact" | "upgrades" | "mirror" | "work"
   | "emote1" | "emote2" | "emote3" | "emote4"
   | "mute" | "toggleDebug";
@@ -24,8 +24,10 @@ export const DEFAULT_KEYS: Record<Action, readonly string[]> = {
   dodge: ["AltLeft"],
   attack: ["Mouse0"],
   aim: ["Mouse2"],
+  nextGun: ["KeyR"],
   parry: ["KeyE"],
   power1: ["KeyQ"],
+  power2: ["KeyV"],
   interact: ["KeyF"],
   upgrades: ["KeyU"],
   mirror: ["KeyC"],
@@ -38,10 +40,14 @@ export const DEFAULT_KEYS: Record<Action, readonly string[]> = {
   toggleDebug: ["Backquote"],
 };
 
+const DEFAULTS = new Set(Object.values(DEFAULT_KEYS).flat());
+/** Within reach of the left hand, and nobody's default. */
+const SPARE_KEYS = ["KeyX", "KeyZ", "KeyG", "KeyT", "KeyB"];
+
 export const ACTION_NAMES: Record<Action, string> = {
   moveForward: "Move forward", moveBack: "Move back", moveLeft: "Move left", moveRight: "Move right",
   sprint: "Sprint", jump: "Jump", dodge: "Dodge",
-  attack: "Blade / fire", aim: "Aim", parry: "Parry", power1: "Gravity Well",
+  attack: "Blade / fire", aim: "Aim", nextGun: "Next blaster", parry: "Parry", power1: "Gravity Well", power2: "Delegation",
   interact: "Talk / use", upgrades: "Upgrades", mirror: "Your hero", work: "Jobs and shops",
   emote1: "Emote: nod", emote2: "Emote: dance", emote3: "Emote: mock", emote4: "Emote: threaten",
   mute: "Sound on/off", toggleDebug: "Debug info",
@@ -111,11 +117,20 @@ export class Bindings {
       if (!Array.isArray(codes)) continue;
       next.set(a, codes.filter((c): c is string => typeof c === "string" && !RESERVED.has(c) && !used.has(c) && !!used.add(c)));
     }
-    // An action from a newer version keeps its default key, unless the player already uses that one.
-    for (const a of ACTIONS) if (!next.has(a)) next.set(a, DEFAULT_KEYS[a].filter((c) => !used.has(c)));
+    // An action from a newer version keeps its default key. If the player already uses that one, it gets a spare.
+    for (const a of ACTIONS) {
+      if (next.has(a)) continue;
+      const free = [...DEFAULT_KEYS[a], ...SPARE_KEYS].filter((c) => !used.has(c) && !(DEFAULTS.has(c) && !DEFAULT_KEYS[a].includes(c)));
+      const keys = DEFAULT_KEYS[a].some((c) => !used.has(c)) ? free.filter((c) => DEFAULT_KEYS[a].includes(c)) : free.slice(0, 1);
+      next.set(a, keys);
+      for (const c of keys) used.add(c);
+    }
     this.keys = next;
   }
 }
+
+/** "R or the wheel", or just the wheel for someone who uses R for something else. */
+export const gunKeys = (b: Bindings): string => (b.codes("nextGun").length ? `${b.label("nextGun")} or the wheel` : "The mouse wheel");
 
 const NAMES: Record<string, string> = {
   Mouse0: "Left click", Mouse1: "Middle click", Mouse2: "Right click", Mouse3: "Mouse 4", Mouse4: "Mouse 5",

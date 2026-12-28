@@ -110,7 +110,7 @@
 
 - White suit, orange belt and cuffs, dark gloves and boots, all painted on by `scripts/build-hero-models.mjs`.
 - **Sword:** see "The sword" below. In the right hand while there's something to fight, turned away from the body between swings (or running would swing it through his face). It leaves a trail of light only while it can hurt someone.
-- **Blaster:** replaces the sword while aiming; the hilt waits on his hip. The tip turns red when overheated, gold with double damage.
+- **Blaster:** see "The starter blaster" below. Hangs on his left hip, and replaces the sword in his hand while he aims.
 
 ### The robots (2026-12-24)
 
@@ -218,11 +218,52 @@ The rooms keep their shape. Only the condition changes, when you close the workb
 
 Dusty red rock, a pale evening sky, low sun. Shops in worn colors with false fronts and big signs; ConEv is the only clean blue. Pink belongs to the Morale Adjuster: when the town turns pink, something is wrong.
 
+### Gravity Well: Down the Drain (Anthony, 2026-12-28, #56)
+
+- **Look:** the ground turns into a violet whirlpool, a twister of light and dust stands on it, pebbles are swept in; then a geyser. Chosen from five: Event Horizon (a real black hole), Written Off (paperwork), Small World (a tiny planet), Down the Drain, Breach of Contract (space cracks like glass).
+- **Violet is Will's color.** Blade is orange, danger is red or purple eyes. The outline is pale violet; dashed and warm when it's at the limit of its range.
+- **Order of reading:** the whirlpool's rim shows exactly how far the pull reaches. In the last 0.22 s everything draws in, a breath before the geyser.
+- **Everything moves on the graphics card** (`src/fx/drain.ts`): five small shaders, no pictures. The pool is a cloth laid over the ground when it opens, so it follows steps and stops at ledges and walls.
+- **Dust and pebbles** take their color from the air of the place.
+- **Whoever is caught tumbles around the middle of the body** (`enemyView.ts`). Health bars stay level.
+
+### Delegation: interns made of light (Anthony, 2026-12-28, #57)
+
+- **They are him:** the same shapes on the same bones, in light violet, with his suit, hair, scars and weapon showing through. In one plain color they looked like undressed statues.
+- **Read in a fight:** violet ring under their feet, a tag with a job title above their heads (words in `src/config/internData.ts`), violet slashes and shots. Right in front of the camera they nearly vanish. In the last second they flicker.
+- **Code:** `src/hero/internView.ts`. New clothes or weapons need no work here.
+
 ## Asset pipeline
 
 - Formats: glTF/GLB. Textures power-of-two, ≤ 2048 px (the ship's light maps: 3072).
 - Sources: CC0 packs (Quaternius, Kenney, Poly Pizza), our own Blender models, AI generators for props only. No Mixamo: its files may not be passed on, and our repository is public.
 - Every asset gets a `CREDITS.md` entry in the same commit.
+
+### The starter blaster, "Return to Sender" (#52) · *2026-12-27, awaiting playtest*
+
+**Decisions (Anthony, 2026-12-27):** he likes all five previews (Underhand, Formal Complaint, Soup of the Day, Return to Sender, Kind Regards). The parcel scanner is the starter; the others follow as weapons to buy or earn.
+
+- **What it is:** a worn parcel scanner. Cream plastic with orange bumpers, a label printer on top, a small screen that looks back at you, a cable that isn't plugged into anything. 29 cm long.
+- **Reading the heat:** one bar per step on the screen (eight), orange from 75%. The vents and the window warm up to orange. Locked, they blink. Everything is gold with double damage.
+- **The shot (#54, chosen by Anthony 2026-12-28 from five previews, "Priority Mail"):** the label itself. It leaves the printer small, unfolds to 34 cm in the first few meters, flutters a little and faces the player, on a streak of green light that fades out behind it. The one that sticks says the same as the one that flew. Gold streak and a bigger label with double damage. Never red: red bolts are the robots'. A star of light at the muzzle, a beep, and the next label slides out of the printer. In a fight you read the streak first and the paper second, so the streak stays bright. *Not chosen:* bar code, rubber stamp, a real parcel, packing tape (the parcel may return for something special).
+- **The labels:** RETURN TO SENDER, REFUSED, NOT AT THIS ADDRESS, POSTAGE DUE. They stick where the shot lands, on shields too.
+- **Where it is:** on his left hip with the muzzle down, in his hand in 0.13 s when he aims.
+- **Changing it:** shape in `scripts/guns/designs.py`, then `python3 scripts/guns/build.py D returnToSender` (four minutes; needs `pip install bpy opencv-python-headless`). Colors, words and numbers in `src/config/gunData.ts`. Where it sits in the fist and on the hip: the top of `src/hero/weaponView.ts`. A picture of any of the five: `python3 scripts/guns/shot.py <A..E> <hot 0 or 1> 40 1200 750 out.png`.
+
+### The other four blasters (#53) · *2026-12-28, awaiting playtest*
+
+Same rules as the starter: a real thing somebody would have lying around, worn, and you can read the heat on the gun itself.
+
+| Gun | Made of | How it shows heat | The shot |
+|---|---|---|---|
+| **Formal Complaint** | Blued steel, brass, walnut; its name engraved on the barrel | One of eight cells lights up per shot, and the cylinder turns. From 75% they're red | A long, pale blue bar. The biggest flash |
+| **Soup of the Day** | Copper pipe, a green enamel flask, a valve wheel | The coil glows from dark red to orange, a gauge needle climbs into the red | Six orange drops. They leave soup, noodles and carrot on the robot |
+| **Underhand** | The sword's hull plates on a glowing wire, cargo-strap grip | The plates slide apart, and the wire goes from teal over white to orange. Six bars on the back fill up, teal, then orange | A thin bar that turns from teal to nearly white |
+| **Kind Regards** | Teal enamel, chrome, ivory. A smile on each side | Four rings light up one by one, and with them a ring around the tail, for the one who holds it. The bulb at the tip goes from cream to orange | A blue ring that flies hole first |
+
+- **From behind first:** the player sees the back of the gun nearly all the time. Heat has to read from there, the sides are a bonus.
+- **Changing one:** shape in `scripts/guns/designs.py`, then `python3 scripts/guns/build.py <A, B, C or E> <name>` (about four minutes each). `part('...')` in there names what the game lights up or moves; `src/hero/gunModel.ts` knows what to do with `meter`, `spin`, `needle`, `plate 1` to `plate 7`, `label` and everything listed under `lights`.
+- **Never glow brighter than about 1.7** in one color: above that the film look turns orange into yellow.
 
 ## Open questions
 

@@ -9,14 +9,15 @@ npm test                                  # unit tests, no browser
 npm run build && npm run preview          # serves on http://localhost:4173
 python3 scripts/smoke-test.py http://localhost:4173/ /tmp/shots         # boots, moves, jumps, takes pictures
 python3 scripts/combat-input-test.py http://localhost:4173/ /tmp/shots  # stances, buttons, mouse capture (26 checks)
-python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (87 checks)
-python3 scripts/touch-test.py http://localhost:4173/ /tmp/shots         # touch controls and the quest on phone shapes (50 checks)
+python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (117 checks)
+python3 scripts/touch-test.py http://localhost:4173/ /tmp/shots         # touch controls and the quest on phone shapes (62 checks)
 python3 scripts/work-test.py http://localhost:4173/ /tmp/shots          # job boards, bounties, cargo, customs, bar, vein, shops, rumors (25 checks)
 python3 scripts/love-test.py http://localhost:4173/ /tmp/shots          # courting, presents, dinners, weddings, break-ups, statues, billboards (23 checks)
 python3 scripts/flight-test.py http://localhost:4173/ /tmp/shots        # company on the way, flying, paying, being towed, workbench (17 checks)
 python3 scripts/final-test.py http://localhost:4173/ /tmp/shots         # the letter, Head Office, all four endings, epilogue (14 checks)
 python3 scripts/full-test.py http://localhost:4173/ /tmp/shots          # one whole game in one go, from New game to the credits (9 checks)
 python3 scripts/look-test.py http://localhost:4173/ /tmp/shots          # good and evil change the view, the settings for it (11 checks)
+python3 scripts/reset-test.py http://localhost:4173/ /tmp/shots         # the graphics card resets while you play; crashes it for real (19 checks)
 python3 scripts/playtest-test.py http://localhost:4173/ /tmp/shots      # the ?playtest panel, also on phones (20 checks)
 python3 scripts/ship-test.py http://localhost:4173/ /tmp/shots          # ship, flying, casino quest with all endings, crew, dog, slots, house rules (35 checks)
 python3 scripts/story-test.py http://localhost:4173/ /tmp/shots         # title, saves, settings, quest with all endings, body and wardrobe (46 checks)
@@ -46,6 +47,119 @@ The five browser scripts need Python Playwright and Chrome. The cloud workspace 
 ## Feature test sections
 
 _Add a section per M1 issue as each is built: its "Done when" checks, edge cases, and playtest prompts for Anthony._
+
+### #57 Delegation · 2026-12-28 · **Pass with notes, medium bugs fixed the same day, awaiting playtest**
+
+**Fixed after this pass** (rechecked by the builder with `combat-test.py` 116, `reset-test.py` 19, `combat-input-test.py` 26, `story-test.py` 46, and pictures of nine outfits; not by a second QA pass, and the phone tests were not run again): bugs 1 to 7, 9 and 10. Someone who already uses V gets a spare key (X, Z, G, T or B). Left as is: bug 8. The balance table is from before their close shots hit, so Delegation with a blaster is a little stronger now.
+
+The findings below describe the build before these fixes.
+
+Separate QA pass on the local build, with scripts that step the real game, on the test range and in all five places. No high bugs, no crash, no page errors. Two new checks in `combat-test.py` fail until bugs 1 and 2 are fixed.
+
+| Done when | Result |
+|---|---|
+| Buy it; key and phone button only then | Pass. An old save with all 12 upgrades is offered the 13th (120 Will, 67 to 70 years old). Badge and button are absent without it. See bug 5 for players who use V for something else |
+| Copy every swing and shot at 40%, earn Will XP | **Partly.** Exactly 40% with the blade and all five guns (six drops, jumps and hot shots included), one hit per person per swing, nothing for the dummy. But no shot of theirs hits a robot closer than about 2.5 m (bug 2), and their kills cost him healing (bug 1) |
+| Different robots in a swing | Pass (1 to 3 robots, boss, officers turned in 12 directions: both interns land behind the shield every time) |
+| Look like the hero as he is now | **Partly.** Clothes, hats, beard, halo, horns, build, scars, parcel and all five guns follow, also when changed while they're out. The open sword is a slab, and an evil hero's interns are brown (bug 3) |
+| Never inside or behind walls; stairs, jumps, rolls | Pass with a note. In 14,400 samples of running and jumping on the range: 0.2% briefly behind a corner. Swinging in random corners: 0.6%. High ledges: bug 4 |
+| Robots ignore them; gone after 6 s, knockout, talk, trip | Pass. V while talking, knocked out or in a menu does nothing. Golden Parachute keeps them, which fits: he isn't knocked out |
+| Strong, not a must-have | Pass, see the table |
+| Nothing left behind, no stutter on the first call | Pass as far as this machine can tell: 40 calls with gun changes leave no mesh, material, texture or skeleton; on the first call all 40 parts are ready in the first frame. Real smoothness needs a real graphics card |
+
+**Bugs**
+
+1. **Medium:** interns take kills he would have made himself. `bladeSweep` in `combatWorld.ts` lets them hit before him. A Rusher with 4 health left, one light swing, Asset Liquidation owned: without interns he gets the heal and 14 Strength XP; with them, no heal, and the 14 XP go to Will. Whole fights: 5 heals become 4 (wave 5), 6 become 4.9 (endless). The hero's hits should come first.
+2. **Medium:** up close their shots all miss. Aim at a Rusher 1.6 or 2 m away with interns out: he hits 6 of 6, they hit 0 of 12; at 2.5 m 5 of 12, from 3 m on 12 of 12. Against the boss still only 6 of 12 at 3 m. They stand 2.3 m to the side and 0.9 m ahead, so the robot is beside them, and `shoot` (`combatWorld.ts`, the `Vector3.Dot(dir, look) < 0.3` line, meant for the hero's own hand) then fires straight ahead.
+3. **Medium, looks:** `lightOf` in `internView.ts` treats every material alike.
+   - The open sword is a flat violet plank several times as wide as his. It's the soft glow around the blade (`sword halo`), copied as a solid surface. With only those copies hidden the sword is right. The muzzle flash turns into solid violet spikes the same way.
+   - Good at -95: their suit is brown, dirty glass, with bright white boots. A dark suit has a dark picture, and that picture is also their light. Dark clothes without a picture (tuxedo trousers, boots) turn white instead. The parcel on their backs is burnt out to white in daylight.
+4. **Low:** beside a drop of about 2 m or more they stand in the air at his height (roofs, the parked ship, the upper deck's railing on board). `tickInterns` looks 3 m down from his chest, then gives up.
+5. **Low:** a player whose saved keys already use V gets no key for Delegation. That's by design, but the badge then says "(no" (`"(no key)".slice(0, 3)` in `hud.ts`), and nobody tells him to set one after he paid 120 XP.
+6. **Low:** `reset-test.py` fails twice, "every painted picture has something on it": the two name tags are empty until the first call. Harmless in the game; paint them once at the start, or make an exception in the test.
+7. **Low:** Kind Regards: when an intern's ring jumps to a second robot, the copy is the hero's color, not violet (`passOn`). Damage and XP are right.
+8. **Low:** the free Delegation counts as bought for his looks: on the test range he starts at 25 instead of 22, with glowing lines. And because the Will tree now costs 650 and not 530, a save that owned all of it drops to 82% of the glow.
+9. **Low:** "Refund all" while they're out: XP back, badge gone, but the interns stay until their 6 s are over.
+10. **Low, older:** when the boss dies in a swing that also reaches his helper, the helper is hit once more after he's gone (4 XP). The copied lists in `internSweep` and `bladeSweep` aren't checked again.
+
+**Fine:** V in the middle of a swing, roll, jump, plunge or parry (they come when it ends), while aiming, with a well armed, in the same frame as Q. Boss: his second phase can't be skipped. Double damage and Margin Call count for them too, Two-for-One as well. Badges at 1920x1080, 1280x720, 1001x700 and 800x600: never on the XP pools; the closest is 16 px, at 1001 wide. INTERNS on six phone and tablet shapes: clear of every button; on 320x568 its corner touches the resting stick's box by 6 px. Light graphics look right. "Your hero" hides them.
+
+Also run on this build: `combat-input-test` 26, `story-test` 46, `look-test` 11, `playtest-test` 21, `home-test` 38, all pass; `reset-test` 17 of 19 (bug 6).
+
+**Balance.** One simple bot per weapon that dodges late, no upgrades, powers ready at the start, 24 fights each (boss 16). Seconds, damage taken:
+
+| Fight | No powers | Gravity Well | Delegation | Both |
+|---|---|---|---|---|
+| Blade, wave 3 (two Rushers, drone) | 10.6 s, 11 | 9.6 s, 3 | 8.8 s, 3 | 8.5 s, 3 |
+| Blade, wave 5 (officer, two Rushers, two drones) | 28.7 s, 91 | 15.9 s, 32 | 13.8 s, 29 | 14.2 s, 25 |
+| Blade, boss | 29.3 s, 72 | 27.6 s, 65 | 23.7 s, 61 | 23 s, 57 |
+| Blade, first endless wave (six robots) | 22 s, 79 | 21.5 s, 64 | 20.3 s, 69 | 21.3 s, 60 |
+| Blaster, wave 3 (two Rushers, drone) | 10.1 s, 4 | 5.7 s, 0 | 6.5 s, 0 | 5.7 s, 0 |
+| Blaster, wave 5 (officer, two Rushers, two drones) | 39.1 s, 36 | 20.1 s, 45 | 26.2 s, 28 | 16.5 s, 41 |
+| Blaster, boss | 47.3 s, 179 | 44.2 s, 146 | 37.9 s, 159 | 36.6 s, 135 |
+| Blaster, first endless wave (six robots) | 43.1 s, 26 | 19.5 s, 14 | 32.2 s, 25 | 17.1 s, 6 |
+
+Delegation saves 8 to 19% of the time with the blade (52% in wave 5, but there a few fights without powers ran very long; with Extended Reach and 16 fights it's 23%) and 20 to 36% with the blaster. With a blaster the well is clearly better against big groups; Delegation is the better one against the boss, where the well does little. Both together never beat the better one by more than a fifth. 40%, 6 s and 18 s can stay. All the bots start with the power ready; in a long fight it's on a third of the time.
+
+**Not covered:** real frame rate, stutter and feel, sounds, a real phone, dinner and space flight with them out (only read in the code), the Chair, a graphics reset while they're out, changing the key by hand in the settings.
+
+**Playtest questions for Anthony**
+- V in the middle of a crowd: can you still see your own hero, or is it too much violet?
+- While you aim, one of them is off the screen on the left. Do you miss him?
+- Does a swing with three robots around you feel like three people fighting, or like one with an echo?
+- Do you save it for the boss, or press it whenever it's ready? The second would mean 18 s is too short.
+- Their names and goodbyes: still funny the tenth time?
+
+### #56 Gravity Well: Down the Drain · 2026-12-28 · **First pass failed, all medium bugs fixed the same day, awaiting playtest**
+
+**Fixed after this pass** (rechecked by the builder with `combat-test.py`, 104, and `touch-test.py`, 56, plus pictures; not by a second QA pass): bugs 1 to 6, 8 and 9. Bug 7: a click during the same roll or parry counts now, and nothing is forgotten during a parry. Left as is: Q and a click in the very same frame swings the blade. The balance table below is from before robots flew up; that gives a little more time after the geyser.
+
+The findings below describe the build before these fixes.
+
+Separate QA pass with scripts that step the real game, in the test range and in all five places. Five new checks fail until bugs 1-3 are fixed: two in `combat-test.py`, one on each of the three phone shapes in `touch-test.py`.
+
+| Done when | Result |
+|---|---|
+| Outline follows the crosshair, stops at the limit and at walls | Pass. 400 random views in the yard: never farther than 12.00 m, on the crosshair wherever it points at open ground |
+| Click casts, never swings or fires | Pass, also held, in the air, during a freeze, with the blaster up, one frame after Q at 20 fps. The only exception is bug 7 |
+| Cooldown starts when it's cast | Pass |
+| Robots are lifted and circle apart | Pass. 20 robots at once still get turns, but overlap |
+| Whirlpool follows stairs, stops at ledges | **Fail** on stairs and low walls (bug 2). Bridge and platform edges are fine |
+| Works on phones | **Partly**: buttons and labels are fine, but WELL often doesn't turn to the robot (bug 3) |
+| Damage, pull range, cooldown as before | Pass (25, 6 m, 4 m, 10 s) |
+
+**Bugs**
+
+1. **Medium:** the geyser doesn't throw anybody up. Robots rise 0.00 m after the pop (the spec says 6 m/s, which would be about 1 m), hang for 0.1 s, drop, and land 0.45 s later. On the tick of the pop, `tickWells` first sets `caughtBy`, then `blast` calls `launch()`, and `Enemy.moveBody` sets the speed back to 0 because the robot still counts as caught. The Golden Parachute does throw them.
+2. **Medium:** the whirlpool is missing where the outline promised one. Cast on a low wall (four in every yard; aiming at the side of one is enough): the outline is a full circle, but only 7% of the whirlpool is drawn, so a twister stands on a wall. On stairs a side is cut off and curtains hang in the air. `cloth()` in `drain.ts`: the step it accepts depends on the ring width (1.2 m for the outline, 0.62 m for the pool), and once a corner is rejected, everything behind it is too.
+3. **Medium, phones:** WELL only turns to robots up to about 7 m away, though it reaches 12. `aimHelp` measures from the camera, 5 m behind the hero. A robot 10 m away: the well opens 2 to 3 m next to it.
+4. **Medium, older than this issue (M1):** looking south (toward -z), every robot's health bar is empty: the red part is behind the black one. `barMesh` in `enemyView.ts` puts it 1 cm toward -z instead of toward the camera.
+5. **Low:** the outline climbs the sides of low walls and casino chips as an upright ribbon.
+6. **Low:** "Left click: cast · Q: put away" lies across the hero in small letters without a background; hard to read on the painted planet and in town.
+7. **Low:** Q and a click during the same roll: the well is armed after it, but the click is lost. Q and a click in the same frame swings the blade. Pressed in the first quarter second of a missed parry, both are forgotten (0.6 s of parry, 0.35 s of memory); the spec says they count right after it.
+8. **Low:** 1.5% of the caught robots (8 of 502) circle behind a corner or pillar at the wrong moment, and the geyser misses them.
+9. **Low, older:** on 320 x 568, START WAVE covers most of the WELL button.
+
+**Fine:** arming and putting away in every state (swing, plunge, roll, air, knocked out, waking up, Golden Parachute, blaster up, U and C, Esc, talking, going aboard, another place); Q mashed; two wells at once; FREE REFILLS. Nobody gets stuck: about 850 wells in the range, town, casino, office and on the painted planet, in town also bigger ones and two at once, about 3800 catches, and every caught robot found its way back to the hero (a few that were never caught didn't: the test had put them in tight corners of the town and casino yards). That also holds with bug 1 fixed by hand; the first new warning then comes just as they land. Killed while caught, last of the wave killed by the geyser, boss and Chair (don't move, take 25), helpers, sizes 0.6 to 1.6, always upright at the end, labels stay on. XP can't be farmed: a robot gives at most its health plus 10 per catch and 10 for the kill. 40 wells leave nothing behind. 20 robots in a well cost the same per frame as 20 standing around; opening one costs 3 to 9 ms once. Pictures in all five places, full and light graphics, from close, from inside and from the ship's upper floor: robots stay readable.
+
+**Balance**, the same simple bot before and after, 120 fights each:
+
+| Fight | Before: seconds, damage taken | Now | Now, without the well |
+|---|---|---|---|
+| Three Rushers | 5.4, 12 | 6.3, 14 | 7.1, 72 |
+| Wave 5 | 13.1, 37 | 14.3, 61 | 21.7, 156 |
+| Endless wave | 13.7, 29 | 14.9, 69 | 20.1, 211 |
+
+Still the strongest thing he has, but no longer a free win against six: one swing can't reach everybody anymore (blade damage during the pull in the endless wave: 125 before, 58 now).
+
+**Not covered:** real frame rate and feel, sounds, a real phone, a real mouse, changing the keys (only read in the code), the ship's cockpit with Q as trash, colors for color-blind players.
+
+**Playtest questions for Anthony**
+- Q, then click, in the middle of a fight: natural after five minutes, or one click too many?
+- Is 12 m enough, or do you keep hitting the dashed outline?
+- Stand in the middle and swing while they circle. Fun, or do you miss too often?
+- Does the geyser feel like a payoff? Ask this after bug 1 is fixed.
+- On a phone: WELL, then CAST. Does it land where you meant?
 
 ### #3 Combat input & aim mode · 2026-12-22 · **Pass** (4 bugs found by QA, all fixed and rechecked the same day)
 
@@ -550,6 +664,65 @@ Not covered: real frame rate and feel, a real phone, dinners and sleeping (only 
 - Is there enough glow in daylight, on the graphics setting you normally use?
 - Tap aim quickly in a fight. Does the switch between sword and blaster look clean?
 - Let a robot knock you out and watch the sword.
+
+### #52 The starter blaster, "Return to Sender" · 2026-12-27 · **Pass, awaiting playtest**
+
+Covered by `combat.test.ts`, three checks in `combat-test.py`, and a QA pass that stepped the game and took pictures.
+
+Fixed the same day and checked again with pictures:
+- Medium: on the hip it floated 9 cm behind him, and knocked out it sank into the ground. The holster moved forward and a little outward; it now lies against his thigh standing, running, jumping and knocked out.
+- Low: labels could cover part of an eye. Their middle now stays 13 cm away from the eyes (150 shots at each face; the closest was 12.7 cm).
+- Low: gold bar on the small screen, no flash on a very quick first shot, the cut-off lettering on the left side, labels buried at edges.
+
+Open:
+- Low: in the pilot's seat it sticks through the chair. The game's own camera doesn't show it.
+
+Fine: 1500 random presses (lettering never mirrored, always ends on the hip), rolling and parrying while overheated, both graphics modes, good and evil, all five places, labels on every robot, the last boss and the dummy, nothing left behind after six waves, 6 more draw calls for the gun and 4 for 56 labels, missing model or pictures (the game starts, the gun is invisible).
+
+Not covered: real frame rate and feel, sound, a real phone, dinners (only read in the code: he stands there, and he is never seen in bed).
+
+**Playtest questions for Anthony**
+- Run through town and watch his left hip. Does the blaster belong to him?
+- Fire until it locks, without looking at the bar on the screen. Does the gun tell you in time?
+- Shoot a Rusher in the face until he attacks. Do you still see his eyes turn red?
+- Tap aim and fire at the same moment. Does the first shot feel right?
+- Read the labels in a real fight. Funny, or too small?
+
+### #54 Priority Mail (Return to Sender's shot) · 2026-12-28 · **Pass, awaiting playtest**
+
+A change of looks only, so checked by the main session, without a separate QA pass. `combat-test.py`: the label that flies is the one that sticks, gold streak with double damage, nothing left in the air. Pictures of real shots from the game's own camera.
+
+Found on the way, older than this change:
+- **Fixed 2026-12-28 (#55): after the graphics card reset, signs and clothes stayed black.** `reset-test.py` crashes the browser's graphics for real, in all five places and on the test range: painted pictures, reflections and the ship's mirrors all come back. Checked in Chrome only; not on a real phone or a laptop waking up, nor in Safari or Firefox. Browsers from before 2023 still show black until you reload.
+
+**Playtest questions for Anthony**
+- Can you still follow your shots in a busy fight?
+- Do you read the labels in the air, or only the streak?
+
+### #53 Four more blasters · 2026-12-28 · **Pass, awaiting playtest**
+
+Covered by `guns.test.ts`, the checks per gun in `combat-test.py`, and a QA pass that played the story path by script, stepped fights with a bot and took pictures. Everything under "Done when" works.
+
+Fixed the same day, and checked again with tests and pictures:
+- Medium: switching got around overheating (28 soup shots in 20 s without a lockout). The wait before cooling now belongs to the gun that fired last; `guns.test.ts` plays the trick and overheats after six.
+- Medium: Underhand and Kind Regards hid their heat from the player. Underhand has six bars on its back, Kind Regards a ring around its tail that closes in four steps.
+- Medium: not equal when you hold the trigger (9.4 to 18.9 a second). Soup is weaker (15 per shot, not 18); now 9.4 to 15.7, and the test checks both ways of playing.
+- Low: the workbench says how to switch; the wheel does nothing in flight; one flick on a touchpad is one step; Shift + wheel works sideways too; the message names the wheel if R is taken; SWAP has its own place on phones (no overlap at 844 x 390, 390 x 844, 320 x 568); a gun whose file didn't come is tried again every 10 s; Formal Complaint shoots pale blue and its cells have clean edges.
+
+Open:
+- Low: a splash of soup can hang in the air next to a drone's thin arm.
+- To judge by playing: soup and Underhand are still the strongest against one big robot, the starter and Kind Regards the weakest. Soup pays for it at a distance, Kind Regards gets it back with a second robot.
+
+Fine: the whole path (Nessa with 399 credits: no sale; 400; half price if you own the store; three bounties, not after two; workbench with 449 and with enough; Former Employee), message, sound, save and reload; a save without `guns` and with beaten bounties gets both guns and both messages; R while rolling, swinging, jumping and knocked out; not while someone is talking; a held R counts once; 1500 random presses (always exactly one gun, the right one, never away from him); a slow connection; hip and hand standing, running, jumping, rolling, sitting, knocked out, bulky; lettering the right way round in the hand; both graphics modes, good and evil; soup never on the eyes, also when aimed at them; soup and hot Underhand shots don't look like robots' bolts; Formal Complaint doesn't keep a Rusher from attacking (7 attacks in 15 s with every gun); Two-for-One Offer with Kind Regards hits the second robot twice, as written; double damage doubles every gun; nothing left behind after three rounds of 50 s fire (195 meshes, 108 materials, 51 textures each time); 0.6 ms for a soup shot and 8 more draw calls while the drops fly; Underhand itself costs about 13 more than the starter (its plates).
+
+Not covered: real frame rate and feel, how anything sounds, a real phone, a real mouse wheel or touchpad (sent by script), the casino's house rules with each gun, dinners, the wheel with a menu open (only read in the code: it's ignored), lettering on the hip (too small in the pictures).
+
+**Playtest questions for Anthony**
+- Fight a wave with Underhand without looking at the ring around the crosshair. Do you know how hot it is?
+- Beat the Regional Manager with soup, then with the starter. Is soup too good, or is walking up to him price enough?
+- Scroll the wheel in the middle of a fight, also while sprinting. Do you get the gun you wanted?
+- Formal Complaint on Overtime, at noon: do you see where your shots go?
+- Which one do you keep using after ten minutes, and which one never?
 
 ### Milestone 6: work, shops and rumors (#34-#37) · 2026-12-25 · **automated checks pass, awaiting playtest**
 

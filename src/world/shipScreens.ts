@@ -5,7 +5,8 @@
 // (CELL in scripts/ship-interior/geo.py has the same numbers).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { DynamicTexture, type Scene } from "../core/babylon";
+import { type DynamicTexture, type Scene } from "../core/babylon";
+import { PaintedTexture } from "../look/painted";
 import type { ShipCondition } from "./place";
 
 const PI = Math.PI;
@@ -15,7 +16,7 @@ type Cell = keyof typeof CELL;
 
 /** @param S the ship's condition: amber and flickering, then teal, then blue @param sharp 2 = double size */
 export function drawInstruments(scene: Scene, S: ShipCondition, sharp: number): DynamicTexture {
-  const texture = new DynamicTexture("instruments", { width: CW * COLS * sharp, height: CH * ROWS * sharp }, scene, true);
+  const texture = new PaintedTexture("instruments", { width: CW * COLS * sharp, height: CH * ROWS * sharp }, scene, true);
   const c = texture.getContext() as CanvasRenderingContext2D;
   let seed = 4242;
   const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

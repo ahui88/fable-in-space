@@ -13,7 +13,7 @@ describe("transform", () => {
   it("every upgrade costs years, and all of them a lifetime", () => {
     for (const u of UPGRADES) expect(transform(own(u.id), 0).years).toBe(22 + yearsFor(u.cost));
     const t = transform(own(...all), 0);
-    expect(t.years).toBe(67);
+    expect(t.years).toBe(70);
     expect([t.old, t.gray, t.beard]).toEqual([1, 1, true]);
   });
   it("strength makes strong, skill makes lean and tall", () => {

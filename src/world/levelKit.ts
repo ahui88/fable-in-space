@@ -9,9 +9,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import {
-  Color3, DynamicTexture, Matrix, GlowLayer, Mesh, MeshBuilder, PhysicsAggregate, PhysicsShapeType, Quaternion, StandardMaterial, TransformNode, Vector3,
+  Color3, type DynamicTexture, Matrix, GlowLayer, Mesh, MeshBuilder, PhysicsAggregate, PhysicsShapeType, Quaternion, StandardMaterial, TransformNode, Vector3,
   type PhysicsBody, type Texture, type Scene, type ShadowGenerator,
 } from "../core/babylon";
+import { PaintedTexture } from "../look/painted";
 import { VertexBuffer, VertexData, type PBRMaterial } from "../core/babylonModels";
 import { LAYER } from "../core/physics";
 import { softBox } from "../look/shapes";
@@ -68,7 +69,7 @@ export class LevelKit {
    */
   constructor(readonly scene: Scene, protected readonly shadows: ShadowGenerator, private readonly rows = 16, private readonly kinds: Readonly<Record<string, Kind>> = {}) {
     this.paint = sharedSurface(scene, "world");
-    this.atlas = new DynamicTexture("signs", { width: ATLAS, height: rows * ROW }, scene, true);
+    this.atlas = new PaintedTexture("signs", { width: ATLAS, height: rows * ROW }, scene, true);
     this.atlas.anisotropicFilteringLevel = 8;
     this.signMat = new StandardMaterial("signs", scene);
     this.signMat.diffuseTexture = this.atlas;

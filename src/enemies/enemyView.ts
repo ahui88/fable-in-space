@@ -13,7 +13,10 @@ import {
   TransformNode,
   Vector3,
   Mesh,
+  Ray,
   type GlowLayer,
+  type InstancedMesh,
+  type PickingInfo,
   type Scene,
   type ShadowGenerator,
 } from "../core/babylon";
@@ -22,6 +25,7 @@ import type { Material, PBRMaterial } from "../core/babylonModels";
 import { surface, type Kind } from "../look/surface";
 import { buildParts, type Shape } from "../people/parts";
 import type { EnemyModels } from "./enemyModels";
+import type { Stickers } from "./stickers";
 import { enemyPose, type EnemyMood, type Pose } from "./enemyPose";
 
 /** What the last boss sits in, stands in, and is. */
@@ -46,12 +50,19 @@ const CALM_EYE = new Color3(1, 0.75, 0.2);
 const HOT_EYE = new Color3(1, 0.08, 0.04);
 const DANGER_EYE = new Color3(0.75, 0.25, 1);
 const FLASH_TIME = 0.09;
+/** A label's middle stays this far from the eyes: they are the warning. */
+const EYE_ROOM = 0.13;
+/** Labels on one robot. */
+const MOST_LABELS = 14;
 /** Meters covered by two steps, for a robot 1 m tall. */
 const STRIDE = 1.5;
 
 export class EnemyView {
   private root: TransformNode;
   private turner: TransformNode;
+  /** 0..1: how much it's tumbling. */
+  private tumbling = 0;
+  private readonly ownTime = Math.random() * 20;
   private parts: Map<string, TransformNode>;
   private rest = new Map<string, Vector3>();
   private eye: StandardMaterial;
@@ -67,6 +78,7 @@ export class EnemyView {
   private bar: Mesh;
   private pose: Pose | null = null;
   private flashLeft = 0;
+  private labels: InstancedMesh[] = [];
   private isWhite = false;
   private time = Math.random() * 10;
   private step = Math.random();
@@ -157,10 +169,37 @@ export class EnemyView {
       }
     }
 
-    this.barBack = this.barMesh("barBack", new Color3(0.08, 0.08, 0.12), 0.94, 0.12, 0);
-    this.bar = this.barMesh("bar", new Color3(1, 0.35, 0.25), 0.9, 0.08, -0.01);
+    this.barBack = this.barMesh("barBack", new Color3(0.08, 0.08, 0.12), 0.94, 0.12, false);
+    this.bar = this.barMesh("bar", new Color3(1, 0.35, 0.25), 0.9, 0.08, true);
     glow.addExcludedMesh(this.barBack);
     glow.addExcludedMesh(this.bar);
+  }
+
+  /** Finds where the shot touches the robot, and sticks a label there. The oldest make room. */
+  stick(stickers: Stickers, from: Vector3, velocity: Vector3, center: Vector3, kind?: number): void {
+    const start = from.subtract(velocity.normalizeToNew()); // a step back, in case it's already inside
+    const belly = center.add(new Vector3(0, -this.data.height * 0.18, 0));
+    for (const way of [velocity, center.subtract(start), belly.subtract(start)]) { // a near miss still counts as a hit: then look at the middle, or below
+      const ray = new Ray(start, way.normalizeToNew(), 8);
+      let best: PickingInfo | null = null;
+      for (const { mesh } of this.body) {
+        const hit = mesh.isEnabled() ? ray.intersectsMesh(mesh) : null;
+        if (hit?.hit && (!best || hit.distance < best.distance)) best = hit;
+      }
+      const out = best?.getNormal(true, false);
+      if (!best?.pickedPoint || !best.pickedMesh || !out || this.isByTheEyes(best.pickedPoint)) continue;
+      if (Vector3.Dot(out, way) > 0) out.scaleInPlace(-1);
+      this.labels.push(stickers.stick(best.pickedMesh, best.pickedPoint, out.normalize(), kind));
+      if (this.labels.length > MOST_LABELS) this.labels.shift()?.dispose();
+      return;
+    }
+  }
+
+  private isByTheEyes(at: Vector3): boolean {
+    const eye = this.parts.get("eye");
+    if (!(eye instanceof Mesh)) return false;
+    const { minimumWorld: a, maximumWorld: b } = eye.getBoundingInfo().boundingBox;
+    return Vector3.Distance(at, Vector3.Clamp(at, a, b)) < EYE_ROOM;
   }
 
   flash(): void {
@@ -170,7 +209,7 @@ export class EnemyView {
   update(dt: number, feet: Vector3, facing: number, m: EnemyMood): void {
     this.time += dt;
     this.root.position.copyFrom(feet);
-    this.turner.rotation.y = facing;
+    this.tumble(dt, facing, m.tumbles);
     this.move(dt, m);
 
     const heat = m.state === "windup" ? 0.4 + 0.6 * m.windup : m.state === "attack" ? 1 : 0;
@@ -197,6 +236,21 @@ export class EnemyView {
     this.barBack.setEnabled(showBar);
     this.bar.setEnabled(showBar);
     this.bar.scaling.x = Math.max(0.001, m.health);
+  }
+
+  /** Helpless in the air. It turns around its middle, not around its feet. */
+  private tumble(dt: number, facing: number, isOn: boolean): void {
+    this.tumbling += ((isOn ? 1 : 0) - this.tumbling) * (1 - Math.exp(-(isOn ? 7 : 14) * dt));
+    if (this.tumbling < 0.002) this.tumbling = 0;
+    const t = this.time + this.ownTime;
+    this.turner.rotation.set(Math.sin(t * 3.1) * 1.15 * this.tumbling, facing + Math.sin(t * 1.7) * 0.8 * this.tumbling, Math.cos(t * 2.3) * 0.95 * this.tumbling);
+    if (this.tumbling === 0) {
+      this.turner.position.setAll(0);
+      return;
+    }
+    const middle = new Vector3(0, this.data.height / 2, 0);
+    const turned = middle.applyRotationQuaternion(this.turner.rotation.toQuaternion());
+    this.turner.position.copyFrom(middle).subtractInPlace(turned);
   }
 
   dispose(): void {
@@ -316,13 +370,14 @@ export class EnemyView {
     }
   }
 
-  private barMesh(name: string, color: Color3, w: number, h: number, z: number): Mesh {
+  private barMesh(name: string, color: Color3, w: number, h: number, inFront: boolean): Mesh {
     const m = MeshBuilder.CreatePlane(name, { width: w, height: h }, this.scene);
     const mat = this.material(name, Color3.Black(), color);
     mat.disableLighting = true;
+    if (inFront) mat.zOffset = -4; // closer to the camera, wherever that is
     m.material = mat;
     m.parent = this.root;
-    m.position.set(0, this.data.height + 0.45, z);
+    m.position.set(0, this.data.height + 0.45, 0);
     m.billboardMode = 7; // always faces the camera
     m.isPickable = false;
     return m;

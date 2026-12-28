@@ -13,7 +13,8 @@
 // Numbers are meters, relative to the middle of the room.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { Color3, DynamicTexture, Mesh, MeshBuilder, PointLight, StandardMaterial, Vector3, type AbstractMesh, type Scene } from "../core/babylon";
+import { Color3, Mesh, MeshBuilder, PointLight, StandardMaterial, Vector3, type AbstractMesh, type Scene } from "../core/babylon";
+import { PaintedTexture } from "../look/painted";
 import { film, Planet, Sky, type PlanetLook } from "../look/skies";
 import type { Lighting, Place } from "./place";
 import * as F from "./shipFurniture";
@@ -186,7 +187,7 @@ class Steam {
   private time = 0;
 
   constructor(scene: Scene, private readonly from: Vector3) {
-    const soft = new DynamicTexture("steam", 64, scene, false);
+    const soft = new PaintedTexture("steam", 64, scene, false);
     const ctx = soft.getContext() as CanvasRenderingContext2D;
     const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
     g.addColorStop(0, "rgba(255,255,255,.55)");

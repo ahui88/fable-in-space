@@ -52,7 +52,8 @@ When scope gets tight, cut from the bottom of this list first.
 - **Free-aim note:** free aim works well for blasters and powers, but pure free-aim melee tends to feel whiffy. Plan: melee gets a *soft target assist* (attacks magnetize toward the nearest enemy in front of you). This keeps free aim for ranged while making blades feel good. Revisit after playtesting M1.
 - Hit feedback ("juice"): hit-stop, camera shake, knockback, damage numbers, enemy flash.
 - **Controls (decided 2026-12-18):** LMB = blade (keep holding for heavy); hold RMB = aim blaster, then LMB fires while aiming. Dodge = Left Alt, sprint = Shift. Powers on keys (first: Q). Key binds become changeable in a settings menu in M3.
-- **First psionic power: Gravity Well** — a thrown singularity that pulls nearby enemies and debris into a point, then pops. Combos with blade and blaster.
+- **First psionic power: Gravity Well** — Q shows where, a click opens it (since 2026-12-28): the ground becomes a whirlpool that lifts nearby enemies and debris into a twister, then a geyser throws them out. Combos with blade and blaster.
+- **Second power: Delegation** (2026-12-28) — V calls two interns made of light who copy your swings and shots.
 - **Power cost: cooldowns** — each power has its own timer (no psi energy bar for now).
 - **First enemies:** *Rusher bot* (charges and melees, tests dodge + blade) and *Hover drone* (keeps distance and shoots, tests blaster / closing the gap).
 - **Movement tuning (playtest):** speeds and camera feel good; jump raised to ~1.45 m. Add coyote time + jump buffering in M1; "human" feel (anticipation, apex hang, landing squash) comes with M2 animation.
@@ -73,7 +74,7 @@ The hero is a **modular character from day one**:
 - **Decided 2026-12-24 (Anthony):** power costs years. Buying upgrades makes you older, as in the first Fable; a refund gives the years back. The morality look is bold: halo and glow against red eyes, veins and sparking tech.
 - **Material/texture layers** for morality (good: clean glow tech; evil: corrupted cybernetics, red eyes, dark aura), Will markings (glowing psionic lines), and scars.
 - **Attachment sockets** for gear, implants, and cybernetics.
-- Aging: 22 at the start, 67 with every upgrade bought.
+- Aging: 22 at the start, 70 with every upgrade bought.
 
 ### 4.5 Hero arc — aging + renown
 - Start as a nobody: a broke cargo hauler (decided 2026-12-24).
@@ -167,7 +168,7 @@ Audio Designer and Level Designer join around M3. **Feature pipeline:** spec →
 | M10 | **A new look**, built 2026-12-25, awaiting playtest | Every place, ship, robot and person in the new look; the view follows good and evil; can be switched off |
 | M11 | **Faces that act**, built 2026-12-26, awaiting playtest | 23 face muscles, 18 feelings, real eye movement, lips that match the words, breath and posture for everyone |
 | M12 | **The painted planet** (idea: Anthony), built 2026-12-26, awaiting playtest | Still Life: a side trip where everything is a painting and you fill in what's missing. Three endings |
-| M13 | **One thing at a time** (Anthony, 2026-12-26: story on hold, first mechanics, look and skills). The ship inside, then weapons one by one, starting with the sword (#51), both built 2026-12-26, awaiting playtest | Two levels, real furniture and light, and things to do at home: sleep, eat, sit down to fly, train. A smaller, hotter sword that folds into its hilt |
+| M13 | **One thing at a time** (Anthony, 2026-12-26: story on hold, first mechanics, look and skills). The ship inside, then weapons one by one, starting with the sword (#51) and the starter blaster (#52), built 2026-12-26 and 27, awaiting playtest. Four more blasters to buy or earn, each with its own way of shooting (#53), built 2026-12-28 | Two levels, real furniture and light, and things to do at home: sleep, eat, sit down to fly, train. A smaller, hotter sword that folds into its hilt |
 | M9 | **The final chapter**, built 2026-12-25, awaiting playtest | Head Office, four endings, an epilogue from your choices, credits |
 | Next | **Full playthrough and review** (Anthony, 2026-12-25: review when the whole game is ready) | Feel, balance and story notes from one complete game |
 

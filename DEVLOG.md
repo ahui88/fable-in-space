@@ -4,6 +4,90 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-28 — Delegation (#57)
+
+**Built** (chosen by Anthony from five ideas; mode: Just build it)
+- **V calls two interns made of light.** For 6 seconds they copy every swing and shot. They pick robots of their own, walk around shields, and roll when you roll.
+- **Their kills heal you too, at 40%**, like their damage (Anthony's call after reading the QA report).
+- **Bought with Will XP** (120). The test range has it for free.
+
+**Learned (concepts)**
+- *Point to it, don't copy it.* The interns have no animation of their own. They're the hero's shapes on the hero's bones, drawn again two meters away. Like a view on a table instead of a second table: it can never be out of date.
+- *Who did it matters.* Every robot remembers the last swing that hit it, so one swing hits once. With three people swinging, one memory isn't enough: each needs his own, or they keep erasing each other's.
+- *Order decides who gets the credit.* The interns hit first, so they stole your kills, and with them the healing. Same hits, other order, other result. Like two filters in a query that you'd swear you can swap.
+- *Look at it.* The numbers were right on the first try. Only a picture showed that violet people without clothes look like statues in a museum.
+
+---
+
+## 2026-12-28 — Down the Drain (#56)
+
+**Built** (look and controls chosen by Anthony; mode: Just build it)
+- **Gravity Well has a new look:** the street turns into a whirlpool with a twister on it, robots are lifted and circle it, then a geyser throws them out.
+- **Q arms it, left click casts it.** An outline on the ground shows exactly who'll be caught. 12 m is as far as it goes. Q again puts it away for free.
+- **Fixed on the way:** robots' health bars looked empty whenever you faced south. That bug was as old as the first fight.
+
+**Learned (concepts)**
+- *Show the rule, don't explain it.* Nobody could see that the well reaches 6 m. The outline is now that number, drawn on the floor.
+- *One button, two meanings, one referee.* The left button swings, shoots and now casts. A single small file decides which, so a click can never do two things.
+- *Fresh eyes find what tests don't ask.* All checks passed, and still nobody flew up: the well held on for one tick too long and swallowed the throw. QA simply measured how high they went. Now that's a check too.
+- *Everybody needs their own place.* All robots used to be pulled to the same point, so four looked like one. Now each has a spot on a circle and pushes the neighbors a little.
+- *Let the graphics card do the repeating.* 70 pebbles are one object. Each corner works out by itself where it is right now, from the time and a few random numbers. Like a formula filled down a column instead of 70 values typed by hand.
+
+---
+
+## 2026-12-28 — The black clothes bug (#55)
+
+**Fixed**
+- **Signs, clothes and screens survive a graphics reset** (a laptop waking up, a driver update, a phone short of memory). They used to stay black until you reloaded. Reflections come back too.
+
+**Learned (concepts)**
+- *First make it happen on purpose.* The polite way to simulate a reset showed nothing wrong. Only really crashing the graphics showed the bug, every time.
+- *Know where the original lives.* The game paints its signs and clothes itself, and the only original was on a canvas that the browser wipes in a crash. Like a report whose source table got dropped: refreshing it faithfully gives you a blank report.
+- *Test the fix, not the theory.* My first fix did what the browser's own setting promises, and the test still failed. A tiny experiment with several kinds of canvas showed which one really survives.
+
+---
+
+## 2026-12-28 — Priority Mail (#54)
+
+**Built** (chosen by Anthony from five previews; mode: Just build it)
+- **Return to Sender shoots its own labels.** One leaves the printer, flies on a green streak and sticks. What flies is what sticks.
+
+**Learned (concepts)**
+- *Fast things are read by their trail.* A shot crosses the street in a third of a second. Nobody reads a label in that time, but everybody sees the streak. So the streak does the work and the paper is the joke.
+
+---
+
+## 2026-12-28 — Four more blasters (#53)
+
+**Built** (mode: Just build it)
+- **Formal Complaint, Soup of the Day, Underhand and Kind Regards.** Each shoots its own way, shows its heat its own way, and has to be earned, bought or built.
+- **R or the scroll wheel** switches, even in a fight. Phones have a SWAP button.
+- **Your hero's screen** lists your blasters, and says how to get the others.
+
+**Learned (concepts)**
+- *A test can hold a promise.* "Different, not better" is easy to say. Now a test plays a minute with each gun and fails if one does much more than the others.
+- *It caught a real mistake.* A gun that shoots slowly had time to cool between two shots, so it never overheated. On paper the numbers looked fine. Like a KPI: you only see that the definition is wrong when you run it on real data.
+- *Close the loophole in the rule, not in the code.* If switching cooled the gun, everybody would just keep switching. One sentence, "they share a battery", settles it.
+
+---
+
+## 2026-12-27 — A blaster called Return to Sender (#52)
+
+**Built** (chosen by Anthony from five previews; mode: Just build it)
+- **A parcel scanner** instead of three boxes. It shoots exactly like the old blaster, and labels whatever it hits: REFUSED, POSTAGE DUE.
+- **You can read the heat on the gun:** eight bars on its little screen, vents that glow, red and blinking when it locks.
+- **It hangs on his left hip** and comes to the hand when you aim.
+
+**Learned (concepts)**
+- *Data, not code.* A gun is now a row in a table: name, damage, heat, colors. The next one is mostly a new row, like adding a store to a store table instead of a new report.
+- *Different, not better.* If every new gun does more damage, the old ones are junk and every fight needs rebalancing. So each gets its own way to fight at about the same damage.
+- *Colors are rules.* A scanner's light is red, but red bolts mean "dodge". So this one shoots green.
+
+**Next**
+- The other four blasters: Formal Complaint, Soup of the Day, Underhand, Kind Regards.
+
+---
+
 ## 2026-12-26 — A sword called Overhead (#51)
 
 **Built** (design chosen by Anthony from four previews; mode: Just build it)

@@ -1,6 +1,7 @@
 // MIRROR — a good look at your hero: what he's become, what people think, and what he wears.
 
 import { ITEMS, WEARABLE, type ItemId } from "../config/storyData";
+import { GUN_IDS, gunOf, type GunId } from "../config/gunData";
 import type { StoryState } from "../story/story";
 import type { Transformation } from "../story/transformation";
 
@@ -24,6 +25,11 @@ export class Mirror {
       if (b.dataset.do === "right") this.turn += Math.PI / 4;
       const id = b.dataset.wear as ItemId | undefined;
       const s = this.story();
+      const gun = b.dataset.gun as GunId | undefined;
+      if (gun && s?.guns.hold(gun)) {
+        this.onChange();
+        this.draw(undefined, gun);
+      }
       if (id && s) {
         s.wear(id, !s.worn.has(id));
         this.onChange();
@@ -68,7 +74,7 @@ export class Mirror {
     this.root.style.display = "none";
   }
 
-  private draw(focus?: string): void {
+  private draw(focus?: string, gun?: GunId): void {
     const t = this.body();
     const s = this.story();
     const escape = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
@@ -104,8 +110,11 @@ export class Mirror {
         ${s ? `<h2>What you've done</h2>${scale("Morals", s.good, "Wicked", "Good")}
         <h2>What they think of you</h2><div class="sides">${scale("Miners", s.factions.miners, "Miners", "")}${scale("Company", s.factions.company, "Company", "")}${s.factions.guests ? scale("Guests", s.factions.guests, "Guests", "") : ""}</div>
         <p>${s.scars === 0 ? "No scars yet." : `Knocked out ${s.scars === 1 ? "once" : `${s.scars} times`}. Dr. Maybe sends her regards.`}</p>
+        <h2>Blasters</h2><div class="buttons">${s.guns.owned.map((id) => `<button type="button" data-gun="${id}" aria-pressed="${s.guns.held === id}">${gunOf(id).name}</button>`).join("")}</div>
+        <p style="margin-top:8px">${s.guns.gun.description}</p>
+        ${GUN_IDS.some((id) => !s.guns.has(id)) ? `<p style="margin-top:8px;opacity:.8">Still out there:<br>${GUN_IDS.filter((id) => !s.guns.has(id)).map((id) => `${gunOf(id).name}. ${gunOf(id).hint}`).join("<br>")}</p>` : ""}
         <h2>Wardrobe</h2><div class="buttons">${owned.length ? owned.map((id) => `<button type="button" data-wear="${id}" aria-pressed="${s.worn.has(id)}">${escape(ITEMS[id].name.replace(/ \(.*/, ""))}</button>`).join("") : "<p>One space suit. Nessa sells more at the Company Store.</p>"}</div>` : ""}
       </div>`;
-    this.root.querySelector<HTMLElement>(focus ? `[data-wear="${focus}"]` : '[data-do="close"]')?.focus({ preventScroll: true });
+    this.root.querySelector<HTMLElement>(gun ? `[data-gun="${gun}"]` : focus ? `[data-wear="${focus}"]` : '[data-do="close"]')?.focus({ preventScroll: true });
   }
 }

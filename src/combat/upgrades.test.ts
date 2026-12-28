@@ -39,10 +39,10 @@ describe("Upgrades", () => {
     for (const u of UPGRADES) if (u.style === "skill") upgrades.buy(u.id);
     expect(upgrades.nextCost("skill")).toBeNull();
   });
-  it("the data makes sense: 4 per tree, all reachable within their own tree, unique ids", () => {
+  it("the data makes sense: at least 4 per tree, all reachable within their own tree, unique ids", () => {
     const { upgrades } = make({ strength: 9999, skill: 9999, will: 9999 });
     expect(new Set(UPGRADES.map((u) => u.id)).size).toBe(UPGRADES.length);
-    for (const style of ["strength", "skill", "will"]) expect(UPGRADES.filter((u) => u.style === style).length).toBe(4);
+    for (const style of ["strength", "skill", "will"]) expect(UPGRADES.filter((u) => u.style === style).length).toBeGreaterThanOrEqual(4);
     for (const u of UPGRADES) {
       if (u.needs) expect(UPGRADES.find((x) => x.id === u.needs)?.style).toBe(u.style);
       expect(upgrades.buy(u.id)).toBe(true);

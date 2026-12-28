@@ -9,20 +9,27 @@ import type { HouseRule } from "../config/casinoData";
 import type { EnemyMod } from "../config/workData";
 import type { ChaseCamera } from "../camera/chaseCamera";
 import { BLASTER, ENDLESS_WAVE, ENEMIES, GRAVITY_WELL, MELEE_ATTACKERS_AT_ONCE, PARRY, SHOOTERS_AT_ONCE, WAVES, XP, type AttackData, type EnemyKind, type SwingData } from "../config/combatData";
+import { DELEGATION, INTERN_GOODBYES } from "../config/internData";
+import type { Gun } from "../config/gunData";
 import { TUNING } from "../config/tuning";
 import { UPGRADE_VALUES as UP } from "../config/upgradeData";
-import { Color3, MeshBuilder, StandardMaterial, Vector3, type Mesh, type PhysicsBody, type Scene } from "../core/babylon";
+import { Color3, Matrix, Mesh, MeshBuilder, StandardMaterial, Vector3, type InstancedMesh, type PhysicsBody, type Scene } from "../core/babylon";
+import { VertexBuffer } from "../core/babylonModels";
 import { LAYER, WorldRays } from "../core/physics";
 import { PracticeLog, type PracticeResult } from "./practice";
 import { Enemy } from "../enemies/enemy";
 import type { EnemyModels } from "../enemies/enemyModels";
 import { Navigation } from "../enemies/nav";
+import { LABEL_WIDTH, Stickers } from "../enemies/stickers";
+import { Drain, DrainKit } from "../fx/drain";
 import type { Effects } from "../fx/effects";
 import type { SoundName, Sounds } from "../fx/sounds";
 import type { Hud } from "../ui/hud";
 import type { Level } from "../world/levelKit";
 import type { HeroFighter } from "./heroFighter";
 import { flatDistance, inSweep, lineHitsCapsule, yawTo } from "./targeting";
+import { Interns, type Intern } from "./interns";
+import { turnSlots, whirlVelocity, withinReach } from "./whirl";
 import type { Style } from "./xp";
 
 const CYAN = new Color3(0.4, 0.9, 1);
@@ -48,24 +55,35 @@ interface Bolt {
   hit: Set<Enemy>;
   /** Sent back by a parry: steers toward this enemy. */
   homing: Enemy | null;
+  /** Which gun of the hero's fired it. */
+  gun: Gun | null;
+  /** Meters it has flown. */
+  flown: number;
+  /** A flying label: the paper itself, and which one it is. The same one sticks where it lands. */
+  label: { paper: InstancedMesh; kind: number; roll: number } | null;
+  /** What it does to the next robot, if it jumps there. */
+  jump: number;
   mesh: Mesh;
 }
 
 interface Well {
+  /** The middle, on the floor. */
+  ground: Vector3;
+  /** Where the pull comes from: a little above the floor. */
   position: Vector3;
-  velocity: Vector3;
-  rangeLeft: number;
-  /** Seconds since it opened, or null while still flying. */
-  open: number | null;
-  caught: Set<Enemy>;
+  /** Seconds since it opened. Below 0 it's still on its way. */
+  open: number;
+  /** Who is caught, and where on the circle (radians). */
+  caught: Map<Enemy, number>;
   /** Bigger with an upgrade: multiplies both the pull and the blast. */
   size: number;
-  core: Mesh;
-  ring: Mesh;
+  look: Drain;
 }
 
 interface Hit {
   damage: number;
+  /** An intern's blade: this much of what a kill with his own would heal. */
+  bladeShare?: number;
   style: Style;
   /** Pushed away from here. */
   from: Vector3;
@@ -76,6 +94,10 @@ interface Hit {
   hitStop: number;
   shake: number;
   sound: SoundName | null;
+  /** Bolts: how much this wears down a shield. */
+  wear?: number;
+  /** One of many drops: add it up instead of showing a number each. */
+  tally?: boolean;
 }
 
 const heading = (yaw: number) => new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
@@ -86,6 +108,13 @@ export interface Wanted {
   mod: EnemyMod;
   /** All of them are the target, not only the first. */
   all: boolean;
+}
+
+/** Soup cools down on the way: how much of the damage is left after this many meters. */
+export function farShare(gun: Gun | null, meters: number): number {
+  if (!gun?.spray) return 1;
+  const { near, far, least } = gun.spray;
+  return 1 - (1 - least) * Math.min(1, Math.max(0, (meters - near) / (far - near)));
 }
 
 export class CombatWorld {
@@ -101,6 +130,7 @@ export class CombatWorld {
 
   private bolts: Bolt[] = [];
   private wells: Well[] = [];
+  readonly interns = new Interns<Enemy>();
   private rays: WorldRays;
   private sweptCrates = { swing: -1, crates: new Set<PhysicsBody>() };
   private nav!: Navigation;
@@ -123,11 +153,20 @@ export class CombatWorld {
   private heroOnGround = true;
   /** The last tick was frozen by hit-stop. */
   private isFrozen = false;
-  private heroBoltMat: StandardMaterial;
+  private boltMats = new Map<string, StandardMaterial>();
+  /** Drops of one shot count as one number on the screen. */
+  private tally = new Map<Enemy, { damage: number; top: Vector3 }>();
+  private stickers = new Map<Gun, Stickers>();
   private enemyBoltMat: StandardMaterial;
   private goldBoltMat: StandardMaterial;
-  private coreMat: StandardMaterial;
-  private ringMat: StandardMaterial;
+  private streaks = new Map<Gun, Mesh>();
+  private goldStreakMat: StandardMaterial | null = null;
+  private internStreakMat: StandardMaterial | null = null;
+  private seedMat: StandardMaterial;
+  private internBoltMat: StandardMaterial;
+  /** Geysers that are still running. The fight is already done with them. */
+  private geysers: Drain[] = [];
+  private drains: DrainKit;
 
   constructor(
     private readonly scene: Scene,
@@ -141,11 +180,11 @@ export class CombatWorld {
   ) {
     this.rays = new WorldRays(scene);
     this.setLevel(level);
-    this.heroBoltMat = this.glow("heroBolt", CYAN);
     this.enemyBoltMat = this.glow("enemyBolt", RED);
     this.goldBoltMat = this.glow("goldBolt", new Color3(1, 0.8, 0.25));
-    this.coreMat = this.glow("wellCore", new Color3(0.05, 0, 0.12));
-    this.ringMat = this.glow("wellRing", VIOLET);
+    this.seedMat = this.glow("wellSeed", VIOLET);
+    this.internBoltMat = this.glow("internBolt", VIOLET);
+    this.drains = new DrainKit(scene, this.rays);
   }
 
   private readonly practice = new PracticeLog();
@@ -155,6 +194,9 @@ export class CombatWorld {
   /** The hero has gone somewhere else. */
   setLevel(level: Level): void {
     this.clearWave();
+    for (const w of this.wells) w.look.dispose();
+    this.wells = [];
+    this.interns.dismiss();
     this.level = level;
     let nav = this.navs.get(level);
     if (!nav) this.navs.set(level, (nav = new Navigation(this.rays, level.halfSize, level.navCenter)));
@@ -182,6 +224,7 @@ export class CombatWorld {
     this.heroVelocity = v.length() > TUNING.hero.walkSpeed ? v.normalize().scaleInPlace(TUNING.hero.walkSpeed) : v;
     this.heroFeet.copyFrom(heroFeet);
     this.heroOnGround = heroOnGround;
+    this.tickInterns(dt);
     this.tickWells(dt);
     this.tickEnemies(dt);
     this.tickBolts(dt);
@@ -301,18 +344,19 @@ export class CombatWorld {
   /** The blade's active moments. Called on several ticks, but hits each enemy once per swing. */
   bladeSweep(swing: SwingData, swingId: number, feet: Vector3, facing: number): void {
     const chest = feet.add(new Vector3(0, 1.1, 0));
-    if (this.sweptCrates.swing !== swingId) {
+    const isNew = this.sweptCrates.swing !== swingId;
+    if (isNew) {
       this.sweptCrates = { swing: swingId, crates: new Set() };
       const strong = swing.staggers;
       this.fx.slash(feet, facing, swing.reach, swing.arc, swing.name === "light 2", strong);
       if (strong) this.sounds.play("heavySwing");
     }
     for (const e of [...this.enemies]) {
-      if (e.lastSwingHit === swingId) continue;
+      if (e.lastSwingHit[0] === swingId || !this.enemies.includes(e)) continue; // the boss takes his helpers with him
       if (e.position.y > feet.y + 2.4 || e.position.y + e.data.height < feet.y - 0.3) continue;
       if (!inSweep(feet, facing, swing.reach, swing.arc, e.position, e.data.radius)) continue;
       if (!this.rays.isClear(chest, e.center)) continue;
-      e.lastSwingHit = swingId;
+      e.lastSwingHit[0] = swingId;
       this.damageEnemy(e, {
         damage: swing.damage,
         style: "strength",
@@ -325,6 +369,7 @@ export class CombatWorld {
         sound: swing.staggers ? "heavyHit" : "hit",
       });
     }
+    this.internsSweep(swing, swingId, isNew);
     for (const crate of this.level.crates) {
       const at = crate.transformNode.position;
       if (this.sweptCrates.crates.has(crate) || Math.abs(at.y - chest.y) > 1.6) continue;
@@ -333,6 +378,76 @@ export class CombatWorld {
       crate.applyImpulse(heading(yawTo(feet, at)).scale(14 + swing.knockback * 7).addInPlaceFromFloats(0, 12, 0), at);
       this.sounds.play("hit");
     }
+  }
+
+  /** The interns' share of it. After his own hit: a kill he can make himself is his. */
+  private internsSweep(swing: SwingData, swingId: number, isNew: boolean): void {
+    this.interns.crew.forEach((i, n) => {
+      if (isNew) this.fx.slash(i.feet, i.yaw, swing.reach, swing.arc, swing.name === "light 2", swing.staggers, VIOLET);
+      this.internSweep(swing, swingId, i, n + 1);
+    });
+  }
+
+  /** The same swing, by an intern: weaker, and it throws nobody off balance. */
+  private internSweep(swing: SwingData, swingId: number, { feet, yaw }: Intern<Enemy>, who: number): void {
+    const chest = feet.add(new Vector3(0, 1.1, 0));
+    for (const e of [...this.enemies]) {
+      if (e.lastSwingHit[who] === swingId || !this.enemies.includes(e)) continue;
+      if (e.position.y > feet.y + 2.4 || e.position.y + e.data.height < feet.y - 0.3) continue;
+      if (!inSweep(feet, yaw, swing.reach, swing.arc, e.position, e.data.radius) || !this.rays.isClear(chest, e.center)) continue;
+      e.lastSwingHit[who] = swingId;
+      this.damageEnemy(e, { damage: swing.damage * DELEGATION.share, style: "will", from: feet, knockback: swing.knockback * DELEGATION.share, staggers: false, hitStop: 0, shake: 0, sound: "hit", bladeShare: DELEGATION.share });
+    }
+  }
+
+  // ── Delegation ─────────────────────────────────────────────────────────────
+
+  callInterns(feet: Vector3, yaw: number): void {
+    this.interns.call(feet, yaw);
+    this.sounds.play("interns");
+    this.fx.burst(feet.add(new Vector3(0, 1.1, 0)), VIOLET, 14, 7);
+  }
+
+  /** @param quietly without a goodbye: he's knocked out, or gone */
+  dismissInterns(quietly = true): void {
+    if (!this.interns.isOn) return;
+    const [first] = this.interns.crew;
+    for (const i of this.interns.crew) this.fx.burst(i.feet.add(new Vector3(0, 1.1, 0)), VIOLET, 10, 5);
+    if (!quietly) {
+      this.hud.showWord(first.feet.add(new Vector3(0, 2, 0)), INTERN_GOODBYES[Math.floor(Math.random() * INTERN_GOODBYES.length)]);
+      this.sounds.play("clockOut");
+    }
+    this.interns.dismiss();
+  }
+
+  /** The hero begins a swing: who takes which robot? */
+  assignInterns(yaw: number, target: { position: Vector3 } | null): void {
+    if (!this.interns.isOn) return;
+    const chest = this.heroFeet.add(new Vector3(0, 1.1, 0));
+    const near = this.enemies.filter((e) => Math.abs(e.position.y - this.heroFeet.y) < 2.4 && this.rays.isClear(chest, e.center, LAYER.world));
+    this.interns.assign(this.heroFeet, yaw, near, near.find((e) => e.position === target?.position) ?? null);
+  }
+
+  private tickInterns(dt: number): void {
+    const feet = this.heroFeet;
+    const chest = feet.add(new Vector3(0, 1.1, 0));
+    /** Not into walls, not out over an edge, and with both feet on the floor. When the hero jumps, they jump. */
+    const reach = (goal: Vector3) => {
+      const ahead = new Vector3(goal.x, chest.y, goal.z);
+      const wall = this.rays.cast(chest, ahead, LAYER.world);
+      if (wall) ahead.copyFrom(chest).addInPlace(new Vector3(goal.x - chest.x, 0, goal.z - chest.z).normalize().scale(Math.max(0, wall.distance - 0.45)));
+      const floorAt = (p: Vector3) => this.rays.cast(p, p.add(new Vector3(0, -2.4, 0)), LAYER.world)?.point.y ?? null;
+      if (!this.heroOnGround) return new Vector3(ahead.x, Math.max(floorAt(ahead) ?? -Infinity, feet.y), ahead.z);
+      for (const share of [1, 0.66, 0.33]) {
+        const p = Vector3.Lerp(chest, ahead, share);
+        const y = floorAt(p);
+        if (y !== null) return new Vector3(p.x, y, p.z);
+      }
+      return feet.clone();
+    };
+    if (!this.hero.upgrades.has("delegation")) this.dismissInterns(); // refunded
+    const isOver = this.interns.tick(dt, feet, this.hero.facing, this.hero.blade.isBusy, this.hero.isAiming, (e) => this.enemies.includes(e), reach);
+    if (isOver) this.dismissInterns(false);
   }
 
   /** What the crosshair points at. Starts level with the hero, so nothing behind him gets in the way. */
@@ -364,38 +479,100 @@ export class CombatWorld {
     return best;
   }
 
-  fireHeroBolt(feet: Vector3, yaw: number, spreadDegrees: number): void {
-    const hand = this.hand(feet, yaw);
-    const look = this.cam.lookDirection;
-    let dir = this.aim(feet).point.subtract(hand).normalize();
-    if (Vector3.Dot(dir, look) < 0.3) dir = look; // aiming at something closer than the gun itself
-    const spread = (spreadDegrees * Math.PI) / 180;
-    const wobble = () => (Math.random() * 2 - 1) * spread;
-    dir = dir.add(new Vector3(wobble(), wobble(), wobble()).scale(0.7)).normalize();
-    const bolt = this.addBolt(hand, dir.scale(BLASTER.boltSpeed), BLASTER.range, null);
-    bolt.damage = this.hero.boltDamage;
-    bolt.pierce = this.hero.upgrades.has("piercing") ? 1 : 0;
-    if (this.hero.isBoosted) bolt.mesh.material = this.goldBoltMat;
-    this.sounds.play("shot");
-    this.cam.addShake(0.08);
+  fireHeroBolt(feet: Vector3, yaw: number, spreadDegrees: number, heat: number): void {
+    const at = this.aim(feet).point;
+    this.shoot(this.hand(feet, yaw), at, spreadDegrees, heat, null);
+    for (const i of this.interns.crew) {
+      const chest = i.feet.add(new Vector3(0, 1.28, 0));
+      const muzzle = chest.add(new Vector3(Math.cos(i.yaw) * 0.19 + Math.sin(i.yaw) * 0.75, 0.17, Math.cos(i.yaw) * 0.75 - Math.sin(i.yaw) * 0.19));
+      this.shoot(this.rays.isClear(chest, muzzle) ? muzzle : chest, at, spreadDegrees, heat, DELEGATION.share);
+    }
+    this.sounds.play(this.hero.gun.shot.sound);
+    this.cam.addShake(this.hero.gun.kick);
   }
 
-  throwWell(feet: Vector3, yaw: number): void {
-    const hand = this.hand(feet, yaw);
-    const toTarget = this.aim(feet).point.subtract(hand);
-    const core = MeshBuilder.CreateSphere("wellCore", { diameter: 0.5, segments: 16 }, this.scene);
-    core.material = this.coreMat;
-    const ring = MeshBuilder.CreateTorus("wellRing", { diameter: 0.8, thickness: 0.07, tessellation: 40 }, this.scene);
-    ring.material = this.ringMat;
+  /** @param share an intern's part of the damage, or null for the hero himself */
+  private shoot(hand: Vector3, at: Vector3, spreadDegrees: number, heat: number, share: number | null): void {
+    const look = this.cam.lookDirection;
+    let dir = at.subtract(hand).normalize();
+    if (share === null && Vector3.Dot(dir, look) < 0.3) dir = look; // aiming at something closer than the gun itself. The interns stand to the side: for them, sideways is right
+    const spread = (spreadDegrees * Math.PI) / 180;
+    const off = (by: number) => new Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).scale(by * 0.7);
+    dir = dir.add(off(spread)).normalize();
+    const { gun } = this.hero;
+    const { spray } = gun;
+    for (let i = 0; i < (spray?.drops ?? 1); i++) {
+      // The first drop goes where you aim, the others around it.
+      const way = spray && i > 0 ? dir.add(off((spray.cone * Math.PI) / 180 / 0.7)).normalize() : dir;
+      const speed = gun.boltSpeed * (spray ? 0.9 + 0.2 * Math.random() : 1);
+      const bolt = this.addBolt(hand.clone(), way.scale(speed), spray?.range ?? BLASTER.range, null, null, heat);
+      bolt.gun = gun;
+      bolt.damage = this.hero.shotDamage(heat);
+      bolt.pierce = this.hero.upgrades.has("piercing") ? 1 : 0;
+      bolt.jump = (gun.jump?.damage ?? 0) * this.hero.boost;
+      if (share !== null) {
+        bolt.style = "will";
+        bolt.damage *= share;
+        bolt.jump *= share;
+        bolt.mesh.material = bolt.label ? (this.internStreakMat ??= this.streakMat(new Color3(0.8, 0.45, 1.5))) : this.internBoltMat;
+      } else if (this.hero.isBoosted) this.gild(bolt);
+    }
+  }
+
+  /** Double damage: gold, and bigger. */
+  private gild(b: Bolt): void {
+    b.mesh.material = b.label ? (this.goldStreakMat ??= this.streakMat(new Color3(1.5, 0.9, 0.15))) : this.goldBoltMat;
+    b.mesh.scaling.setAll(1.35);
+  }
+
+  private get wellSize(): number {
+    return this.hero.upgrades.has("bigWell") ? UP.bigWell.radius : 1;
+  }
+
+  /** Where a Gravity Well would open now: on the ground, where you look, in range, and never behind a wall. Null: nowhere. */
+  wellSpot(feet: Vector3): Vector3 | null {
+    return this.findWellSpot(feet)?.spot ?? null;
+  }
+
+  private findWellSpot(feet: Vector3): { spot: Vector3; isLimited: boolean } | null {
+    const eye = this.cam.camera.position;
+    const look = this.cam.lookDirection;
+    const skip = Math.max(0, Vector3.Dot(feet.add(new Vector3(0, 1.3, 0)).subtract(eye), look));
+    const from = eye.add(look.scale(skip));
+    const to = eye.add(look.scale(BLASTER.range));
+    const wall = this.rays.cast(from, to, LAYER.world);
+    const enemy = this.firstEnemyHit(from, wall ? wall.point : to)?.enemy; // pointing at a robot means: under that robot
+    const { spot, isLimited } = withinReach(feet, enemy ? enemy.position : wall ? wall.point : to);
+    const drop = (x: number, y: number, z: number) => this.rays.cast(new Vector3(x, y, z), new Vector3(x, y - 14, z), LAYER.world)?.point ?? null;
+
+    // Something you can see, up on a ledge or down below.
+    const head = feet.add(new Vector3(0, 1.7, 0));
+    const isGround = enemy !== undefined || (wall !== null && wall.normal.y > 0.6);
+    if (isGround && !isLimited && this.rays.isClear(head, spot.add(new Vector3(0, 0.4, 0)), LAYER.world)) {
+      const floor = drop(spot.x, spot.y + 0.4, spot.z);
+      if (floor) return { spot: floor, isLimited };
+    }
+    // Otherwise straight ahead, up to the first wall.
+    const chest = feet.add(new Vector3(0, 1.2, 0));
+    const ahead = new Vector3(spot.x, chest.y, spot.z);
+    const block = this.rays.cast(chest, ahead, LAYER.world);
+    if (block) {
+      const way = ahead.subtract(chest).normalize();
+      ahead.copyFrom(chest).addInPlace(way.scale(Math.max(0, block.distance - 0.8)));
+    }
+    const floor = drop(ahead.x, ahead.y, ahead.z) ?? drop(feet.x, feet.y + 0.5, feet.z);
+    return floor && { spot: floor, isLimited: isLimited || block !== null };
+  }
+
+  /** @param spot on the ground, from wellSpot */
+  castWell(feet: Vector3, yaw: number, spot: Vector3): void {
     this.wells.push({
-      position: hand,
-      velocity: toTarget.normalizeToNew().scale(GRAVITY_WELL.throwSpeed),
-      rangeLeft: Math.min(GRAVITY_WELL.throwRange, toTarget.length()),
-      open: null,
-      caught: new Set(),
-      size: this.hero.upgrades.has("bigWell") ? UP.bigWell.radius : 1,
-      core,
-      ring,
+      ground: spot,
+      position: spot.add(new Vector3(0, 1.2, 0)),
+      open: -GRAVITY_WELL.flightTime,
+      caught: new Map(),
+      size: this.wellSize,
+      look: new Drain(this.drains, spot, this.hand(feet, yaw), this.wellSize, (m) => (m.material = this.seedMat)),
     });
     this.sounds.play("throwWell");
   }
@@ -420,7 +597,10 @@ export class CombatWorld {
 
   /** The power goes off around the hero instead of a knockout (Golden Parachute). */
   emergencyBlast(feet: Vector3): void {
-    this.blast(feet.add(new Vector3(0, 1, 0)), this.hero.upgrades.has("bigWell") ? UP.bigWell.radius : 1);
+    const look = new Drain(this.drains, feet.clone(), null, this.wellSize, () => {});
+    look.burst(false); // a wave, but no geyser: you'd see nothing for half a second
+    this.geysers.push(look);
+    this.blast(feet.add(new Vector3(0, 1, 0)), this.wellSize);
     this.hud.announce("GOLDEN PARACHUTE", "Your severance package has been processed.");
     this.hud.hurt();
   }
@@ -455,20 +635,29 @@ export class CombatWorld {
   render(alpha: number, dt: number): void {
     for (const e of this.enemies) e.renderInterpolated(alpha, this.isFrozen ? 0 : dt);
     const back = this.isFrozen ? 0 : (1 - alpha) / TUNING.loop.tickRate; // draw between ticks, like the hero
-    for (const b of this.bolts) b.mesh.position = b.position.subtract(b.velocity.scale(back));
-    for (const w of this.wells) {
-      w.core.position = w.open === null ? w.position.subtract(w.velocity.scale(back)) : w.position.clone();
-      w.ring.position = w.core.position;
-      const size = w.open === null ? 1 : 1.6 + Math.sin(w.open * 16) * 0.15 + w.open * 0.5;
-      w.core.scaling.setAll(size);
-      w.ring.scaling.setAll(w.open === null ? 1 : 1 + ((w.open * 2.5) % 1 === 0 ? 0 : (1 - ((w.open * 2.5) % 1)) * 4));
-      w.ring.rotation.addInPlaceFromFloats(dt * 5, dt * 3, 0);
+    for (const b of this.bolts) {
+      b.mesh.position = b.position.subtract(b.velocity.scale(back));
+      if (!b.label) continue;
+      // Out of the printer it's small. On the way it unfolds, and flutters a little.
+      const { paper, roll } = b.label;
+      paper.scaling.setAll(((b.gun?.shot.width ?? 0) / LABEL_WIDTH) * Math.min(1, 0.5 + b.flown * 0.2));
+      paper.rotation.set(0.12, Math.PI + roll, roll + b.flown * 0.06 * Math.sign(roll));
     }
+    const flow = this.isFrozen ? 0 : dt;
+    for (const w of this.wells) w.look.update(flow, w.open - (w.open > 0 ? 0 : back));
+    this.geysers = this.geysers.filter((g) => {
+      if (g.fade(flow)) return true;
+      g.dispose();
+      return false;
+    });
+    const here = this.hero.isPlacing ? this.findWellSpot(this.heroFeet) : null;
+    this.drains.showOutline(here?.spot ?? null, this.wellSize, here?.isLimited ?? false, dt);
   }
 
   holdStill(): void {
     this.isFrozen = true;
     for (const e of this.enemies) e.holdStill();
+    this.interns.holdStill();
   }
 
   // ── Inside ─────────────────────────────────────────────────────────────────
@@ -565,12 +754,15 @@ export class CombatWorld {
   }
 
   private tickBolts(dt: number): void {
+    this.tally.clear();
+    const jumped: Bolt[] = [];
     this.bolts = this.bolts.filter((b) => {
       if (b.homing && this.enemies.includes(b.homing)) {
         const speed = b.velocity.length();
         b.velocity = b.homing.center.subtract(b.position).normalize().scale(speed);
         b.mesh.lookAt(b.position.add(b.velocity));
       }
+      if (b.gun?.spray && !b.homing) b.velocity.y -= b.gun.spray.fall * dt;
       const to = b.position.add(b.velocity.scale(dt));
       const wall = this.rays.cast(b.position, to);
       const end = wall ? wall.point : to;
@@ -578,15 +770,23 @@ export class CombatWorld {
         for (let hit = this.firstEnemyHit(b.position, end, b.hit); hit; hit = this.firstEnemyHit(b.position, end, b.hit)) {
           b.hit.add(hit.enemy);
           const result = this.damageEnemy(hit.enemy, {
-            damage: b.damage,
+            damage: b.damage * farShare(b.gun, b.flown),
             style: b.style,
             from: b.position.subtract(b.velocity.scale(0.1)),
-            knockback: BLASTER.knockback,
+            knockback: b.gun?.knockback ?? BLASTER.knockback,
+            wear: b.gun?.shieldWear,
+            tally: b.gun?.spray !== undefined,
             staggers: false,
             hitStop: 0,
             shake: 0,
             sound: "hit",
           });
+          if (b.gun) this.label(b.gun, hit.enemy, b.position, b.velocity, b.label?.kind);
+          if (result === "hit" && b.jump > 0) {
+            const next = this.passOn(b, hit.enemy, hit.point);
+            if (next) jumped.push(next);
+            b.jump = 0;
+          }
           if (result === "blocked" || b.pierce-- <= 0) return this.endBolt(b, hit.point);
         }
       } else if (lineHitsCapsule(b.position, end, this.heroFeet, TUNING.hero.height, TUNING.hero.radius) !== null) {
@@ -602,54 +802,81 @@ export class CombatWorld {
         return this.endBolt(b, wall.point);
       }
       b.position = to;
+      b.flown += b.velocity.length() * dt;
       b.rangeLeft -= b.velocity.length() * dt;
       if (b.rangeLeft > 0) return true;
       b.mesh.dispose();
       return false;
     });
+    this.bolts.push(...jumped);
+    for (const { top, damage } of this.tally.values()) this.hud.showDamage(top, damage, false);
+  }
+
+  /** Kind Regards: the shot is copied in to the nearest other robot it can see. */
+  private passOn(b: Bolt, from: Enemy, at: Vector3): Bolt | null {
+    const range = b.gun?.jump?.range ?? 0;
+    let next: Enemy | null = null;
+    let nearest = range;
+    for (const e of this.enemies) {
+      const d = Vector3.Distance(at, e.center);
+      if (e === from || b.hit.has(e) || d >= nearest || !this.rays.isClear(from.center, e.center, LAYER.world)) continue;
+      [next, nearest] = [e, d];
+    }
+    if (!next) return null;
+    const speed = b.velocity.length();
+    const copy = this.makeBolt(at.clone(), next.center.subtract(at).normalize().scale(speed), range * 2, null);
+    copy.gun = b.gun;
+    copy.damage = b.jump;
+    copy.style = b.style;
+    if (b.style === "will") copy.mesh.material = this.internBoltMat;
+    copy.homing = next;
+    copy.hit.add(from);
+    if (b.mesh.material === this.goldBoltMat) this.gild(copy);
+    return copy;
   }
 
   private endBolt(b: Bolt, at: Vector3): false {
-    this.fx.burst(at, b.enemyDamage === null ? CYAN : RED, 4, 3);
+    this.fx.burst(at, b.enemyDamage !== null ? RED : b.gun ? new Color3(...b.gun.shot.color) : CYAN, 4, 3);
     b.mesh.dispose();
     return false;
+  }
+
+  /** The hit leaves its paperwork. */
+  private label(gun: Gun, enemy: Enemy, from: Vector3, velocity: Vector3, kind?: number): void {
+    const stickers = this.stickersOf(gun);
+    if (stickers) enemy.stick(stickers, from, velocity, kind);
+  }
+
+  private stickersOf(gun: Gun): Stickers | null {
+    if (!gun.marks) return null;
+    let stickers = this.stickers.get(gun);
+    if (!stickers) this.stickers.set(gun, (stickers = new Stickers(this.scene, gun.marks)));
+    return stickers;
   }
 
   private tickWells(dt: number): void {
     const g = GRAVITY_WELL;
     this.wells = this.wells.filter((w) => {
-      if (w.open === null) {
-        const to = w.position.add(w.velocity.scale(dt));
-        const wall = this.rays.cast(w.position, to);
-        const touched = this.firstEnemyHit(w.position, to);
-        w.rangeLeft -= g.throwSpeed * dt;
-        if (!wall && !touched && w.rangeLeft > 0) {
-          w.position = to;
-          return true;
-        }
-        // Open here, a little off the surface, and close to the ground so it can catch walkers.
-        const at = wall ? wall.point.add(wall.normal.scale(0.9)) : touched ? touched.point : to;
-        const floor = this.rays.cast(at, at.add(new Vector3(0, -8, 0)));
-        w.position = floor && floor.distance > 1.2 && !touched ? floor.point.add(new Vector3(0, 1.2, 0)) : at;
-        w.open = 0;
-        this.sounds.play("well");
-        return true;
-      }
-
+      const wasOpen = w.open >= 0;
       w.open += dt;
+      if (w.open < 0) return true;
+      if (!wasOpen) this.sounds.play("well");
+
+      for (const e of w.caught.keys()) if (!this.enemies.includes(e)) w.caught.delete(e);
       for (const e of this.enemies) {
-        const pull = w.position.subtract(e.center);
-        const distance = pull.length();
-        if (distance > g.radius * w.size || e.isRooted || e.data.heavyweight || !this.rays.isClear(w.position, e.center, LAYER.world)) continue;
-        const speed = Math.min(g.pullSpeed, distance / 0.12); // slow down near the middle instead of jittering
-        e.caughtTicks = 2; // stays "caught" through the pop, which comes right after the pull ends
-        e.caughtBy = distance > 0.05 ? pull.scale(speed / distance) : Vector3.Zero();
-        if (!w.caught.has(e)) {
-          w.caught.add(e);
-          e.brain.hurt(true);
-          this.earn("will", XP.perCatch);
-        }
+        if (w.caught.has(e) || e.isRooted || e.data.heavyweight) continue; // once caught, there's no way out
+        if (Vector3.Distance(e.center, w.position) > g.radius * w.size || !this.rays.isClear(w.position, e.center, LAYER.world)) continue;
+        w.caught.set(e, yawTo(w.position, e.center));
+        e.brain.hurt(true);
+        this.earn("will", XP.perCatch);
       }
+      const held = [...w.caught.keys()];
+      turnSlots([...w.caught.values()], dt).forEach((angle, i) => {
+        const e = held[i];
+        w.caught.set(e, angle);
+        e.caughtTicks = 2; // stays "caught" through the pop, which comes right after the pull ends
+        e.caughtBy = whirlVelocity(w.ground, e.center, e.data.height / 2, angle, w.open);
+      });
       for (const crate of this.level.crates) {
         const pull = w.position.subtract(crate.transformNode.position);
         const distance = pull.length();
@@ -658,19 +885,20 @@ export class CombatWorld {
         crate.setLinearVelocity(crate.getLinearVelocity().scale(0.96)); // spiral in, don't orbit
       }
       if (w.open < g.duration) return true;
-      this.blast(w.position, w.size);
-      w.core.dispose();
-      w.ring.dispose();
+      w.look.burst(true);
+      this.geysers.push(w.look);
+      this.blast(w.position, w.size, w.caught);
       return false;
     });
   }
 
   /** The pop at the end of a Gravity Well. */
-  private blast(at: Vector3, size: number): void {
+  private blast(at: Vector3, size: number, held?: ReadonlyMap<Enemy, number>): void {
     const g = GRAVITY_WELL;
     const radius = g.popRadius * size;
     for (const e of [...this.enemies]) {
-      if (Vector3.Distance(e.center, at) > radius || !this.rays.isClear(at, e.center, LAYER.world)) continue;
+      // Whoever was held gets it, even if he's just passing behind a pillar.
+      if (!held?.has(e) && (Vector3.Distance(e.center, at) > radius || !this.rays.isClear(at, e.center, LAYER.world))) continue;
       this.damageEnemy(e, {
         damage: g.popDamage,
         style: "will",
@@ -682,6 +910,7 @@ export class CombatWorld {
         shake: g.shake,
         sound: null,
       });
+      e.launch(g.popLift);
     }
     for (const crate of this.level.crates) {
       const place = crate.transformNode.position;
@@ -689,7 +918,6 @@ export class CombatWorld {
       if (away.length() > radius) continue;
       crate.applyImpulse(away.normalize().scale(70).addInPlaceFromFloats(0, 35, 0), place);
     }
-    this.fx.blast(at, radius, VIOLET);
     this.fx.burst(at, VIOLET, 22, 11);
     this.sounds.play("pop");
     this.cam.addShake(g.shake);
@@ -704,7 +932,7 @@ export class CombatWorld {
     let share = 1;
     if (hit.shield !== "ignores" && e.blocks(hit.from)) {
       const spot = e.center.add(heading(e.facing).scale(e.data.radius + 0.3));
-      const breaks = hit.shield === "breaks" || (hit.style === "skill" && e.wearShield());
+      const breaks = hit.shield === "breaks" || (hit.style === "skill" && e.wearShield(hit.wear));
       this.fx.burst(spot, STEEL, breaks ? 18 : 5, breaks ? 9 : 5);
       this.sounds.play(breaks ? "shieldBreak" : "clang");
       if (!breaks) {
@@ -735,7 +963,8 @@ export class CombatWorld {
     e.push(heading(away).scale(hit.knockback * (this.rule?.knockback ?? 1)));
     e.flash();
 
-    this.hud.showDamage(top, dealt, hit.staggers);
+    if (hit.tally) this.tally.set(e, { damage: (this.tally.get(e)?.damage ?? 0) + dealt, top });
+    else this.hud.showDamage(top, dealt, hit.staggers);
     this.fx.burst(e.center, hit.style === "will" ? VIOLET : hit.style === "skill" ? CYAN : ORANGE, hit.staggers ? 8 : 4, 5);
     this.hitStop = Math.max(this.hitStop, hit.hitStop);
     if (hit.shake > 0) this.cam.addShake(hit.shake);
@@ -747,7 +976,7 @@ export class CombatWorld {
       return "hit";
     }
     this.earn(hit.style, e.data.killXp);
-    this.hero.onKill(hit.style);
+    this.hero.onKill(hit.style === "strength" ? 1 : hit.bladeShare ?? 0);
     this.fx.burst(e.center, ORANGE, 18, 9);
     this.fx.blast(e.center, 1.4, ORANGE);
     this.sounds.play("death");
@@ -807,19 +1036,78 @@ export class CombatWorld {
     return this.rays.isClear(chest, muzzle) ? muzzle : chest;
   }
 
-  private addBolt(from: Vector3, velocity: Vector3, range: number, enemyDamage: number | null, owner: Enemy | null = null): Bolt {
-    const fromHero = enemyDamage === null;
-    const mesh = MeshBuilder.CreateBox("bolt", { width: fromHero ? 0.07 : 0.2, height: fromHero ? 0.07 : 0.2, depth: fromHero ? 0.9 : 0.5 }, this.scene);
-    mesh.material = fromHero ? this.heroBoltMat : this.enemyBoltMat;
-    mesh.isPickable = false;
-    mesh.position.copyFrom(from);
-    mesh.lookAt(from.add(velocity));
-    const bolt: Bolt = { position: from, velocity, rangeLeft: range, enemyDamage, owner, style: "skill", damage: 0, pierce: 0, hit: new Set(), homing: null, mesh };
+  private addBolt(from: Vector3, velocity: Vector3, range: number, enemyDamage: number | null, owner: Enemy | null = null, heat = 0): Bolt {
+    const bolt = this.makeBolt(from, velocity, range, enemyDamage, owner, heat);
     this.bolts.push(bolt);
     return bolt;
   }
 
-  private spawn(kind: EnemyKind, at: Vector3, mod?: EnemyMod): Enemy {
+  private makeBolt(from: Vector3, velocity: Vector3, range: number, enemyDamage: number | null, owner: Enemy | null = null, heat = 0): Bolt {
+    const fromHero = enemyDamage === null;
+    const { shot } = this.hero.gun;
+    let mesh: Mesh;
+    let label: Bolt["label"] = null;
+    const stickers = fromHero && shot.shape === "label" ? this.stickersOf(this.hero.gun) : null;
+    if (stickers) {
+      mesh = this.streak(this.hero.gun);
+      const kind = stickers.pick();
+      label = { paper: stickers.fly(kind, mesh, shot.width), kind, roll: (Math.random() < 0.5 ? -1 : 1) * (0.06 + Math.random() * 0.2) };
+    } else if (!fromHero) mesh = MeshBuilder.CreateBox("bolt", { width: 0.2, height: 0.2, depth: 0.5 }, this.scene);
+    else if (shot.shape === "drop") mesh = MeshBuilder.CreateSphere("bolt", { diameterX: shot.width, diameterY: shot.height, diameterZ: shot.length, segments: 4 }, this.scene);
+    else if (shot.shape === "ring") {
+      mesh = MeshBuilder.CreateTorus("bolt", { diameter: shot.width, thickness: shot.height, tessellation: 20 }, this.scene);
+      mesh.bakeTransformIntoVertices(Matrix.RotationX(Math.PI / 2)); // flies hole first
+    } else mesh = MeshBuilder.CreateBox("bolt", { width: shot.width, height: shot.height, depth: shot.length }, this.scene);
+    if (!label) mesh.material = fromHero ? this.boltMat(this.hero.gun, heat) : this.enemyBoltMat;
+    mesh.isPickable = false;
+    mesh.position.copyFrom(from);
+    mesh.lookAt(from.add(velocity));
+    const bolt: Bolt = { position: from, velocity, rangeLeft: range, enemyDamage, owner, style: "skill", damage: 0, pierce: 0, hit: new Set(), homing: null, gun: null, flown: 0, jump: 0, label, mesh };
+    return bolt;
+  }
+
+  /** One material per gun, and a few steps in between for one whose shots get hotter. */
+  private boltMat(gun: Gun, heat: number): StandardMaterial {
+    const { color, hotColor } = gun.shot;
+    const step = hotColor ? Math.round(heat * 4) / 4 : 0;
+    const key = `${gun.name} ${step}`;
+    let m = this.boltMats.get(key);
+    if (!m) this.boltMats.set(key, (m = this.glow("heroBolt", Color3.Lerp(new Color3(...color), new Color3(...(hotColor ?? color)), step))));
+    return m;
+  }
+
+  /** A streak of light that fades out behind the shot. Two flat ones, crossed, so it shows from every side. */
+  private streak(gun: Gun): Mesh {
+    let first = this.streaks.get(gun);
+    if (!first) {
+      const { height, length, color } = gun.shot;
+      first = new Mesh("bolt", this.scene);
+      const [x, end] = [height / 2, height / 12];
+      first.setVerticesData(VertexBuffer.PositionKind, [-x, 0, 0, x, 0, 0, end, 0, -length, -end, 0, -length, 0, -x, 0, 0, x, 0, 0, end, -length, 0, -end, -length]);
+      first.setVerticesData(VertexBuffer.NormalKind, [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0]);
+      const [bright, gone] = [[1, 1, 1, 1], [0, 0, 0, 1]];
+      first.setVerticesData(VertexBuffer.ColorKind, [bright, bright, gone, gone, bright, bright, gone, gone].flat());
+      first.setIndices([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+      first.material = this.streakMat(new Color3(...color));
+      first.metadata = { dark: true }; // the glow layer doesn't know that it fades
+      first.setEnabled(false);
+      this.streaks.set(gun, first);
+    }
+    const copy = first.clone("bolt");
+    copy.setEnabled(true);
+    return copy;
+  }
+
+  private streakMat(color: Color3): StandardMaterial {
+    const m = this.glow("streak", color);
+    m.alphaMode = 1; // adds its light to what's behind it
+    m.alpha = 0.999;
+    m.disableDepthWrite = true;
+    m.backFaceCulling = false;
+    return m;
+  }
+
+  spawn(kind: EnemyKind, at: Vector3, mod?: EnemyMod): Enemy {
     const e = new Enemy(kind, this.scene, at, this.models, this.level.shadows, this.level.glow, mod);
     e.facing = yawTo(at, this.heroFeet);
     this.enemies.push(e);

@@ -10,9 +10,10 @@
 import { HOUSE_RULES } from "../config/casinoData";
 import type { Look } from "../config/looks";
 import {
-  Color3, DynamicTexture, Mesh, MeshBuilder, StandardMaterial, Texture, Vector3, Vector4,
+  Color3, Mesh, MeshBuilder, StandardMaterial, Texture, Vector3, Vector4,
   type PhysicsBody, type Scene, type ShadowGenerator,
 } from "../core/babylon";
+import { PaintedTexture } from "../look/painted";
 import type { PBRMaterial } from "../core/babylonModels";
 import { Planet, Sky } from "../look/skies";
 import { surface, type Kind } from "../look/surface";
@@ -446,7 +447,7 @@ function buildCrowd(w: (x: number, z: number) => Vector3): Extra[] {
 
 function buildGrounds(scene: Scene): void {
   const flat = (name: string, size: number, kind: Kind, paint: (c: CanvasRenderingContext2D) => void) => {
-    const t = new DynamicTexture(name, size, scene, true);
+    const t = new PaintedTexture(name, size, scene, true);
     paint(t.getContext() as CanvasRenderingContext2D);
     t.update();
     t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE;
@@ -555,7 +556,7 @@ function buildNight(scene: Scene, lighting: Lighting): Mesh[] {
   const far = new Planet(scene, "violet moon", { kind: "stripes", colors: ["#4a3a78", "#7a5aa8", "#b98cd8"], air: "#d8a8ff", ring: "#ffd98a" }, ORIGIN.add(new Vector3(150, 120, 320)), 84, new Vector3(-0.7, -0.3, 0.6), 0.3, "#5a2a70");
   lighting.watch(sky, far);
   // A moon that has been rented as a billboard
-  const m = new DynamicTexture("moon ad", { width: 512, height: 256 }, scene, true);
+  const m = new PaintedTexture("moon ad", { width: 512, height: 256 }, scene, true);
   const d = m.getContext() as CanvasRenderingContext2D;
   d.fillStyle = "#f0d9a8";
   d.fillRect(0, 0, 512, 256);
@@ -578,7 +579,7 @@ function buildNight(scene: Scene, lighting: Lighting): Mesh[] {
 }
 
 function buildWheel(scene: Scene): Mesh {
-  const t = new DynamicTexture("house rules", 1024, scene, true);
+  const t = new PaintedTexture("house rules", 1024, scene, true);
   const c = t.getContext() as CanvasRenderingContext2D;
   const n = HOUSE_RULES.length;
   c.fillStyle = "#e0b03a";
@@ -649,7 +650,7 @@ function buildFace(scene: Scene): (time: number) => void {
 
 /** Loose dice to throw around. */
 function buildDice(scene: Scene, shadows: ShadowGenerator): PhysicsBody[] {
-  const t = new DynamicTexture("dice", { width: 384, height: 64 }, scene, true);
+  const t = new PaintedTexture("dice", { width: 384, height: 64 }, scene, true);
   const c = t.getContext() as CanvasRenderingContext2D;
   c.fillStyle = "#f4ecd8";
   c.fillRect(0, 0, 384, 64);

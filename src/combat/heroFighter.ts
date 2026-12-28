@@ -11,11 +11,14 @@
 
 import { Vector3 } from "../core/babylon";
 import { BLADE, BLASTER, GRAVITY_WELL, HERO_COMBAT, PARRY, XP, type SwingData } from "../config/combatData";
+import type { Gun } from "../config/gunData";
+import { DELEGATION } from "../config/internData";
 import { UPGRADE_VALUES as UP } from "../config/upgradeData";
 import type { Fighter, FightContext, FightMotion } from "../hero/hero";
 import type { FighterPose, HeroAction } from "../hero/heroAnimator";
+import { Arsenal } from "./arsenal";
 import { Blade } from "./blade";
-import { BlasterHeat } from "./blasterHeat";
+import { BlasterHeat, heatOf } from "./blasterHeat";
 import type { CombatWorld } from "./combatWorld";
 import { Dodge } from "./dodge";
 import { Health } from "./health";
@@ -23,9 +26,10 @@ import { Parry } from "./parry";
 import { angleBetween, flatDistance, pickTarget, yawTo } from "./targeting";
 import { ALMOST_ZERO, Cooldowns, PressBuffer } from "./timers";
 import { Upgrades } from "./upgrades";
-import { XpPools, type Style } from "./xp";
+import { XpPools } from "./xp";
 
 export const GRAVITY_WELL_NAME = "gravityWell";
+export const DELEGATION_NAME = "delegation";
 
 const heading = (yaw: number) => new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
 
@@ -34,7 +38,9 @@ export class HeroFighter implements Fighter {
   readonly blade = new Blade({ ...BLADE, bufferTime: HERO_COMBAT.bufferTime });
   readonly dodge = new Dodge(HERO_COMBAT.dodge, HERO_COMBAT.dodgeBufferTime);
   readonly parry = new Parry(PARRY, HERO_COMBAT.bufferTime);
-  readonly heat = new BlasterHeat(BLASTER);
+  /** His blasters. In the story this is the one from the save. */
+  arsenal = new Arsenal();
+  readonly heat = new BlasterHeat(heatOf(this.arsenal.gun));
   readonly cooldowns = new Cooldowns();
   readonly xp = new XpPools();
   readonly upgrades = new Upgrades(this.xp);
@@ -47,6 +53,14 @@ export class HeroFighter implements Fighter {
   private world: CombatWorld | null = null;
   /** Pressed during a roll, the power goes off when the roll ends. */
   private powerBuffer = new PressBuffer(HERO_COMBAT.dodge.duration);
+  private castBuffer = new PressBuffer(HERO_COMBAT.dodge.duration);
+  private internBuffer = new PressBuffer(HERO_COMBAT.dodge.duration);
+  /** Which way he's facing. The interns look the same way. */
+  facing = 0;
+  isAiming = false;
+  private placing = false;
+  /** Where to look while casting. */
+  private castYaw = 0;
   private downLeft = 0;
   private safeLeft = 0;
   private sinceHurt = Infinity;
@@ -77,8 +91,18 @@ export class HeroFighter implements Fighter {
     return this.boostLeft > ALMOST_ZERO;
   }
 
-  get boltDamage(): number {
-    return BLASTER.damage * (this.isBoosted ? UP.perfectDodge.damage : 1);
+  get gun(): Gun {
+    return this.arsenal.gun;
+  }
+
+  /** @param heat of the gun just before the shot */
+  shotDamage(heat: number): number {
+    const { damage, hotDamage = damage } = this.gun;
+    return (damage + (hotDamage - damage) * heat) * this.boost;
+  }
+
+  get boost(): number {
+    return this.isBoosted ? UP.perfectDodge.damage : 1;
   }
 
   /** The casino's house rules can shorten the wait. */
@@ -90,9 +114,9 @@ export class HeroFighter implements Fighter {
     return this.wellWait * this.comfort.well * (this.upgrades.has("quickWell") ? UP.quickWell.cooldown : GRAVITY_WELL.cooldown);
   }
 
-  /** An enemy went down. */
-  onKill(style: Style): void {
-    if (style === "strength" && this.upgrades.has("bladeHeal")) this.health.heal(UP.bladeHeal.health);
+  /** An enemy went down. @param bladeShare 1 for his own blade, an intern's part for theirs, 0 for anything else */
+  onKill(bladeShare: number): void {
+    if (this.upgrades.has("bladeHeal")) this.health.heal(UP.bladeHeal.health * bladeShare);
   }
 
   get isDown(): boolean {
@@ -107,6 +131,8 @@ export class HeroFighter implements Fighter {
     this.sinceWell += dt;
     this.sinceParry += dt;
     this.cooldowns.tick(dt);
+    this.facing = ctx.facingYaw;
+    this.isAiming = intent.stance === "aim";
 
     if (this.isDown) return this.lieDown(dt);
     this.safeLeft = Math.max(0, this.safeLeft - dt);
@@ -170,32 +196,77 @@ export class HeroFighter implements Fighter {
     if (this.blade.phase === "active") world.bladeSweep(this.swing, this.blade.swingId, ctx.feet, this.swingYaw);
 
     // ── Blaster ──
+    this.heat.use(heatOf(this.gun));
+    const heatBefore = this.heat.heat;
     this.heat.shotHeat = this.upgrades.has("coolRunning") ? UP.coolRunning.heat : 1;
     const trigger = intent.firing && !this.dodge.isRolling && !this.blade.isBusy;
     if (this.heat.tick(dt, trigger)) {
       this.sinceShot = 0;
       const moving = steer.lengthSquared() > 0.01;
-      world.fireHeroBolt(ctx.feet, ctx.cameraYaw, !onGround ? BLASTER.spread.airborne : moving ? BLASTER.spread.moving : BLASTER.spread.standing);
+      world.fireHeroBolt(ctx.feet, ctx.cameraYaw, !onGround ? BLASTER.spread.airborne : moving ? BLASTER.spread.moving : BLASTER.spread.standing, heatBefore);
     }
     if (this.heat.isOverheated && !this.wasOverheated) world.sounds.play("overheat");
     this.wasOverheated = this.heat.isOverheated;
 
-    // ── Gravity Well ──
+    // ── Gravity Well ── The first press arms it, a click casts it. Only casting uses it up.
     this.powerBuffer.tick(dt, intent.power1);
-    if (this.powerBuffer.waiting && !this.dodge.isRolling && this.cooldowns.use(GRAVITY_WELL_NAME, this.wellCooldown)) {
-      this.powerBuffer.clear();
-      this.sinceWell = 0;
-      world.throwWell(ctx.feet, ctx.cameraYaw);
+    this.castBuffer.tick(dt, intent.cast);
+    if (intent.putAway) this.putAway();
+    if (!this.dodge.isRolling) {
+      if (this.powerBuffer.waiting && this.placing) this.putAway();
+      else if (this.powerBuffer.waiting && this.cooldowns.isReady(GRAVITY_WELL_NAME)) {
+        this.powerBuffer.clear();
+        this.placing = true;
+        world.sounds.play("wellReady");
+      }
+      if (this.placing && this.castBuffer.waiting) this.cast(ctx, world);
+    }
+
+    // ── Delegation ── Nothing to aim: they come at once, even in the middle of a roll.
+    this.internBuffer.tick(dt, intent.power2);
+    if (this.internBuffer.waiting && this.upgrades.has("delegation") && this.cooldowns.use(DELEGATION_NAME, DELEGATION.cooldown)) {
+      this.internBuffer.clear();
+      world.callInterns(ctx.feet, ctx.facingYaw);
     }
 
     return this.motion(ctx);
+  }
+
+  get isPlacing(): boolean {
+    return this.placing;
+  }
+
+  /** The next click is meant for the power: it's armed, or will be as soon as this roll or parry is over. */
+  get wantsClick(): boolean {
+    return this.placing || (this.powerBuffer.waiting && this.cooldowns.isReady(GRAVITY_WELL_NAME));
+  }
+
+  /** Not now after all. Costs nothing. */
+  putAway(): void {
+    if (this.placing) this.world?.sounds.play("wellAway");
+    this.placing = false;
+    this.powerBuffer.clear();
+    this.castBuffer.clear();
+  }
+
+  private cast(ctx: FightContext, world: CombatWorld): void {
+    this.castBuffer.clear();
+    const spot = world.wellSpot(ctx.feet);
+    if (!spot || !this.cooldowns.use(GRAVITY_WELL_NAME, this.wellCooldown)) return;
+    this.placing = false;
+    this.sinceWell = 0;
+    this.castYaw = flatDistance(ctx.feet, spot) > 0.3 ? yawTo(ctx.feet, spot) : ctx.cameraYaw;
+    world.castWell(ctx.feet, this.castYaw, spot);
   }
 
   /** Busy with something else, but what's pressed now follows right after. */
   private rememberPresses(dt: number, { intent, dodgePressed, onGround }: FightContext): void {
     this.dodge.tick(dt, dodgePressed, () => false);
     this.blade.tick(dt, { pressed: intent.lightAttack, held: intent.bladeHeld, onGround, mayStart: false });
-    this.powerBuffer.tick(dt, intent.power1);
+    this.powerBuffer.tick(0, intent.power1); // however long this takes, it isn't forgotten
+    this.castBuffer.tick(0, intent.cast);
+    this.internBuffer.tick(0, intent.power2);
+    if (intent.putAway) this.putAway();
     this.heat.tick(dt, false);
   }
 
@@ -229,6 +300,7 @@ export class HeroFighter implements Fighter {
     if (this.isUnhurtable) damage = 0; // still knocked about, so a fight feels the same
     if (damage >= this.health.current && this.upgrades.has("lastChance") && this.cooldowns.use(GRAVITY_WELL_NAME, this.wellCooldown)) {
       const { health, safeTime } = UP.lastChance;
+      this.placing = false;
       if (this.health.current > health) this.health.damage(this.health.current - health);
       else this.health.heal(health - this.health.current);
       this.sinceHurt = 0;
@@ -250,7 +322,9 @@ export class HeroFighter implements Fighter {
       this.dodge.reset();
       this.parry.reset();
       this.heat.reset();
-      this.powerBuffer.clear();
+      this.putAway();
+      this.internBuffer.clear();
+      world.dismissInterns();
       this.isPlunging = false;
       this.slamPause = 0;
       this.boostLeft = 0;
@@ -261,6 +335,7 @@ export class HeroFighter implements Fighter {
 
   /** Back on the spawn pad: whatever was going on is over. */
   respawned(): void {
+    this.putAway();
     this.isPlunging = false;
     this.slamPause = 0;
     this.blade.reset();
@@ -288,6 +363,8 @@ export class HeroFighter implements Fighter {
       bladePower: b.isBusy && b.isHeavy && b.phase !== "recovery" ? (b.phase === "windup" ? b.progress : 1) : 0,
       bladeLength: this.upgrades.has("longBlade") ? UP.longBlade.reach : 1,
       boosted: this.isBoosted,
+      gun: this.arsenal.held,
+      heat: this.heat.heat,
       overheated: this.heat.isOverheated,
       sinceShot: this.sinceShot,
       sinceWell: this.sinceWell,
@@ -319,6 +396,7 @@ export class HeroFighter implements Fighter {
     const direction = steering ? yawTo(Vector3.Zero(), ctx.steer) : ctx.cameraYaw;
     const target = pickTarget(ctx.feet, direction, world.targets(ctx.feet), BLADE.assist);
     this.swingYaw = target ? yawTo(ctx.feet, target.position) : direction;
+    world.assignInterns(this.swingYaw, target);
 
     let lunge = swing.lunge;
     if (target) {
@@ -353,7 +431,7 @@ export class HeroFighter implements Fighter {
         isDown: false,
       };
     }
-    return { velocity: null, faceYaw: null, canJump: true, fall: 1, isDown: false };
+    return { velocity: null, faceYaw: this.sinceWell < 0.25 ? this.castYaw : null, canJump: true, fall: 1, isDown: false };
   }
 
   private lieDown(dt: number): FightMotion {

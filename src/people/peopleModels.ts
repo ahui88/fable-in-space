@@ -19,7 +19,8 @@ import suitParts from "../assets/people/suit-parts.png?url";
 import suitFacts from "../assets/people/suit-facts.webp?url";
 import suitRelief from "../assets/people/suit-relief.webp?url";
 import type { Look, Scar } from "../config/looks";
-import { Color3, DynamicTexture, Matrix, Mesh, Quaternion, Texture, TransformNode, Vector3, type Scene, type ShadowGenerator } from "../core/babylon";
+import { Color3, type DynamicTexture, Matrix, Mesh, Quaternion, Texture, TransformNode, Vector3, type Scene, type ShadowGenerator } from "../core/babylon";
+import { PaintedTexture } from "../look/painted";
 import { LoadAssetContainerAsync, PBRMaterial, VertexBuffer, type BaseTexture, type AbstractMesh, type AssetContainer } from "../core/babylonModels";
 import { dataUrlBytes, urlOrBytes } from "../core/dataUrl";
 import { surface, type Kind } from "../look/surface";
@@ -364,7 +365,7 @@ export class PeopleModels {
   /** What shines by itself: lines of power, and what's in the veins. Everything else black. */
   private shine(look: Look, marks: MarkStrength, name: string): DynamicTexture {
     const { power, veins } = this.marksOf(look.body);
-    const tex = new DynamicTexture(`${name} shine`, SIZE, this.scene, true);
+    const tex = new PaintedTexture(`${name} shine`, SIZE, this.scene, true);
     const ctx = tex.getContext() as CanvasRenderingContext2D;
     const image = ctx.createImageData(SIZE, SIZE);
     const color = [1, 3, 5].map((i) => parseInt(marks.glow.slice(i, i + 2), 16));
@@ -383,7 +384,7 @@ export class PeopleModels {
     const SIZE_ = suited ? SUIT_SIZE : SIZE;
     const zoom = SIZE_ / SIZE;
     const { skin, average: usual, regions } = this.pictures[look.body];
-    const tex = new DynamicTexture(`${name} outfit`, SIZE_, this.scene, true);
+    const tex = new PaintedTexture(`${name} outfit`, SIZE_, this.scene, true);
     const ctx = tex.getContext() as CanvasRenderingContext2D;
     const image = ctx.createImageData(SIZE_, SIZE_);
     const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));

@@ -32,6 +32,7 @@ export { GlowLayer } from "@babylonjs/core/Layers/glowLayer";
 export { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 export { Texture } from "@babylonjs/core/Materials/Textures/texture";
 export { Ray } from "@babylonjs/core/Culling/ray"; // also gives the scene pickWithRay
+export type { PickingInfo } from "@babylonjs/core/Collisions/pickingInfo";
 export { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 
 // Physics (Havok via Babylon's "physics v2" API)

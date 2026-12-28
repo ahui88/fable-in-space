@@ -97,6 +97,12 @@ export class ShipRooms {
     const l = (this.flat = new HemisphericLight("ship light", Vector3.Up(), scene));
     l.specular = Color3.Black();
     l.includedOnlyMeshes = [this.nobody()];
+    // The graphics card was reset. Babylon brings back everything here but the mirrors, so fetch the rooms again.
+    scene.getEngine().onContextRestoredObservable.add(() => {
+      if (!this.wanted) return;
+      this.wanted = "";
+      void this.show(this.asked);
+    });
   }
 
   /** An empty list would mean everything. */
@@ -290,7 +296,12 @@ export class ShipRooms {
       // Mirror pictures don't say when they're done.
       for (let i = 0; i < 200 && [...mirrors.values()].some((t) => !t.isReady()); i++) await new Promise((done) => setTimeout(done, 50));
       // Mirrors only mirror. Their own soft light would drown your shadow; it's in the light map already.
-      for (const t of mirrors.values()) t.sphericalPolynomial = new SphericalPolynomial();
+      for (const t of mirrors.values()) {
+        t.sphericalPolynomial = new SphericalPolynomial();
+        if (!t._texture) continue;
+        t._texture._bufferViewArray = null; // the file's contents, kept for after a reset; Babylon can't rebuild this kind from it
+        t._texture.url = ""; // or whoever asks for this file again gets this copy, which is blank after a reset
+      }
     } catch (e) {
       drop(look);
       throw e;

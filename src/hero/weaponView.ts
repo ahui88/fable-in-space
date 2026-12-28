@@ -2,19 +2,18 @@
 // Only looks. The rules live in combat/.
 //
 // The sword is open in his hand while there is something to fight. Otherwise it folds into
-// its hilt, and the hilt hangs on his hip.
+// its hilt, and the hilt hangs on his right hip. The blaster hangs on the left one, until he aims.
 
+import type { GunId } from "../config/gunData";
 import { HERO_ANIM } from "../config/heroAnimData";
 import { Color3, Color4, Matrix, MeshBuilder, Quaternion, StandardMaterial, TransformNode, Vector3, type Mesh, type Scene, type ShadowGenerator } from "../core/babylon";
-import { PBRMaterial, type Material } from "../core/babylonModels";
+import type { GunModel, GunRack } from "./gunModel";
+import { realLook } from "../real/look";
 import type { FighterPose } from "./heroAnimator";
 import { swordLength } from "./swordFold";
 import type { SwordModel } from "./swordModel";
 
-const BOLT_COLOR = new Color3(0.35, 0.9, 1);
 const TRAIL_COLOR = new Color3(1, 0.5, 0.16);
-const GOLD = new Color3(1, 0.8, 0.25);
-const HOT = new Color3(1, 0.35, 0.1);
 
 /** Where the grip sits in the hand. */
 const GRIP = new Vector3(0, 0.09, 0.03);
@@ -22,6 +21,18 @@ const GRIP = new Vector3(0, 0.09, 0.03);
 const REST_TURN = new Vector3(-0.2, 1, 0);
 /** The hilt on his right hip, seen from the hero (his right is +x), and which way it points: up, a little forward. */
 const HIP = { at: new Vector3(0.215, 0.925, -0.03), turn: new Vector3(-Math.PI / 2 + 0.22, 0, -0.12) };
+/** The blaster: on the left, muzzle down, its grip toward the hand that will cross over for it. */
+const HOLSTER = { at: new Vector3(-0.24, 0.93, -0.035), turn: new Vector3(Math.PI / 2 - 0.12, Math.PI, 0.16) };
+/** Where the blaster's grip sits in the fist, and how it lines up with the crosshair. */
+const GUN_TURN = Quaternion.FromEulerAngles(-Math.PI / 2 - 0.186, 0, Math.PI);
+const GUN_GRIP = GRIP.add(new Vector3(0.026, -0.012, -0.03).applyRotationQuaternion(GUN_TURN)); // seen from the gun: aside, up, forward
+/** The lifelike hand is slimmer, and holds it a little lower. */
+const REAL_GUN_GRIP = GRIP.add(new Vector3(0.026, -0.045, -0.022).applyRotationQuaternion(GUN_TURN));
+const gunGrip = () => (realLook.on ? REAL_GUN_GRIP : GUN_GRIP);
+const GUN_SIZE = 0.9;
+/** Seconds from the hip to the hand, and back. */
+const GUN_DRAW = 0.13;
+const GUN_STOW = 0.22;
 /** Extra meters outward for the bulkiest build. */
 const BULKY_HIP = 0.05;
 /** The light trail begins this far along the sword. */
@@ -31,13 +42,15 @@ export class WeaponView {
   private sword: TransformNode;
   private hip: TransformNode;
   private tip: TransformNode;
-  private gun: TransformNode;
-  private gunTipMat: StandardMaterial;
+  private holster: TransformNode;
+  private gun: GunModel | null = null;
+  /** 0 = the blaster is on his hip, 1 = in his hand. */
+  gunInHand = 0;
   private trail: Trail;
   /** 0 = only the hilt, 1 = a sword. */
   private open = 0;
   /** 0 = on the hip, 1 = in the hand. */
-  private inHand = 0;
+  inHand = 0;
   /** 1 = between swings, 0 = swinging. */
   private rest = 1;
   private heat = 0;
@@ -50,36 +63,26 @@ export class WeaponView {
    * @param hips the bone the hilt hangs on
    * @param hero what "his right" and "up" are measured from
    */
-  constructor(scene: Scene, private readonly model: SwordModel, private readonly hand: TransformNode, hips: TransformNode, hero: TransformNode, shadows: ShadowGenerator) {
-    this.gunTipMat = glowing(scene, "gunTipMat", BOLT_COLOR);
-    const metal = new PBRMaterial("weaponMetal", scene);
-    metal.albedoColor = new Color3(0.12, 0.13, 0.16);
-    metal.metallic = 0.85;
-    metal.roughness = 0.32;
-
+  constructor(scene: Scene, private readonly model: SwordModel, private readonly rack: GunRack, private readonly hand: TransformNode, hips: TransformNode, hero: TransformNode, shadows: ShadowGenerator) {
     this.sword = model.root;
     this.sword.rotationQuaternion = new Quaternion();
     model.castShadows(shadows);
     this.tip = new TransformNode("bladeTip", scene);
     this.tip.parent = this.sword;
 
-    // Where the hip is, worked out once while he stands still. After that it follows the bone.
-    this.hip = new TransformNode("hip", scene);
-    this.hip.parent = hips;
-    const place = Matrix.Compose(Vector3.One(), Quaternion.FromEulerVector(HIP.turn), HIP.at).multiply(hero.computeWorldMatrix(true));
-    const local = place.multiply(Matrix.Invert(hips.computeWorldMatrix(true)));
-    this.hip.rotationQuaternion = new Quaternion();
-    local.decompose(this.hip.scaling, this.hip.rotationQuaternion, this.hip.position);
+    // Where the hips are, worked out once while he stands still. After that they follow the bone.
+    const onHip = (name: string, { at, turn }: { at: Vector3; turn: Vector3 }): TransformNode => {
+      const node = new TransformNode(name, scene);
+      node.parent = hips;
+      const place = Matrix.Compose(Vector3.One(), Quaternion.FromEulerVector(turn), at).multiply(hero.computeWorldMatrix(true));
+      const local = place.multiply(Matrix.Invert(hips.computeWorldMatrix(true)));
+      node.rotationQuaternion = new Quaternion();
+      local.decompose(node.scaling, node.rotationQuaternion, node.position);
+      return node;
+    };
+    this.hip = onHip("hip", HIP);
+    this.holster = onHip("holster", HOLSTER);
     this.sword.parent = this.hip;
-
-    this.gun = new TransformNode("gun", scene);
-    this.gun.parent = hand;
-    this.gun.position.copyFrom(GRIP);
-    this.gun.rotation.set(-Math.PI / 2 - 0.186, 0, Math.PI); // the last bit lines it up with the crosshair
-    box(scene, "gunGrip", 0.05, 0.14, 0.07, Vector3.Zero(), metal, this.gun);
-    const body = box(scene, "gunBody", 0.08, 0.1, 0.36, new Vector3(0, 0.1, 0.1), metal, this.gun);
-    box(scene, "gunTip", 0.05, 0.05, 0.1, new Vector3(0, 0.1, 0.32), this.gunTipMat, this.gun);
-    shadows.addShadowCaster(body);
 
     this.trail = new Trail(scene);
   }
@@ -97,8 +100,6 @@ export class WeaponView {
     const kind = p.action?.kind;
     const cuts = kind === "swing" || kind === "parry" || kind === "plunge" || kind === "slam";
     const showGun = aiming && !cuts;
-    this.gun.setEnabled(showGun);
-    this.gunTipMat.emissiveColor = p.overheated ? HOT : p.boosted ? GOLD : BOLT_COLOR;
 
     // Out: hand first, then it unfolds. Away: it folds, then goes to the hip. In a hurry both happen at once.
     const wanted = cuts || (isReady && !showGun && kind !== "down"); // lying down, it would stick into the ground
@@ -117,6 +118,11 @@ export class WeaponView {
     const isLong = p.bladeLength > 1;
     this.model.show(this.open, isLong, this.heat, this.spread);
     this.hold();
+    this.takeOut(p.gun);
+    const inAHurry = p.sinceShot < 0.05; // the first shot doesn't wait for the hand
+    this.gunInHand = showGun ? (inAHurry ? 1 : Math.min(1, this.gunInHand + dt / GUN_DRAW)) : Math.max(0, this.gunInHand - dt / GUN_STOW);
+    this.holdGun();
+    this.gun?.show(p, this.gunInHand >= 1);
 
     const length = swordLength(isLong, this.spread);
     this.tip.position.z = length;
@@ -126,6 +132,19 @@ export class WeaponView {
       this.trail.add(at(TRAIL_FROM * length), at(length), clock);
     }
     if (dt > 0) this.trail.fade(clock);
+  }
+
+  /** Another blaster: the old one is gone, the new one comes from the hip. */
+  private takeOut(id: GunId): void {
+    const gun = this.rack.get(id);
+    if (gun === this.gun) return;
+    this.gun?.root.setEnabled(false);
+    this.gun = gun;
+    this.gunInHand = 0;
+    if (!gun) return;
+    gun.root.setEnabled(true);
+    gun.root.rotationQuaternion ??= new Quaternion();
+    gun.root.scaling.setAll(GUN_SIZE);
   }
 
   /** Puts the sword in his hand, on his hip, or on its way from one to the other. */
@@ -138,20 +157,44 @@ export class WeaponView {
       inHand();
       return;
     }
-    this.sword.parent = this.hip;
     const out = BULKY_HIP * Math.max(0, this.build);
+    this.sword.parent = this.hip;
     this.sword.position.set(out, 0, 0);
     turn.copyFromFloats(0, 0, 0, 1);
     if (this.inHand <= 0) return;
     inHand();
-    const there = Matrix.Compose(Vector3.One(), turn, GRIP).multiply(this.hand.computeWorldMatrix(true)).multiply(Matrix.Invert(this.hip.computeWorldMatrix(true)));
+    this.between(this.sword, this.hip, GRIP, turn.clone(), this.inHand);
+  }
+
+  /** The same for the blaster. Its lettering would read backwards in one of the two spaces, so there it's mirrored. */
+  private holdGun(): void {
+    if (!this.gun) return;
+    const { root } = this.gun;
+    const turn = root.rotationQuaternion as Quaternion;
+    if (this.gunInHand >= 1) {
+      root.parent = this.hand;
+      root.scaling.x = GUN_SIZE;
+      root.position.copyFrom(gunGrip());
+      turn.copyFrom(GUN_TURN);
+      return;
+    }
+    root.parent = this.holster;
+    root.scaling.x = -GUN_SIZE;
+    root.position.set(BULKY_HIP * Math.max(0, this.build), 0, 0);
+    turn.copyFromFloats(0, 0, 0, 1);
+    if (this.gunInHand > 0) this.between(root, this.holster, gunGrip(), GUN_TURN, this.gunInHand);
+  }
+
+  /** On its way from the hip (where it is now) to a place in the hand. */
+  private between(what: TransformNode, hip: TransformNode, grip: Vector3, turnInHand: Quaternion, k: number): void {
+    const there = Matrix.Compose(Vector3.One(), turnInHand, grip).multiply(this.hand.computeWorldMatrix(true)).multiply(Matrix.Invert(hip.computeWorldMatrix(true)));
     const [size, goal, at] = [new Vector3(), new Quaternion(), new Vector3()];
     there.decompose(size, goal, at);
     // The hand's space is mirrored, the hip's isn't. Half a turn puts the edge on the same side in both.
     if (size.x * size.y * size.z < 0) goal.multiplyInPlace(Quaternion.RotationAxis(Vector3.Forward(), Math.PI));
-    const k = this.inHand * this.inHand * (3 - 2 * this.inHand);
-    Vector3.LerpToRef(this.sword.position, at, k, this.sword.position);
-    Quaternion.SlerpToRef(Quaternion.Identity(), goal, k, turn);
+    const eased = k * k * (3 - 2 * k);
+    Vector3.LerpToRef(what.position, at, eased, what.position);
+    Quaternion.SlerpToRef(Quaternion.Identity(), goal, eased, what.rotationQuaternion as Quaternion);
   }
 
   newMove(): void {
@@ -221,14 +264,5 @@ function glowing(scene: Scene, name: string, color: Color3): StandardMaterial {
   const m = new StandardMaterial(name, scene);
   m.disableLighting = true; // or the sun would turn it white
   m.emissiveColor = color;
-  return m;
-}
-
-function box(scene: Scene, name: string, w: number, h: number, d: number, at: Vector3, mat: Material, parent: TransformNode): Mesh {
-  const m = MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene);
-  m.position = at;
-  m.material = mat;
-  m.parent = parent;
-  m.isPickable = false;
   return m;
 }

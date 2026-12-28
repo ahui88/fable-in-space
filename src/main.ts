@@ -17,16 +17,20 @@
 
 import { ChaseCamera } from "./camera/chaseCamera";
 import { CombatWorld } from "./combat/combatWorld";
-import { GRAVITY_WELL_NAME, HeroFighter } from "./combat/heroFighter";
+import { Arsenal } from "./combat/arsenal";
+import { DELEGATION_NAME, GRAVITY_WELL_NAME, HeroFighter } from "./combat/heroFighter";
 import type { Style } from "./combat/xp";
-import { BLASTER } from "./config/combatData";
+import { BLASTER, GRAVITY_WELL, type EnemyKind } from "./config/combatData";
+import { DELEGATION } from "./config/internData";
+import { InternView } from "./hero/internView";
 import { TRIP_OBJECTIVES } from "./config/casinoData";
 import { OBJECTIVES } from "./config/storyData";
+import { FIRST_GUN, GUN_IDS } from "./config/gunData";
 import { TUNING } from "./config/tuning";
 import { Engine, Matrix, Scene, Vector3 } from "./core/babylon";
 import { FixedTickLoop } from "./core/gameLoop";
 import { Input } from "./core/input";
-import { enablePhysics } from "./core/physics";
+import { enablePhysics, LAYER } from "./core/physics";
 import { Quality } from "./core/quality";
 import { Settings } from "./core/settings";
 import { writeNote } from "./core/storage";
@@ -36,6 +40,8 @@ import { Sounds } from "./fx/sounds";
 import { Hero } from "./hero/hero";
 import { HeroLook } from "./hero/heroLook";
 import { HeroModel } from "./hero/heroModel";
+import { GunRack } from "./hero/gunModel";
+import { gunKeys } from "./core/bindings";
 import { SwordModel } from "./hero/swordModel";
 import { PeopleModels } from "./people/peopleModels";
 import { Director } from "./story/director";
@@ -107,8 +113,9 @@ async function start(): Promise<void> {
   const input = new Input(canvas, settings.bindings);
   const places = isRange ? null : new Places(scene, new Lighting(scene), { overtime: buildMiningTown, casino: buildCasino, office: buildHeadOffice, painted: buildPaintedPlanet, ship: buildShipInterior });
   const level: Level = places?.enter("overtime") ?? buildTestLevel(scene);
-  const [people, enemyModels, sword] = await Promise.all([PeopleModels.load(scene, level.shadows), EnemyModels.load(scene), SwordModel.load(scene)]);
-  const hero = new Hero(scene, level.spawnPoint, HeroModel.create(scene, people, sword, level.shadows));
+  const guns = new GunRack(scene, level.shadows);
+  const [people, enemyModels, sword] = await Promise.all([PeopleModels.load(scene, level.shadows), EnemyModels.load(scene), SwordModel.load(scene), guns.load(FIRST_GUN)]);
+  const hero = new Hero(scene, level.spawnPoint, HeroModel.create(scene, people, sword, guns, level.shadows));
   const cam = new ChaseCamera(scene);
   scene.activeCamera = cam.camera;
   const film = new Film(scene, cam.camera);
@@ -130,7 +137,7 @@ async function start(): Promise<void> {
     }
     ground.height = here && realLook.on ? townHeight : () => 0;
   };
-  const panel = day && new PreviewPanel(day);
+  const panel = day && new PreviewPanel(day, () => sendRobots());
   const viewpointColor = () => viewAt(viewpoint.mood).color;
   const houses = places ? OPEN_HOUSES.map((h) => new House(h, scene, level.shadows, people, viewpointColor, () => sounds.play(({ swing: "hinge", slide: "slide", shop: "bell" } as const)[h.door.kind]))) : [];
   /** Where you used to wake up: beside the clinic, in the street. */
@@ -186,8 +193,16 @@ async function start(): Promise<void> {
   const sounds = new Sounds();
   canvas.addEventListener("click", () => sounds.unlock());
   const fighter = new HeroFighter();
+  if (isRange) {
+    // The test range has one of everything.
+    fighter.arsenal = new Arsenal(GUN_IDS);
+    fighter.upgrades.gifts.add("delegation");
+  }
   const world = new CombatWorld(scene, level, enemyModels, fighter, cam, hud, fx, sounds);
   fighter.connect(world);
+  const internView = new InternView(scene, hero.body);
+  /** What the screen shows about the second power. Null until he has it. */
+  const second = () => (fighter.upgrades.has("delegation") ? { left: fighter.cooldowns.secondsLeft(DELEGATION_NAME), cooldown: DELEGATION.cooldown, isOn: world.interns.isOn } : null);
   fighter.onWakeUp = () => {
     if (director) return director.wakeUp();
     world.clearWave();
@@ -278,7 +293,7 @@ async function start(): Promise<void> {
     setPanel(null);
     director?.lookForTrouble();
   }, () => setPanel(null));
-  const garage = new Garage(() => director?.story ?? null, () => sounds.play("buy"), () => setPanel(null));
+  const garage = new Garage(() => director?.story ?? null, () => sounds.play("buy"), () => (input.isTouch ? "SWAP" : gunKeys(input.bindings)), () => setPanel(null));
   const flight = places && new Flight({ scene, cam, input, fx, sounds, lighting: places.lighting });
   const book = new WorkBook(() => director?.story ?? null, () => {
     sounds.play("quest");
@@ -395,6 +410,25 @@ async function start(): Promise<void> {
     else if (e.pointerType === "mouse" && !wantsTouch()) setTouch(false);
   }, true);
 
+  // Only in the private preview: robots on demand, in front of the hero.
+  const PARTIES: EnemyKind[][] = [["rusher", "rusher", "rusher"], ["rusher", "rusher", "shield", "drone"], ["rusher", "rusher", "shield", "shield", "drone", "drone"], ["boss"]];
+  let party = 0;
+  function sendRobots(): void {
+    if (!director || director.isBusyTalking || world.isFighting || fighter.isDown || flight?.isOn || places?.here.id === "ship" || isPanelOpen() || !input.hasMouse) return;
+    const chest = hero.feet.add(new Vector3(0, 1.2, 0));
+    const spots: Vector3[] = [];
+    for (let i = 0; i < 40 && spots.length < 6; i++) {
+      const a = cam.yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.16, far = 9 + (i % 3) * 2;
+      const p = chest.add(new Vector3(Math.sin(a) * far, 0, Math.cos(a) * far));
+      const floor = rays.cast(p, p.add(new Vector3(0, -3, 0)), LAYER.world);
+      if (rays.isClear(chest, p, LAYER.world) && floor && Math.abs(floor.point.y - hero.feet.y) < 0.4 && spots.every((q) => Vector3.Distance(p, q) > 1.8)) spots.push(p);
+    }
+    if (spots.length === 0) return;
+    const kinds = PARTIES[party++ % PARTIES.length];
+    world.startFight([], "ROBOTS, AS ORDERED", `${kinds.length} of them. Press N again when they're gone.`, () => {});
+    kinds.forEach((kind, i) => world.spawn(kind, spots[i % spots.length].add(new Vector3(0, -1.1, 0))).brain.wake());
+  }
+
   // ── Fixed-tick loop (issue #1) ───────────────────────────────────────────
   // Babylon normally steps physics once per rendered frame, by however long
   // that frame took. We switch that off and step physics ourselves, inside
@@ -464,8 +498,9 @@ async function start(): Promise<void> {
 
     // Input and camera look are per-frame, so the mouse always feels instant.
     const { snap, onEnemy } = TUNING.touch;
-    if (input.isTouch && input.wasPressed("aim")) {
-      const target = world.aimHelp(snap.range, snap.angle);
+    const arms = input.wasPressed("power1") && !fighter.isPlacing && fighter.cooldowns.isReady(GRAVITY_WELL_NAME);
+    if (input.isTouch && (input.wasPressed("aim") || arms)) {
+      const target = world.aimHelp(arms ? GRAVITY_WELL.castRange + Vector3.Distance(cam.camera.position, hero.position) : snap.range, snap.angle);
       if (target) cam.turnTo(target, snap.seconds);
     }
     const nearEnemy = input.isTouch && world.aim(hero.feet).enemy !== null;
@@ -475,6 +510,11 @@ async function start(): Promise<void> {
     if (input.wasPressed("mirror")) setPanel(mirror.isOpen ? null : "mirror");
     if (input.wasPressed("work") && director) setPanel(book.isOpen ? null : "work");
     if (input.wasPressed("mute")) sounds.muted = !sounds.muted;
+    const turn = input.consumeWheel() || (input.wasPressed("nextGun") ? 1 : 0);
+    if (turn && !isPanelOpen()) {
+      if (fighter.arsenal.turn(turn)) sounds.play("swap");
+      hud.showGun(fighter.gun.name);
+    }
 
     // Run however many gameplay ticks this frame's time pays for.
     // Without the mouse (Esc, or another window) the game is paused.
@@ -492,6 +532,8 @@ async function start(): Promise<void> {
     if (mirror.isOpen) hero.watches = cam.at.clone(); // he looks himself in the eye
     hero.perform(paused && !mirror.isOpen ? 0 : step, cam.at);
     world.render(alpha, paused ? 0 : frameSeconds);
+    if (fighter.upgrades.has("delegation")) internView.prepare();
+    internView.update(world.interns, alpha, paused ? 0 : step, !mirror.isOpen);
     fx.update(paused ? 0 : step);
 
     heroLook.update(isWaiting ? 0 : step);
@@ -510,6 +552,10 @@ async function start(): Promise<void> {
     panel?.update(menus.isTitleOpen, director?.box.isOpen ?? false);
     places?.lighting.follow(center);
     director?.box.setPaused(isWaiting);
+    if (director?.isBusyTalking) {
+      fighter.putAway();
+      world.dismissInterns();
+    }
     if (director && !isWaiting) director.frame(step);
     else if (!isRange && !director) sounds.music.play("calm");
     else if (isRange) sounds.music.play(world.isFighting ? "fight" : "off");
@@ -540,6 +586,8 @@ async function start(): Promise<void> {
       heatWarning: BLASTER.heat.warnAt,
       powerLeft: fighter.cooldowns.secondsLeft(GRAVITY_WELL_NAME),
       powerCooldown: fighter.wellCooldown,
+      placing: fighter.isPlacing,
+      second: second(),
       xp: { strength: pool("strength"), skill: pool("skill"), will: pool("will") },
       canUpgrade: fighter.upgrades.canBuySomething,
       boosted: fighter.isBoosted,
@@ -554,9 +602,12 @@ async function start(): Promise<void> {
         aiming: input.isHeld("aim"),
         powerLeft,
         powerWait: powerLeft / fighter.wellCooldown,
+        placing: fighter.isPlacing,
+        second: second(),
         use: isRange ? (world.isFighting ? "" : `START WAVE ${world.wave + 1}`) : use,
         hasEmotes: !isRange && !world.isFighting,
         canUpgrade: fighter.upgrades.canBuySomething,
+        canSwap: fighter.arsenal.owned.length > 1,
         muted: sounds.muted,
         flying: false,
       });
@@ -568,13 +619,14 @@ async function start(): Promise<void> {
     const paused = input.started && !input.hasMouse;
     if (input.wasPressed("mute")) sounds.muted = !sounds.muted;
     if (!paused) loop.advance(frameSeconds);
+    input.consumeWheel(); // there's no other blaster out here
     if (!flight?.isOn) return;
     seeWorld(paused ? 0 : step);
     if (!paused) quality.frame(frameSeconds);
     if (input.isTouch) {
       if (wasPlaying !== input.hasMouse) refreshPrompt();
       const left = flight.fight?.ship.trashWait ?? 0;
-      touch.update(input.hasMouse, { aiming: false, powerLeft: left, powerWait: left / SHIP.trash.wait, use: "", hasEmotes: false, canUpgrade: false, muted: sounds.muted, flying: true });
+      touch.update(input.hasMouse, { aiming: false, placing: false, second: null, powerLeft: left, powerWait: left / SHIP.trash.wait, use: "", hasEmotes: false, canUpgrade: false, canSwap: false, muted: sounds.muted, flying: true });
     }
     wasPlaying = input.hasMouse;
     fx.update(paused ? 0 : step);
@@ -659,6 +711,8 @@ async function start(): Promise<void> {
     cam.setShot(null, true);
     storyHud.setVisible(true);
     hud.setHidden(false);
+    fighter.arsenal = story.guns;
+    for (const id of story.guns.owned) void guns.load(id);
     director = new Director({ scene, places: places as Places, hero, fighter, world, cam, input, sounds, fx, hud: storyHud, people, isTouch: () => input.isTouch, save, body, showBody, openPanel: setPanel,
       startFlight: (id, done) => {
         input.listen(null);
@@ -673,9 +727,17 @@ async function start(): Promise<void> {
       } }, story);
     if (story.aboard) director.wakeAboard();
     else setTimeout(() => void prefetchShip(story.fleet.condition), 6000);
+    // Only in the private preview: every blaster and both powers, to try them. Take this out before it goes live.
+    for (const id of GUN_IDS) {
+      fighter.arsenal.add(id);
+      void guns.load(id);
+    }
+    while (fighter.arsenal.held !== FIRST_GUN) fighter.arsenal.turn(1);
+    fighter.upgrades.gifts.add("delegation");
     begin();
     showBody();
     if (isNew) director.intro();
+    else setTimeout(() => director?.story.collectGuns(), 2500);
     save();
     game.director = director;
     playtest?.ready();

@@ -1,7 +1,7 @@
 // TRANSFORM DATA — how what you do shows on your body. The rules are in story/transformation.ts.
 
 export const TRANSFORM = {
-  /** Age at the start, and how much XP spent makes you a year older. All twelve upgrades: 22 to 67. */
+  /** Age at the start, and how much XP spent makes you a year older. All thirteen upgrades: 22 to 70. */
   startAge: 22,
   xpPerYear: 37,
   /** Between these ages the body goes from grown up to old. */
