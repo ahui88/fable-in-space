@@ -148,7 +148,7 @@ for z,plan in PL:
                 x=a+.3
                 while x<b-.25: thing('in','cardboard_box_01',(x,.02,0),yaw=math.pi/2+r(-.1,.1),keep=.025,scale=(.95,.95,r(.95,1.25))); x+=.6
             else: k=R.randrange(len(plan)); stock('in',a+.04,b-.03,0,plan[k:]+plan[:k])
-thing('in','vintage_suitcase',(SX+.2,-3.4,F+2.65),yaw=math.pi/2,only=('suitcase_01',),keep=.12) ; thing('in','wooden_crate_02',(SX+.24,-1.4,F+2.65),yaw=.05,keep=.3,scale=.75); thing('in','Megaphone_01',(SX+.2,.4,F+2.85),yaw=2.6,keep=.12); thing('in','wicker_basket_01',(SX+.2,1.15,F+2.65),yaw=1.5,keep=.08)
+thing('in','vintage_suitcase',(SX+.2,-3.4,F+2.65),yaw=math.pi/2,only=('suitcase_01',),keep=.12) ; thing('in','wooden_crate_02',(SX+.24,-1.4,F+2.65),yaw=.05,keep=.3,scale=.75); thing('in','Megaphone_01',(SX+.2,.4,F+2.85),yaw=2.6,keep=.12); thing('in','plastic_crate_02',(SX+.22,1.15,F+2.65),yaw=1.5,keep=.2,scale=.8)
 # The counter: she comes with it
 CX,CY0,CY1=-6.15,-3.5,1.35
 board('in',(.66,CY1-CY0+.12,.05),(CX,(CY0+CY1)/2,F+1.0),'top',grain=1,seg=.8,cut=.012)
@@ -249,7 +249,7 @@ with Frame((-4.25,4.0,F),(0,0,0)): thing('in','rubber_boots',(.3,0,0),keep=.05,s
 board('in',(.62,.02,.44),((BX0+BX1)/2,BY-.03,2.66),'beam'); sign('in',[((BX0+BX1)/2-.28,BY-.042,2.47),((BX0+BX1)/2+.28,BY-.042,2.47),((BX0+BX1)/2+.28,BY-.042,2.85),((BX0+BX1)/2-.28,BY-.042,2.85)],'fitting')
 sign('in',[(-3.3,W-TH-.012,1.75),(-2.1,W-TH-.012,1.75),(-2.1,W-TH-.012,2.04),(-3.3,W-TH-.012,2.04)],'fits')
 # Baskets by the door, cameras everywhere
-for i in range(5): thing('in','wicker_basket_01',(-.72,1.38,F+i*.05),yaw=r(-.1,.1)+1.57,keep=.025)
+for i in range(4): thing('in','plastic_crate_02',(-.72,1.38,F+i*.075),yaw=r(-.1,.1)+1.57,keep=.2,scale=.85)
 flowers((TX-.95,TY+.75,F),14,.62); flowers((TX-.65,TY+.95,F),11,.55)
 for x,y,a in((-8.3,4.4,.6),(-.5,-4.45,math.pi+.8),(-.45,4.45,2.4)): thing('in','security_camera_01',(x,y,3.02),yaw=a,keep=.06)
 sign('in',[(-TH-.012,1.45,2.9),(-TH-.012,.35,2.9),(-TH-.012,.35,3.35),(-TH-.012,1.45,3.35)],'morale')
