@@ -37,6 +37,8 @@ export interface FighterPose {
   bladeLength: number;
   /** Double damage: the gun glows gold. */
   boosted: boolean;
+  /** The blaster: 0 cold, 1 too hot. */
+  heat: number;
   overheated: boolean;
   /** Seconds since these last happened. */
   sinceShot: number;

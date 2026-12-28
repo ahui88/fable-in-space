@@ -4,6 +4,23 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-27 — A blaster called Return to Sender (#52)
+
+**Built** (chosen by Anthony from five previews; mode: Just build it)
+- **A parcel scanner** instead of three boxes. It shoots exactly like the old blaster, and labels whatever it hits: REFUSED, POSTAGE DUE.
+- **You can read the heat on the gun:** eight bars on its little screen, vents that glow, red and blinking when it locks.
+- **It hangs on his left hip** and comes to the hand when you aim.
+
+**Learned (concepts)**
+- *Data, not code.* A gun is now a row in a table: name, damage, heat, colors. The next one is mostly a new row, like adding a store to a store table instead of a new report.
+- *Different, not better.* If every new gun does more damage, the old ones are junk and every fight needs rebalancing. So each gets its own way to fight at about the same damage.
+- *Colors are rules.* A scanner's light is red, but red bolts mean "dodge". So this one shoots green.
+
+**Next**
+- The other four blasters, one by one: Formal Complaint, Soup of the Day, Underhand, Kind Regards.
+
+---
+
 ## 2026-12-26 — A sword called Overhead (#51)
 
 **Built** (design chosen by Anthony from four previews; mode: Just build it)

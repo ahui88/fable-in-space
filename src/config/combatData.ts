@@ -61,16 +61,13 @@ export const BLADE = {
   assist: { range: 6, halfAngle: 45, maxLunge: 2.5, stopDistance: 1.3, turnTime: 0.1 },
 };
 
+/** What every blaster shares. What makes one different is in gunData.ts. */
 export const BLASTER = {
-  shotsPerSecond: 6,
-  damage: 5,
-  boltSpeed: 60,
   range: 80,
   knockback: 0.6,
   /** Random spread in degrees. */
   spread: { standing: 0, moving: 1.5, airborne: 3 },
   heat: {
-    perShot: 0.12,
     coolPerSecond: 0.6,
     coolDelay: 0.3,
     /** Overheated: can't fire for this long, while the heat ticks down from 100% to this level. */

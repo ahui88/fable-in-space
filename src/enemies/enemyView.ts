@@ -13,7 +13,10 @@ import {
   TransformNode,
   Vector3,
   Mesh,
+  Ray,
   type GlowLayer,
+  type InstancedMesh,
+  type PickingInfo,
   type Scene,
   type ShadowGenerator,
 } from "../core/babylon";
@@ -22,6 +25,7 @@ import type { Material, PBRMaterial } from "../core/babylonModels";
 import { surface, type Kind } from "../look/surface";
 import { buildParts, type Shape } from "../people/parts";
 import type { EnemyModels } from "./enemyModels";
+import type { Stickers } from "./stickers";
 import { enemyPose, type EnemyMood, type Pose } from "./enemyPose";
 
 /** What the last boss sits in, stands in, and is. */
@@ -46,6 +50,10 @@ const CALM_EYE = new Color3(1, 0.75, 0.2);
 const HOT_EYE = new Color3(1, 0.08, 0.04);
 const DANGER_EYE = new Color3(0.75, 0.25, 1);
 const FLASH_TIME = 0.09;
+/** A label's middle stays this far from the eyes: they are the warning. */
+const EYE_ROOM = 0.13;
+/** Labels on one robot. */
+const MOST_LABELS = 14;
 /** Meters covered by two steps, for a robot 1 m tall. */
 const STRIDE = 1.5;
 
@@ -67,6 +75,7 @@ export class EnemyView {
   private bar: Mesh;
   private pose: Pose | null = null;
   private flashLeft = 0;
+  private labels: InstancedMesh[] = [];
   private isWhite = false;
   private time = Math.random() * 10;
   private step = Math.random();
@@ -161,6 +170,33 @@ export class EnemyView {
     this.bar = this.barMesh("bar", new Color3(1, 0.35, 0.25), 0.9, 0.08, -0.01);
     glow.addExcludedMesh(this.barBack);
     glow.addExcludedMesh(this.bar);
+  }
+
+  /** Finds where the shot touches the robot, and sticks a label there. The oldest make room. */
+  stick(stickers: Stickers, from: Vector3, velocity: Vector3, center: Vector3): void {
+    const start = from.subtract(velocity.normalizeToNew()); // a step back, in case it's already inside
+    const belly = center.add(new Vector3(0, -this.data.height * 0.18, 0));
+    for (const way of [velocity, center.subtract(start), belly.subtract(start)]) { // a near miss still counts as a hit: then look at the middle, or below
+      const ray = new Ray(start, way.normalizeToNew(), 8);
+      let best: PickingInfo | null = null;
+      for (const { mesh } of this.body) {
+        const hit = mesh.isEnabled() ? ray.intersectsMesh(mesh) : null;
+        if (hit?.hit && (!best || hit.distance < best.distance)) best = hit;
+      }
+      const out = best?.getNormal(true, false);
+      if (!best?.pickedPoint || !best.pickedMesh || !out || this.isByTheEyes(best.pickedPoint)) continue;
+      if (Vector3.Dot(out, way) > 0) out.scaleInPlace(-1);
+      this.labels.push(stickers.stick(best.pickedMesh, best.pickedPoint, out.normalize()));
+      if (this.labels.length > MOST_LABELS) this.labels.shift()?.dispose();
+      return;
+    }
+  }
+
+  private isByTheEyes(at: Vector3): boolean {
+    const eye = this.parts.get("eye");
+    if (!(eye instanceof Mesh)) return false;
+    const { minimumWorld: a, maximumWorld: b } = eye.getBoundingInfo().boundingBox;
+    return Vector3.Distance(at, Vector3.Clamp(at, a, b)) < EYE_ROOM;
   }
 
   flash(): void {

@@ -167,7 +167,7 @@ Audio Designer and Level Designer join around M3. **Feature pipeline:** spec →
 | M10 | **A new look**, built 2026-12-25, awaiting playtest | Every place, ship, robot and person in the new look; the view follows good and evil; can be switched off |
 | M11 | **Faces that act**, built 2026-12-26, awaiting playtest | 23 face muscles, 18 feelings, real eye movement, lips that match the words, breath and posture for everyone |
 | M12 | **The painted planet** (idea: Anthony), built 2026-12-26, awaiting playtest | Still Life: a side trip where everything is a painting and you fill in what's missing. Three endings |
-| M13 | **One thing at a time** (Anthony, 2026-12-26: story on hold, first mechanics, look and skills). The ship inside, then weapons one by one, starting with the sword (#51), both built 2026-12-26, awaiting playtest | Two levels, real furniture and light, and things to do at home: sleep, eat, sit down to fly, train. A smaller, hotter sword that folds into its hilt |
+| M13 | **One thing at a time** (Anthony, 2026-12-26: story on hold, first mechanics, look and skills). The ship inside, then weapons one by one, starting with the sword (#51) and the starter blaster (#52), built 2026-12-26 and 27, awaiting playtest. Four more blasters to buy or earn come next | Two levels, real furniture and light, and things to do at home: sleep, eat, sit down to fly, train. A smaller, hotter sword that folds into its hilt |
 | M9 | **The final chapter**, built 2026-12-25, awaiting playtest | Head Office, four endings, an epilogue from your choices, credits |
 | Next | **Full playthrough and review** (Anthony, 2026-12-25: review when the whole game is ready) | Feel, balance and story notes from one complete game |
 

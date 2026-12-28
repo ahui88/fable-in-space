@@ -3,12 +3,16 @@
 // blaster locks up for a moment. Then you can fire again, but it's still hot, so
 // the next overheat is only a few shots away unless you let it cool.
 
+import { BLASTER } from "../config/combatData";
+import type { Gun } from "../config/gunData";
 import { ALMOST_ZERO } from "./timers";
 
 export interface BlasterHeatOptions {
   shotsPerSecond: number;
   heat: { perShot: number; coolPerSecond: number; coolDelay: number; overheatTime: number; heatAfterOverheat: number };
 }
+
+export const heatOf = (gun: Gun): BlasterHeatOptions => ({ shotsPerSecond: gun.shotsPerSecond, heat: { ...BLASTER.heat, perShot: gun.heat } });
 
 export class BlasterHeat {
   /** 0 (cold) to 1 (overheated). */

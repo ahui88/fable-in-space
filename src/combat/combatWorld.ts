@@ -9,6 +9,7 @@ import type { HouseRule } from "../config/casinoData";
 import type { EnemyMod } from "../config/workData";
 import type { ChaseCamera } from "../camera/chaseCamera";
 import { BLASTER, ENDLESS_WAVE, ENEMIES, GRAVITY_WELL, MELEE_ATTACKERS_AT_ONCE, PARRY, SHOOTERS_AT_ONCE, WAVES, XP, type AttackData, type EnemyKind, type SwingData } from "../config/combatData";
+import type { Gun } from "../config/gunData";
 import { TUNING } from "../config/tuning";
 import { UPGRADE_VALUES as UP } from "../config/upgradeData";
 import { Color3, MeshBuilder, StandardMaterial, Vector3, type Mesh, type PhysicsBody, type Scene } from "../core/babylon";
@@ -17,6 +18,7 @@ import { PracticeLog, type PracticeResult } from "./practice";
 import { Enemy } from "../enemies/enemy";
 import type { EnemyModels } from "../enemies/enemyModels";
 import { Navigation } from "../enemies/nav";
+import { Stickers } from "../enemies/stickers";
 import type { Effects } from "../fx/effects";
 import type { SoundName, Sounds } from "../fx/sounds";
 import type { Hud } from "../ui/hud";
@@ -48,6 +50,8 @@ interface Bolt {
   hit: Set<Enemy>;
   /** Sent back by a parry: steers toward this enemy. */
   homing: Enemy | null;
+  /** Which gun of the hero's fired it. */
+  gun: Gun | null;
   mesh: Mesh;
 }
 
@@ -123,7 +127,8 @@ export class CombatWorld {
   private heroOnGround = true;
   /** The last tick was frozen by hit-stop. */
   private isFrozen = false;
-  private heroBoltMat: StandardMaterial;
+  private boltMats = new Map<Gun, StandardMaterial>();
+  private stickers = new Map<Gun, Stickers>();
   private enemyBoltMat: StandardMaterial;
   private goldBoltMat: StandardMaterial;
   private coreMat: StandardMaterial;
@@ -141,7 +146,6 @@ export class CombatWorld {
   ) {
     this.rays = new WorldRays(scene);
     this.setLevel(level);
-    this.heroBoltMat = this.glow("heroBolt", CYAN);
     this.enemyBoltMat = this.glow("enemyBolt", RED);
     this.goldBoltMat = this.glow("goldBolt", new Color3(1, 0.8, 0.25));
     this.coreMat = this.glow("wellCore", new Color3(0.05, 0, 0.12));
@@ -372,11 +376,13 @@ export class CombatWorld {
     const spread = (spreadDegrees * Math.PI) / 180;
     const wobble = () => (Math.random() * 2 - 1) * spread;
     dir = dir.add(new Vector3(wobble(), wobble(), wobble()).scale(0.7)).normalize();
-    const bolt = this.addBolt(hand, dir.scale(BLASTER.boltSpeed), BLASTER.range, null);
+    const { gun } = this.hero;
+    const bolt = this.addBolt(hand, dir.scale(gun.boltSpeed), BLASTER.range, null);
+    bolt.gun = gun;
     bolt.damage = this.hero.boltDamage;
     bolt.pierce = this.hero.upgrades.has("piercing") ? 1 : 0;
     if (this.hero.isBoosted) bolt.mesh.material = this.goldBoltMat;
-    this.sounds.play("shot");
+    this.sounds.play(gun.shot.sound);
     this.cam.addShake(0.08);
   }
 
@@ -587,6 +593,7 @@ export class CombatWorld {
             shake: 0,
             sound: "hit",
           });
+          if (b.gun) this.label(b.gun, hit.enemy, b.position, b.velocity);
           if (result === "blocked" || b.pierce-- <= 0) return this.endBolt(b, hit.point);
         }
       } else if (lineHitsCapsule(b.position, end, this.heroFeet, TUNING.hero.height, TUNING.hero.radius) !== null) {
@@ -610,9 +617,17 @@ export class CombatWorld {
   }
 
   private endBolt(b: Bolt, at: Vector3): false {
-    this.fx.burst(at, b.enemyDamage === null ? CYAN : RED, 4, 3);
+    this.fx.burst(at, b.enemyDamage !== null ? RED : b.gun ? new Color3(...b.gun.shot.color) : CYAN, 4, 3);
     b.mesh.dispose();
     return false;
+  }
+
+  /** The hit leaves its paperwork. */
+  private label(gun: Gun, enemy: Enemy, from: Vector3, velocity: Vector3): void {
+    if (!gun.labels) return;
+    let stickers = this.stickers.get(gun);
+    if (!stickers) this.stickers.set(gun, (stickers = new Stickers(this.scene, gun.labels)));
+    enemy.stick(stickers, from, velocity);
   }
 
   private tickWells(dt: number): void {
@@ -809,14 +824,21 @@ export class CombatWorld {
 
   private addBolt(from: Vector3, velocity: Vector3, range: number, enemyDamage: number | null, owner: Enemy | null = null): Bolt {
     const fromHero = enemyDamage === null;
-    const mesh = MeshBuilder.CreateBox("bolt", { width: fromHero ? 0.07 : 0.2, height: fromHero ? 0.07 : 0.2, depth: fromHero ? 0.9 : 0.5 }, this.scene);
-    mesh.material = fromHero ? this.heroBoltMat : this.enemyBoltMat;
+    const { shot } = this.hero.gun;
+    const mesh = MeshBuilder.CreateBox("bolt", fromHero ? { width: shot.width, height: shot.height, depth: shot.length } : { width: 0.2, height: 0.2, depth: 0.5 }, this.scene);
+    mesh.material = fromHero ? this.boltMat(this.hero.gun) : this.enemyBoltMat;
     mesh.isPickable = false;
     mesh.position.copyFrom(from);
     mesh.lookAt(from.add(velocity));
-    const bolt: Bolt = { position: from, velocity, rangeLeft: range, enemyDamage, owner, style: "skill", damage: 0, pierce: 0, hit: new Set(), homing: null, mesh };
+    const bolt: Bolt = { position: from, velocity, rangeLeft: range, enemyDamage, owner, style: "skill", damage: 0, pierce: 0, hit: new Set(), homing: null, gun: null, mesh };
     this.bolts.push(bolt);
     return bolt;
+  }
+
+  private boltMat(gun: Gun): StandardMaterial {
+    let m = this.boltMats.get(gun);
+    if (!m) this.boltMats.set(gun, (m = this.glow("heroBolt", new Color3(...gun.shot.color))));
+    return m;
   }
 
   private spawn(kind: EnemyKind, at: Vector3, mod?: EnemyMod): Enemy {

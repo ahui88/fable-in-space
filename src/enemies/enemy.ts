@@ -23,6 +23,7 @@ import { Brain, type Move } from "./brain";
 import type { EnemyModels } from "./enemyModels";
 import { EnemyView } from "./enemyView";
 import type { Navigation } from "./nav";
+import type { Stickers } from "./stickers";
 
 const DOWN = new Vector3(0, -1, 0);
 const NO_GRAVITY = Vector3.Zero();
@@ -78,6 +79,11 @@ export class Enemy {
   private sinceShieldHit = Infinity;
   /** Seconds a charge has been stuck against something. */
   private blockedFor = 0;
+
+  /** A shot leaves a label. */
+  stick(stickers: Stickers, from: Vector3, velocity: Vector3): void {
+    this.view.stick(stickers, from, velocity, this.center);
+  }
 
   repaint(color: Color3): void {
     this.view.repaint(color);

@@ -551,6 +551,29 @@ Not covered: real frame rate and feel, a real phone, dinners and sleeping (only 
 - Tap aim quickly in a fight. Does the switch between sword and blaster look clean?
 - Let a robot knock you out and watch the sword.
 
+### #52 The starter blaster, "Return to Sender" · 2026-12-27 · **Pass, awaiting playtest**
+
+Covered by `combat.test.ts`, three checks in `combat-test.py`, and a QA pass that stepped the game and took pictures.
+
+Fixed the same day and checked again with pictures:
+- Medium: on the hip it floated 9 cm behind him, and knocked out it sank into the ground. The holster moved forward and a little outward; it now lies against his thigh standing, running, jumping and knocked out.
+- Low: labels could cover part of an eye. Their middle now stays 13 cm away from the eyes (150 shots at each face; the closest was 12.7 cm).
+- Low: gold bar on the small screen, no flash on a very quick first shot, the cut-off lettering on the left side, labels buried at edges.
+
+Open:
+- Low: in the pilot's seat it sticks through the chair. The game's own camera doesn't show it.
+
+Fine: 1500 random presses (lettering never mirrored, always ends on the hip), rolling and parrying while overheated, both graphics modes, good and evil, all five places, labels on every robot, the last boss and the dummy, nothing left behind after six waves, 6 more draw calls for the gun and 4 for 56 labels, missing model or pictures (the game starts, the gun is invisible).
+
+Not covered: real frame rate and feel, sound, a real phone, dinners (only read in the code: he stands there, and he is never seen in bed).
+
+**Playtest questions for Anthony**
+- Run through town and watch his left hip. Does the blaster belong to him?
+- Fire until it locks, without looking at the bar on the screen. Does the gun tell you in time?
+- Shoot a Rusher in the face until he attacks. Do you still see his eyes turn red?
+- Tap aim and fire at the same moment. Does the first shot feel right?
+- Read the labels in a real fight. Funny, or too small?
+
 ### Milestone 6: work, shops and rumors (#34-#37) · 2026-12-25 · **automated checks pass, awaiting playtest**
 
 Covered by `work-test.py` (25 checks) and a separate QA pass with bots and simulated shifts.

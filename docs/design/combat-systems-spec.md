@@ -26,6 +26,7 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 | 2026-12-22 | Blaster cooling 35 → 60%/s after 0.3 s, overheat lockout 1.5 → 2.5 s, so overheating is a penalty, not a shortcut |
 | 2026-12-22 | Key binds will be changeable in a settings menu (M3) |
 | 2026-12-24 | "Build the rest" (Anthony): parry on E as proposed; Compliance officer, Regional Manager and all enemy models are Claude's first version, to be judged by playing |
+| 2026-12-27 | Five blasters (Anthony). **Return to Sender** is the starter, the other four are bought or earned. Each is a different way to fight, with about the same damage over a whole fight |
 | 2026-12-24 | The heavy is the only swing that breaks a shield |
 | 2026-12-24 | M3 in Just build it mode: story systems below are Claude's first version, to be judged by playing |
 | 2026-12-24 | M6 (Anthony): bounties, cargo, bartending, mining; buy shops and set prices; subtle reactions |
@@ -193,6 +194,23 @@ That's 8 safe shots; the 9th overheats. Cooling down from 8 shots takes ~1.9 s, 
 - Holding fire overheats on the 9th shot, and the lockout is clearly visible.
 
 ---
+
+
+## The five blasters · **approved 2026-12-27**, the starter built (#52), awaiting playtest
+
+Anthony, 2026-12-27: likes all five designs. **Return to Sender is the starter.** The others are bought or earned from jobs and quests.
+
+**Rule: a new gun is a different way to fight, not a better number.** Over a whole fight each does about the same damage (11 to 17 a second, counting the cooling), so the starter never becomes junk. Heat, cooling, overheating and the Skill upgrades work the same on all of them. Numbers are first guesses, *to tune*.
+
+| Gun | How it shoots | Shots/s | Damage | Heat | How you get it |
+|---|---|---|---|---|---|
+| **Return to Sender** | Exactly today's blaster. Every hit leaves a label on the robot | 6 | 5 | 12% | You start with it |
+| **Formal Complaint** | Slow and heavy. One cell lights up per shot. Counts double against shields | 2.5 | 9 | 12% | Reward: all three bounties on Overtime |
+| **Soup of the Day** | Six drops in a cone. Strong up close, weak past 8 m | 1.4 | 6 x 3 | 19% | For sale in the Company Store |
+| **Underhand** | Hits harder the hotter it is. Best kept close to overheating | 6 | 3 cold, 9 hot | 12% | Built at the ship's workbench |
+| **Kind Regards** | The shot jumps on to a second robot ("cc") | 4.5 | 5, then 3 | 12% | Reward: the Former Employee of the Month bounty |
+
+**Built first (#52): the starter.** Its numbers are exactly those of the old blaster. Heat shows on the gun: eight bars on the small screen, vents and window that start to glow. Labels are only looks: they stay on the robot until it's gone, at most 14 on one, and never cover its eyes, because eyes warn you. Guns are data (`src/config/gunData.ts`), so the next is a row, a model and one rule. How you switch guns is decided with the second one.
 
 ## Health & damage (#6) · *built 2026-12-23, awaiting playtest*
 

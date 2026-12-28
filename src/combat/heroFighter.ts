@@ -11,11 +11,12 @@
 
 import { Vector3 } from "../core/babylon";
 import { BLADE, BLASTER, GRAVITY_WELL, HERO_COMBAT, PARRY, XP, type SwingData } from "../config/combatData";
+import { FIRST_GUN, GUNS, type Gun } from "../config/gunData";
 import { UPGRADE_VALUES as UP } from "../config/upgradeData";
 import type { Fighter, FightContext, FightMotion } from "../hero/hero";
 import type { FighterPose, HeroAction } from "../hero/heroAnimator";
 import { Blade } from "./blade";
-import { BlasterHeat } from "./blasterHeat";
+import { BlasterHeat, heatOf } from "./blasterHeat";
 import type { CombatWorld } from "./combatWorld";
 import { Dodge } from "./dodge";
 import { Health } from "./health";
@@ -34,7 +35,8 @@ export class HeroFighter implements Fighter {
   readonly blade = new Blade({ ...BLADE, bufferTime: HERO_COMBAT.bufferTime });
   readonly dodge = new Dodge(HERO_COMBAT.dodge, HERO_COMBAT.dodgeBufferTime);
   readonly parry = new Parry(PARRY, HERO_COMBAT.bufferTime);
-  readonly heat = new BlasterHeat(BLASTER);
+  readonly gun: Gun = GUNS[FIRST_GUN];
+  readonly heat = new BlasterHeat(heatOf(this.gun));
   readonly cooldowns = new Cooldowns();
   readonly xp = new XpPools();
   readonly upgrades = new Upgrades(this.xp);
@@ -78,7 +80,7 @@ export class HeroFighter implements Fighter {
   }
 
   get boltDamage(): number {
-    return BLASTER.damage * (this.isBoosted ? UP.perfectDodge.damage : 1);
+    return this.gun.damage * (this.isBoosted ? UP.perfectDodge.damage : 1);
   }
 
   /** The casino's house rules can shorten the wait. */
@@ -288,6 +290,7 @@ export class HeroFighter implements Fighter {
       bladePower: b.isBusy && b.isHeavy && b.phase !== "recovery" ? (b.phase === "windup" ? b.progress : 1) : 0,
       bladeLength: this.upgrades.has("longBlade") ? UP.longBlade.reach : 1,
       boosted: this.isBoosted,
+      heat: this.heat.heat,
       overheated: this.heat.isOverheated,
       sinceShot: this.sinceShot,
       sinceWell: this.sinceWell,

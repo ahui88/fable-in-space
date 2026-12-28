@@ -110,7 +110,7 @@
 
 - White suit, orange belt and cuffs, dark gloves and boots, all painted on by `scripts/build-hero-models.mjs`.
 - **Sword:** see "The sword" below. In the right hand while there's something to fight, turned away from the body between swings (or running would swing it through his face). It leaves a trail of light only while it can hurt someone.
-- **Blaster:** replaces the sword while aiming; the hilt waits on his hip. The tip turns red when overheated, gold with double damage.
+- **Blaster:** see "The starter blaster" below. Hangs on his left hip, and replaces the sword in his hand while he aims.
 
 ### The robots (2026-12-24)
 
@@ -223,6 +223,17 @@ Dusty red rock, a pale evening sky, low sun. Shops in worn colors with false fro
 - Formats: glTF/GLB. Textures power-of-two, ≤ 2048 px (the ship's light maps: 3072).
 - Sources: CC0 packs (Quaternius, Kenney, Poly Pizza), our own Blender models, AI generators for props only. No Mixamo: its files may not be passed on, and our repository is public.
 - Every asset gets a `CREDITS.md` entry in the same commit.
+
+### The starter blaster, "Return to Sender" (#52) · *2026-12-27, awaiting playtest*
+
+**Decisions (Anthony, 2026-12-27):** he likes all five previews (Underhand, Formal Complaint, Soup of the Day, Return to Sender, Kind Regards). The parcel scanner is the starter; the others follow as weapons to buy or earn.
+
+- **What it is:** a worn parcel scanner. Cream plastic with orange bumpers, a label printer on top, a small screen that looks back at you, a cable that isn't plugged into anything. 29 cm long.
+- **Reading the heat:** one bar per step on the screen (eight), orange from 75%. The vents and the window warm up to orange. Locked, they blink. Everything is gold with double damage.
+- **The shot:** a flat bar of green light, like the screen. Never red: red bolts are the robots'. A star of light at the muzzle, a beep, and a fresh label slides out of the printer.
+- **The labels:** RETURN TO SENDER, REFUSED, NOT AT THIS ADDRESS, POSTAGE DUE. They stick where the shot lands, on shields too.
+- **Where it is:** on his left hip with the muzzle down, in his hand in 0.13 s when he aims.
+- **Changing it:** shape in `scripts/guns/designs.py`, then `python3 scripts/guns/build.py D returnToSender` (four minutes; needs `pip install bpy opencv-python-headless`). Colors, words and numbers in `src/config/gunData.ts`. Where it sits in the fist and on the hip: the top of `src/hero/weaponView.ts`. A picture of any of the five: `python3 scripts/guns/shot.py <A..E> <hot 0 or 1> 40 1200 750 out.png`.
 
 ## Open questions
 

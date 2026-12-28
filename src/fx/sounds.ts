@@ -35,6 +35,12 @@ const RECIPES = {
     { type: "sawtooth", from: 1250, to: 260, length: 0.1, volume: 0.16 },
     { type: "noise", from: 5000, to: 1500, length: 0.04, volume: 0.12 },
   ],
+  /** Return to Sender: the beep of a till, and what comes after it. */
+  scan: [
+    { type: "square", from: 2100, to: 2060, length: 0.045, volume: 0.07 },
+    { type: "sawtooth", from: 1100, to: 240, length: 0.1, volume: 0.14 },
+    { type: "noise", from: 5000, to: 1500, length: 0.04, volume: 0.12 },
+  ],
   enemyShot: [{ type: "square", from: 620, to: 170, length: 0.16, volume: 0.12 }],
   warning: [{ type: "square", from: 480, to: 760, length: 0.12, volume: 0.09 }],
   overheat: [

@@ -18,6 +18,7 @@ import { Performer } from "../people/performer";
 import { PoseLayer } from "../people/pose";
 import { Spring } from "../people/random";
 import type { FighterPose, Layer, Shot } from "./heroAnimator";
+import type { GunModel } from "./gunModel";
 import type { SwordModel } from "./swordModel";
 import { Track } from "./track";
 import { WeaponView } from "./weaponView";
@@ -70,7 +71,7 @@ export class HeroModel {
     this.root = new TransformNode("heroModel", scene);
   }
 
-  static create(scene: Scene, people: PeopleModels, sword: SwordModel, shadows: ShadowGenerator): HeroModel {
+  static create(scene: Scene, people: PeopleModels, sword: SwordModel, gun: GunModel, shadows: ShadowGenerator): HeroModel {
     const model = new HeroModel(scene);
     model.person = people.create({ ...HERO_LOOK, beard: true }, "hero"); // the beard waits until he's old enough (heroLook.ts)
     model.person.restyle(HERO_LOOK);
@@ -81,7 +82,7 @@ export class HeroModel {
       const tracks = (from: Map<string, Track>) => model.bones.map((b) => from.get(b.node.name) ?? null);
       model.clips.set(name as Clip, { length: clip.length, turns: tracks(clip.turns), places: tracks(clip.places) });
     }
-    model.weapons = new WeaponView(scene, sword, model.bone(BONES.hand).node, model.bone(BONES.hips).node, model.root, shadows);
+    model.weapons = new WeaponView(scene, sword, gun, model.bone(BONES.hand).node, model.bone(BONES.hips).node, model.root, shadows);
     return model;
   }
 

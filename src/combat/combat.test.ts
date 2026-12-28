@@ -2,9 +2,10 @@
 // They use the real numbers from combatData.ts where the spec depends on them.
 
 import { describe, expect, it } from "vitest";
-import { BLADE, BLASTER, HERO_COMBAT } from "../config/combatData";
+import { BLADE, HERO_COMBAT } from "../config/combatData";
+import { GUNS } from "../config/gunData";
 import { Blade, type BladeInput } from "./blade";
-import { BlasterHeat } from "./blasterHeat";
+import { BlasterHeat, heatOf } from "./blasterHeat";
 import { Dodge } from "./dodge";
 import { Health } from "./health";
 import { inSweep, lineHitsCapsule, pickTarget } from "./targeting";
@@ -206,7 +207,7 @@ describe("BlasterHeat", () => {
   };
 
   it("overheats on the 9th shot, and locks for 1.5 s", () => {
-    const b = new BlasterHeat(BLASTER);
+    const b = new BlasterHeat(heatOf(GUNS.returnToSender));
     expect(run(b, 1.45, true)).toBe(9);
     expect(b.isOverheated).toBe(true);
     expect(run(b, 1.3, true)).toBe(0);
@@ -214,7 +215,7 @@ describe("BlasterHeat", () => {
   });
 
   it("after overheating, heat ticks down to 60% instead of resetting", () => {
-    const b = new BlasterHeat(BLASTER);
+    const b = new BlasterHeat(heatOf(GUNS.returnToSender));
     while (!b.isOverheated) b.tick(DT, true);
     let last = 1;
     while (b.isOverheated) {
@@ -226,10 +227,10 @@ describe("BlasterHeat", () => {
   });
 
   it("keep firing and it overheats again after only 4 shots; wait and it cools fully", () => {
-    const b = new BlasterHeat(BLASTER);
+    const b = new BlasterHeat(heatOf(GUNS.returnToSender));
     while (!b.isOverheated) b.tick(DT, true);
     while (b.isOverheated) b.tick(DT, false);
-    const patient = new BlasterHeat(BLASTER);
+    const patient = new BlasterHeat(heatOf(GUNS.returnToSender));
     Object.assign(patient, b);
     let shots = 0;
     while (!b.isOverheated) if (b.tick(DT, true)) shots++;
@@ -239,7 +240,7 @@ describe("BlasterHeat", () => {
   });
 
   it("cools down when you stop in time", () => {
-    const b = new BlasterHeat(BLASTER);
+    const b = new BlasterHeat(heatOf(GUNS.returnToSender));
     run(b, 1.2, true);
     expect(b.isOverheated).toBe(false);
     run(b, 2, false);
@@ -247,8 +248,8 @@ describe("BlasterHeat", () => {
   });
 
   it("stopping in time beats overheating", () => {
-    const greedy = run(new BlasterHeat(BLASTER), 60, true);
-    const smart = new BlasterHeat(BLASTER);
+    const greedy = run(new BlasterHeat(heatOf(GUNS.returnToSender)), 60, true);
+    const smart = new BlasterHeat(heatOf(GUNS.returnToSender));
     let shots = 0;
     let resting = false;
     for (let i = 0; i < 3600; i++) {
@@ -260,7 +261,7 @@ describe("BlasterHeat", () => {
   });
 
   it("clicking fast can't beat the fire rate", () => {
-    const b = new BlasterHeat(BLASTER);
+    const b = new BlasterHeat(heatOf(GUNS.returnToSender));
     let shots = 0;
     for (let i = 0; i < 60; i++) if (b.tick(DT, i % 2 === 0)) shots++;
     expect(shots).toBeLessThanOrEqual(6);
