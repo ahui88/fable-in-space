@@ -14,7 +14,7 @@ import type { Style } from "../combat/xp";
 export type UpgradeId =
   | "longBlade" | "airCombo" | "bladeHeal" | "plunge"
   | "coolRunning" | "airDodge" | "piercing" | "perfectDodge"
-  | "bigWell" | "quickWell" | "vulnerable" | "lastChance";
+  | "bigWell" | "quickWell" | "vulnerable" | "lastChance" | "delegation";
 
 export interface Upgrade {
   id: UpgradeId;
@@ -41,6 +41,7 @@ export const UPGRADES: Upgrade[] = [
   { id: "quickWell", style: "will", name: "Express Processing", description: "Gravity Well is ready again after 7 seconds instead of 10.", cost: 100, needs: "bigWell" },
   { id: "vulnerable", style: "will", name: "Margin Call", description: "Enemies caught in a Gravity Well take 50% more damage from everything.", cost: 150, needs: "bigWell" },
   { id: "lastChance", style: "will", name: "Golden Parachute", description: "If a hit would knock you out and Gravity Well is ready, it goes off around you instead and leaves you at 25 health.", cost: 220, needs: "quickWell" },
+  { id: "delegation", style: "will", name: "Delegation", description: "A second power, with its own button. For 6 seconds, two interns made of light copy every swing and shot you make, at 40% of your damage each. Ready again after 18 seconds.", cost: 120 },
 ];
 
 export const UPGRADE_VALUES = {

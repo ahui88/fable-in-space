@@ -9,8 +9,8 @@ npm test                                  # unit tests, no browser
 npm run build && npm run preview          # serves on http://localhost:4173
 python3 scripts/smoke-test.py http://localhost:4173/ /tmp/shots         # boots, moves, jumps, takes pictures
 python3 scripts/combat-input-test.py http://localhost:4173/ /tmp/shots  # stances, buttons, mouse capture (26 checks)
-python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (104 checks)
-python3 scripts/touch-test.py http://localhost:4173/ /tmp/shots         # touch controls and the quest on phone shapes (56 checks)
+python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (114 checks)
+python3 scripts/touch-test.py http://localhost:4173/ /tmp/shots         # touch controls and the quest on phone shapes (62 checks)
 python3 scripts/work-test.py http://localhost:4173/ /tmp/shots          # job boards, bounties, cargo, customs, bar, vein, shops, rumors (25 checks)
 python3 scripts/love-test.py http://localhost:4173/ /tmp/shots          # courting, presents, dinners, weddings, break-ups, statues, billboards (23 checks)
 python3 scripts/flight-test.py http://localhost:4173/ /tmp/shots        # company on the way, flying, paying, being towed, workbench (17 checks)

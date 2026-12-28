@@ -7,11 +7,13 @@ export type BuyState = "owned" | "affordable" | "tooExpensive" | "locked";
 
 export class Upgrades {
   private owned = new Set<UpgradeId>();
+  /** Free ones: on the test range you can try the second power without buying it. */
+  readonly gifts = new Set<UpgradeId>();
 
   constructor(private readonly xp: XpPools) {}
 
   has(id: UpgradeId): boolean {
-    return this.owned.has(id);
+    return this.owned.has(id) || this.gifts.has(id);
   }
 
   state(u: Upgrade): BuyState {

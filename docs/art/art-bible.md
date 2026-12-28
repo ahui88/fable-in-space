@@ -227,6 +227,12 @@ Dusty red rock, a pale evening sky, low sun. Shops in worn colors with false fro
 - **Dust and pebbles** take their color from the air of the place.
 - **Whoever is caught tumbles around the middle of the body** (`enemyView.ts`). Health bars stay level.
 
+### Delegation: interns made of light (Anthony, 2026-12-28, #57)
+
+- **They are him:** the same shapes on the same bones, in light violet, with his suit, hair, scars and weapon showing through. In one plain color they looked like undressed statues.
+- **Read in a fight:** violet ring under their feet, a tag with a job title above their heads (words in `src/config/internData.ts`), violet slashes and shots. Right in front of the camera they nearly vanish. In the last second they flicker.
+- **Code:** `src/hero/internView.ts`. New clothes or weapons need no work here.
+
 ## Asset pipeline
 
 - Formats: glTF/GLB. Textures power-of-two, ≤ 2048 px (the ship's light maps: 3072).

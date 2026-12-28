@@ -15,7 +15,7 @@ function make() {
 
 describe("CombatInput", () => {
   it("does nothing when nothing is pressed", () => {
-    expect(make().tick()).toEqual({ stance: "ready", lightAttack: false, bladeHeld: false, firing: false, power1: false, cast: false, putAway: false });
+    expect(make().tick()).toEqual({ stance: "ready", lightAttack: false, bladeHeld: false, firing: false, power1: false, power2: false, cast: false, putAway: false });
   });
 
   it("swings on the very tick the button goes down, once per press", () => {

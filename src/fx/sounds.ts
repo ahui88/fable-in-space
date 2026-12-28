@@ -124,6 +124,16 @@ const RECIPES = {
     { type: "noise", from: 200, to: 2600, length: 2.4, volume: 0.3 },
   ],
   door: [{ type: "noise", from: 2600, to: 500, length: 0.35, volume: 0.25 }, { type: "triangle", from: 180, to: 90, length: 0.2, volume: 0.3, delay: 0.25 }],
+  // Two people clear their throats
+  interns: [
+    { type: "triangle", from: 330, to: 494, length: 0.16, volume: 0.24 },
+    { type: "triangle", from: 440, to: 659, length: 0.2, volume: 0.24, delay: 0.09 },
+    { type: "noise", from: 900, to: 3200, length: 0.22, volume: 0.14 },
+  ],
+  clockOut: [
+    { type: "triangle", from: 659, to: 440, length: 0.14, volume: 0.18 },
+    { type: "triangle", from: 494, to: 294, length: 0.2, volume: 0.18, delay: 0.09 },
+  ],
   wellReady: [{ type: "sine", from: 240, to: 360, length: 0.12, volume: 0.2 }],
   wellAway: [{ type: "sine", from: 330, to: 200, length: 0.12, volume: 0.16 }],
   throwWell: [{ type: "sine", from: 190, to: 520, length: 0.24, volume: 0.35 }],

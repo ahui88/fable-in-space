@@ -47,8 +47,8 @@ export class Enemy {
   /** Feet position at the latest tick. */
   readonly position = new Vector3();
   facing = 0;
-  /** The last swing that hit this enemy, so one swing hits it once. */
-  lastSwingHit = -1;
+  /** The last swing that hit this enemy, so one swing hits it once: the hero's, and each intern's. */
+  readonly lastSwingHit = [-1, -1, -1];
   /** This attack has already hit the hero. */
   attackLanded = false;
   /** Just ran into a wall. The fight notices, and makes some noise. */

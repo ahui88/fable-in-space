@@ -8,7 +8,7 @@
 
 export type Action =
   | "moveForward" | "moveBack" | "moveLeft" | "moveRight" | "sprint" | "jump" | "dodge"
-  | "attack" | "aim" | "nextGun" | "parry" | "power1"
+  | "attack" | "aim" | "nextGun" | "parry" | "power1" | "power2"
   | "interact" | "upgrades" | "mirror" | "work"
   | "emote1" | "emote2" | "emote3" | "emote4"
   | "mute" | "toggleDebug";
@@ -27,6 +27,7 @@ export const DEFAULT_KEYS: Record<Action, readonly string[]> = {
   nextGun: ["KeyR"],
   parry: ["KeyE"],
   power1: ["KeyQ"],
+  power2: ["KeyV"],
   interact: ["KeyF"],
   upgrades: ["KeyU"],
   mirror: ["KeyC"],
@@ -42,7 +43,7 @@ export const DEFAULT_KEYS: Record<Action, readonly string[]> = {
 export const ACTION_NAMES: Record<Action, string> = {
   moveForward: "Move forward", moveBack: "Move back", moveLeft: "Move left", moveRight: "Move right",
   sprint: "Sprint", jump: "Jump", dodge: "Dodge",
-  attack: "Blade / fire", aim: "Aim", nextGun: "Next blaster", parry: "Parry", power1: "Gravity Well",
+  attack: "Blade / fire", aim: "Aim", nextGun: "Next blaster", parry: "Parry", power1: "Gravity Well", power2: "Delegation",
   interact: "Talk / use", upgrades: "Upgrades", mirror: "Your hero", work: "Jobs and shops",
   emote1: "Emote: nod", emote2: "Emote: dance", emote3: "Emote: mock", emote4: "Emote: threaten",
   mute: "Sound on/off", toggleDebug: "Debug info",

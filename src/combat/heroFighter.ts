@@ -12,6 +12,7 @@
 import { Vector3 } from "../core/babylon";
 import { BLADE, BLASTER, GRAVITY_WELL, HERO_COMBAT, PARRY, XP, type SwingData } from "../config/combatData";
 import type { Gun } from "../config/gunData";
+import { DELEGATION } from "../config/internData";
 import { UPGRADE_VALUES as UP } from "../config/upgradeData";
 import type { Fighter, FightContext, FightMotion } from "../hero/hero";
 import type { FighterPose, HeroAction } from "../hero/heroAnimator";
@@ -28,6 +29,7 @@ import { Upgrades } from "./upgrades";
 import { XpPools, type Style } from "./xp";
 
 export const GRAVITY_WELL_NAME = "gravityWell";
+export const DELEGATION_NAME = "delegation";
 
 const heading = (yaw: number) => new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
 
@@ -52,6 +54,10 @@ export class HeroFighter implements Fighter {
   /** Pressed during a roll, the power goes off when the roll ends. */
   private powerBuffer = new PressBuffer(HERO_COMBAT.dodge.duration);
   private castBuffer = new PressBuffer(HERO_COMBAT.dodge.duration);
+  private internBuffer = new PressBuffer(HERO_COMBAT.dodge.duration);
+  /** Which way he's facing. The interns look the same way. */
+  facing = 0;
+  isAiming = false;
   private placing = false;
   /** Where to look while casting. */
   private castYaw = 0;
@@ -125,6 +131,8 @@ export class HeroFighter implements Fighter {
     this.sinceWell += dt;
     this.sinceParry += dt;
     this.cooldowns.tick(dt);
+    this.facing = ctx.facingYaw;
+    this.isAiming = intent.stance === "aim";
 
     if (this.isDown) return this.lieDown(dt);
     this.safeLeft = Math.max(0, this.safeLeft - dt);
@@ -214,6 +222,13 @@ export class HeroFighter implements Fighter {
       if (this.placing && this.castBuffer.waiting) this.cast(ctx, world);
     }
 
+    // ── Delegation ── Nothing to aim: they come at once, even in the middle of a roll.
+    this.internBuffer.tick(dt, intent.power2);
+    if (this.internBuffer.waiting && this.upgrades.has("delegation") && this.cooldowns.use(DELEGATION_NAME, DELEGATION.cooldown)) {
+      this.internBuffer.clear();
+      world.callInterns(ctx.feet, ctx.facingYaw);
+    }
+
     return this.motion(ctx);
   }
 
@@ -250,6 +265,7 @@ export class HeroFighter implements Fighter {
     this.blade.tick(dt, { pressed: intent.lightAttack, held: intent.bladeHeld, onGround, mayStart: false });
     this.powerBuffer.tick(0, intent.power1); // however long this takes, it isn't forgotten
     this.castBuffer.tick(0, intent.cast);
+    this.internBuffer.tick(0, intent.power2);
     if (intent.putAway) this.putAway();
     this.heat.tick(dt, false);
   }
@@ -307,6 +323,8 @@ export class HeroFighter implements Fighter {
       this.parry.reset();
       this.heat.reset();
       this.putAway();
+      this.internBuffer.clear();
+      world.dismissInterns();
       this.isPlunging = false;
       this.slamPause = 0;
       this.boostLeft = 0;
@@ -378,6 +396,7 @@ export class HeroFighter implements Fighter {
     const direction = steering ? yawTo(Vector3.Zero(), ctx.steer) : ctx.cameraYaw;
     const target = pickTarget(ctx.feet, direction, world.targets(ctx.feet), BLADE.assist);
     this.swingYaw = target ? yawTo(ctx.feet, target.position) : direction;
+    world.assignInterns(this.swingYaw, target);
 
     let lunge = swing.lunge;
     if (target) {

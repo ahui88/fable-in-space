@@ -4,6 +4,19 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-28 — Delegation (#57)
+
+**Built** (chosen by Anthony from five ideas; mode: Just build it)
+- **V calls two interns made of light.** For 6 seconds they copy every swing and shot. They pick robots of their own, walk around shields, and roll when you roll.
+- **Bought with Will XP** (120). The test range has it for free.
+
+**Learned (concepts)**
+- *Point to it, don't copy it.* The interns have no animation of their own. They're the hero's shapes on the hero's bones, drawn again two meters away. Like a view on a table instead of a second table: it can never be out of date.
+- *Who did it matters.* Every robot remembers the last swing that hit it, so one swing hits once. With three people swinging, one memory isn't enough: each needs his own, or they keep erasing each other's.
+- *Look at it.* The numbers were right on the first try. Only a picture showed that violet people without clothes look like statues in a museum.
+
+---
+
 ## 2026-12-28 — Down the Drain (#56)
 
 **Built** (look and controls chosen by Anthony; mode: Just build it)

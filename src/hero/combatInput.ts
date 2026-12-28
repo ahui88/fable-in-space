@@ -28,6 +28,7 @@ export interface CombatButtons {
   aimHeld: boolean;
   /** The first power's button went down since the last tick. */
   power1Pressed: boolean;
+  power2Pressed?: boolean;
   /** The power is armed: the outline on the ground is showing. */
   placing?: boolean;
 }
@@ -43,6 +44,8 @@ export interface CombatIntent {
   firing: boolean;
   /** Arm the first power now (or put it away). */
   power1: boolean;
+  /** Call the interns. */
+  power2: boolean;
   /** Cast the armed power here. */
   cast: boolean;
   /** Raising the blaster puts an armed power away. */
@@ -69,6 +72,7 @@ export class CombatInput {
       bladeHeld: false,
       firing: false,
       power1: buttons.power1Pressed,
+      power2: buttons.power2Pressed ?? false,
       cast: false,
       putAway: raises,
     };

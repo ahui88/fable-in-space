@@ -19,6 +19,8 @@ export interface CombatInfo {
   powerCooldown: number;
   /** The Gravity Well is armed. */
   placing: boolean;
+  /** The second power, once he has it: seconds until it's ready, how long that takes in all, and whether it's on. */
+  second: { left: number; cooldown: number; isOn: boolean } | null;
   /** XP to spend, and the price of the next upgrade (null: all bought). */
   xp: Record<Style, { available: number; next: number | null }>;
   canUpgrade: boolean;
@@ -48,6 +50,7 @@ export class Hud {
   private isTouch = false;
   private isStory = false;
   private powerKey = "Q";
+  private secondKey = "V";
   private ready = false;
   private numbers: DamageNumber[] = [];
   private gunTimer = 0;
@@ -90,6 +93,7 @@ export class Hud {
         #hud .bar span { position: absolute; inset: 0; text-align: center; font-size: 11px; line-height: 15px; color: #fff; text-shadow: 0 1px 2px #000; }
         #hud .power { left: calc(50% + 186px); bottom: 14px; width: 40px; height: 40px; border-radius: 50%; border: 2px solid #b98cff;
           background: #1a0f33cc; color: #e6d8ff; text-align: center; line-height: 36px; font-size: 15px; font-weight: 700; }
+        #hud .power.second { left: calc(50% + 234px); display: none; }
         #hud .power.armed { background: #b98cff; color: #1a0f33; box-shadow: 0 0 12px #b98cff; }
         #hud .power.waiting { border-color: #6b5a8a; color: #a594c4; }
         #hud .pools { right: 16px; bottom: 16px; width: 190px; font-size: 12px; }
@@ -146,7 +150,8 @@ export class Hud {
       <div class="wave"></div>
       <div class="boss"><span></span><div class="track"><i></i></div></div>
       <div class="vitals"><div class="bar"><i></i><span></span></div></div>
-      <div class="power">Q</div>
+      <div class="power first">Q</div>
+      <div class="power second">V</div>
       <div class="pools">
         <div class="spend">Press U to upgrade</div>
         ${pool("strength", "Strength", "#ff8a4a")}${pool("skill", "Skill", "#5fd8ff")}${pool("will", "Will", "#b98cff")}
@@ -167,13 +172,14 @@ export class Hud {
     const move = (["moveForward", "moveLeft", "moveBack", "moveRight"] as const).map((a) => b.label(a)).join("");
     const rows: [string, string][] = [
       [move, "move"], [b.label("sprint"), "sprint"], [b.label("jump"), "jump"], [b.label("dodge"), "dodge"], [b.label("parry"), "parry (red eyes: yes, purple: dodge!)"],
-      [b.label("attack"), "blade (keep holding: heavy)"], [b.label("aim"), `aim, then ${b.label("attack").toLowerCase()} fires`], [b.label("nextGun"), "next blaster (or the wheel)"], [b.label("power1"), `Gravity Well, then ${b.label("attack").toLowerCase()} casts it`],
+      [b.label("attack"), "blade (keep holding: heavy)"], [b.label("aim"), `aim, then ${b.label("attack").toLowerCase()} fires`], [b.label("nextGun"), "next blaster (or the wheel)"], [b.label("power1"), `Gravity Well, then ${b.label("attack").toLowerCase()} casts it`], [b.label("power2"), "Delegation (buy it with Will)"],
       [b.label("interact"), this.isStory ? "talk, use" : "start a wave"], [b.label("upgrades"), "upgrades"], [b.label("mirror"), "look at your hero"], ...(this.isStory ? [[b.label("work"), "jobs and shops"] as [string, string]] : []), [b.label("mute"), "sound on/off"],
       ...(this.isStory ? [[["emote1", "emote2", "emote3", "emote4"].map((e) => b.label(e as "emote1")).join(" "), "nod, dance, mock, threaten"] as [string, string]] : []),
       [b.label("toggleDebug"), "show/hide this"], ["Esc", "release the mouse"],
     ];
     this.$(".help").textContent = rows.map(([key, what]) => key.padEnd(13) + what).join("\n");
     this.powerKey = b.label("power1");
+    this.secondKey = b.label("power2");
     this.text(".placing", `${b.label("attack")}: cast  ·  ${b.label("power1")}: put away`);
     this.text(".spend", `Press ${b.label("upgrades")} to upgrade`);
   }
@@ -216,6 +222,16 @@ export class Hud {
     this.$(".crosshair").classList.toggle("enemy", overEnemy);
   }
 
+  /** A power's round badge: its key, or the seconds until it's ready. */
+  private badge(which: string, key: string, left: number, cooldown: number, isOn: boolean): void {
+    const waiting = left > 0;
+    const el = this.$(which);
+    el.classList.toggle("waiting", waiting && !isOn);
+    el.classList.toggle("armed", isOn);
+    this.text(which, waiting ? String(Math.ceil(left)) : key.slice(0, 3));
+    el.style.background = waiting && !isOn ? `conic-gradient(#5a3a99cc ${360 * (1 - left / cooldown)}deg, #1a0f33cc 0)` : "";
+  }
+
   setCombat(c: CombatInfo): void {
     this.$(".bar i").style.transform = `scaleX(${c.health})`;
     this.$(".bar").classList.toggle("low", c.health <= 0.3);
@@ -228,14 +244,10 @@ export class Hud {
     this.$(".heat circle").setAttribute("stroke-dasharray", `${c.heat * RING} ${RING}`);
     this.$(".overheated").style.display = c.overheated ? "block" : "none";
 
-    const waiting = c.powerLeft > 0;
-    this.$(".power").classList.toggle("waiting", waiting);
-    this.$(".power").classList.toggle("armed", c.placing);
+    this.badge(".power.first", this.powerKey, c.powerLeft, c.powerCooldown, c.placing);
+    this.$(".power.second").style.display = c.second ? "block" : "none";
+    if (c.second) this.badge(".power.second", this.secondKey, c.second.left, c.second.cooldown, c.second.isOn);
     this.$(".placing").style.display = c.placing && !this.isTouch ? "block" : "none";
-    this.text(".power", waiting ? String(Math.ceil(c.powerLeft)) : this.powerKey.slice(0, 3));
-    this.$(".power").style.background = waiting
-      ? `conic-gradient(#5a3a99cc ${360 * (1 - c.powerLeft / c.powerCooldown)}deg, #1a0f33cc 0)`
-      : "";
 
     for (const style of ["strength", "skill", "will"] as const) {
       const { available, next } = c.xp[style];

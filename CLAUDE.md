@@ -57,6 +57,7 @@ Anthony can switch modes mid-task. Small changes that skip the pipeline don't ne
 - `src/look/`: materials, skies, light and how good and evil change the view (numbers in `src/config/viewData.ts`). New shapes get their color and surface with `tint()` or the level kit; never make a plain `StandardMaterial` for something solid. A picture the game paints itself (a sign, a label) is a `PaintedTexture` (`painted.ts`), or it turns black when the graphics card resets.
 - `src/enemies/enemyPose.ts`: how the robots move. `scripts/build-enemies.py`: their models (needs `pip install bpy`). `scripts/build-ship.py` (the ship), `build-surfaces.py` (surfaces), `build-suit.py` (the hero's suit). `scripts/sword/` (the sword; how it folds: `src/hero/swordFold.ts`). `scripts/guns/` (the five blasters; numbers, looks and how you get them: `src/config/gunData.ts`, balance kept by `src/combat/guns.test.ts`).
 - Gravity Well: numbers in `combatData.ts`, math in `src/combat/whirl.ts`, look in `src/fx/drain.ts`.
+- Delegation (the interns): numbers and words in `src/config/internData.ts`, rules in `src/combat/interns.ts`, look in `src/hero/internView.ts`.
 - `DEVLOG.md`: session log. `CREDITS.md`: asset licenses.
 
 ## Design pillars (priority order; cut from the bottom)

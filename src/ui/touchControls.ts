@@ -13,7 +13,7 @@ import { TUNING } from "../config/tuning";
 import type { Action, Input } from "../core/input";
 import { readStick } from "../core/stick";
 
-type ButtonId = "attack" | "aim" | "nextGun" | "dodge" | "parry" | "jump" | "power1" | "interact" | "upgrades" | "mute" | "pause" | "emotes" | "emote1" | "emote2" | "emote3" | "emote4";
+type ButtonId = "attack" | "aim" | "nextGun" | "dodge" | "parry" | "jump" | "power1" | "power2" | "interact" | "upgrades" | "mute" | "pause" | "emotes" | "emote1" | "emote2" | "emote3" | "emote4";
 
 /** Everything that can change on the buttons while playing. */
 export interface TouchInfo {
@@ -23,6 +23,8 @@ export interface TouchInfo {
   powerLeft: number;
   /** The Gravity Well is armed: the big button casts it. */
   placing: boolean;
+  /** The second power, once he has it. */
+  second: { left: number; cooldown: number; isOn: boolean } | null;
   /** What the use button does right now, e.g. "TALK". Empty: nothing to use. */
   use: string;
   /** There are people to gesture at. */
@@ -70,7 +72,8 @@ export class TouchControls {
         #touch .fight button[data-id="attack"] { width: 86px; height: 86px; font-size: 14px; border-color: #7fe3ff; background: #0e3a55b8; }
         #touch .fight button[data-id="nextGun"] { width: 48px; height: 48px; font-size: 10px; border-color: #b8f06a; }
         #touch .fight button[data-id="parry"] { border-color: #ffcf5a; }
-        #touch .fight button[data-id="power1"] { border-color: #b98cff; }
+        #touch .fight button[data-id="power1"], #touch .fight button[data-id="power2"] { border-color: #b98cff; }
+        #touch .fight button[data-id="power2"] { width: 56px; height: 56px; font-size: 10px; letter-spacing: 0; }
         #touch .top button { min-width: 44px; height: 40px; padding: 0 12px; border-radius: 8px; }
         #touch .emotes { position: absolute; display: none; gap: 8px; top: calc(56px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); }
         #touch .emotes.open { display: flex; }
@@ -89,7 +92,7 @@ export class TouchControls {
         #touch .stick.resting { opacity: .55; }
       </style>
       <div class="stick resting"><i></i></div>
-      <div class="fight">${button("attack", "BLADE")}${button("aim", "AIM")}${button("nextGun", "SWAP")}${button("dodge", "DODGE")}${button("parry", "PARRY")}${button("jump", "JUMP")}${button("power1", "WELL")}</div>
+      <div class="fight">${button("attack", "BLADE")}${button("aim", "AIM")}${button("nextGun", "SWAP")}${button("dodge", "DODGE")}${button("parry", "PARRY")}${button("jump", "JUMP")}${button("power1", "WELL")}${button("power2", "INTERNS")}</div>
       <div class="top">${button("interact", "")}${button("emotes", "EMOTE")}${button("upgrades", "UPGRADES")}${button("mute", "SOUND")}${button("pause", "PAUSE")}</div>
       <div class="emotes">${button("emote1", "NOD")}${button("emote2", "DANCE")}${button("emote3", "MOCK")}${button("emote4", "THREATEN")}</div>`;
     document.body.append(this.root);
@@ -97,7 +100,7 @@ export class TouchControls {
     this.parts.set("stick", this.root.querySelector(".stick") as HTMLElement);
     this.parts.set("knob", this.root.querySelector(".stick i") as HTMLElement);
     // Where each button's middle sits, measured from the bottom right corner: an arc around the thumb.
-    const places: [ButtonId, number, number][] = [["attack", 70, 72], ["dodge", 156, 46], ["parry", 146, 116], ["aim", 70, 160], ["nextGun", 204, 108], ["jump", 226, 46], ["power1", 140, 186]];
+    const places: [ButtonId, number, number][] = [["attack", 70, 72], ["dodge", 156, 46], ["parry", 146, 116], ["aim", 70, 160], ["nextGun", 204, 108], ["jump", 226, 46], ["power1", 140, 186], ["power2", 206, 170]];
     for (const [id, right, bottom] of places) {
       const b = this.part(id);
       b.style.right = `${right}px`;
@@ -124,7 +127,7 @@ export class TouchControls {
   update(playing: boolean, t: TouchInfo): void {
     if (!playing && this.fingers.size > 0) this.letGo();
     const wait = Math.ceil(t.powerWait * 40) / 40;
-    const now = JSON.stringify([playing, t.aiming, t.placing, wait, Math.ceil(t.powerLeft), t.use, t.hasEmotes, this.emotesOpen, t.canUpgrade, t.canSwap, t.muted, t.flying]);
+    const now = JSON.stringify([playing, t.aiming, t.placing, t.second && [Math.ceil(t.second.left * 4), t.second.isOn], wait, Math.ceil(t.powerLeft), t.use, t.hasEmotes, this.emotesOpen, t.canUpgrade, t.canSwap, t.muted, t.flying]);
     if (now === this.last) return;
     this.last = now;
     this.root.classList.toggle("waiting", !playing);
@@ -139,6 +142,14 @@ export class TouchControls {
     this.label("power1", t.powerLeft > 0 ? String(Math.ceil(t.powerLeft)) : t.flying ? "TRASH" : t.placing ? "PUT AWAY" : "WELL");
     this.part("power1").classList.toggle("waiting", t.powerLeft > 0);
     this.part("power1").style.background = t.powerLeft > 0 ? `conic-gradient(#5a3a99cc ${360 * (1 - wait)}deg, #1a0f33cc 0)` : "";
+    const second = this.part("power2"), s = t.second;
+    second.style.display = s && !t.flying ? "" : "none";
+    if (s) {
+      this.label("power2", s.left > 0 ? String(Math.ceil(s.left)) : "INTERNS");
+      second.classList.toggle("waiting", s.left > 0 && !s.isOn);
+      second.classList.toggle("casts", s.isOn);
+      second.style.background = s.left > 0 && !s.isOn ? `conic-gradient(#5a3a99cc ${360 * (1 - s.left / s.cooldown)}deg, #1a0f33cc 0)` : "";
+    }
     this.part("interact").style.display = t.use ? "" : "none";
     this.label("interact", t.use);
     this.part("emotes").style.display = t.hasEmotes ? "" : "none";

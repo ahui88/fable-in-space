@@ -37,6 +37,7 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 | 2026-12-23 | Anthony, after playing: overheating no longer resets the heat to 0. It locks the blaster briefly, then you can shoot again while it's still hot |
 | 2026-12-23 | Anthony asked Claude to build the rest of M1. The health, enemy, Gravity Well, feedback and XP numbers below are Claude's first version, to be judged by playing |
 | 2026-12-28 | Gravity Well (Anthony): **Q to arm, left click to cast, limited range**; look "Down the Drain". The 12 m, the lift and the circling are Claude's first version |
+| 2026-12-28 | Second power (Anthony, from five ideas): **Delegation**, two interns made of light who copy him. Own key (V) and bought with Will XP as proposed; the numbers are Claude's first version. The other ideas, for later: Forklift Certified (lift and throw things), Hostile Takeover (a robot fights for you), Paid Leave (time stops in a bubble), Golden Handcuffs (chained robots share damage) |
 
 ## Movement (M0, shipped)
 
@@ -313,6 +314,24 @@ All numbers live in `src/config/combatData.ts`. One brain runs every enemy: idle
 - **Phones:** WELL arms it and turns to the nearest robot in range, the big button says CAST.
 - Damage, pull radius and cooldown are as they were. Shorter range and an extra click make it a bit slower to use; the lift means caught robots need a moment to land. To be judged by playing.
 
+## Delegation (#57) · *built 2026-12-28, awaiting playtest*
+
+**Player fantasy:** be three people. Two of them are unpaid.
+
+| Value | Number |
+|---|---|
+| Get it | 120 Will XP in the upgrade menu, needs nothing first. The test range has it for free |
+| Call | V, at once, also in the middle of a swing, a roll or a jump. No aiming |
+| How long | 6 s, ready again 18 s after the call |
+| Damage | Each does 40% of yours, so 1.8 times in all at best |
+| Where | 1.6 m to either side. While you aim: 2.3 m, a step ahead, out of the camera's way |
+
+- **Blade:** each steps up to a robot of his own within 4.5 m and makes the same swing. If there's only yours, all three hit it. They walk around shields. Their hits throw nobody off balance and break no shield.
+- **Blaster:** they fire the gun he holds, at what he aims at. Shields stop those shots without wearing down.
+- **XP:** their damage counts as Will. Asset Liquidation (healing) and Nan's chili only work for your own hits.
+- Robots neither see nor hurt them. They don't copy a Gravity Well or a plunge's damage, and they don't push crates.
+- Never inside a wall. They leave after 6 s, a knockout, when you talk to someone or go somewhere else.
+
 ## Hit feedback & sounds (#10) · *built 2026-12-23, awaiting playtest*
 
 | Hit | Freeze | Shake (0-1) | Extra |
@@ -355,6 +374,7 @@ All numbers live in `src/config/combatData.ts`. One brain runs every enemy: idle
 | **Will** | Economies of Scale | 60 | | Gravity Well pull and blast 35% bigger |
 | | Express Processing | 100 | Economies | Cooldown 7 s, not 10 |
 | | Margin Call | 150 | Economies | Caught enemies take 50% more damage from everything |
+| | Delegation | 120 | | A second power: two interns copy you for 6 s, see Delegation |
 | | Golden Parachute | 220 | Express | A knockout blow sets off the well instead (if it's ready) and leaves you at 25 health |
 
 Wave 1 earns about 120 XP in total, so the first upgrade comes early and a whole tree (530 XP) takes a while.
@@ -494,7 +514,7 @@ The look is worked out from what you did (upgrades, good/evil), never stored. So
 | Buy Strength upgrades | Lean at the start, very muscular with the full tree |
 | Buy Skill upgrades | Taller and leaner (up to 5%), gloves and boots turn blue |
 | Buy Will upgrades | Glowing lines across chest, back and arms |
-| Buy anything | A year older per 37 XP: 22 at the start, 67 with all twelve. Gray from 36, a beard at 50, wrinkles |
+| Buy anything | A year older per 37 XP: 22 at the start, 70 with all thirteen. Gray from 36, a beard at 50, wrinkles |
 | Be good (from +15, complete at +70) | Whiter suit, gold gloves and boots, bright eyes, a slightly crooked halo |
 | Be evil (from -15, complete at -70) | Dark suit, red eyes and veins, pale skin, horns, sparking metal shards |
 | Get knocked out | Scars, as in M3 |

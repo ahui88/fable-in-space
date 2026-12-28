@@ -18,9 +18,11 @@
 import { ChaseCamera } from "./camera/chaseCamera";
 import { CombatWorld } from "./combat/combatWorld";
 import { Arsenal } from "./combat/arsenal";
-import { GRAVITY_WELL_NAME, HeroFighter } from "./combat/heroFighter";
+import { DELEGATION_NAME, GRAVITY_WELL_NAME, HeroFighter } from "./combat/heroFighter";
 import type { Style } from "./combat/xp";
 import { BLASTER, GRAVITY_WELL } from "./config/combatData";
+import { DELEGATION } from "./config/internData";
+import { InternView } from "./hero/internView";
 import { TRIP_OBJECTIVES } from "./config/casinoData";
 import { OBJECTIVES } from "./config/storyData";
 import { FIRST_GUN, GUN_IDS } from "./config/gunData";
@@ -116,9 +118,16 @@ async function start(): Promise<void> {
   const sounds = new Sounds();
   canvas.addEventListener("click", () => sounds.unlock());
   const fighter = new HeroFighter();
-  if (isRange) fighter.arsenal = new Arsenal(GUN_IDS); // the test range has one of everything
+  if (isRange) {
+    // The test range has one of everything.
+    fighter.arsenal = new Arsenal(GUN_IDS);
+    fighter.upgrades.gifts.add("delegation");
+  }
   const world = new CombatWorld(scene, level, enemyModels, fighter, cam, hud, fx, sounds);
   fighter.connect(world);
+  const internView = new InternView(scene, hero.body);
+  /** What the screen shows about the second power. Null until he has it. */
+  const second = () => (fighter.upgrades.has("delegation") ? { left: fighter.cooldowns.secondsLeft(DELEGATION_NAME), cooldown: DELEGATION.cooldown, isOn: world.interns.isOn } : null);
   fighter.onWakeUp = () => {
     if (director) return director.wakeUp();
     world.clearWave();
@@ -428,6 +437,8 @@ async function start(): Promise<void> {
     if (mirror.isOpen) hero.watches = cam.at.clone(); // he looks himself in the eye
     hero.perform(paused && !mirror.isOpen ? 0 : step, cam.at);
     world.render(alpha, paused ? 0 : frameSeconds);
+    if (fighter.upgrades.has("delegation")) internView.prepare();
+    internView.update(world.interns, alpha, paused ? 0 : step, !mirror.isOpen);
     fx.update(paused ? 0 : step);
 
     heroLook.update(isWaiting ? 0 : step);
@@ -441,7 +452,10 @@ async function start(): Promise<void> {
     (places?.here ?? level).update?.(isWaiting ? 0 : step, center);
     places?.lighting.follow(center);
     director?.box.setPaused(isWaiting);
-    if (director?.isBusyTalking) fighter.putAway();
+    if (director?.isBusyTalking) {
+      fighter.putAway();
+      world.dismissInterns();
+    }
     if (director && !isWaiting) director.frame(step);
     else if (!isRange && !director) sounds.music.play("calm");
     else if (isRange) sounds.music.play(world.isFighting ? "fight" : "off");
@@ -473,6 +487,7 @@ async function start(): Promise<void> {
       powerLeft: fighter.cooldowns.secondsLeft(GRAVITY_WELL_NAME),
       powerCooldown: fighter.wellCooldown,
       placing: fighter.isPlacing,
+      second: second(),
       xp: { strength: pool("strength"), skill: pool("skill"), will: pool("will") },
       canUpgrade: fighter.upgrades.canBuySomething,
       boosted: fighter.isBoosted,
@@ -488,6 +503,7 @@ async function start(): Promise<void> {
         powerLeft,
         powerWait: powerLeft / fighter.wellCooldown,
         placing: fighter.isPlacing,
+        second: second(),
         use: isRange ? (world.isFighting ? "" : `START WAVE ${world.wave + 1}`) : use,
         hasEmotes: !isRange && !world.isFighting,
         canUpgrade: fighter.upgrades.canBuySomething,
@@ -510,7 +526,7 @@ async function start(): Promise<void> {
     if (input.isTouch) {
       if (wasPlaying !== input.hasMouse) refreshPrompt();
       const left = flight.fight?.ship.trashWait ?? 0;
-      touch.update(input.hasMouse, { aiming: false, placing: false, powerLeft: left, powerWait: left / SHIP.trash.wait, use: "", hasEmotes: false, canUpgrade: false, canSwap: false, muted: sounds.muted, flying: true });
+      touch.update(input.hasMouse, { aiming: false, placing: false, second: null, powerLeft: left, powerWait: left / SHIP.trash.wait, use: "", hasEmotes: false, canUpgrade: false, canSwap: false, muted: sounds.muted, flying: true });
     }
     wasPlaying = input.hasMouse;
     fx.update(paused ? 0 : step);

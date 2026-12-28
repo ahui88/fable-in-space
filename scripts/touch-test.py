@@ -81,6 +81,11 @@ async def phone(p, browser, name, w, h):
     await page.screenshot(path=f"{OUT}/touch-{name}-cast.png")
     check(f"{name}: WELL arms it, and the big button says CAST", says == ["CAST", "PUT AWAY"], says)
     await tap("attack"); await page.wait_for_timeout(900)
+    await tap("power2"); await page.wait_for_timeout(400)
+    check(f"{name}: INTERNS calls two of them", await page.evaluate("game.world.interns.crew.length") == 2)
+    boxes = await page.evaluate("[...document.querySelectorAll('#touch .fight button')].filter((b) => b.offsetParent).map((b) => { const r = b.getBoundingClientRect(); return [b.dataset.id, r.x + r.width / 2, r.y + r.height / 2, r.width / 2]; })")
+    close = [(p[0], q[0]) for i, p in enumerate(boxes) for q in boxes[i + 1:] if ((p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2) ** 0.5 < p[3] + q[3] - 1]
+    check(f"{name}: no two fight buttons overlap, and all are on the screen", not close and all(0 <= b[1] - b[3] and b[1] + b[3] <= w for b in boxes), [close, len(boxes)])
     await tap("attack", 1500); await page.wait_for_timeout(800)
     s = await state()
     check(f"{name}: blade, heavy, jump, dodge, parry and Gravity Well", {"light", "heavy", "jump", "dodge", "parry", "well"} <= set(s["seen"]) and "firing" not in s["seen"], s["seen"])

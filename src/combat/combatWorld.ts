@@ -9,6 +9,7 @@ import type { HouseRule } from "../config/casinoData";
 import type { EnemyMod } from "../config/workData";
 import type { ChaseCamera } from "../camera/chaseCamera";
 import { BLASTER, ENDLESS_WAVE, ENEMIES, GRAVITY_WELL, MELEE_ATTACKERS_AT_ONCE, PARRY, SHOOTERS_AT_ONCE, WAVES, XP, type AttackData, type EnemyKind, type SwingData } from "../config/combatData";
+import { DELEGATION, INTERN_GOODBYES } from "../config/internData";
 import type { Gun } from "../config/gunData";
 import { TUNING } from "../config/tuning";
 import { UPGRADE_VALUES as UP } from "../config/upgradeData";
@@ -27,6 +28,7 @@ import type { Hud } from "../ui/hud";
 import type { Level } from "../world/levelKit";
 import type { HeroFighter } from "./heroFighter";
 import { flatDistance, inSweep, lineHitsCapsule, yawTo } from "./targeting";
+import { Interns, type Intern } from "./interns";
 import { turnSlots, whirlVelocity, withinReach } from "./whirl";
 import type { Style } from "./xp";
 
@@ -126,6 +128,7 @@ export class CombatWorld {
 
   private bolts: Bolt[] = [];
   private wells: Well[] = [];
+  readonly interns = new Interns<Enemy>();
   private rays: WorldRays;
   private sweptCrates = { swing: -1, crates: new Set<PhysicsBody>() };
   private nav!: Navigation;
@@ -156,7 +159,9 @@ export class CombatWorld {
   private goldBoltMat: StandardMaterial;
   private streaks = new Map<Gun, Mesh>();
   private goldStreakMat: StandardMaterial | null = null;
+  private internStreakMat: StandardMaterial | null = null;
   private seedMat: StandardMaterial;
+  private internBoltMat: StandardMaterial;
   /** Geysers that are still running. The fight is already done with them. */
   private geysers: Drain[] = [];
   private drains: DrainKit;
@@ -176,6 +181,7 @@ export class CombatWorld {
     this.enemyBoltMat = this.glow("enemyBolt", RED);
     this.goldBoltMat = this.glow("goldBolt", new Color3(1, 0.8, 0.25));
     this.seedMat = this.glow("wellSeed", VIOLET);
+    this.internBoltMat = this.glow("internBolt", VIOLET);
     this.drains = new DrainKit(scene, this.rays);
   }
 
@@ -188,6 +194,7 @@ export class CombatWorld {
     this.clearWave();
     for (const w of this.wells) w.look.dispose();
     this.wells = [];
+    this.interns.dismiss();
     this.level = level;
     let nav = this.navs.get(level);
     if (!nav) this.navs.set(level, (nav = new Navigation(this.rays, level.halfSize, level.navCenter)));
@@ -215,6 +222,7 @@ export class CombatWorld {
     this.heroVelocity = v.length() > TUNING.hero.walkSpeed ? v.normalize().scaleInPlace(TUNING.hero.walkSpeed) : v;
     this.heroFeet.copyFrom(heroFeet);
     this.heroOnGround = heroOnGround;
+    this.tickInterns(dt);
     this.tickWells(dt);
     this.tickEnemies(dt);
     this.tickBolts(dt);
@@ -334,18 +342,23 @@ export class CombatWorld {
   /** The blade's active moments. Called on several ticks, but hits each enemy once per swing. */
   bladeSweep(swing: SwingData, swingId: number, feet: Vector3, facing: number): void {
     const chest = feet.add(new Vector3(0, 1.1, 0));
-    if (this.sweptCrates.swing !== swingId) {
+    const isNew = this.sweptCrates.swing !== swingId;
+    this.interns.crew.forEach((i, n) => {
+      if (isNew) this.fx.slash(i.feet, i.yaw, swing.reach, swing.arc, swing.name === "light 2", swing.staggers, VIOLET);
+      this.internSweep(swing, swingId, i, n + 1);
+    });
+    if (isNew) {
       this.sweptCrates = { swing: swingId, crates: new Set() };
       const strong = swing.staggers;
       this.fx.slash(feet, facing, swing.reach, swing.arc, swing.name === "light 2", strong);
       if (strong) this.sounds.play("heavySwing");
     }
     for (const e of [...this.enemies]) {
-      if (e.lastSwingHit === swingId) continue;
+      if (e.lastSwingHit[0] === swingId) continue;
       if (e.position.y > feet.y + 2.4 || e.position.y + e.data.height < feet.y - 0.3) continue;
       if (!inSweep(feet, facing, swing.reach, swing.arc, e.position, e.data.radius)) continue;
       if (!this.rays.isClear(chest, e.center)) continue;
-      e.lastSwingHit = swingId;
+      e.lastSwingHit[0] = swingId;
       this.damageEnemy(e, {
         damage: swing.damage,
         style: "strength",
@@ -366,6 +379,61 @@ export class CombatWorld {
       crate.applyImpulse(heading(yawTo(feet, at)).scale(14 + swing.knockback * 7).addInPlaceFromFloats(0, 12, 0), at);
       this.sounds.play("hit");
     }
+  }
+
+  /** The same swing, by an intern: weaker, and it throws nobody off balance. */
+  private internSweep(swing: SwingData, swingId: number, { feet, yaw }: Intern<Enemy>, who: number): void {
+    const chest = feet.add(new Vector3(0, 1.1, 0));
+    for (const e of [...this.enemies]) {
+      if (e.lastSwingHit[who] === swingId) continue;
+      if (e.position.y > feet.y + 2.4 || e.position.y + e.data.height < feet.y - 0.3) continue;
+      if (!inSweep(feet, yaw, swing.reach, swing.arc, e.position, e.data.radius) || !this.rays.isClear(chest, e.center)) continue;
+      e.lastSwingHit[who] = swingId;
+      this.damageEnemy(e, { damage: swing.damage * DELEGATION.share, style: "will", from: feet, knockback: swing.knockback * DELEGATION.share, staggers: false, hitStop: 0, shake: 0, sound: "hit" });
+    }
+  }
+
+  // ── Delegation ─────────────────────────────────────────────────────────────
+
+  callInterns(feet: Vector3, yaw: number): void {
+    this.interns.call(feet, yaw);
+    this.sounds.play("interns");
+    this.fx.burst(feet.add(new Vector3(0, 1.1, 0)), VIOLET, 14, 7);
+  }
+
+  /** @param quietly without a goodbye: he's knocked out, or gone */
+  dismissInterns(quietly = true): void {
+    if (!this.interns.isOn) return;
+    const [first] = this.interns.crew;
+    for (const i of this.interns.crew) this.fx.burst(i.feet.add(new Vector3(0, 1.1, 0)), VIOLET, 10, 5);
+    if (!quietly) {
+      this.hud.showWord(first.feet.add(new Vector3(0, 2, 0)), INTERN_GOODBYES[Math.floor(Math.random() * INTERN_GOODBYES.length)]);
+      this.sounds.play("clockOut");
+    }
+    this.interns.dismiss();
+  }
+
+  /** The hero begins a swing: who takes which robot? */
+  assignInterns(yaw: number, target: { position: Vector3 } | null): void {
+    if (!this.interns.isOn) return;
+    const chest = this.heroFeet.add(new Vector3(0, 1.1, 0));
+    const near = this.enemies.filter((e) => Math.abs(e.position.y - this.heroFeet.y) < 2.4 && this.rays.isClear(chest, e.center, LAYER.world));
+    this.interns.assign(this.heroFeet, yaw, near, near.find((e) => e.position === target?.position) ?? null);
+  }
+
+  private tickInterns(dt: number): void {
+    const feet = this.heroFeet;
+    const chest = feet.add(new Vector3(0, 1.1, 0));
+    /** Not into walls, and with both feet on the floor. When the hero jumps, they jump. */
+    const reach = (goal: Vector3) => {
+      const ahead = new Vector3(goal.x, chest.y, goal.z);
+      const wall = this.rays.cast(chest, ahead, LAYER.world);
+      if (wall) ahead.copyFrom(chest).addInPlace(new Vector3(goal.x - chest.x, 0, goal.z - chest.z).normalize().scale(Math.max(0, wall.distance - 0.45)));
+      const floor = this.rays.cast(ahead, ahead.add(new Vector3(0, -3, 0)), LAYER.world)?.point.y ?? feet.y;
+      return new Vector3(ahead.x, this.heroOnGround ? floor : Math.max(floor, feet.y), ahead.z);
+    };
+    const isOver = this.interns.tick(dt, feet, this.hero.facing, this.hero.blade.isBusy, this.hero.isAiming, (e) => this.enemies.includes(e), reach);
+    if (isOver) this.dismissInterns(false);
   }
 
   /** What the crosshair points at. Starts level with the hero, so nothing behind him gets in the way. */
@@ -398,9 +466,21 @@ export class CombatWorld {
   }
 
   fireHeroBolt(feet: Vector3, yaw: number, spreadDegrees: number, heat: number): void {
-    const hand = this.hand(feet, yaw);
+    const at = this.aim(feet).point;
+    this.shoot(this.hand(feet, yaw), at, spreadDegrees, heat, null);
+    for (const i of this.interns.crew) {
+      const chest = i.feet.add(new Vector3(0, 1.28, 0));
+      const muzzle = chest.add(new Vector3(Math.cos(i.yaw) * 0.19 + Math.sin(i.yaw) * 0.75, 0.17, Math.cos(i.yaw) * 0.75 - Math.sin(i.yaw) * 0.19));
+      this.shoot(this.rays.isClear(chest, muzzle) ? muzzle : chest, at, spreadDegrees, heat, DELEGATION.share);
+    }
+    this.sounds.play(this.hero.gun.shot.sound);
+    this.cam.addShake(this.hero.gun.kick);
+  }
+
+  /** @param share an intern's part of the damage, or null for the hero himself */
+  private shoot(hand: Vector3, at: Vector3, spreadDegrees: number, heat: number, share: number | null): void {
     const look = this.cam.lookDirection;
-    let dir = this.aim(feet).point.subtract(hand).normalize();
+    let dir = at.subtract(hand).normalize();
     if (Vector3.Dot(dir, look) < 0.3) dir = look; // aiming at something closer than the gun itself
     const spread = (spreadDegrees * Math.PI) / 180;
     const off = (by: number) => new Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).scale(by * 0.7);
@@ -416,10 +496,13 @@ export class CombatWorld {
       bolt.damage = this.hero.shotDamage(heat);
       bolt.pierce = this.hero.upgrades.has("piercing") ? 1 : 0;
       bolt.jump = (gun.jump?.damage ?? 0) * this.hero.boost;
-      if (this.hero.isBoosted) this.gild(bolt);
+      if (share !== null) {
+        bolt.style = "will";
+        bolt.damage *= share;
+        bolt.jump *= share;
+        bolt.mesh.material = bolt.label ? (this.internStreakMat ??= this.streakMat(new Color3(0.8, 0.45, 1.5))) : this.internBoltMat;
+      } else if (this.hero.isBoosted) this.gild(bolt);
     }
-    this.sounds.play(gun.shot.sound);
-    this.cam.addShake(gun.kick);
   }
 
   /** Double damage: gold, and bigger. */
@@ -560,6 +643,7 @@ export class CombatWorld {
   holdStill(): void {
     this.isFrozen = true;
     for (const e of this.enemies) e.holdStill();
+    this.interns.holdStill();
   }
 
   // ── Inside ─────────────────────────────────────────────────────────────────
@@ -729,6 +813,7 @@ export class CombatWorld {
     const copy = this.makeBolt(at.clone(), next.center.subtract(at).normalize().scale(speed), range * 2, null);
     copy.gun = b.gun;
     copy.damage = b.jump;
+    copy.style = b.style;
     copy.homing = next;
     copy.hit.add(from);
     if (b.mesh.material === this.goldBoltMat) this.gild(copy);
