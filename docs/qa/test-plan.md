@@ -50,7 +50,7 @@ _Add a section per M1 issue as each is built: its "Done when" checks, edge cases
 
 ### #57 Delegation · 2026-12-28 · **Pass with notes, medium bugs fixed the same day, awaiting playtest**
 
-**Fixed after this pass** (rechecked by the builder with `combat-test.py` 116, `reset-test.py` 19, `combat-input-test.py` 26, `story-test.py` 46, and pictures of nine outfits; not by a second QA pass, and the phone tests were not run again): bugs 1 to 7, 9 and 10. Someone who already uses V gets a spare key (X, Z, G, T or B). Left as is: bug 8. The balance table is from before their close shots hit, so Delegation with a blaster is a little stronger now.
+**Fixed after this pass** (rechecked by the builder with `combat-test.py` 116, `reset-test.py` 19, `combat-input-test.py` 26, `story-test.py` 46, and pictures of nine outfits; not by a second QA pass, and the phone tests were not run again): bugs 1 to 7, 9 and 10. Someone who already uses V gets a spare key (X, Z, G, T or B). Bug 8: gifts don't age him anymore; the 82% glow for old saves is left as is. The balance table is from before their close shots hit, so Delegation with a blaster is a little stronger now.
 
 The findings below describe the build before these fixes.
 
