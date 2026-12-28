@@ -76,7 +76,7 @@ export class TouchControls {
         #touch .emotes.open { display: flex; }
         #touch .emotes button { min-width: 44px; height: 40px; padding: 0 12px; border-radius: 8px; }
         #touch .top button[data-id="interact"] { background: #ffb13d; border-color: #ffb13d; color: #2a1608; }
-        @media (orientation: portrait) { #touch .emotes { top: calc(156px + env(safe-area-inset-top)); } #touch .top button { padding: 0 9px; } #touch .top button[data-id="interact"] { position: absolute; right: 0; top: 330px; height: 50px; padding: 0 22px; font-size: 14px; } }
+        @media (orientation: portrait) { #touch .emotes { top: calc(156px + env(safe-area-inset-top)); } #touch .top button { padding: 0 9px; } #touch .top button[data-id="interact"] { position: absolute; right: 0; top: min(330px, calc(100vh - 330px)); height: 50px; padding: 0 22px; font-size: 14px; } }
         #touch .fight button.casts { background: #6a3fc0d8; border-color: #d9c4ff; }
         #touch button.down { background: #3a78a8d0; }
         #touch button.on { background: #ff5a45c8; border-color: #ffd0c8; }

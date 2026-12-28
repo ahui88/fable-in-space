@@ -787,17 +787,18 @@ export class CombatWorld {
       if (w.open < g.duration) return true;
       w.look.burst(true);
       this.geysers.push(w.look);
-      this.blast(w.position, w.size);
+      this.blast(w.position, w.size, w.caught);
       return false;
     });
   }
 
   /** The pop at the end of a Gravity Well. */
-  private blast(at: Vector3, size: number): void {
+  private blast(at: Vector3, size: number, held?: ReadonlyMap<Enemy, number>): void {
     const g = GRAVITY_WELL;
     const radius = g.popRadius * size;
     for (const e of [...this.enemies]) {
-      if (Vector3.Distance(e.center, at) > radius || !this.rays.isClear(at, e.center, LAYER.world)) continue;
+      // Whoever was held gets it, even if he's just passing behind a pillar.
+      if (!held?.has(e) && (Vector3.Distance(e.center, at) > radius || !this.rays.isClear(at, e.center, LAYER.world))) continue;
       this.damageEnemy(e, {
         damage: g.popDamage,
         style: "will",

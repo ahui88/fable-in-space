@@ -60,7 +60,7 @@ export class Hud {
         #hud { position: fixed; inset: 0; pointer-events: none; overflow: hidden; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; color: #cfe6ff; }
         #hud > * { position: absolute; }
         #hud .gun { left: 0; right: 0; top: calc(50% + 54px); text-align: center; font-weight: 700; letter-spacing: .03em; color: #fff3d8; text-shadow: 0 1px 3px #000, 0 0 10px #000; opacity: 0; transition: opacity .25s; }
-        #hud .placing { left: 0; right: 0; top: calc(50% + 78px); text-align: center; font-weight: 700; letter-spacing: .03em; color: #e6d8ff; text-shadow: 0 1px 3px #000, 0 0 10px #000; display: none; }
+        #hud .placing { left: 50%; bottom: 66px; transform: translateX(-50%); white-space: nowrap; padding: 7px 14px; border-radius: 8px; background: #1a0f33d8; font-weight: 700; letter-spacing: .03em; color: #e6d8ff; display: none; }
         #hud .crosshair { left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px;
           border-radius: 50%; background: var(--c, #7fe3ff); box-shadow: 0 0 8px var(--c, #3fc8ff); opacity: .85; }
         #hud .crosshair::after { content: ""; position: absolute; inset: -10px; border: 2px solid var(--c, #7fe3ff); border-radius: 50%;

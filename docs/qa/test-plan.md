@@ -9,8 +9,8 @@ npm test                                  # unit tests, no browser
 npm run build && npm run preview          # serves on http://localhost:4173
 python3 scripts/smoke-test.py http://localhost:4173/ /tmp/shots         # boots, moves, jumps, takes pictures
 python3 scripts/combat-input-test.py http://localhost:4173/ /tmp/shots  # stances, buttons, mouse capture (26 checks)
-python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (102 checks)
-python3 scripts/touch-test.py http://localhost:4173/ /tmp/shots         # touch controls and the quest on phone shapes (53 checks)
+python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (104 checks)
+python3 scripts/touch-test.py http://localhost:4173/ /tmp/shots         # touch controls and the quest on phone shapes (56 checks)
 python3 scripts/work-test.py http://localhost:4173/ /tmp/shots          # job boards, bounties, cargo, customs, bar, vein, shops, rumors (25 checks)
 python3 scripts/love-test.py http://localhost:4173/ /tmp/shots          # courting, presents, dinners, weddings, break-ups, statues, billboards (23 checks)
 python3 scripts/flight-test.py http://localhost:4173/ /tmp/shots        # company on the way, flying, paying, being towed, workbench (17 checks)
@@ -47,6 +47,57 @@ The five browser scripts need Python Playwright and Chrome. The cloud workspace 
 ## Feature test sections
 
 _Add a section per M1 issue as each is built: its "Done when" checks, edge cases, and playtest prompts for Anthony._
+
+### #56 Gravity Well: Down the Drain · 2026-12-28 · **First pass failed, all medium bugs fixed the same day, awaiting playtest**
+
+**Fixed after this pass** (rechecked by the builder with `combat-test.py`, 104, and `touch-test.py`, 56, plus pictures; not by a second QA pass): bugs 1 to 6, 8 and 9. Bug 7: a click during the same roll or parry counts now, and nothing is forgotten during a parry. Left as is: Q and a click in the very same frame swings the blade. The balance table below is from before robots flew up; that gives a little more time after the geyser.
+
+The findings below describe the build before these fixes.
+
+Separate QA pass with scripts that step the real game, in the test range and in all five places. Five new checks fail until bugs 1-3 are fixed: two in `combat-test.py`, one on each of the three phone shapes in `touch-test.py`.
+
+| Done when | Result |
+|---|---|
+| Outline follows the crosshair, stops at the limit and at walls | Pass. 400 random views in the yard: never farther than 12.00 m, on the crosshair wherever it points at open ground |
+| Click casts, never swings or fires | Pass, also held, in the air, during a freeze, with the blaster up, one frame after Q at 20 fps. The only exception is bug 7 |
+| Cooldown starts when it's cast | Pass |
+| Robots are lifted and circle apart | Pass. 20 robots at once still get turns, but overlap |
+| Whirlpool follows stairs, stops at ledges | **Fail** on stairs and low walls (bug 2). Bridge and platform edges are fine |
+| Works on phones | **Partly**: buttons and labels are fine, but WELL often doesn't turn to the robot (bug 3) |
+| Damage, pull range, cooldown as before | Pass (25, 6 m, 4 m, 10 s) |
+
+**Bugs**
+
+1. **Medium:** the geyser doesn't throw anybody up. Robots rise 0.00 m after the pop (the spec says 6 m/s, which would be about 1 m), hang for 0.1 s, drop, and land 0.45 s later. On the tick of the pop, `tickWells` first sets `caughtBy`, then `blast` calls `launch()`, and `Enemy.moveBody` sets the speed back to 0 because the robot still counts as caught. The Golden Parachute does throw them.
+2. **Medium:** the whirlpool is missing where the outline promised one. Cast on a low wall (four in every yard; aiming at the side of one is enough): the outline is a full circle, but only 7% of the whirlpool is drawn, so a twister stands on a wall. On stairs a side is cut off and curtains hang in the air. `cloth()` in `drain.ts`: the step it accepts depends on the ring width (1.2 m for the outline, 0.62 m for the pool), and once a corner is rejected, everything behind it is too.
+3. **Medium, phones:** WELL only turns to robots up to about 7 m away, though it reaches 12. `aimHelp` measures from the camera, 5 m behind the hero. A robot 10 m away: the well opens 2 to 3 m next to it.
+4. **Medium, older than this issue (M1):** looking south (toward -z), every robot's health bar is empty: the red part is behind the black one. `barMesh` in `enemyView.ts` puts it 1 cm toward -z instead of toward the camera.
+5. **Low:** the outline climbs the sides of low walls and casino chips as an upright ribbon.
+6. **Low:** "Left click: cast · Q: put away" lies across the hero in small letters without a background; hard to read on the painted planet and in town.
+7. **Low:** Q and a click during the same roll: the well is armed after it, but the click is lost. Q and a click in the same frame swings the blade. Pressed in the first quarter second of a missed parry, both are forgotten (0.6 s of parry, 0.35 s of memory); the spec says they count right after it.
+8. **Low:** 1.5% of the caught robots (8 of 502) circle behind a corner or pillar at the wrong moment, and the geyser misses them.
+9. **Low, older:** on 320 x 568, START WAVE covers most of the WELL button.
+
+**Fine:** arming and putting away in every state (swing, plunge, roll, air, knocked out, waking up, Golden Parachute, blaster up, U and C, Esc, talking, going aboard, another place); Q mashed; two wells at once; FREE REFILLS. Nobody gets stuck: about 850 wells in the range, town, casino, office and on the painted planet, in town also bigger ones and two at once, about 3800 catches, and every caught robot found its way back to the hero (a few that were never caught didn't: the test had put them in tight corners of the town and casino yards). That also holds with bug 1 fixed by hand; the first new warning then comes just as they land. Killed while caught, last of the wave killed by the geyser, boss and Chair (don't move, take 25), helpers, sizes 0.6 to 1.6, always upright at the end, labels stay on. XP can't be farmed: a robot gives at most its health plus 10 per catch and 10 for the kill. 40 wells leave nothing behind. 20 robots in a well cost the same per frame as 20 standing around; opening one costs 3 to 9 ms once. Pictures in all five places, full and light graphics, from close, from inside and from the ship's upper floor: robots stay readable.
+
+**Balance**, the same simple bot before and after, 120 fights each:
+
+| Fight | Before: seconds, damage taken | Now | Now, without the well |
+|---|---|---|---|
+| Three Rushers | 5.4, 12 | 6.3, 14 | 7.1, 72 |
+| Wave 5 | 13.1, 37 | 14.3, 61 | 21.7, 156 |
+| Endless wave | 13.7, 29 | 14.9, 69 | 20.1, 211 |
+
+Still the strongest thing he has, but no longer a free win against six: one swing can't reach everybody anymore (blade damage during the pull in the endless wave: 125 before, 58 now).
+
+**Not covered:** real frame rate and feel, sounds, a real phone, a real mouse, changing the keys (only read in the code), the ship's cockpit with Q as trash, colors for color-blind players.
+
+**Playtest questions for Anthony**
+- Q, then click, in the middle of a fight: natural after five minutes, or one click too many?
+- Is 12 m enough, or do you keep hitting the dashed outline?
+- Stand in the middle and swing while they circle. Fun, or do you miss too often?
+- Does the geyser feel like a payoff? Ask this after bug 1 is fixed.
+- On a phone: WELL, then CAST. Does it land where you meant?
 
 ### #3 Combat input & aim mode · 2026-12-22 · **Pass** (4 bugs found by QA, all fixed and rechecked the same day)
 

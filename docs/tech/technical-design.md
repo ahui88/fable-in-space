@@ -145,7 +145,7 @@ See `CLAUDE.md` and GDD §5. Not built yet: Deed event bus, save system, zone lo
 | 2026-12-28 | Pictures the game paints itself are a `PaintedTexture` (`src/look/painted.ts`), never a plain `DynamicTexture` | When the graphics card resets, browsers wipe ordinary canvases, so signs and clothes turned black (#55). An offscreen canvas kept in ordinary memory survives. `reset-test.py` proves it with a real crash |
 | 2026-12-28 | After a reset the ship's rooms are fetched again; the sky mirror is put on Babylon's rebuild list by hand | Babylon 9 forgets raw cube textures, and rebuilds HDR ones in the wrong format |
 | 2026-12-28 | An armed power changes what the attack button means, and `CombatInput` decides that | One place knows what a click is for. The click that casts is "spent" until the button is let go, so it can't also swing or shoot |
-| 2026-12-28 | The whirlpool is a cloth with a ray under every corner: 160 rays for the outline (only when it moves, 0.4 ms), 432 once when it opens (1.2 ms) | It follows stairs and stops at ledges. A flat disc would float or sink in |
+| 2026-12-28 | The whirlpool is a cloth with a ray under every corner: 281 rays for the outline (only when it moves), 433 once when it opens (1.2 ms) | It follows stairs and stops at ledges. Patches that would hang down a wall like a curtain are left out. A flat disc would float or sink in |
 
 ## Known technical debt
 

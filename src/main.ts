@@ -396,7 +396,7 @@ async function start(): Promise<void> {
     const { snap, onEnemy } = TUNING.touch;
     const arms = input.wasPressed("power1") && !fighter.isPlacing && fighter.cooldowns.isReady(GRAVITY_WELL_NAME);
     if (input.isTouch && (input.wasPressed("aim") || arms)) {
-      const target = world.aimHelp(arms ? GRAVITY_WELL.castRange : snap.range, snap.angle);
+      const target = world.aimHelp(arms ? GRAVITY_WELL.castRange + Vector3.Distance(cam.camera.position, hero.position) : snap.range, snap.angle);
       if (target) cam.turnTo(target, snap.seconds);
     }
     const nearEnemy = input.isTouch && world.aim(hero.feet).enemy !== null;

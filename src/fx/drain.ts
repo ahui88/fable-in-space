@@ -182,17 +182,14 @@ export class DrainKit {
 
   /** A round cloth that lies on the ground, over steps and slopes. It has a hole wherever the ground drops away. */
   cloth(at: Vector3, radius: number, rings: number, around: number, had: Mesh | null = null): Mesh {
-    const places: number[] = [], uvs: number[] = [], colors: number[] = [], corners: number[] = [];
-    const heights: number[] = [];
+    const places: number[] = [], uvs: number[] = [], colors: number[] = [], corners: number[] = [], heights: number[] = [];
     /** @param inside the corner next to it, one step closer to the middle */
     const add = (x: number, z: number, inside: number) => {
       const from = new Vector3(at.x + x * radius, at.y + STEP + 0.6, at.z + z * radius);
       const hit = this.rays.cast(from, new Vector3(from.x, at.y - STEP - 0.3, from.z), LAYER.world);
-      const next = heights[inside] ?? 0;
-      const up = hit ? hit.point.y - at.y : 0;
-      const isPart = hit !== null && Math.abs(up) < STEP && hit.normal.y > 0.4 && Math.abs(up - next) < 0.15 + (radius / rings) * 0.7; // water doesn't climb walls
-      heights.push(isPart ? up : next);
-      places.push(x * radius, (isPart ? up : next) + 0.05, z * radius);
+      const isPart = hit !== null && Math.abs(hit.point.y - at.y) < STEP && hit.normal.y > 0.4;
+      heights.push(isPart ? hit.point.y - at.y : heights[inside] ?? 0); // past an edge it fades out level
+      places.push(x * radius, heights[heights.length - 1] + 0.05, z * radius);
       uvs.push(x, z);
       colors.push(1, 1, 1, isPart ? 1 : 0);
     };
@@ -201,24 +198,32 @@ export class DrainKit {
       const a = (j / around) * Math.PI * 2;
       add((Math.cos(a) * i) / rings, (Math.sin(a) * i) / rings, i === 1 ? 0 : 1 + (i - 2) * around + j);
     }
+    // Stairs yes, walls no: a patch that would hang like a curtain is left out. Above and below it, the water goes on.
+    const steepest = 0.25 + (radius / rings) * 0.55;
+    const patch = (...c: [number, number, number]) => {
+      const [p, q, r] = c.map((i) => heights[i]);
+      if (Math.max(p, q, r) - Math.min(p, q, r) < steepest) corners.push(...c);
+    };
+    for (let j = 0; j < around; j++) {
+      const next = (j + 1) % around;
+      patch(0, 1 + j, 1 + next);
+      for (let i = 1; i < rings; i++) {
+        const [a, b] = [1 + (i - 1) * around, 1 + i * around];
+        patch(a + j, b + j, b + next);
+        patch(a + j, b + next, a + next);
+      }
+    }
     if (had) {
       had.updateVerticesData(VertexBuffer.PositionKind, places);
       had.updateVerticesData(VertexBuffer.ColorKind, colors);
+      had.setIndices(corners, null, true);
       return had;
-    }
-    for (let j = 0; j < around; j++) {
-      const next = (j + 1) % around;
-      corners.push(0, 1 + j, 1 + next);
-      for (let i = 1; i < rings; i++) {
-        const [a, b] = [1 + (i - 1) * around, 1 + i * around];
-        corners.push(a + j, b + j, b + next, a + j, b + next, a + next);
-      }
     }
     const m = new Mesh("drain cloth", this.scene);
     m.setVerticesData(VertexBuffer.PositionKind, places, true);
     m.setVerticesData(VertexBuffer.UVKind, uvs);
     m.setVerticesData(VertexBuffer.ColorKind, colors, true);
-    m.setIndices(corners);
+    m.setIndices(corners, null, true);
     return m;
   }
 
@@ -230,7 +235,7 @@ export class DrainKit {
     this.outlineState.open = isLimited ? 1 : 0;
     this.outlineState.time += dt;
     if (this.outline && size === this.outlineSize && Vector3.DistanceSquared(at, this.outlineAt) < 1e-6) return;
-    this.outline = this.cloth(at, radius, 4, 40, this.outline);
+    this.outline = this.cloth(at, radius, 7, 40, this.outline);
     if (!this.outline.material) this.dress(this.outline, "outline", this.outlineState, 1);
     this.outline.position.copyFrom(at);
     this.outlineAt.copyFrom(at);

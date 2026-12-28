@@ -213,6 +213,7 @@ export class Enemy {
     if (this.isRooted || this.data.heavyweight || this.data.hover > 0) return;
     this.fallSpeed = -speed;
     this.liftOff = 0.1;
+    this.caughtBy = null; // the well lets go on this very tick
   }
 
   /**

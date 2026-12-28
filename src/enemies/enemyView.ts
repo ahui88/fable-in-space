@@ -169,8 +169,8 @@ export class EnemyView {
       }
     }
 
-    this.barBack = this.barMesh("barBack", new Color3(0.08, 0.08, 0.12), 0.94, 0.12, 0);
-    this.bar = this.barMesh("bar", new Color3(1, 0.35, 0.25), 0.9, 0.08, -0.01);
+    this.barBack = this.barMesh("barBack", new Color3(0.08, 0.08, 0.12), 0.94, 0.12, false);
+    this.bar = this.barMesh("bar", new Color3(1, 0.35, 0.25), 0.9, 0.08, true);
     glow.addExcludedMesh(this.barBack);
     glow.addExcludedMesh(this.bar);
   }
@@ -370,13 +370,14 @@ export class EnemyView {
     }
   }
 
-  private barMesh(name: string, color: Color3, w: number, h: number, z: number): Mesh {
+  private barMesh(name: string, color: Color3, w: number, h: number, inFront: boolean): Mesh {
     const m = MeshBuilder.CreatePlane(name, { width: w, height: h }, this.scene);
     const mat = this.material(name, Color3.Black(), color);
     mat.disableLighting = true;
+    if (inFront) mat.zOffset = -4; // closer to the camera, wherever that is
     m.material = mat;
     m.parent = this.root;
-    m.position.set(0, this.data.height + 0.45, z);
+    m.position.set(0, this.data.height + 0.45, 0);
     m.billboardMode = 7; // always faces the camera
     m.isPickable = false;
     return m;

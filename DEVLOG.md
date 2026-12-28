@@ -9,10 +9,12 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 **Built** (look and controls chosen by Anthony; mode: Just build it)
 - **Gravity Well has a new look:** the street turns into a whirlpool with a twister on it, robots are lifted and circle it, then a geyser throws them out.
 - **Q arms it, left click casts it.** An outline on the ground shows exactly who'll be caught. 12 m is as far as it goes. Q again puts it away for free.
+- **Fixed on the way:** robots' health bars looked empty whenever you faced south. That bug was as old as the first fight.
 
 **Learned (concepts)**
 - *Show the rule, don't explain it.* Nobody could see that the well reaches 6 m. The outline is now that number, drawn on the floor.
 - *One button, two meanings, one referee.* The left button swings, shoots and now casts. A single small file decides which, so a click can never do two things.
+- *Fresh eyes find what tests don't ask.* All checks passed, and still nobody flew up: the well held on for one tick too long and swallowed the throw. QA simply measured how high they went. Now that's a check too.
 - *Everybody needs their own place.* All robots used to be pulled to the same point, so four looked like one. Now each has a spot on a circle and pushes the neighbors a little.
 - *Let the graphics card do the repeating.* 70 pebbles are one object. Each corner works out by itself where it is right now, from the time and a few random numbers. Like a formula filled down a column instead of 70 values typed by hand.
 

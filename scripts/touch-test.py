@@ -104,7 +104,11 @@ async def phone(p, browser, name, w, h):
     await tap("aim"); await page.wait_for_timeout(500)
     on = await page.evaluate("game.world.aim(game.hero.feet).enemy === window.E")
     check(f"{name}: starting a wave; AIM turns to the nearest enemy", fighting and on, [fighting, on])
-    await tap("aim"); await page.evaluate("game.world.clearWave()")
+    await tap("aim"); await page.evaluate("""() => { const g = game; g.world.clearWave(); g.fighter.cooldowns.clear(); g.hero.placeAt(g.hero.feet.clone().set(0, 0.5, 0), 0); g.cam.jump(0); const p = g.hero.feet.clone().set(0, 0, 0), y = 0.3; window.E = g.world.spawn('rusher', p.clone().set(p.x + Math.sin(y) * 10, 0, p.z + Math.cos(y) * 10)); E.brain.tick = () => 'stay'; }""")
+    await page.wait_for_timeout(900); await tap("power1"); await page.wait_for_timeout(1500) # out in the open
+    miss = await page.evaluate("(() => { const s = game.world.wellSpot(game.hero.feet), e = E.position; return Math.hypot(s.x - e.x, s.z - e.z); })()")
+    check(f"{name}: WELL turns to a robot 10 m away, it reaches 12", miss < 0.5, round(miss, 1))
+    await page.evaluate("game.fighter.putAway(), game.world.clearWave()")
     await tap("upgrades")
     opened = (await state())["menu"]
     await page.screenshot(path=f"{OUT}/touch-{name}-menu.png")

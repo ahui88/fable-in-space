@@ -63,8 +63,8 @@ export interface FightMotion {
 export interface Fighter {
   tick(dt: number, ctx: FightContext): FightMotion;
   readonly pose: FighterPose;
-  /** A power is armed: the next click casts it. */
-  readonly isPlacing: boolean;
+  /** The next click casts a power. */
+  readonly wantsClick: boolean;
   respawned(): void;
 }
 
@@ -215,7 +215,7 @@ export class Hero {
       attackHeld: input.isHeld("attack"),
       aimHeld: input.isHeld("aim"),
       power1Pressed: input.wasPressedThisTick("power1"),
-      placing: this.fighter?.isPlacing ?? false,
+      placing: this.fighter?.wantsClick ?? false,
     });
 
     // 1. Is there ground under us?

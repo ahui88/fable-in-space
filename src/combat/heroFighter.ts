@@ -221,6 +221,11 @@ export class HeroFighter implements Fighter {
     return this.placing;
   }
 
+  /** The next click is meant for the power: it's armed, or will be as soon as this roll or parry is over. */
+  get wantsClick(): boolean {
+    return this.placing || (this.powerBuffer.waiting && this.cooldowns.isReady(GRAVITY_WELL_NAME));
+  }
+
   /** Not now after all. Costs nothing. */
   putAway(): void {
     if (this.placing) this.world?.sounds.play("wellAway");
@@ -243,8 +248,8 @@ export class HeroFighter implements Fighter {
   private rememberPresses(dt: number, { intent, dodgePressed, onGround }: FightContext): void {
     this.dodge.tick(dt, dodgePressed, () => false);
     this.blade.tick(dt, { pressed: intent.lightAttack, held: intent.bladeHeld, onGround, mayStart: false });
-    this.powerBuffer.tick(dt, intent.power1);
-    this.castBuffer.tick(dt, intent.cast);
+    this.powerBuffer.tick(0, intent.power1); // however long this takes, it isn't forgotten
+    this.castBuffer.tick(0, intent.cast);
     if (intent.putAway) this.putAway();
     this.heat.tick(dt, false);
   }
