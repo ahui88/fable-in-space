@@ -17,6 +17,7 @@ python3 scripts/flight-test.py http://localhost:4173/ /tmp/shots        # compan
 python3 scripts/final-test.py http://localhost:4173/ /tmp/shots         # the letter, Head Office, all four endings, epilogue (14 checks)
 python3 scripts/full-test.py http://localhost:4173/ /tmp/shots          # one whole game in one go, from New game to the credits (9 checks)
 python3 scripts/look-test.py http://localhost:4173/ /tmp/shots          # good and evil change the view, the settings for it (11 checks)
+python3 scripts/reset-test.py http://localhost:4173/ /tmp/shots         # the graphics card resets while you play; crashes it for real (20 checks)
 python3 scripts/playtest-test.py http://localhost:4173/ /tmp/shots      # the ?playtest panel, also on phones (20 checks)
 python3 scripts/ship-test.py http://localhost:4173/ /tmp/shots          # ship, flying, casino quest with all endings, crew, dog, slots, house rules (35 checks)
 python3 scripts/story-test.py http://localhost:4173/ /tmp/shots         # title, saves, settings, quest with all endings, body and wardrobe (46 checks)
@@ -579,7 +580,7 @@ Not covered: real frame rate and feel, sound, a real phone, dinners (only read i
 A change of looks only, so checked by the main session, without a separate QA pass. `combat-test.py`: the label that flies is the one that sticks, gold streak with double damage, nothing left in the air. Pictures of real shots from the game's own camera.
 
 Found on the way, older than this change:
-- **Medium: after the graphics card resets, signs and clothes stay black** until you reload. Happens when the browser loses its graphics (here: a stress test on a machine without a graphics card; for players: rare, mostly phones and laptops waking up). Cause: pictures drawn by the game itself (`DynamicTexture`) aren't drawn again after `onContextRestored`.
+- **Fixed 2026-12-28 (#55): after the graphics card reset, signs and clothes stayed black.** `reset-test.py` crashes the browser's graphics for real, in all five places and on the test range: painted pictures, reflections and the ship's mirrors all come back. Checked in Chrome only; not on a real phone or a laptop waking up, nor in Safari or Firefox. Browsers from before 2023 still show black until you reload.
 
 **Playtest questions for Anthony**
 - Can you still follow your shots in a busy fight?

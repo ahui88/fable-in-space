@@ -3,7 +3,8 @@
 // The file holds small whole numbers instead of long ones. Here they become a mesh again.
 
 import shipUrl from "../assets/models/second-notice.bin?url";
-import { Color3, DynamicTexture, Mesh, TransformNode, type Scene } from "../core/babylon";
+import { Color3, Mesh, TransformNode, type Scene } from "../core/babylon";
+import { PaintedTexture } from "./painted";
 import { PBRMaterial, VertexBuffer, VertexData } from "../core/babylonModels";
 import { dataUrlBytes } from "../core/dataUrl";
 import { surface } from "./surface";
@@ -78,7 +79,7 @@ function material(scene: Scene, name: string): PBRMaterial {
     m.emissiveColor = Color3.FromHexString(`#${name.split("_")[1]}`);
     m.emissiveIntensity = 1.6;
   } else if (name.startsWith("sign")) {
-    const t = new DynamicTexture("ship name", { width: 1024, height: 216 }, scene, true);
+    const t = new PaintedTexture("ship name", { width: 1024, height: 216 }, scene, true);
     const c = t.getContext() as CanvasRenderingContext2D;
     c.fillStyle = "#d6c7a4";
     c.fillRect(0, 0, 1024, 216);

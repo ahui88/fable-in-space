@@ -3,7 +3,8 @@
 // a robot is a copy of it (an instance), so forty of them cost no more to draw than one.
 
 import type { Gun } from "../config/gunData";
-import { DynamicTexture, Mesh, Vector3, type AbstractMesh, type InstancedMesh, type Scene } from "../core/babylon";
+import { type DynamicTexture, Mesh, Vector3, type AbstractMesh, type InstancedMesh, type Scene } from "../core/babylon";
+import { PaintedTexture } from "../look/painted";
 import { PBRMaterial, VertexBuffer } from "../core/babylonModels";
 
 /** Meters, on a robot. */
@@ -24,7 +25,7 @@ export class Stickers {
     const isSoup = marks.kind === "soup";
     const texts = isSoup ? ["", "", ""] : marks.texts;
     const [width, height] = isSoup ? [0.22, 0.2] : [LABEL_WIDTH, HEIGHT];
-    const picture = new DynamicTexture("stickers", { width: w, height: h * texts.length }, scene, true);
+    const picture = new PaintedTexture("stickers", { width: w, height: h * texts.length }, scene, true);
     const pen = picture.getContext() as CanvasRenderingContext2D;
     texts.forEach((text, i) => (isSoup ? drawSoup(pen, i * h, w, h, i) : drawLabel(pen, text, i * h, w, h, i)));
     picture.update();

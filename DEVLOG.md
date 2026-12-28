@@ -4,6 +4,18 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-28 — The black clothes bug (#55)
+
+**Fixed**
+- **Signs, clothes and screens survive a graphics reset** (a laptop waking up, a driver update, a phone short of memory). They used to stay black until you reloaded. Reflections come back too.
+
+**Learned (concepts)**
+- *First make it happen on purpose.* The polite way to simulate a reset showed nothing wrong. Only really crashing the graphics showed the bug, every time.
+- *Know where the original lives.* The game paints its signs and clothes itself, and the only original was on a canvas that the browser wipes in a crash. Like a report whose source table got dropped: refreshing it faithfully gives you a blank report.
+- *Test the fix, not the theory.* My first fix did what the browser's own setting promises, and the test still failed. A tiny experiment with several kinds of canvas showed which one really survives.
+
+---
+
 ## 2026-12-28 — Priority Mail (#54)
 
 **Built** (chosen by Anthony from five previews; mode: Just build it)

@@ -160,6 +160,8 @@ export class Lighting {
       m.gammaSpace = false;
       m.sphericalPolynomial = new SphericalPolynomial(); // soft light comes from the sky light
       scene.environmentTexture = m;
+      // After the graphics card resets, Babylon rebuilds every picture on this list, but forgets to put this kind on it.
+      if (m._texture) scene.getEngine().getLoadedTexturesCache().push(m._texture);
     }
     scene.environmentIntensity = 0.55 * (a.look?.mirror ?? 1) * (0.75 + 0.6 * this.view.shine);
   }

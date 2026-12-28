@@ -8,7 +8,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { artNow, type Art, type PaintSpot } from "../config/paintData";
-import { Color3, DynamicTexture, MeshBuilder, StandardMaterial, Vector3, type Mesh, type Scene } from "../core/babylon";
+import { Color3, type DynamicTexture, MeshBuilder, StandardMaterial, Vector3, type Mesh, type Scene } from "../core/babylon";
+import { PaintedTexture } from "../look/painted";
 import { surface } from "../look/surface";
 import { EDGE, GROUND, groundStrokes, LAKE, lakeStrokes, PAPER, skyStrokes, type Strokes } from "./canvasArt";
 import { LevelKit, type SignStyle } from "./levelKit";
@@ -171,14 +172,14 @@ export function buildPaintedPlanet(scene: Scene, lighting: Lighting): PaintedPla
 }
 
 function picture(scene: Scene, name: string, width: number, height: number): DynamicTexture {
-  const t = new DynamicTexture(name, { width, height }, scene, true);
+  const t = new PaintedTexture(name, { width, height }, scene, true);
   t.anisotropicFilteringLevel = 8;
   return t;
 }
 
 /** Red, in the corner of the meadow, where a painter would put it. Much too big. */
 function signature(scene: Scene): { write(name: string | null): void } {
-  const t = new DynamicTexture("signature", { width: 1024, height: 256 }, scene, true);
+  const t = new PaintedTexture("signature", { width: 1024, height: 256 }, scene, true);
   t.hasAlpha = true;
   const m: Mesh = MeshBuilder.CreateGround("signature", { width: 13, height: 3.25 }, scene);
   m.position.copyFrom(ORIGIN.add(SIGNATURE));

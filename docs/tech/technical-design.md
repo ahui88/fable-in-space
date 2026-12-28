@@ -140,6 +140,8 @@ See `CLAUDE.md` and GDD §5. Not built yet: Deed event bus, save system, zone lo
 | 2026-12-26 | The ship's rooms use light maps: Blender calculates the light once, the game multiplies it on | Light that bounces is what makes a room look real, and no phone can calculate it live. Costs about 10 MB for each condition, and a new calculation (15 minutes) when a wall moves |
 | 2026-12-26 | On light-mapped surfaces, 62% of the light counts as coming from the sun, the rest from everywhere. Together they're always the same. Mirror pictures give no soft light of their own, and floors are painted rather than polished | So people still throw a shadow, without lighting anything twice. Reflections don't know about people |
 | 2026-12-26 | The curtain waits for the ship's rooms, 15 seconds at most; on a planet the browser fetches them ahead of time | You never see a ship without walls, and nobody is stuck behind a slow connection |
+| 2026-12-28 | Pictures the game paints itself are a `PaintedTexture` (`src/look/painted.ts`), never a plain `DynamicTexture` | When the graphics card resets, browsers wipe ordinary canvases, so signs and clothes turned black (#55). An offscreen canvas kept in ordinary memory survives. `reset-test.py` proves it with a real crash |
+| 2026-12-28 | After a reset the ship's rooms are fetched again; the sky mirror is put on Babylon's rebuild list by hand | Babylon 9 forgets raw cube textures, and rebuilds HDR ones in the wrong format |
 
 ## Known technical debt
 
