@@ -40,6 +40,10 @@ export const DEFAULT_KEYS: Record<Action, readonly string[]> = {
   toggleDebug: ["Backquote"],
 };
 
+const DEFAULTS = new Set(Object.values(DEFAULT_KEYS).flat());
+/** Within reach of the left hand, and nobody's default. */
+const SPARE_KEYS = ["KeyX", "KeyZ", "KeyG", "KeyT", "KeyB"];
+
 export const ACTION_NAMES: Record<Action, string> = {
   moveForward: "Move forward", moveBack: "Move back", moveLeft: "Move left", moveRight: "Move right",
   sprint: "Sprint", jump: "Jump", dodge: "Dodge",
@@ -113,8 +117,14 @@ export class Bindings {
       if (!Array.isArray(codes)) continue;
       next.set(a, codes.filter((c): c is string => typeof c === "string" && !RESERVED.has(c) && !used.has(c) && !!used.add(c)));
     }
-    // An action from a newer version keeps its default key, unless the player already uses that one.
-    for (const a of ACTIONS) if (!next.has(a)) next.set(a, DEFAULT_KEYS[a].filter((c) => !used.has(c)));
+    // An action from a newer version keeps its default key. If the player already uses that one, it gets a spare.
+    for (const a of ACTIONS) {
+      if (next.has(a)) continue;
+      const free = [...DEFAULT_KEYS[a], ...SPARE_KEYS].filter((c) => !used.has(c) && !(DEFAULTS.has(c) && !DEFAULT_KEYS[a].includes(c)));
+      const keys = DEFAULT_KEYS[a].some((c) => !used.has(c)) ? free.filter((c) => DEFAULT_KEYS[a].includes(c)) : free.slice(0, 1);
+      next.set(a, keys);
+      for (const c of keys) used.add(c);
+    }
     this.keys = next;
   }
 }

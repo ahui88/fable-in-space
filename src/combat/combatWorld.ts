@@ -343,10 +343,6 @@ export class CombatWorld {
   bladeSweep(swing: SwingData, swingId: number, feet: Vector3, facing: number): void {
     const chest = feet.add(new Vector3(0, 1.1, 0));
     const isNew = this.sweptCrates.swing !== swingId;
-    this.interns.crew.forEach((i, n) => {
-      if (isNew) this.fx.slash(i.feet, i.yaw, swing.reach, swing.arc, swing.name === "light 2", swing.staggers, VIOLET);
-      this.internSweep(swing, swingId, i, n + 1);
-    });
     if (isNew) {
       this.sweptCrates = { swing: swingId, crates: new Set() };
       const strong = swing.staggers;
@@ -354,7 +350,7 @@ export class CombatWorld {
       if (strong) this.sounds.play("heavySwing");
     }
     for (const e of [...this.enemies]) {
-      if (e.lastSwingHit[0] === swingId) continue;
+      if (e.lastSwingHit[0] === swingId || !this.enemies.includes(e)) continue; // the boss takes his helpers with him
       if (e.position.y > feet.y + 2.4 || e.position.y + e.data.height < feet.y - 0.3) continue;
       if (!inSweep(feet, facing, swing.reach, swing.arc, e.position, e.data.radius)) continue;
       if (!this.rays.isClear(chest, e.center)) continue;
@@ -371,6 +367,7 @@ export class CombatWorld {
         sound: swing.staggers ? "heavyHit" : "hit",
       });
     }
+    this.internsSweep(swing, swingId, isNew);
     for (const crate of this.level.crates) {
       const at = crate.transformNode.position;
       if (this.sweptCrates.crates.has(crate) || Math.abs(at.y - chest.y) > 1.6) continue;
@@ -381,11 +378,19 @@ export class CombatWorld {
     }
   }
 
+  /** The interns' share of it. After his own hit: a kill he can make himself is his. */
+  private internsSweep(swing: SwingData, swingId: number, isNew: boolean): void {
+    this.interns.crew.forEach((i, n) => {
+      if (isNew) this.fx.slash(i.feet, i.yaw, swing.reach, swing.arc, swing.name === "light 2", swing.staggers, VIOLET);
+      this.internSweep(swing, swingId, i, n + 1);
+    });
+  }
+
   /** The same swing, by an intern: weaker, and it throws nobody off balance. */
   private internSweep(swing: SwingData, swingId: number, { feet, yaw }: Intern<Enemy>, who: number): void {
     const chest = feet.add(new Vector3(0, 1.1, 0));
     for (const e of [...this.enemies]) {
-      if (e.lastSwingHit[who] === swingId) continue;
+      if (e.lastSwingHit[who] === swingId || !this.enemies.includes(e)) continue;
       if (e.position.y > feet.y + 2.4 || e.position.y + e.data.height < feet.y - 0.3) continue;
       if (!inSweep(feet, yaw, swing.reach, swing.arc, e.position, e.data.radius) || !this.rays.isClear(chest, e.center)) continue;
       e.lastSwingHit[who] = swingId;
@@ -424,14 +429,21 @@ export class CombatWorld {
   private tickInterns(dt: number): void {
     const feet = this.heroFeet;
     const chest = feet.add(new Vector3(0, 1.1, 0));
-    /** Not into walls, and with both feet on the floor. When the hero jumps, they jump. */
+    /** Not into walls, not out over an edge, and with both feet on the floor. When the hero jumps, they jump. */
     const reach = (goal: Vector3) => {
       const ahead = new Vector3(goal.x, chest.y, goal.z);
       const wall = this.rays.cast(chest, ahead, LAYER.world);
       if (wall) ahead.copyFrom(chest).addInPlace(new Vector3(goal.x - chest.x, 0, goal.z - chest.z).normalize().scale(Math.max(0, wall.distance - 0.45)));
-      const floor = this.rays.cast(ahead, ahead.add(new Vector3(0, -3, 0)), LAYER.world)?.point.y ?? feet.y;
-      return new Vector3(ahead.x, this.heroOnGround ? floor : Math.max(floor, feet.y), ahead.z);
+      const floorAt = (p: Vector3) => this.rays.cast(p, p.add(new Vector3(0, -2.4, 0)), LAYER.world)?.point.y ?? null;
+      if (!this.heroOnGround) return new Vector3(ahead.x, Math.max(floorAt(ahead) ?? -Infinity, feet.y), ahead.z);
+      for (const share of [1, 0.66, 0.33]) {
+        const p = Vector3.Lerp(chest, ahead, share);
+        const y = floorAt(p);
+        if (y !== null) return new Vector3(p.x, y, p.z);
+      }
+      return feet.clone();
     };
+    if (!this.hero.upgrades.has("delegation")) this.dismissInterns(); // refunded
     const isOver = this.interns.tick(dt, feet, this.hero.facing, this.hero.blade.isBusy, this.hero.isAiming, (e) => this.enemies.includes(e), reach);
     if (isOver) this.dismissInterns(false);
   }
@@ -481,7 +493,7 @@ export class CombatWorld {
   private shoot(hand: Vector3, at: Vector3, spreadDegrees: number, heat: number, share: number | null): void {
     const look = this.cam.lookDirection;
     let dir = at.subtract(hand).normalize();
-    if (Vector3.Dot(dir, look) < 0.3) dir = look; // aiming at something closer than the gun itself
+    if (share === null && Vector3.Dot(dir, look) < 0.3) dir = look; // aiming at something closer than the gun itself. The interns stand to the side: for them, sideways is right
     const spread = (spreadDegrees * Math.PI) / 180;
     const off = (by: number) => new Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).scale(by * 0.7);
     dir = dir.add(off(spread)).normalize();
@@ -814,6 +826,7 @@ export class CombatWorld {
     copy.gun = b.gun;
     copy.damage = b.jump;
     copy.style = b.style;
+    if (b.style === "will") copy.mesh.material = this.internBoltMat;
     copy.homing = next;
     copy.hit.add(from);
     if (b.mesh.material === this.goldBoltMat) this.gild(copy);

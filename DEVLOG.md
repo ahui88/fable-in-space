@@ -13,6 +13,7 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 **Learned (concepts)**
 - *Point to it, don't copy it.* The interns have no animation of their own. They're the hero's shapes on the hero's bones, drawn again two meters away. Like a view on a table instead of a second table: it can never be out of date.
 - *Who did it matters.* Every robot remembers the last swing that hit it, so one swing hits once. With three people swinging, one memory isn't enough: each needs his own, or they keep erasing each other's.
+- *Order decides who gets the credit.* The interns hit first, so they stole your kills, and with them the healing. Same hits, other order, other result. Like two filters in a query that you'd swear you can swap.
 - *Look at it.* The numbers were right on the first try. Only a picture showed that violet people without clothes look like statues in a museum.
 
 ---

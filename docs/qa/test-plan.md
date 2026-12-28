@@ -9,7 +9,7 @@ npm test                                  # unit tests, no browser
 npm run build && npm run preview          # serves on http://localhost:4173
 python3 scripts/smoke-test.py http://localhost:4173/ /tmp/shots         # boots, moves, jumps, takes pictures
 python3 scripts/combat-input-test.py http://localhost:4173/ /tmp/shots  # stances, buttons, mouse capture (26 checks)
-python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (114 checks)
+python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots        # the whole fight, exact timing (116 checks)
 python3 scripts/touch-test.py http://localhost:4173/ /tmp/shots         # touch controls and the quest on phone shapes (62 checks)
 python3 scripts/work-test.py http://localhost:4173/ /tmp/shots          # job boards, bounties, cargo, customs, bar, vein, shops, rumors (25 checks)
 python3 scripts/love-test.py http://localhost:4173/ /tmp/shots          # courting, presents, dinners, weddings, break-ups, statues, billboards (23 checks)
@@ -47,6 +47,68 @@ The five browser scripts need Python Playwright and Chrome. The cloud workspace 
 ## Feature test sections
 
 _Add a section per M1 issue as each is built: its "Done when" checks, edge cases, and playtest prompts for Anthony._
+
+### #57 Delegation · 2026-12-28 · **Pass with notes, medium bugs fixed the same day, awaiting playtest**
+
+**Fixed after this pass** (rechecked by the builder with `combat-test.py` 116, `reset-test.py` 19, `combat-input-test.py` 26, `story-test.py` 46, and pictures of nine outfits; not by a second QA pass, and the phone tests were not run again): bugs 1 to 7, 9 and 10. Someone who already uses V gets a spare key (X, Z, G, T or B). Left as is: bug 8. The balance table is from before their close shots hit, so Delegation with a blaster is a little stronger now.
+
+The findings below describe the build before these fixes.
+
+Separate QA pass on the local build, with scripts that step the real game, on the test range and in all five places. No high bugs, no crash, no page errors. Two new checks in `combat-test.py` fail until bugs 1 and 2 are fixed.
+
+| Done when | Result |
+|---|---|
+| Buy it; key and phone button only then | Pass. An old save with all 12 upgrades is offered the 13th (120 Will, 67 to 70 years old). Badge and button are absent without it. See bug 5 for players who use V for something else |
+| Copy every swing and shot at 40%, earn Will XP | **Partly.** Exactly 40% with the blade and all five guns (six drops, jumps and hot shots included), one hit per person per swing, nothing for the dummy. But no shot of theirs hits a robot closer than about 2.5 m (bug 2), and their kills cost him healing (bug 1) |
+| Different robots in a swing | Pass (1 to 3 robots, boss, officers turned in 12 directions: both interns land behind the shield every time) |
+| Look like the hero as he is now | **Partly.** Clothes, hats, beard, halo, horns, build, scars, parcel and all five guns follow, also when changed while they're out. The open sword is a slab, and an evil hero's interns are brown (bug 3) |
+| Never inside or behind walls; stairs, jumps, rolls | Pass with a note. In 14,400 samples of running and jumping on the range: 0.2% briefly behind a corner. Swinging in random corners: 0.6%. High ledges: bug 4 |
+| Robots ignore them; gone after 6 s, knockout, talk, trip | Pass. V while talking, knocked out or in a menu does nothing. Golden Parachute keeps them, which fits: he isn't knocked out |
+| Strong, not a must-have | Pass, see the table |
+| Nothing left behind, no stutter on the first call | Pass as far as this machine can tell: 40 calls with gun changes leave no mesh, material, texture or skeleton; on the first call all 40 parts are ready in the first frame. Real smoothness needs a real graphics card |
+
+**Bugs**
+
+1. **Medium:** interns take kills he would have made himself. `bladeSweep` in `combatWorld.ts` lets them hit before him. A Rusher with 4 health left, one light swing, Asset Liquidation owned: without interns he gets the heal and 14 Strength XP; with them, no heal, and the 14 XP go to Will. Whole fights: 5 heals become 4 (wave 5), 6 become 4.9 (endless). The hero's hits should come first.
+2. **Medium:** up close their shots all miss. Aim at a Rusher 1.6 or 2 m away with interns out: he hits 6 of 6, they hit 0 of 12; at 2.5 m 5 of 12, from 3 m on 12 of 12. Against the boss still only 6 of 12 at 3 m. They stand 2.3 m to the side and 0.9 m ahead, so the robot is beside them, and `shoot` (`combatWorld.ts`, the `Vector3.Dot(dir, look) < 0.3` line, meant for the hero's own hand) then fires straight ahead.
+3. **Medium, looks:** `lightOf` in `internView.ts` treats every material alike.
+   - The open sword is a flat violet plank several times as wide as his. It's the soft glow around the blade (`sword halo`), copied as a solid surface. With only those copies hidden the sword is right. The muzzle flash turns into solid violet spikes the same way.
+   - Good at -95: their suit is brown, dirty glass, with bright white boots. A dark suit has a dark picture, and that picture is also their light. Dark clothes without a picture (tuxedo trousers, boots) turn white instead. The parcel on their backs is burnt out to white in daylight.
+4. **Low:** beside a drop of about 2 m or more they stand in the air at his height (roofs, the parked ship, the upper deck's railing on board). `tickInterns` looks 3 m down from his chest, then gives up.
+5. **Low:** a player whose saved keys already use V gets no key for Delegation. That's by design, but the badge then says "(no" (`"(no key)".slice(0, 3)` in `hud.ts`), and nobody tells him to set one after he paid 120 XP.
+6. **Low:** `reset-test.py` fails twice, "every painted picture has something on it": the two name tags are empty until the first call. Harmless in the game; paint them once at the start, or make an exception in the test.
+7. **Low:** Kind Regards: when an intern's ring jumps to a second robot, the copy is the hero's color, not violet (`passOn`). Damage and XP are right.
+8. **Low:** the free Delegation counts as bought for his looks: on the test range he starts at 25 instead of 22, with glowing lines. And because the Will tree now costs 650 and not 530, a save that owned all of it drops to 82% of the glow.
+9. **Low:** "Refund all" while they're out: XP back, badge gone, but the interns stay until their 6 s are over.
+10. **Low, older:** when the boss dies in a swing that also reaches his helper, the helper is hit once more after he's gone (4 XP). The copied lists in `internSweep` and `bladeSweep` aren't checked again.
+
+**Fine:** V in the middle of a swing, roll, jump, plunge or parry (they come when it ends), while aiming, with a well armed, in the same frame as Q. Boss: his second phase can't be skipped. Double damage and Margin Call count for them too, Two-for-One as well. Badges at 1920x1080, 1280x720, 1001x700 and 800x600: never on the XP pools; the closest is 16 px, at 1001 wide. INTERNS on six phone and tablet shapes: clear of every button; on 320x568 its corner touches the resting stick's box by 6 px. Light graphics look right. "Your hero" hides them.
+
+Also run on this build: `combat-input-test` 26, `story-test` 46, `look-test` 11, `playtest-test` 21, `home-test` 38, all pass; `reset-test` 17 of 19 (bug 6).
+
+**Balance.** One simple bot per weapon that dodges late, no upgrades, powers ready at the start, 24 fights each (boss 16). Seconds, damage taken:
+
+| Fight | No powers | Gravity Well | Delegation | Both |
+|---|---|---|---|---|
+| Blade, wave 3 (two Rushers, drone) | 10.6 s, 11 | 9.6 s, 3 | 8.8 s, 3 | 8.5 s, 3 |
+| Blade, wave 5 (officer, two Rushers, two drones) | 28.7 s, 91 | 15.9 s, 32 | 13.8 s, 29 | 14.2 s, 25 |
+| Blade, boss | 29.3 s, 72 | 27.6 s, 65 | 23.7 s, 61 | 23 s, 57 |
+| Blade, first endless wave (six robots) | 22 s, 79 | 21.5 s, 64 | 20.3 s, 69 | 21.3 s, 60 |
+| Blaster, wave 3 (two Rushers, drone) | 10.1 s, 4 | 5.7 s, 0 | 6.5 s, 0 | 5.7 s, 0 |
+| Blaster, wave 5 (officer, two Rushers, two drones) | 39.1 s, 36 | 20.1 s, 45 | 26.2 s, 28 | 16.5 s, 41 |
+| Blaster, boss | 47.3 s, 179 | 44.2 s, 146 | 37.9 s, 159 | 36.6 s, 135 |
+| Blaster, first endless wave (six robots) | 43.1 s, 26 | 19.5 s, 14 | 32.2 s, 25 | 17.1 s, 6 |
+
+Delegation saves 8 to 19% of the time with the blade (52% in wave 5, but there a few fights without powers ran very long; with Extended Reach and 16 fights it's 23%) and 20 to 36% with the blaster. With a blaster the well is clearly better against big groups; Delegation is the better one against the boss, where the well does little. Both together never beat the better one by more than a fifth. 40%, 6 s and 18 s can stay. All the bots start with the power ready; in a long fight it's on a third of the time.
+
+**Not covered:** real frame rate, stutter and feel, sounds, a real phone, dinner and space flight with them out (only read in the code), the Chair, a graphics reset while they're out, changing the key by hand in the settings.
+
+**Playtest questions for Anthony**
+- V in the middle of a crowd: can you still see your own hero, or is it too much violet?
+- While you aim, one of them is off the screen on the left. Do you miss him?
+- Does a swing with three robots around you feel like three people fighting, or like one with an echo?
+- Do you save it for the boss, or press it whenever it's ready? The second would mean 18 s is too short.
+- Their names and goodbyes: still funny the tenth time?
 
 ### #56 Gravity Well: Down the Drain · 2026-12-28 · **First pass failed, all medium bugs fixed the same day, awaiting playtest**
 

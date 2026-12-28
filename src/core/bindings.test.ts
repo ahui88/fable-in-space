@@ -39,4 +39,12 @@ describe("Bindings", () => {
     expect(odd.codes("power1")).toEqual(["KeyQ"]);
     expect(new Settings({ sound: 7, music: "loud", keys: 3 })).toMatchObject({ sound: 1, music: 0.6 });
   });
+
+  it("gives a new action a spare key when an older save already uses its default", () => {
+    const old = new Bindings({ jump: ["KeyV"], attack: ["Mouse0"] });
+    expect(old.codes("jump")).toEqual(["KeyV"]);
+    expect(old.codes("power2")).toEqual(["KeyX"]);
+    expect(new Bindings({ jump: ["Space"] }).codes("power2")).toEqual(["KeyV"]);
+    expect(new Bindings({ power2: [] }).codes("power2")).toEqual([]); // cleared on purpose
+  });
 });

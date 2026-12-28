@@ -150,6 +150,7 @@ See `CLAUDE.md` and GDD §5. Not built yet: Deed event bus, save system, zone lo
 | 2026-12-28 | The whirlpool is a cloth with a ray under every corner: 281 rays for the outline (only when it moves), 433 once when it opens (1.2 ms) | It follows stairs and stops at ledges. Patches that would hang down a wall like a curtain are left out. A flat disc would float or sink in |
 | 2026-12-28 | The interns share the hero's skeleton instead of having their own | Same pose at the same moment for free: no second set of animations, nothing to keep in step. The price: they can't be a beat late |
 | 2026-12-28 | `enemy.lastSwingHit` has one place per attacker | With a single number, two people hitting the same robot would each hit it again on every tick |
+| 2026-12-28 | A new action whose default key is already taken in an older save gets a spare key | Otherwise a player who uses V for something else would buy the power and have no way to call it |
 
 ## Known technical debt
 

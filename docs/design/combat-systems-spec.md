@@ -326,7 +326,7 @@ All numbers live in `src/config/combatData.ts`. One brain runs every enemy: idle
 | Damage | Each does 40% of yours, so 1.8 times in all at best |
 | Where | 1.6 m to either side. While you aim: 2.3 m, a step ahead, out of the camera's way |
 
-- **Blade:** each steps up to a robot of his own within 4.5 m and makes the same swing. If there's only yours, all three hit it. They walk around shields. Their hits throw nobody off balance and break no shield.
+- **Blade:** each steps up to a robot of his own within 4.5 m and makes the same swing. If there's only yours, all three hit it. They walk around shields. Their hits throw nobody off balance and break no shield. Your own hit always counts first.
 - **Blaster:** they fire the gun he holds, at what he aims at. Shields stop those shots without wearing down.
 - **XP:** their damage counts as Will. Asset Liquidation (healing) and Nan's chili only work for your own hits.
 - Robots neither see nor hurt them. They don't copy a Gravity Well or a plunge's damage, and they don't push crates.

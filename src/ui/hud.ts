@@ -228,7 +228,7 @@ export class Hud {
     const el = this.$(which);
     el.classList.toggle("waiting", waiting && !isOn);
     el.classList.toggle("armed", isOn);
-    this.text(which, waiting ? String(Math.ceil(left)) : key.slice(0, 3));
+    this.text(which, waiting ? String(Math.ceil(left)) : key.startsWith("(") ? "?" : key.slice(0, 3));
     el.style.background = waiting && !isOn ? `conic-gradient(#5a3a99cc ${360 * (1 - left / cooldown)}deg, #1a0f33cc 0)` : "";
   }
 

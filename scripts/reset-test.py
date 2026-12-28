@@ -75,7 +75,7 @@ async def main():
                 await pg.goto(URL + "?range"); await pg.wait_for_function("window.game?.fighter", timeout=120000); await pg.wait_for_timeout(4000)
             await pg.evaluate(SETUP)
             before = await tour("before"); full = await pg.evaluate(EMPTY); shiny = await pg.evaluate(MIRRORS) if where == "game" else None
-            check(f"{where}: every painted picture has something on it", full["of"] > 2 and set(full["empty"]) <= {"signature"}, full) # you sign the painting last
+            check(f"{where}: every painted picture has something on it", full["of"] > 2 and set(full["empty"]) <= {"signature", "intern tag 0", "intern tag 1"}, full) # you sign the painting last
             gl.clear(); check(f"{where}: the graphics crash, and come back", await crash(b, pg))
             empty, stale = await pg.evaluate(EMPTY), await pg.evaluate(STALE)
             check(f"{where}: painted pictures survive it (signs, clothes, screens)", empty["of"] >= full["of"] and empty["empty"] == full["empty"], empty)

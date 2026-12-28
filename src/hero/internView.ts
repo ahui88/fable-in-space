@@ -18,6 +18,8 @@ const LIGHT = 0.8;
 const APPEAR = 0.18;
 const FLICKER = 0.9;
 const UP = Vector3.Up();
+/** Glows and flashes only add light to what's behind them. Made solid, the glow around the sword would be a plank. */
+const ADDS_LIGHT = 1;
 
 interface Copy {
   of: Mesh;
@@ -134,7 +136,7 @@ export class InternView {
   }
 
   private parts(): Mesh[] {
-    return this.hero.getChildMeshes(false).filter((m): m is Mesh => m instanceof Mesh && m.getTotalVertices() > 0);
+    return this.hero.getChildMeshes(false).filter((m): m is Mesh => m instanceof Mesh && m.getTotalVertices() > 0 && m.material?.alphaMode !== ADDS_LIGHT);
   }
 
   /** The same material, but violet and see-through. */
@@ -144,10 +146,13 @@ export class InternView {
     const m = new PBRMaterial(`intern ${from?.name ?? ""}`, this.scene);
     this.lights.set(from, m);
     const worn = from instanceof PBRMaterial ? from.albedoTexture : from instanceof StandardMaterial ? from.diffuseTexture : null;
-    m.albedoTexture = m.emissiveTexture = worn;
+    m.albedoTexture = worn;
     if (from instanceof PBRMaterial) m.bumpTexture = from.bumpTexture;
-    m.albedoColor = new Color3(0.62, 0.38, 1.1);
-    m.emissiveColor = new Color3(0.4, 0.19, 0.85);
+    // What's light on him is light on them. But even black shines a little, or an evil hero's interns would be brown glass.
+    const own = from instanceof PBRMaterial ? from.albedoColor : from instanceof StandardMaterial ? from.diffuseColor : Color3.White();
+    const shade = (c: number) => 0.12 + 0.88 * Math.min(1, c);
+    m.albedoColor = new Color3(0.5 * shade(own.r), 0.3 * shade(own.g), 0.95 * shade(own.b));
+    m.emissiveColor = new Color3(0.2, 0.08, 0.46);
     m.metallic = 0;
     m.roughness = 0.35;
     m.alpha = LIGHT;
