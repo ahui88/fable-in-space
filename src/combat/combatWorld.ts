@@ -12,13 +12,14 @@ import { BLASTER, ENDLESS_WAVE, ENEMIES, GRAVITY_WELL, MELEE_ATTACKERS_AT_ONCE, 
 import type { Gun } from "../config/gunData";
 import { TUNING } from "../config/tuning";
 import { UPGRADE_VALUES as UP } from "../config/upgradeData";
-import { Color3, Matrix, MeshBuilder, StandardMaterial, Vector3, type Mesh, type PhysicsBody, type Scene } from "../core/babylon";
+import { Color3, Matrix, Mesh, MeshBuilder, StandardMaterial, Vector3, type InstancedMesh, type PhysicsBody, type Scene } from "../core/babylon";
+import { VertexBuffer } from "../core/babylonModels";
 import { LAYER, WorldRays } from "../core/physics";
 import { PracticeLog, type PracticeResult } from "./practice";
 import { Enemy } from "../enemies/enemy";
 import type { EnemyModels } from "../enemies/enemyModels";
 import { Navigation } from "../enemies/nav";
-import { Stickers } from "../enemies/stickers";
+import { LABEL_WIDTH, Stickers } from "../enemies/stickers";
 import type { Effects } from "../fx/effects";
 import type { SoundName, Sounds } from "../fx/sounds";
 import type { Hud } from "../ui/hud";
@@ -54,6 +55,8 @@ interface Bolt {
   gun: Gun | null;
   /** Meters it has flown. */
   flown: number;
+  /** A flying label: the paper itself, and which one it is. The same one sticks where it lands. */
+  label: { paper: InstancedMesh; kind: number; roll: number } | null;
   /** What it does to the next robot, if it jumps there. */
   jump: number;
   mesh: Mesh;
@@ -148,6 +151,8 @@ export class CombatWorld {
   private stickers = new Map<Gun, Stickers>();
   private enemyBoltMat: StandardMaterial;
   private goldBoltMat: StandardMaterial;
+  private streaks = new Map<Gun, Mesh>();
+  private goldStreakMat: StandardMaterial | null = null;
   private coreMat: StandardMaterial;
   private ringMat: StandardMaterial;
 
@@ -412,7 +417,7 @@ export class CombatWorld {
 
   /** Double damage: gold, and bigger. */
   private gild(b: Bolt): void {
-    b.mesh.material = this.goldBoltMat;
+    b.mesh.material = b.label ? (this.goldStreakMat ??= this.streakMat(new Color3(1.5, 0.9, 0.15))) : this.goldBoltMat;
     b.mesh.scaling.setAll(1.35);
   }
 
@@ -491,7 +496,14 @@ export class CombatWorld {
   render(alpha: number, dt: number): void {
     for (const e of this.enemies) e.renderInterpolated(alpha, this.isFrozen ? 0 : dt);
     const back = this.isFrozen ? 0 : (1 - alpha) / TUNING.loop.tickRate; // draw between ticks, like the hero
-    for (const b of this.bolts) b.mesh.position = b.position.subtract(b.velocity.scale(back));
+    for (const b of this.bolts) {
+      b.mesh.position = b.position.subtract(b.velocity.scale(back));
+      if (!b.label) continue;
+      // Out of the printer it's small. On the way it unfolds, and flutters a little.
+      const { paper, roll } = b.label;
+      paper.scaling.setAll(((b.gun?.shot.width ?? 0) / LABEL_WIDTH) * Math.min(1, 0.5 + b.flown * 0.2));
+      paper.rotation.set(0.12, Math.PI + roll, roll + b.flown * 0.06 * Math.sign(roll));
+    }
     for (const w of this.wells) {
       w.core.position = w.open === null ? w.position.subtract(w.velocity.scale(back)) : w.position.clone();
       w.ring.position = w.core.position;
@@ -628,7 +640,7 @@ export class CombatWorld {
             shake: 0,
             sound: "hit",
           });
-          if (b.gun) this.label(b.gun, hit.enemy, b.position, b.velocity);
+          if (b.gun) this.label(b.gun, hit.enemy, b.position, b.velocity, b.label?.kind);
           if (result === "hit" && b.jump > 0) {
             const next = this.passOn(b, hit.enemy, hit.point);
             if (next) jumped.push(next);
@@ -687,11 +699,16 @@ export class CombatWorld {
   }
 
   /** The hit leaves its paperwork. */
-  private label(gun: Gun, enemy: Enemy, from: Vector3, velocity: Vector3): void {
-    if (!gun.marks) return;
+  private label(gun: Gun, enemy: Enemy, from: Vector3, velocity: Vector3, kind?: number): void {
+    const stickers = this.stickersOf(gun);
+    if (stickers) enemy.stick(stickers, from, velocity, kind);
+  }
+
+  private stickersOf(gun: Gun): Stickers | null {
+    if (!gun.marks) return null;
     let stickers = this.stickers.get(gun);
     if (!stickers) this.stickers.set(gun, (stickers = new Stickers(this.scene, gun.marks)));
-    enemy.stick(stickers, from, velocity);
+    return stickers;
   }
 
   private tickWells(dt: number): void {
@@ -897,17 +914,23 @@ export class CombatWorld {
     const fromHero = enemyDamage === null;
     const { shot } = this.hero.gun;
     let mesh: Mesh;
-    if (!fromHero) mesh = MeshBuilder.CreateBox("bolt", { width: 0.2, height: 0.2, depth: 0.5 }, this.scene);
+    let label: Bolt["label"] = null;
+    const stickers = fromHero && shot.shape === "label" ? this.stickersOf(this.hero.gun) : null;
+    if (stickers) {
+      mesh = this.streak(this.hero.gun);
+      const kind = stickers.pick();
+      label = { paper: stickers.fly(kind, mesh, shot.width), kind, roll: (Math.random() < 0.5 ? -1 : 1) * (0.06 + Math.random() * 0.2) };
+    } else if (!fromHero) mesh = MeshBuilder.CreateBox("bolt", { width: 0.2, height: 0.2, depth: 0.5 }, this.scene);
     else if (shot.shape === "drop") mesh = MeshBuilder.CreateSphere("bolt", { diameterX: shot.width, diameterY: shot.height, diameterZ: shot.length, segments: 4 }, this.scene);
     else if (shot.shape === "ring") {
       mesh = MeshBuilder.CreateTorus("bolt", { diameter: shot.width, thickness: shot.height, tessellation: 20 }, this.scene);
       mesh.bakeTransformIntoVertices(Matrix.RotationX(Math.PI / 2)); // flies hole first
     } else mesh = MeshBuilder.CreateBox("bolt", { width: shot.width, height: shot.height, depth: shot.length }, this.scene);
-    mesh.material = fromHero ? this.boltMat(this.hero.gun, heat) : this.enemyBoltMat;
+    if (!label) mesh.material = fromHero ? this.boltMat(this.hero.gun, heat) : this.enemyBoltMat;
     mesh.isPickable = false;
     mesh.position.copyFrom(from);
     mesh.lookAt(from.add(velocity));
-    const bolt: Bolt = { position: from, velocity, rangeLeft: range, enemyDamage, owner, style: "skill", damage: 0, pierce: 0, hit: new Set(), homing: null, gun: null, flown: 0, jump: 0, mesh };
+    const bolt: Bolt = { position: from, velocity, rangeLeft: range, enemyDamage, owner, style: "skill", damage: 0, pierce: 0, hit: new Set(), homing: null, gun: null, flown: 0, jump: 0, label, mesh };
     return bolt;
   }
 
@@ -918,6 +941,37 @@ export class CombatWorld {
     const key = `${gun.name} ${step}`;
     let m = this.boltMats.get(key);
     if (!m) this.boltMats.set(key, (m = this.glow("heroBolt", Color3.Lerp(new Color3(...color), new Color3(...(hotColor ?? color)), step))));
+    return m;
+  }
+
+  /** A streak of light that fades out behind the shot. Two flat ones, crossed, so it shows from every side. */
+  private streak(gun: Gun): Mesh {
+    let first = this.streaks.get(gun);
+    if (!first) {
+      const { height, length, color } = gun.shot;
+      first = new Mesh("bolt", this.scene);
+      const [x, end] = [height / 2, height / 12];
+      first.setVerticesData(VertexBuffer.PositionKind, [-x, 0, 0, x, 0, 0, end, 0, -length, -end, 0, -length, 0, -x, 0, 0, x, 0, 0, end, -length, 0, -end, -length]);
+      first.setVerticesData(VertexBuffer.NormalKind, [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0]);
+      const [bright, gone] = [[1, 1, 1, 1], [0, 0, 0, 1]];
+      first.setVerticesData(VertexBuffer.ColorKind, [bright, bright, gone, gone, bright, bright, gone, gone].flat());
+      first.setIndices([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+      first.material = this.streakMat(new Color3(...color));
+      first.metadata = { dark: true }; // the glow layer doesn't know that it fades
+      first.setEnabled(false);
+      this.streaks.set(gun, first);
+    }
+    const copy = first.clone("bolt");
+    copy.setEnabled(true);
+    return copy;
+  }
+
+  private streakMat(color: Color3): StandardMaterial {
+    const m = this.glow("streak", color);
+    m.alphaMode = 1; // adds its light to what's behind it
+    m.alpha = 0.999;
+    m.disableDepthWrite = true;
+    m.backFaceCulling = false;
     return m;
   }
 

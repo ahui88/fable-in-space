@@ -81,8 +81,8 @@ export class Enemy {
   private blockedFor = 0;
 
   /** A shot leaves a label. */
-  stick(stickers: Stickers, from: Vector3, velocity: Vector3): void {
-    this.view.stick(stickers, from, velocity, this.center);
+  stick(stickers: Stickers, from: Vector3, velocity: Vector3, kind?: number): void {
+    this.view.stick(stickers, from, velocity, this.center, kind);
   }
 
   repaint(color: Color3): void {

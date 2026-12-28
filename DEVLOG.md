@@ -4,6 +4,16 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-28 — Priority Mail (#54)
+
+**Built** (chosen by Anthony from five previews; mode: Just build it)
+- **Return to Sender shoots its own labels.** One leaves the printer, flies on a green streak and sticks. What flies is what sticks.
+
+**Learned (concepts)**
+- *Fast things are read by their trail.* A shot crosses the street in a third of a second. Nobody reads a label in that time, but everybody sees the streak. So the streak does the work and the paper is the joke.
+
+---
+
 ## 2026-12-28 — Four more blasters (#53)
 
 **Built** (mode: Just build it)

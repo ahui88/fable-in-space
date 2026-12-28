@@ -173,7 +173,7 @@ export class EnemyView {
   }
 
   /** Finds where the shot touches the robot, and sticks a label there. The oldest make room. */
-  stick(stickers: Stickers, from: Vector3, velocity: Vector3, center: Vector3): void {
+  stick(stickers: Stickers, from: Vector3, velocity: Vector3, center: Vector3, kind?: number): void {
     const start = from.subtract(velocity.normalizeToNew()); // a step back, in case it's already inside
     const belly = center.add(new Vector3(0, -this.data.height * 0.18, 0));
     for (const way of [velocity, center.subtract(start), belly.subtract(start)]) { // a near miss still counts as a hit: then look at the middle, or below
@@ -186,7 +186,7 @@ export class EnemyView {
       const out = best?.getNormal(true, false);
       if (!best?.pickedPoint || !best.pickedMesh || !out || this.isByTheEyes(best.pickedPoint)) continue;
       if (Vector3.Dot(out, way) > 0) out.scaleInPlace(-1);
-      this.labels.push(stickers.stick(best.pickedMesh, best.pickedPoint, out.normalize()));
+      this.labels.push(stickers.stick(best.pickedMesh, best.pickedPoint, out.normalize(), kind));
       if (this.labels.length > MOST_LABELS) this.labels.shift()?.dispose();
       return;
     }

@@ -51,8 +51,11 @@ export interface Gun {
   spray?: { drops: number; cone: number; near: number; far: number; least: number; range: number; fall: number };
   /** The shot goes on to one more robot, this many meters away at most. */
   jump?: { range: number; damage: number };
-  /** What flies: its shape, meters, and color (cold, and hot if that differs). Never red: red bolts are the robots'. */
-  shot: { shape: "bar" | "drop" | "ring"; width: number; height: number; length: number; color: Light; hotColor?: Light; sound: SoundName };
+  /**
+   * What flies: its shape, meters, and color (cold, and hot if that differs). Never red: red bolts are the robots'.
+   * "label": one of its own labels, `width` wide, on a streak of light `height` thick and `length` long.
+   */
+  shot: { shape: "bar" | "drop" | "ring" | "label"; width: number; height: number; length: number; color: Light; hotColor?: Light; sound: SoundName };
   /** What every hit leaves on the robot. */
   marks?: { kind: "labels"; texts: string[] } | { kind: "soup" };
   look: {
@@ -89,7 +92,7 @@ export const GUNS = {
     from: { by: "start" },
     hint: "",
     shotsPerSecond: 6, damage: 5, heat: 0.12, boltSpeed: 60, shieldWear: 1, knockback: 0.6, kick: 0.08,
-    shot: { shape: "bar", width: 0.2, height: 0.05, length: 0.8, color: LIME, sound: "scan" },
+    shot: { shape: "label", width: 0.34, height: 0.05, length: 1.5, color: LIME, sound: "scan" },
     marks: { kind: "labels", texts: ["RETURN TO SENDER", "REFUSED", "NOT AT THIS ADDRESS", "POSTAGE DUE"] },
     look: {
       model: "returnToSender",

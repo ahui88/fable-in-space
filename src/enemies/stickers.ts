@@ -6,7 +6,8 @@ import type { Gun } from "../config/gunData";
 import { DynamicTexture, Mesh, Vector3, type AbstractMesh, type InstancedMesh, type Scene } from "../core/babylon";
 import { PBRMaterial, VertexBuffer } from "../core/babylonModels";
 
-const WIDTH = 0.19;
+/** Meters, on a robot. */
+export const LABEL_WIDTH = 0.19;
 const HEIGHT = 0.095;
 /** Off the surface, or the robot's paint would shine through. */
 const LIFT = 0.012;
@@ -15,27 +16,26 @@ type Marks = NonNullable<Gun["marks"]>;
 
 export class Stickers {
   private kinds: Mesh[];
+  /** The same, for labels in the air: they shine a little, or you'd lose them in the shade. */
+  private flying: Mesh[] = [];
 
   constructor(scene: Scene, marks: Marks) {
     const [w, h] = [512, 256];
     const isSoup = marks.kind === "soup";
     const texts = isSoup ? ["", "", ""] : marks.texts;
-    const [width, height] = isSoup ? [0.22, 0.2] : [WIDTH, HEIGHT];
+    const [width, height] = isSoup ? [0.22, 0.2] : [LABEL_WIDTH, HEIGHT];
     const picture = new DynamicTexture("stickers", { width: w, height: h * texts.length }, scene, true);
     const pen = picture.getContext() as CanvasRenderingContext2D;
     texts.forEach((text, i) => (isSoup ? drawSoup(pen, i * h, w, h, i) : drawLabel(pen, text, i * h, w, h, i)));
     picture.update();
     picture.anisotropicFilteringLevel = 8;
-    const paper = new PBRMaterial("sticker", scene);
-    paper.albedoTexture = picture;
-    paper.metallic = 0;
-    paper.roughness = isSoup ? 0.25 : 0.75;
+    const paper = this.paper(scene, picture);
     if (isSoup) {
+      paper.roughness = 0.25;
       picture.hasAlpha = true;
       paper.useAlphaFromAlbedoTexture = true;
       paper.transparencyMode = 1; // there or not there, nothing in between: cheap, and no trouble with what's behind it
     }
-    paper.backFaceCulling = false;
     this.kinds = texts.map((_, i) => {
       const m = new Mesh(`sticker ${i}`, scene);
       const [x, y, n] = [width / 2, height / 2, texts.length];
@@ -53,9 +53,47 @@ export class Stickers {
     });
   }
 
-  /** Sticks a random label on a part of a robot. @param at and `out` (away from the surface) in the world */
-  stick(on: AbstractMesh, at: Vector3, out: Vector3): InstancedMesh {
-    const s = this.kinds[Math.floor(Math.random() * this.kinds.length)].createInstance("sticker");
+  private paper(scene: Scene, picture: DynamicTexture): PBRMaterial {
+    const m = new PBRMaterial("sticker", scene);
+    m.albedoTexture = picture;
+    m.metallic = 0;
+    m.roughness = 0.75;
+    m.backFaceCulling = false;
+    return m;
+  }
+
+  /** Which label comes out of the printer next. */
+  pick(): number {
+    return Math.floor(Math.random() * this.kinds.length);
+  }
+
+  /** A label on its way. Its front looks along +z. @param width in meters */
+  fly(kind: number, parent: AbstractMesh, width: number): InstancedMesh {
+    if (!this.flying.length) {
+      // Not a clone of the other material: that would come with an empty copy of the picture.
+      const picture = (this.kinds[0].material as PBRMaterial).albedoTexture as DynamicTexture;
+      const paper = this.paper(this.kinds[0].getScene(), picture);
+      paper.emissiveTexture = picture;
+      paper.emissiveColor.set(0.35, 0.35, 0.35);
+      this.flying = this.kinds.map((k) => {
+        const m = k.clone(`flying ${k.name}`);
+        m.material = paper;
+        m.receiveShadows = false;
+        m.isVisible = false;
+        m.metadata = { dark: true }; // no halo: it's paper
+        return m;
+      });
+    }
+    const s = this.flying[kind].createInstance("flying label");
+    s.isPickable = false;
+    s.parent = parent;
+    s.scaling.setAll(width / LABEL_WIDTH);
+    return s;
+  }
+
+  /** Sticks a label on a part of a robot. @param at and `out` (away from the surface) in the world */
+  stick(on: AbstractMesh, at: Vector3, out: Vector3, kind = this.pick()): InstancedMesh {
+    const s = this.kinds[kind].createInstance("sticker");
     s.isPickable = false;
     s.position = at.add(out.scale(LIFT));
     s.lookAt(s.position.add(out), 0, 0, (Math.random() - 0.5) * 0.9);

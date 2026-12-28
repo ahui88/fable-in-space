@@ -574,6 +574,17 @@ Not covered: real frame rate and feel, sound, a real phone, dinners (only read i
 - Tap aim and fire at the same moment. Does the first shot feel right?
 - Read the labels in a real fight. Funny, or too small?
 
+### #54 Priority Mail (Return to Sender's shot) · 2026-12-28 · **Pass, awaiting playtest**
+
+A change of looks only, so checked by the main session, without a separate QA pass. `combat-test.py`: the label that flies is the one that sticks, gold streak with double damage, nothing left in the air. Pictures of real shots from the game's own camera.
+
+Found on the way, older than this change:
+- **Medium: after the graphics card resets, signs and clothes stay black** until you reload. Happens when the browser loses its graphics (here: a stress test on a machine without a graphics card; for players: rare, mostly phones and laptops waking up). Cause: pictures drawn by the game itself (`DynamicTexture`) aren't drawn again after `onContextRestored`.
+
+**Playtest questions for Anthony**
+- Can you still follow your shots in a busy fight?
+- Do you read the labels in the air, or only the streak?
+
 ### #53 Four more blasters · 2026-12-28 · **Pass, awaiting playtest**
 
 Covered by `guns.test.ts`, the checks per gun in `combat-test.py`, and a QA pass that played the story path by script, stepped fights with a bot and took pictures. Everything under "Done when" works.

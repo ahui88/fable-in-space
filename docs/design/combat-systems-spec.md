@@ -204,7 +204,7 @@ Anthony, 2026-12-27: likes all five designs. **Return to Sender is the starter.*
 
 | Gun | How it shoots | Shots/s | Damage | Safe shots | How you get it |
 |---|---|---|---|---|---|
-| **Return to Sender** | Every hit leaves a label on the robot | 6 | 5 | 8 | You start with it |
+| **Return to Sender** | Shoots labels. They stay on the robot | 6 | 5 | 8 | You start with it |
 | **Formal Complaint** | Slow and heavy, pushes robots back. One cell lights up per shot. Four hits crack a shield, not eight | 2.5 | 9 | 8 | Beat all three bounties on Overtime, in any order |
 | **Soup of the Day** | Six drops in a cone. Full damage up to 8 m, a third from 16 m. The drops fall a little | 1.4 | 6 x 2.5 | 5 | Company Store, 400 credits (discounts count) |
 | **Underhand** | Hits harder the hotter it is. Best kept close to overheating | 6 | 3 cold, 9 hot | 8 | Workbench on the ship, 450 credits |
