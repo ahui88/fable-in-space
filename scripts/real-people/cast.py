@@ -8,5 +8,7 @@ CAST = dict(hero='Medical_Male_02', pip='Business_Male_02', dot='Female_Adult_09
   # Regulars at The Last Straw
   patron1='Male_Adult_13', patron2='Construction_Male_02', patron3='Female_Adult_13',
   # At the clinic: one waits, one has been helped
-  patient1='Construction_Male_07', patient2='Male_Adult_08')
+  patient1='Construction_Male_07', patient2='Male_Adult_08',
+  # At the store: one is just looking (3 credits), one wants his money back
+  shopper1='Female_Adult_08', shopper2='Male_Adult_16')
 REPO = 'https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/HEAD/'

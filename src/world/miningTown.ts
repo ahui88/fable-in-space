@@ -161,7 +161,7 @@ export function buildCliffs(kit: LevelKit, light = ROCK, dark = ROCK_DARK, north
     const side = rand() < 0.5 ? -1 : 1;
     const s = 0.5 + rand() * 1.3;
     const at = [side * (18.5 + rand() * 4), s * 0.25, -43 + rand() * 62] as const;
-    if (side < 0 && at[2] > -20 && at[2] < 5) {
+    if (side < 0 ? at[2] > -20 && at[2] < 5 : at[2] > -17 && at[2] < -4) {
       rand(); // the others stay where they are
       continue; // there's a building you can walk into in the way
     }
@@ -223,7 +223,7 @@ function house(kit: LevelKit, o: House): void {
 function buildStreet(kit: LevelKit): void {
   const west = (z: number, work: () => void) => kit.at(-12.5, 0, z, -Math.PI / 2, work);
   const east = (z: number, work: () => void) => kit.at(12.5, 0, z, Math.PI / 2, work);
-  // The clinic and The Last Straw as they were before you could walk in (world/house.ts). Press B in the preview.
+  // The clinic, The Last Straw and the store as they were before you could walk in (world/house.ts). Press B in the preview.
   west(-14, () => kit.only("old clinic", () => {
     house(kit, { w: 8.5, d: 7, h: 3.7, wall: "#d9d0bb", roof: RUST, trim: "#b04a3f", name: "WALK-IT-OFF CLINIC", style: { ink: "#b03a30", paper: "#f6f0e2" } });
     kit.light([0.28, 0.9, 0.1], [3.3, 2.45, -3.62], "#ff5648");
@@ -235,11 +235,11 @@ function buildStreet(kit: LevelKit): void {
     kit.at(-3.6, 0, -5.6, 0, () => barrels(kit));
   }));
   west(9.5, () => house(kit, { w: 8, d: 7, h: 3.3, wall: PLUM, roof: RUST, trim: "#3f2c42", name: "BUNKHOUSE\n(SLEEP IS A PRIVILEGE)", style: SHOP }));
-  east(-10.5, () => {
+  east(-10.5, () => kit.only("old store", () => {
     house(kit, { w: 9.5, d: 7, h: 3.9, wall: TEAL, roof: "#7a4a34", trim: "#21403f", name: "COMPANY STORE", style: SHOP });
     kit.sign("SALE! WAS 10, NOW 12", 2, 0.5, [-3.1, 0.75, -3.72], ANGRY);
     kit.at(3.4, 0, -5.4, 0.2, () => crateStack(kit));
-  });
+  }));
   // The office: bigger and shinier than anything else, naturally.
   east(5, () => {
     house(kit, { w: 12, d: 7.5, h: 5.2, wall: "#8fa3b5", roof: "#3b4658", trim: "#24507a", name: "CONSOLIDATED EVERYTHING", style: COMPANY });

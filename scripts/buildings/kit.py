@@ -66,6 +66,16 @@ def lathe(to,prof,at,mat,k=14,glow=0,cell=None,arc=None):
             if prof[i][0]<1e-5: ps=ps[1:];us=us[1:]
             elif prof[i+1][0]<1e-5: ps=ps[:3];us=us[:3]
             P.quad([T(p) for p in ps],us,w['layer'],glow)
+def suit(to,at=(0,0,0),yaw=0,scale=1):
+    """Clothes with nobody in them (suit.py)."""
+    import pickle; P=part(to); w=WHERE['suit']; x,y,s=w['box']
+    with Frame(at,(0,0,yaw),scale):
+        rot=Frame.M.to_3x3().inverted().transposed()
+        for ps,us,ns in pickle.load(open(HERE+'/out/suit.pkl','rb')): NORMALS[(to,len(P.f))]=[tuple((rot@Vector(v)).normalized()) for v in ns]; P.quad([T(p) for p in ps],[(x+min(.999,max(.001,u%1))*s,1-y-s+min(.999,max(.001,v%1))*s) for u,v in us],w['layer'])
+def wrap(to,at,r,z0,z1,cell,turn=0,arc=1.9,k=5):
+    """A label around something round."""
+    n=next(q for q in WHERE if q.startswith('sign') and cell in WHERE[q]['cells']); x,y,w,h=WHERE[n]['cells'][cell]; P=part(to); A=[turn-arc/2+arc*i/k for i in range(k+1)]
+    for i in range(k): P.quad([T((at[0]+r*math.cos(a),at[1]+r*math.sin(a),at[2]+z)) for a,z in((A[i],z0),(A[i+1],z0),(A[i+1],z1),(A[i],z1))],[(x+w*u,1-y-h+h*v) for u,v in((i/k,.02),((i+1)/k,.02),((i+1)/k,.98),(i/k,.98))],WHERE[n]['layer'])
 _cache={}
 def _asset(name,keep,only,skip):
     key=(name,keep,only,skip)

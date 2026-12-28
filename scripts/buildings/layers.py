@@ -17,10 +17,15 @@ PROPS=dict(metal_stool_01=512,round_wooden_table_01=512,painted_wooden_chair_01=
 TILES2=dict(white=('weathered_brown_planks',2.5,0,1,(1,1,1)),redpeel=('wood_peeling_paint_weathered',1.0,0,1.15,(1,1,1)),tiles=('long_white_tiles',1.6,0,.92,(.98,1,.98)),lino=('floor_tiles_08',2.4,0,.88,(.86,.95,.92)),mint=('blue_plaster_weathered',2.4,0,.9,(1,1,.96)),cloth=('cotton_jersey',.7,0,1,(1,1,1)),curtain=('crepe_georgette',.8,0,.72,(.9,1,.95)))
 PROPS2=dict(old_bed_frame=512,lambert1=512,metal_office_desk=512,tool_cart=512,painted_wooden_cabinet=512,portable_welding_cart=512,vintage_crutches_01=256,medical_box=256,old_gas_mask=256,metal_toolbox=256,Drill_01=256,handsaw_wood=256,wooden_hammer_01=256,plunger=256,vintage_microscope=256,wall_clock=256,desk_lamp_arm_01=256,
  clipboard=256,bleach_bottle=256,drain_cleaner=256,plastic_monobloc_chair_01=256,television_02=256,hand_truck=512,korean_fire_extinguisher_01_body=256,BarberShopChair_01=256,chemistry_set=256)
-def white(c):
+# Added for the Company Store
+TILES3=dict(teal=('weathered_brown_planks',2.5,0,1,(1,1,1)),checks=('checkered_pavement_tiles',2.2,0,1.15,(1.05,1,.93)),cream=('distressed_painted_planks',2.0,0,1.22,(1.2,1.03,.93)),shutter=('painted_metal_shutter',1.2,1,.8,(1,1,.96)))
+PROPS3=dict(worn_metal_rack=512,wooden_bookshelf_worn=512,standing_chalkboard_01=512,wooden_crate_02=512,vintage_suitcase_01=512,cardboard_box_01=512,suit=512,painted_wooden_table=512,
+ lubricant_spray=256,all_purpose_cleaner=256,multi_cleaner_5_litre=256,leather_cleaner_can=256,cleaner_tin_01=256,oil_tin=256,spray_paint_bottles=256,cement_bag=256,wooden_axe=256,wooden_axe_02=256,hatchet=256,picke_dirty_01=256,sledgehammer_01=256,rusted_spade_01=256,wooden_broom=256,fishermans_hat=256,
+ rubber_boots=256,pot_enamel_01=256,vintage_oil_lamp=256,alarm_clock_01=256,rubber_duck_toy=256,food_apple_01=256,bananas=256,wicker_basket_01=256,watering_can_metal_01=256,Megaphone_01=256,wooden_ladder=256,vintage_electric_kettle=256,plastic_jerrycan=256,metal_tool_chest=256,binoculars=256,modified_thermos=256)
+def white(c,paint=(206,200,186.),bare_=1):
     """Old boards, painted white a long time ago."""
-    f=c.astype(np.float32); g=f.mean(-1,keepdims=True); l=g/g.mean(); r=(f[...,0:1]-f[...,2:3])/g; bare=np.clip((r-.42)*4.5,0,1)*.75+np.clip((.72-l)*3,0,1)*.5; bare=np.clip(bare,0,1); return np.clip(np.array([206,200,186.])*np.clip(.55+.45*l,.3,1.15)*(1-bare)+f*.95*bare,0,255).astype(np.uint8)
-ALIAS=dict(lambert1='wheelchair_01',bleach_bottle='bleach_bottle_01',korean_fire_extinguisher_01_body='korean_fire_extinguisher_01_body',garden_gnome_01='garden_gnome',Barrel_01='Barrel_01_explosive',brass_goblets_01='brass_goblet_01')
+    f=c.astype(np.float32); g=f.mean(-1,keepdims=True); l=g/g.mean(); r=(f[...,0:1]-f[...,2:3])/g; bare=np.clip((r-.42)*4.5,0,1)*.75+np.clip((.72-l)*3,0,1)*.5; bare=np.clip(bare,0,1)*bare_; return np.clip(np.array(paint)*np.clip(.55+.45*l,.3,1.15)*(1-bare)+f*.95*bare,0,255).astype(np.uint8)
+ALIAS=dict(lambert1='wheelchair_01',bleach_bottle='bleach_bottle_01',korean_fire_extinguisher_01_body='korean_fire_extinguisher_01_body',standing_chalkboard_01='standing_chalkboard_01_frame',garden_gnome_01='garden_gnome',Barrel_01='Barrel_01_explosive',brass_goblets_01='brass_goblet_01')
 def find(name,kind):
     """Pictures are named after the material, or nearly."""
     name=ALIAS.get(name,name)
@@ -31,6 +36,8 @@ def find(name,kind):
 def load(p,s):
     a=np.asarray(Image.open(p).convert('RGB')); return a if a.shape[0]==s else cv2.resize(a,(s,s),interpolation=cv2.INTER_AREA)
 def pair(name,s,metal=None,gain=1,tint=(1,1,1)):
+    if name=='suit':
+        import suit_src as q; return q.pair(s)
     c=load(find(name,'diff') or find(name,'col'),s).astype(np.float32); arm=find(name,'arm'); nor=find(name,'nor_gl')
     if arm: q=load(arm,s); ao,ro,me=q[...,0]/255.,q[...,1],q[...,2]
     else:
@@ -62,7 +69,13 @@ if __name__=='__main__':
         if k=='cloth': l=c.astype(np.float32).mean(-1,keepdims=True); c=np.clip(l/l.mean()*np.array([205,206,200.]),0,255).astype(np.uint8)
         where[k]=dict(layer=len(L),meters=m); L.append((c,x))
     c,cells=signs.clinic(N); x=np.zeros((N,N,4),np.uint8); x[...,:2]=128; x[...,2]=170; where['sign2']=dict(layer=len(L),cells=cells); L.append((c,x))
-    fill(PROPS2); small={w['layer'] for w in where.values() if 'box' in w}|{w['layer'] for k,w in where.items() if k.startswith('sign')}; assert len(L)<=32
+    fill(PROPS2); 
+    for k,(n,m,me,g,t) in TILES3.items():
+        c,x=pair(n,N,me,g,t)
+        if k=='teal': c=white(c,(56,102,98.),.8)
+        where[k]=dict(layer=len(L),meters=m); L.append((c,x))
+    c,cells=signs.store(N); x=np.zeros((N,N,4),np.uint8); x[...,:2]=128; x[...,2]=165; where['sign3']=dict(layer=len(L),cells=cells); L.append((c,x))
+    fill(PROPS3); small={w['layer'] for w in where.values() if 'box' in w}|{w['layer'] for k,w in where.items() if k.startswith('sign')}; assert len(L)<=64  # pack.py and built.ts count that far
     for f in glob.glob('out/col-*')+glob.glob('out/n*-*.webp')+glob.glob('out/met-*'): os.remove(f)
     tot=0
     for i,(c,x) in enumerate(L):

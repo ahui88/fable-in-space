@@ -193,11 +193,11 @@ async def main():
         news = await ev("document.querySelector('#story .toasts').textContent"); check("the birthday news waits until the menus are closed", "You're 50" in news, news[:60])
         await talk("nessa", "to wear", "Tuxedo"); await key("KeyC"); await ev("T.run(0.3)"); await shot("mirror-tuxedo"); tux = await ev("[S().worn.has('tuxedo'), !!game.hero.model.person.look.loose, game.mirror.isOpen]"); await key("KeyC")
         check("a tuxedo replaces the space suit; C opens and closes the mirror", tux == [True, True, True] and not await ev("game.mirror.isOpen"), tux)
-        await ev("(() => { const p = game.director.folk.get('nessa'), h = p.home, at = p.at.clone(); at.x += Math.sin(h) * 1.4; at.y = 1.2; at.z += Math.cos(h) * 1.4; game.hero.placeAt(at, h + Math.PI); T.run(0.3); })()")
+        await ev("(() => { const p = game.director.folk.get('pip'), h = p.home, at = p.at.clone(); at.x += Math.sin(h) * 1.4; at.y = 1.2; at.z += Math.cos(h) * 1.4; game.hero.placeAt(at, h + Math.PI); T.run(0.3); })()")
         await pg.wait_for_function("game.input.hasMouse", timeout=5000) # the browser needs a moment to give the mouse back
         await key("KeyC"); await ev("T.run(0.2)"); hidden = await ev("[...game.director.folk.values()].filter(p => !p.figure.root.isEnabled()).map(p => p.id).join()")
         await pg.mouse.move(200, 300); await pg.mouse.down(); await pg.mouse.move(320, 300); await pg.mouse.up(); await pg.keyboard.press("Escape")
-        check("whoever stands in front of the mirror steps aside; Esc works after turning him", hidden == "nessa" and await ev("!game.mirror.isOpen && [...game.director.folk.values()].every(p => p.figure.root.isEnabled())"), hidden)
+        check("whoever stands in front of the mirror steps aside; Esc works after turning him", hidden == "pip" and await ev("!game.mirror.isOpen && [...game.director.folk.values()].every(p => p.figure.root.isEnabled())"), hidden)
         await open_title(); await pg.click("text=Continue as Rex"); await pg.wait_for_function("game.director && game.input.hasMouse", timeout=20000); await ev(HELPERS); back = await ev(look)
         check("a reload keeps body and clothes", back["beard"] and back["horns"] and await ev("[...S().worn].sort().join()") == "moustache,tuxedo", back)
         await key("KeyU"); await pg.click("#upgrades [data-do=refund]"); await pg.click("#upgrades [data-do=close]"); await ev("T.run(0.2)"); young = await ev(look)

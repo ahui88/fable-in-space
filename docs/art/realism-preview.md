@@ -31,11 +31,25 @@ Anthony: "Do the clinic."
 - **With today's look (B)** the old clinic stands there, with Doc in front of it.
 - **Test:** `scripts/clinic-test.py`.
 - **One kind of building:** the saloon's code is now for any building. `src/config/townData.ts` has the numbers, `src/world/houseShapes.ts` what's solid, `src/world/house.ts` doors, people and light. `scripts/buildings/shell.py` has walls and windows for all, `clinic.py` this one.
-- **The stack of pictures is full:** 32 layers is all the shader's numbering allows. The next building uses what's there, or the numbering gets more room first (`code` in `pack.py` and `built.ts`).
 
-**Not yet:** three houses stay closed (bunkhouse, store, office). Doc doesn't walk around or treat anybody. Patients don't talk.
+**Not yet:** Doc doesn't walk around or treat anybody. Patients don't talk.
 
 **Fixed on the way:** skin with and without pores shared one shader, whichever was made first. By chance, a body part could be missing after starting the game (`src/real/skin.ts`).
+
+## The Company Store (2026-12-27)
+Anthony: "Move on to the next building."
+
+- **You walk in** through two glass doors on springs. A bell rings. Closed, they keep the camera on your side.
+- **Nessa stands behind the counter** she comes with. Talk to her across it: the shop itself (clothes, presents, warranty, buying the store) is the same as before.
+- **What she sells is there to see:** hard hats, moustaches, shades, chocolates (mostly), plastic flowers, Form 27 (last one), motivational lunch, the warranty. Nearly all the axes are sold, as she says.
+- **The tuxedo is barely haunted:** it stands in the window and turns to you, but only while you aren't looking (`House.haunt`).
+- **Two customers:** one just looking, from 8 to 21. One waits at the refunds window (back in 5 years), day and night.
+- **On the other side of the street:** a house can be `turned` in `townData.ts`. Its numbers and its script stay the same.
+- **Pictures:** 41 layers now. The numbering has room for 64 (`code` in `pack.py` and `built.ts`: layer + 64 x shine). On Full and medium graphics they take about 380 MB of a graphics card's memory, on Light about 115. **Before a fifth building, they should be packed for the graphics card** (compressed textures), or share more.
+- **People's pictures got lighter:** they come in the size that fits the graphics setting (`setPeopleDetail` in `src/real/skin.ts`). All pictures together on Light: 839 MB, was 1,458.
+- **Test:** `scripts/store-test.py`.
+
+**Not yet:** you can't pick anything up or see the clothes on a mirror in there. The bunkhouse and the office stay closed.
 
 ## Rebuild the people
 `scripts/real-people/`: `cast.py` (who plays whom), `build.py` (Blender), `pack.mjs`, `moves.py`, `ground.py`. Publish build: `npx vite build -c vite.preview.config.ts`.

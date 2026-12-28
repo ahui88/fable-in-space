@@ -5,7 +5,7 @@
 // being there: the doors, who's in, and the light on people indoors.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { DOORS, isIndoors, type OpenHouse } from "../config/townData";
+import { DOORS, isIndoors, toHouse, toTown, turnOf, type OpenHouse } from "../config/townData";
 import type { Look } from "../config/looks";
 import mirrorUrl from "../assets/town/saloon-mirror.webp?url";
 import { Color3, HemisphericLight, Mesh, MeshBuilder, PointLight, StandardMaterial, Texture, Vector3, type AbstractMesh, type DirectionalLight, type PhysicsAggregate, type Scene, type ShadowGenerator } from "../core/babylon";
@@ -32,23 +32,29 @@ class SwingDoor {
   private angle = 0;
   private speed = 0;
   private pushed = 0;
-  constructor(private readonly mesh: Mesh, private readonly side: 1 | -1) {}
+  constructor(private readonly parts: Mesh[], private readonly side: 1 | -1, private readonly how: typeof DOORS.swing) {}
+
+  /** At rest: the camera stays on its side of a glass door. */
+  get isShut(): boolean {
+    return Math.abs(this.angle) < 0.08;
+  }
 
   /** @param walkers where people are: x in front of the doors, z along them */
   update(dt: number, walkers: { x: number; z: number }[]): boolean {
+    const { how } = this;
     let push = 0;
     let starts = false;
     for (const w of walkers) {
-      if (Math.abs(w.z) > 1.05 || Math.abs(w.x) > DOORS.swing.reach) continue;
+      if (Math.abs(w.z) > 1.05 || Math.abs(w.x) > how.reach) continue;
       if (this.pushed === 0) {
         this.pushed = w.x > 0 ? 1 : -1; // from outside it opens inward
         starts = true;
       }
-      const near = 1 - Math.abs(w.x) / DOORS.swing.reach;
-      push = Math.max(push, Math.min(1, near * 1.7) * DOORS.swing.open);
+      const near = 1 - Math.abs(w.x) / how.reach;
+      push = Math.max(push, Math.min(1, near * 1.7) * how.open);
     }
     if (push === 0) this.pushed = 0;
-    this.speed += (-DOORS.swing.spring * this.angle - DOORS.swing.drag * this.speed) * dt;
+    this.speed += (-how.spring * this.angle - how.drag * this.speed) * dt;
     this.angle += this.speed * dt;
     if (push > 0 && this.angle * this.pushed < push) {
       const before = this.angle;
@@ -57,7 +63,7 @@ class SwingDoor {
     }
     this.angle = Math.max(-1.6, Math.min(1.6, this.angle));
     // Both doors open the same way, so their hinges turn against each other.
-    this.mesh.rotation.y = this.angle * this.side;
+    for (const p of this.parts) p.rotation.y = this.angle * this.side;
     return starts;
   }
 }
@@ -109,6 +115,7 @@ export class House {
   private doorway: PhysicsAggregate | null = null;
   private doors: (SwingDoor | SlideDoor)[] = [];
   private fan: Mesh | null = null;
+  private haunted: Mesh | null = null;
   private readonly room: HemisphericLight;
   /** The two lamps nearest to you, for people. Walls and tables have theirs in the pictures of light. */
   private readonly lamps: PointLight[] = [];
@@ -153,11 +160,13 @@ export class House {
     if (this.isAsked) return;
     this.isAsked = true;
     const { house } = this;
-    const { at: AT, floor: F } = house;
-    const built = await loadBuilt(this.scene, house.name, new Vector3(...AT), house.colors.lamp, (p) => p !== "out", isLight, this.tint);
+    const { floor: F } = house;
+    const built = await loadBuilt(this.scene, house.name, new Vector3(...house.at), house.colors.lamp, (p) => p !== "out", isLight, this.tint);
     const mesh = (n: string) => built.parts.get(n) as Mesh;
-    this.doors = house.door.kind === "swing" ? [new SwingDoor(mesh("doorL"), 1), new SwingDoor(mesh("doorR"), 1)] : [new SlideDoor([mesh("doorL"), mesh("glassL")], -1), new SlideDoor([mesh("doorR"), mesh("glassR")], 1)];
+    this.doors = house.door.kind === "swing" ? [new SwingDoor([mesh("doorL")], 1, DOORS.swing), new SwingDoor([mesh("doorR")], 1, DOORS.swing)] : house.door.kind === "shop" ? [new SwingDoor([mesh("doorL"), mesh("glassL")], 1, DOORS.shop), new SwingDoor([mesh("doorR"), mesh("glassR")], 1, DOORS.shop)] : [new SlideDoor([mesh("doorL"), mesh("glassL")], -1), new SlideDoor([mesh("doorR"), mesh("glassR")], 1)];
     this.fan = built.parts.get("fan") ?? null;
+    this.haunted = built.parts.get("suit") ?? null;
+    built.root.rotation.y = turnOf(house);
     for (const n of ["out", "in", "room", "glass", "glassy"]) built.parts.get(n)?.freezeWorldMatrix();
     built.root.setEnabled(false);
     // Of all lights only the sun is real for the building itself. The others are in its pictures of light already.
@@ -165,12 +174,13 @@ export class House {
     this.makeSolids();
     this.makeBlockers();
     for (const p of house.patrons) {
-      const isWoman = p.id === "patron3";
+      const { isWoman } = p;
       const look: Look = { loose: true, body: isWoman ? "woman" : "man", skin: "#c98f6b", hair: "buzzed", hairColor: "#3a2a20", build: -0.6, age: 0, shirt: "#6a6a70", trousers: "#3c3a44", gloves: null, boots: "#2a2622", trim: "#2a2622", extras: [] };
       const figure = new Figure(this.people, look, p.id);
-      const spot = new Vector3(AT[0] + p.at[0], F + (p.up ?? 0), AT[2] + p.at[1]);
+      const [x, z] = toTown(house, p.at);
+      const spot = new Vector3(x, F + (p.up ?? 0), z);
       figure.root.position.copyFrom(spot);
-      figure.root.rotation.y = p.yaw;
+      figure.root.rotation.y = p.yaw + turnOf(house);
       if (p.does === "lies") figure.root.rotation.x = -Math.PI / 2;
       figure.play(p.does === "sits" ? "Sit" : "Stand");
       figure.root.setEnabled(false);
@@ -219,9 +229,11 @@ export class House {
 
   /** What you bump into. */
   private makeSolids(): void {
-    const { at: AT, floor: F, name } = this.house;
+    const { floor: F, name } = this.house;
     const add = (m: Mesh, at: Three, shape?: PhysicsShapeType): PhysicsAggregate => {
-      m.position.set(AT[0] + at[0], at[1], AT[2] + at[2]);
+      const [x, z] = toTown(this.house, [at[0], at[2]]);
+      m.position.set(x, at[1], z);
+      m.rotation.y += turnOf(this.house);
       m.isVisible = false;
       m.isPickable = false;
       const solid = shape === undefined ? makeStatic(m, this.scene) : makeStatic(m, this.scene, shape);
@@ -234,7 +246,7 @@ export class House {
       return m;
     };
     const { door } = this.house;
-    if (door.kind === "slide") this.doorway = add(box([0.1, 2.4, 2 * door.half]), [-0.15, F + 1.2, 0]);
+    if (door.kind !== "swing") this.doorway = add(box([0.1, 2.4, 2 * door.half]), [-0.15, F + 1.2, 0]);
     HOUSE_SHAPES[name].solids({
       box: (size, at, turn) => add(box(size, turn), at),
       round: (r, h, x, z) => add(MeshBuilder.CreateCylinder(`${name} solid`, { height: h, diameter: r * 2, tessellation: 16 }, this.scene), [x, F + h / 2, z], PhysicsShapeType.CYLINDER),
@@ -254,6 +266,7 @@ export class House {
     const m = Mesh.MergeMeshes(parts, true) as Mesh;
     m.name = `${this.house.name} blockers`;
     m.position.set(...this.house.at);
+    m.rotation.y = turnOf(this.house);
     const hidden = new StandardMaterial("throws shadows only", this.scene);
     hidden.disableColorWrite = true;
     hidden.disableDepthWrite = true;
@@ -285,7 +298,7 @@ export class House {
   update(dt: number, hour: number, dark: number, exposure: number, lit: readonly Lit[]): void {
     const { built, house } = this;
     if (!built || !this.isOn) return;
-    const { at: AT, floor: F } = house;
+    const { floor: F } = house;
     const { lamps, outside: more, day, shade, sun: share } = house.light;
     const { around, below } = house.colors;
     const sky = this.scene.getLightByName("skyLight") as HemisphericLight;
@@ -304,9 +317,12 @@ export class House {
     l.groundColor.set(...below);
 
     const you = lit[0]?.at ?? Vector3.ZeroReadOnly;
-    const near = house.lamps.map(([x, y, z]) => ({ at: [AT[0] + x, y, AT[2] + z] as Three, d: Math.hypot(AT[0] + x - you.x, AT[2] + z - you.z) })).sort((a, b) => a.d - b.d);
+    const [yx, yz] = toHouse(house, you.x, you.z);
+    const near = house.lamps.map(([x, y, z]) => ({ at: [x, y, z] as Three, d: Math.hypot(x - yx, z - yz) })).sort((a, b) => a.d - b.d);
     this.lamps.forEach((p, i) => {
-      p.position.set(...near[i].at);
+      const [x, y, z] = near[i].at;
+      const [a, b] = toTown(house, [x, z]);
+      p.position.set(a, y, b);
       p.intensity = 26 * same * Math.min(1, Math.max(0, (near[2].d - near[i].d) / 2 + (i === 0 ? 0.4 : 0)));
     });
 
@@ -316,7 +332,7 @@ export class House {
     for (const who of cast) {
       const isIn = !(who.isGone?.() ?? false) && this.holds(who.at);
       this.move(who, isIn);
-      const [x, z] = [who.at.x - AT[0], who.at.z - AT[2]];
+      const [x, z] = toHouse(house, who.at.x, who.at.z);
       if (!who.isGone?.() && Math.abs(x) < 2.4 && Math.abs(z) < 1.4) here.push({ x: x + 0.09, z });
       if (isIn && spot < this.spots.length) {
         const s = this.spots[spot++];
@@ -329,13 +345,14 @@ export class House {
     let opened = false;
     for (const d of this.doors) opened = d.update(Math.min(dt, 1 / 30), here) || opened;
     if (opened) this.onDoor();
-    if (this.doorway) this.doorway.shape.filterMembershipMask = this.doors.every((d) => d instanceof SlideDoor && d.isShut) ? LAYER.door : 0;
+    if (this.doorway) this.doorway.shape.filterMembershipMask = this.doors.every((d) => d.isShut) ? LAYER.door : 0;
     if (this.bed && house.wake) {
       // While you sit on the edge of the bed, it isn't solid: you'd be pushed off
       const w = house.wake.at;
-      const isOnEdge = Math.hypot(you.x - AT[0] - w[0], you.z - AT[2] - w[1]) < 0.36 && you.y < F + 0.35;
+      const isOnEdge = Math.hypot(yx - w[0], yz - w[1]) < 0.36 && you.y < F + 0.35;
       this.bed.shape.filterMembershipMask = isOnEdge ? 0 : LAYER.world;
     }
+    if (this.haunted && house.haunted) this.haunt(this.haunted, house.haunted, yx, yz, dt);
     if (this.fan) this.fan.rotation.y -= dt * 1.7;
     for (const p of this.patrons) {
       const isHere = (hour >= p.from && hour < p.to) || hour + 24 < p.to;
@@ -350,6 +367,19 @@ export class House {
       const hero = lit[0]?.at;
       if (hero && Math.hypot(hero.x - p.at.x, hero.z - p.at.z) < 24) p.figure.update(dt);
     }
+  }
+
+  /** A tuxedo in the shop window, previous owner unknown. It never moves. When you look. */
+  private haunt(suit: Mesh, [x, z]: readonly [number, number], yx: number, yz: number, dt: number): void {
+    const far = Math.hypot(yx - x, yz - z);
+    const camera = this.scene.activeCamera;
+    if (far > 11 || far < 0.6 || !camera) return;
+    const [a, b] = toTown(this.house, [x, z]);
+    const to = new Vector3(a, 1.2, b).subtractInPlace(camera.globalPosition).normalize();
+    if (Vector3.Dot(to, camera.getForwardRay(1).direction) > 0.45) return; // in the picture, or nearly
+    const wants = Math.atan2(-(yz - z), yx - x);
+    const turn = Math.atan2(Math.sin(wants - suit.rotation.y), Math.cos(wants - suit.rotation.y));
+    suit.rotation.y += Math.max(-3 * dt, Math.min(3 * dt, turn));
   }
 
   private lits = new Map<object, Lit>();

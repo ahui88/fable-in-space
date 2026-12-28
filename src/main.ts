@@ -76,7 +76,7 @@ import { isPlaytest, Playtest, tester } from "./playtest/playtest";
 import { Day } from "./real/day";
 import { ground } from "./real/body";
 import { realLook } from "./real/look";
-import { OPEN_HOUSES } from "./config/townData";
+import { OPEN_HOUSES, toTown, turnOf } from "./config/townData";
 import { House, type Lit } from "./world/house";
 import { buildTownGround, townHeight } from "./real/townGround";
 import { Passersby } from "./real/passersby";
@@ -132,7 +132,7 @@ async function start(): Promise<void> {
   };
   const panel = day && new PreviewPanel(day);
   const viewpointColor = () => viewAt(viewpoint.mood).color;
-  const houses = places ? OPEN_HOUSES.map((h) => new House(h, scene, level.shadows, people, viewpointColor, () => sounds.play(h.door.kind === "swing" ? "hinge" : "slide"))) : [];
+  const houses = places ? OPEN_HOUSES.map((h) => new House(h, scene, level.shadows, people, viewpointColor, () => sounds.play(({ swing: "hinge", slide: "slide", shop: "bell" } as const)[h.door.kind]))) : [];
   /** Where you used to wake up: beside the clinic, in the street. */
   let oldWake: Place["wake"] | null = null;
   const lit: Lit[] = [];
@@ -149,17 +149,21 @@ async function start(): Promise<void> {
       lit.push({ at: hero.root.position, meshes: () => hero.root.getChildMeshes() }, { at: dog.at, meshes: () => dog.parts });
     }
     for (const house of houses) {
-      const { at, floor, old, keeper, wake } = house.house;
+      const { floor, old, keeper, wake } = house.house;
+      const turn = turnOf(house.house);
       const isIn = isHere && house.isShown && house.holds(hero.feet);
       const wants = house.isReady && isHere && (realLook.on || isIn);
-      const spot = ([x, z]: readonly [number, number], y: number) => new Vector3(at[0] + x, y, at[2] + z);
+      const spot = (p: readonly [number, number], y: number) => {
+        const [x, z] = toTown(house.house, p);
+        return new Vector3(x, y, z);
+      };
       if (wants !== house.isShown && isHere) {
         house.show(wants);
         if (!wants) house.empty();
         here.show(old, !wants);
-        here.people[keeper.id] = wants ? { at: spot(keeper.at, floor), yaw: keeper.yaw } : { at: new Vector3(keeper.before.at[0], 0, keeper.before.at[1]), yaw: keeper.before.yaw };
+        here.people[keeper.id] = wants ? { at: spot(keeper.at, floor), yaw: keeper.yaw + turn } : { at: new Vector3(keeper.before.at[0], 0, keeper.before.at[1]), yaw: keeper.before.yaw };
         oldWake ??= here.wake;
-        if (wake) here.wake = wants ? { at: spot(wake.at, floor + 1), yaw: wake.yaw, view: wake.view, sits: true } : oldWake;
+        if (wake) here.wake = wants ? { at: spot(wake.at, floor + 1), yaw: wake.yaw + turn, view: wake.view + turn, sits: true } : oldWake;
         director?.resettle(keeper.id);
       } else if (!isHere && house.isShown) house.show(false);
       const owner = director?.folk.get(keeper.id);

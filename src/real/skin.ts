@@ -1,6 +1,7 @@
 // REAL SKIN — materials for lifelike people: skin that lets light in, wet eyes, hair in strands, cloth from photographs.
 import { Color3, Texture, type Scene } from "../core/babylon";
 import { MaterialPluginBase, RawTexture, PBRMaterial, type MaterialDefines, type UniformBuffer } from "../core/babylonModels";
+import type { Graphics } from "../look/film";
 
 const files = import.meta.glob("../assets/real/*.webp", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 export interface RealPart { name: string; alpha: boolean; normal: boolean; shine: boolean }
@@ -75,11 +76,45 @@ function pores(scene: Scene): RawTexture {
   return poreMap;
 }
 
+/**
+ * People's pictures are the most this game keeps on a graphics card: 22 MB for one large face. So they
+ * come in the size that fits the graphics setting, and change when it does.
+ */
+interface Picture { t: Texture; url: string; now: number; most: Record<Graphics, number> }
+const pictures: Picture[] = [];
+let level: Graphics = "medium";
+
+async function show(p: Picture): Promise<void> {
+  if (!pictures.includes(p)) pictures.push(p);
+  const image = new Image();
+  image.src = p.url;
+  await image.decode();
+  const size = Math.min(p.most[level], image.naturalWidth);
+  if (size === p.now) return;
+  p.now = size;
+  const plain = { premultiplyAlpha: "none", colorSpaceConversion: "none" } as const;
+  const small = await createImageBitmap(image, size < image.naturalWidth ? { ...plain, resizeWidth: size, resizeHeight: Math.round((size * image.naturalHeight) / image.naturalWidth), resizeQuality: "high" } : plain);
+  p.t.updateURL(`${p.url}#${size}`, small, () => small.close());
+}
+
+/** A few at a time: nobody should notice. */
+export async function setPeopleDetail(to: Graphics): Promise<void> {
+  if (to === level) return;
+  level = to;
+  for (const p of [...pictures]) {
+    if (level !== to) return; // changed again meanwhile
+    await show(p).catch((e) => console.warn("A picture didn't load", e));
+  }
+}
+
 export function realMaterials(who: string, parts: RealPart[], scene: Scene): Map<string, PBRMaterial> {
   const picture = (part: string, kind: string, color: boolean): Texture | null => {
     const url = files[`../assets/real/${who}-${part}-${kind}.webp`];
     if (!url) return null;
-    const t = new Texture(url, scene, false, false);
+    const t = new Texture(null, scene, false, false);
+    const face = part === "head" && kind === "col";
+    const isExtra = /^(walker|patron|patient|shopper)/.test(who);
+    void show({ t, url, now: 0, most: { light: face ? 1024 : 512, medium: face && isExtra ? 1024 : 2048, full: face && isExtra ? 1024 : 2048 } }).catch((e) => console.warn(`${who}'s ${part} didn't load`, e));
     t.gammaSpace = color;
     t.anisotropicFilteringLevel = 8;
     return t;

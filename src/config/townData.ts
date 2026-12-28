@@ -12,13 +12,15 @@ export interface OpenHouse {
   old: string;
   /** Where the middle of the front wall stands in the town. */
   at: Three;
+  /** On the other side of the street: its front looks west instead of east. */
+  turned?: boolean;
   halfWidth: number;
   depth: number;
   /** The floor and the porch are this high above the street. */
   floor: number;
   porch: number;
-  /** Half its width. "swing": on springs, like a saloon. "slide": into the wall, unless it sticks. */
-  door: { kind: "swing" | "slide"; half: number };
+  /** Half its width. "swing": on springs, like a saloon. "slide": into the wall, unless it sticks. "shop": glass, with a bell. */
+  door: { kind: "swing" | "slide" | "shop"; half: number };
   /** Who it belongs to: where they stand now, and where they stood in the street. */
   keeper: { id: PersonId; at: Two; yaw: number; before: { at: Two; yaw: number } };
   /** Lamps, for people: x, height, z. Walls and furniture have theirs in the pictures of light. */
@@ -28,9 +30,11 @@ export interface OpenHouse {
   /** Colors: of the lamps themselves, of what they throw on people, and of what comes back from the floor. */
   colors: { lamp: Three; onPeople: Three; around: Three; below: Three };
   /** Customers. Seats are where their chairs are. `from`, `to`: hours they're in. "lies": `up` is how high the bed is. */
-  patrons: { id: string; at: Two; yaw: number; does: "stands" | "sits" | "lies"; up?: number; from: number; to: number }[];
+  patrons: { id: string; isWoman?: boolean; at: Two; yaw: number; does: "stands" | "sits" | "lies"; up?: number; from: number; to: number }[];
   /** Where you wake up after a knockout: on the edge of a bed. */
   wake?: { at: Two; yaw: number; view: number };
+  /** Clothes nobody is wearing. They turn to you while you aren't looking. */
+  haunted?: Two;
   /** A mirror with a painted reflection: the middle of its glass. */
   mirror?: Three;
   light: {
@@ -51,6 +55,7 @@ export interface OpenHouse {
 export const DOORS = {
   /** How far they open, how stiff the spring is, how soon it gets tired. */
   swing: { reach: 0.8, open: 1.45, spring: 46, drag: 2.6 },
+  shop: { reach: 1.0, open: 1.5, spring: 13, drag: 5.5 },
   /** From how far they see you, how far and how fast they slide, and where the right one gets stuck, for how long. */
   slide: { reach: 2.2, open: 0.93, speed: 3.4, jam: 0.46, stuck: 0.7 },
 };
@@ -71,7 +76,7 @@ export const STRAW: OpenHouse = {
   patrons: [
     { id: "patron1", at: [-3.19, 3.68], yaw: 2.21, does: "sits", from: 10, to: 26 },
     { id: "patron2", at: [-6.02, -1.95], yaw: -Math.PI / 2 + 0.25, does: "stands", from: 15, to: 25 },
-    { id: "patron3", at: [-1.55, -3.05], yaw: -Math.PI / 2, does: "sits", from: 17, to: 27 },
+    { id: "patron3", isWoman: true, at: [-1.55, -3.05], yaw: -Math.PI / 2, does: "sits", from: 17, to: 27 },
   ],
   mirror: [-8.965, 1.925, -0.835],
   light: { lamps: 2.6, outside: 2.6, day: 4.5, shade: 1.9, sun: 0.16 },
@@ -98,12 +103,44 @@ export const CLINIC: OpenHouse = {
   light: { lamps: 2.0, outside: 2.6, day: 4.5, shade: 1.6, sun: 0.16 },
 };
 
-export const OPEN_HOUSES: readonly OpenHouse[] = [STRAW, CLINIC];
+export const STORE: OpenHouse = {
+  name: "store",
+  old: "old store",
+  at: [9, 0, -10.5],
+  turned: true,
+  halfWidth: 4.9,
+  depth: 8.8,
+  floor: 0.16,
+  porch: 1.7,
+  door: { kind: "shop", half: 0.95 },
+  keeper: { id: "nessa", at: [-7.3, -0.45], yaw: Math.PI / 2, before: { at: [6.9, -11], yaw: -Math.PI / 2 } },
+  lamps: [[-2.6, 2.5, -3.6], [-2.6, 2.5, -0.5], [-2.2, 2.5, 2.6], [-5.2, 2.5, 2.2], [-6.1, 2.8, -1]],
+  porchLamps: [[0.4, 2.2, -1.32], [0.4, 2.2, 1.32]],
+  colors: { lamp: [1, 0.84, 0.62], onPeople: [1, 0.89, 0.74], around: [0.54, 0.48, 0.4], below: [0.18, 0.15, 0.12] },
+  patrons: [
+    { id: "shopper1", isWoman: true, at: [-2.75, -1.5], yaw: Math.PI, does: "stands", from: 8, to: 21 },
+    { id: "shopper2", at: [-7.6, 3.05], yaw: -Math.PI / 2, does: "stands", from: 0, to: 24 },
+  ],
+  haunted: [-0.95, 3.1],
+  light: { lamps: 2.3, outside: 2.6, day: 4.5, shade: 1.9, sun: 0.16 },
+};
+
+export const OPEN_HOUSES: readonly OpenHouse[] = [STRAW, CLINIC, STORE];
+
+/** How far a house is turned, for whoever and whatever is in it. */
+export const turnOf = (h: OpenHouse): number => (h.turned ? Math.PI : 0);
+/** From the town's meters to the house's own, measured from its front door. */
+export const toHouse = (h: OpenHouse, x: number, z: number): Two => (h.turned ? [h.at[0] - x, h.at[2] - z] : [x - h.at[0], z - h.at[2]]);
+/** And back. */
+export const toTown = (h: OpenHouse, [x, z]: readonly [number, number]): Two => (h.turned ? [h.at[0] - x, h.at[2] - z] : [h.at[0] + x, h.at[2] + z]);
 
 /** Is this spot under one of their roofs? */
 export const isIndoors = (h: OpenHouse, p: { x: number; z: number }): boolean => {
-  const x = p.x - h.at[0];
-  return x < 0 && x > -h.depth && Math.abs(p.z - h.at[2]) < h.halfWidth;
+  const [x, z] = toHouse(h, p.x, p.z);
+  return x < 0 && x > -h.depth && Math.abs(z) < h.halfWidth;
 };
 /** Is this spot on one of their floors or porches? The street's bumps end here. */
-export const isOnFloor = (x: number, z: number): boolean => OPEN_HOUSES.some((h) => x - h.at[0] < h.porch + 0.5 && x - h.at[0] > -h.depth - 0.2 && Math.abs(z - h.at[2]) < h.halfWidth + 0.1);
+export const isOnFloor = (x: number, z: number): boolean => OPEN_HOUSES.some((h) => {
+  const [a, b] = toHouse(h, x, z);
+  return a < h.porch + 0.5 && a > -h.depth - 0.2 && Math.abs(b) < h.halfWidth + 0.1;
+});

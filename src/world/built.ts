@@ -147,7 +147,7 @@ class BuiltPlugin extends MaterialPluginBase {
         #endif
         vec3 builtBase; vec4 builtFacts; vec4 builtL; float builtShines;`,
       CUSTOM_FRAGMENT_BEFORE_LIGHTS: `{
-        float code = floor(vBuiltCode + 0.5); builtShines = floor(code / 32.0); float layer = code - builtShines * 32.0;
+        float code = floor(vBuiltCode + 0.5); builtShines = floor(code / 64.0); float layer = code - builtShines * 64.0;
         vec2 uv = vBuiltAt.xy;
         builtBase = texture(builtColor, vec3(uv, layer)).rgb; builtBase = pow(builtBase, vec3(2.2));
         float gray = dot(builtBase, vec3(0.3, 0.59, 0.11)); builtBase = max(mix(vec3(gray), builtBase, builtMore.x), 0.0);
@@ -239,7 +239,7 @@ export async function loadBuilt(scene: Scene, name: string, at: Vector3, lamp: r
     const positions = Float32Array.from(take((o) => new Int16Array(packed, o, n * 3), n * 6), (v) => v / 2000);
     const normals = Float32Array.from(take((o) => new Int8Array(packed, o, n * 3), n * 3), (v) => v / 127);
     const uv = take((o) => new Int16Array(packed, o, n * 2), n * 4);
-    const codes = Float32Array.from(take((o) => new Uint8Array(packed, o, n), n));
+    const codes = Float32Array.from(take((o) => new Uint16Array(packed, o, n), n * 2));
     const lit = Float32Array.from(take((o) => new Uint8Array(packed, o, n * 4), n * 4), (v) => v / 255);
     const spots = take((o) => new Uint16Array(packed, o, n * 2), n * 4);
     const indices = take((o) => (p.wide ? new Uint32Array(packed, o, p.indices) : new Uint16Array(packed, o, p.indices)), p.indices * (p.wide ? 4 : 2));

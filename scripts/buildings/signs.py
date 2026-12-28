@@ -88,3 +88,44 @@ def clinic(N):
     a=np.frombuffer(bytes(s.get_data()),np.uint8).reshape(N,N,4)[:,:,2::-1].astype(np.float32).copy(); PH=os.environ.get('POLYHAVEN','/home/claude/ph'); r=np.asarray(Image.open(glob.glob(PH+'/*/rusty_metal_04/1k/*diff*')[0]).convert('L').resize((N,N))).astype(np.float32)/255; m=np.zeros((N,N),np.float32)
     for n in('clinic','ambulance','quiet','oxygen','drawer'): x,y,w,h=R[n]; m[y:y+h,x:x+w]=1
     chip=np.clip((r-.6)*5,0,1)*m*.5; a=a*(1-chip[...,None])+np.array([110,86,66.])*chip[...,None]; return np.clip(a+np.random.default_rng(3).normal(0,4,(N,N,1)),0,255).astype(np.uint8),C
+
+S3=[('storename',0,0,1024,190),('refunds',0,200,300,90),('back5',0,300,300,130),('sale',310,200,340,230),('open3',660,200,360,90),('looking',660,300,175,130),('bags',845,300,175,130),('tux',0,440,200,250),('hats',210,440,250,110),('tache',210,560,250,250),('shades',470,440,250,110),('warranty',470,560,250,330),('lunch',730,440,140,120),('choco',880,440,140,120),('form27',730,570,140,190),('axes',880,570,140,80),('fitting',880,660,140,100),('break3',730,770,290,120),('beans',0,700,100,100),('water3',105,700,100,100),('soup',0,810,100,100),('paste',105,810,100,100),('fresh',210,820,250,70),('month',0,920,200,104),('flowers',210,900,250,60),('fits',470,900,250,60),('barcode',730,900,140,60),('sold',880,900,140,60)]
+def store(N):
+    s=cairo.ImageSurface(cairo.FORMAT_RGB24,N,N); c=cairo.Context(s); C={n:[x/N,y/N,w/N,h/N] for n,x,y,w,h in S3}; R={n:(x,y,w,h) for n,x,y,w,h in S3}; SE,SA,RY='DejaVu Serif','DejaVu Sans','Rye'
+    def col(h): c.set_source_rgb(*[int(h[i:i+2],16)/255 for i in(1,3,5)])
+    def text(t,cx,y,z,h,font=SA,w=None,b=1):
+        c.select_font_face(font,0,b); c.set_font_size(z); e=c.text_extents(t)
+        if w and e[2]>w: z*=w/e[2]; c.set_font_size(z); e=c.text_extents(t)
+        col(h); c.move_to(cx-e[2]/2-e[0],y); c.show_text(t); c.new_path()
+    def ground(n,h,*lines,edge=None):
+        """lines: (words, height from the top, size, color, font, bold)"""
+        x,y,w,hh=R[n]; col(h); c.rectangle(x,y,w,hh); c.fill()
+        if edge: col(edge); c.set_line_width(4); c.rectangle(x+9,y+9,w-18,hh-18); c.stroke()
+        for t,dy,z,k,f,b in lines: text(t,x+w/2,y+dy,z,k,f,w-(30 if edge else 14),b)
+        return x,y,w,hh
+    RED,INK,CR,BL,TE='#a8301f','#2a2420','#efe6d2','#24507a','#1d4a48'
+    ground('storename',TE,('COMPANY STORE',112,92,'#f0dfae',RY,0),('Everything you need, at prices you’ll remember',158,27,'#d8cfae',SE,0),edge='#c9a24e')
+    ground('refunds',RED,('REFUNDS',62,50,CR,RY,0)); ground('back5',CR,('BACK IN',48,30,INK,SA,1),('5 YEARS',98,46,RED,SA,1))
+    ground('sale','#e8c23a',('SALE!',84,76,RED,RY,0),('WAS 10',140,38,INK,SA,1),('NOW 12',196,48,RED,SA,1)); ground('open3',CR,('YES, WE’RE OPEN',42,32,BL,SA,1),('So is your wallet.',72,20,INK,SE,0))
+    ground('looking',CR,('LOOKING',42,26,INK,SA,1),('3 credits',88,34,RED,RY,0),('(was a joke)',114,14,INK,SE,0)); ground('bags',CR,('BAGS: 8',50,32,INK,SA,1),('The bag is for',86,16,INK,SE,0),('the receipt.',108,16,INK,SE,0))
+    ground('tux','#f2ead2',('TUXEDO',64,38,INK,RY,0),('barely',104,24,INK,SE,0),('haunted',132,24,INK,SE,0),('220',196,48,RED,SA,1),('Do not make eye contact.',228,12,INK,SE,0),edge='#8a7448')
+    ground('hats','#e8c23a',('HARD HATS  30',48,29,INK,SA,1),('Protects your image.',84,19,INK,SE,0)); ground('shades','#1c1c22',('EXECUTIVE SHADES  45',46,22,'#f0dfae',SA,1),('Management wears two pairs.',82,16,'#d8cfae',SE,0))
+    x,y,w,h=ground('tache','#f2ead2',('PREMIUM MOUSTACHES',40,20,INK,RY,0),('60 each. No returns. No questions.',232,13,INK,SE,0))
+    for i in range(3):
+        for j,k in enumerate(('#2a1c14','#7a4a24')):
+            cx,cy=x+68+j*114,y+78+i*50; col(k); c.new_path(); q=1-.12*i; c.move_to(cx,cy-6*q)
+            for sx in(1,-1): c.move_to(cx,cy-6*q); c.curve_to(cx+sx*14*q,cy-20*q,cx+sx*30*q,cy-2*q,cx+sx*(44 if i!=1 else 40)*q,cy-(12 if i!=1 else -10)*q); c.curve_to(cx+sx*36*q,cy+14*q,cx+sx*12*q,cy+16*q,cx,cy+5*q); c.close_path()
+            c.fill()
+    ground('warranty',BL,('EXTENDED',58,34,'#eaf6ff',SA,1),('WARRANTY',98,34,'#eaf6ff',SA,1),('+25 health',150,28,'#ffd27a',SA,1),('Covers most of what will',196,16,'#cfe2f0',SE,0),('happen to you.',218,16,'#cfe2f0',SE,0),('150',276,46,'#ffd27a',SA,1),('Small print: all of it.',310,11,'#cfe2f0',SE,0))
+    ground('lunch','#d8642c',('MOTIVATIONAL',38,17,'#fff2d8',SA,1),('LUNCH',70,30,'#fff2d8',RY,0),('Don’t ask.',100,14,'#fff2d8',SE,0)); ground('choco','#5a2c1c',('CHOCOLATES',50,18,'#f0cf8a',RY,0),('mostly',84,18,'#f0cf8a',SE,0))
+    x,y,w,h=ground('form27','#f6f2e6',('FORM 27',38,24,INK,SA,1),('LAST ONE',172,20,RED,SA,1)); col('#8a8478'); [c.rectangle(x+16,y+56+i*13,108-(i%3)*18,2) for i in range(7)]; c.fill()
+    ground('axes',CR,('AXES',42,34,RED,RY,0),('In case of no emergency.',66,11,INK,SE,0)); ground('fitting',CR,('FITTING ROOM',42,18,INK,SA,1),('Nothing fits.',76,17,INK,SE,0))
+    ground('break3',CR,('YOU BREAK IT,',36,24,INK,SA,1),('YOU OWE IT,',66,24,INK,SA,1),('YOU STAY.',100,30,RED,SA,1))
+    for n,g,i,t,u in(('beans','#c4452c','#ffe9c0','BEANS','allegedly'),('water3','#3a7a9a','#eaf6ff','WATER','just add water'),('soup','#e0b040','#3a2010','SOUP','40% soup'),('paste','#6a8a4a','#f4f0d8','PASTE','(lunch)')): ground(n,g,(t,50,26,i,RY,0),(u,80,14,i,SE,0))
+    ground('fresh','#2f6a48',('FRESH(ISH)',48,38,'#f0f0e0',RY,0)); ground('month',CR,('EMPLOYEE OF THE MONTH',30,13,INK,SA,1),('NESSA',64,30,BL,RY,0),('(There is one employee.)',90,12,INK,SE,0)); ground('flowers','#f2d8e0',('FLOWERS  15',28,22,'#8a2c4a',SA,1),('plastic, eternal',50,15,'#8a2c4a',SE,0))
+    ground('fits',CR,('ONE SIZE FITS MOST',26,19,INK,SA,1),('MOST FITS BADLY',50,19,RED,SA,1)); x,y,w,h=ground('barcode','#f6f2e6'); rg=np.random.default_rng(5); col('#1c1c20'); q=x+10
+    while q<x+126: b=int(rg.integers(1,5)); c.rectangle(q,y+8,b,38); q+=b+int(rg.integers(2,5))
+    c.fill(); ground('sold',RED,('SOLD (9)',40,26,CR,SA,1))
+    a=np.frombuffer(bytes(s.get_data()),np.uint8).reshape(N,N,4)[:,:,2::-1].astype(np.float32).copy(); PH=os.environ.get('POLYHAVEN','/home/claude/ph'); r=np.asarray(Image.open(glob.glob(PH+'/*/rusty_metal_04/1k/*diff*')[0]).convert('L').resize((N,N))).astype(np.float32)/255; m=np.zeros((N,N),np.float32)
+    for n in('storename','refunds','sale','fresh','axes'): x,y,w,h=R[n]; m[y:y+h,x:x+w]=1
+    chip=np.clip((r-.6)*5,0,1)*m*.5; a=a*(1-chip[...,None])+np.array([110,86,66.])*chip[...,None]; return np.clip(a+np.random.default_rng(3).normal(0,4,(N,N,1)),0,255).astype(np.uint8),C

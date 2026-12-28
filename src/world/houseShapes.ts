@@ -5,7 +5,7 @@
 // numbers as in scripts/buildings/<name>.py.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { CLINIC, STRAW, type OpenHouse } from "../config/townData";
+import { CLINIC, STORE, STRAW, type OpenHouse } from "../config/townData";
 
 export type Three = [number, number, number];
 export interface Solids {
@@ -178,4 +178,74 @@ const clinic: HouseShape = {
   },
 };
 
-export const HOUSE_SHAPES: Record<string, HouseShape> = { saloon, clinic };
+const store: HouseShape = {
+  solids: (put) => {
+    const { box, round } = put;
+    const { halfWidth: W, depth: D, floor: F } = STORE;
+    shell(STORE, put, 5.6, 4.4, 2.55);
+    box([D, 0.4, 2 * W], [-D / 2, 3.71, 0]); // the ceiling
+    box([D + 0.4, 0.2, 2 * W], [-D / 2, 4.25, 0], [0, 0, 0.075]);
+    box([2.05, 0.1, 2 * W], [1.05, 3.05, 0], [0, 0, -0.353]); // the awning
+    // The counter, and the shelves behind it
+    box([0.7, 1.05, 4.97], [-6.15, F + 0.52, -1.075]);
+    box([0.42, 2.65, 6.3], [-8.43, F + 1.32, -1.4]);
+    box([0.34, 0.1, 1.64], [-8.48, 1.07, 3.05]);
+    // The middle
+    box([2.82, 2.1, 0.62], [-2.93, F + 1.05, -2.35]);
+    box([0.5, 0.5, 0.75], [-4.85, F + 0.25, -2.35]);
+    box([1.95, 1.1, 0.92], [-3, F + 0.55, 2.45]);
+    round(0.12, 0.6, -3.95, 3.2);
+    round(0.12, 0.6, -3.65, 3.4);
+    // Along the walls
+    box([0.66, 1, 2.72], [-0.55, F + 0.5, -2.95]);
+    round(0.46, 1.8, -0.95, 3.1);
+    box([1.4, 2.1, 0.62], [-6.1, F + 1.05, 4.41]);
+    box([1.26, 2.4, 1.2], [-4.25, F + 1.2, 4.14]);
+    box([0.95, 1.3, 0.5], [-7.3, F + 0.65, -4.4]);
+    round(0.36, 1.2, -1, -4.3);
+    round(0.25, 0.35, -0.72, 1.38);
+    round(0.2, 0.6, -5.3, 2.9);
+    // The boardwalk, and beside the house
+    box([0.68, 1.2, 1.85], [0.62, F + 0.6, 3]);
+    round(0.36, 1.1, 0.6, -3);
+    for (const [x, z] of [[0.45, -4.35], [0.45, -3.92], [0.85, -4.2]]) round(0.19, 0.55, x, z);
+    round(0.15, 0.6, 1.35, 4.4);
+    round(0.42, 1.3, 2.3, -1.8);
+    round(0.5, 0.5, -1.4, -W - 0.45);
+    round(0.55, 0.45, -2.65, -W - 0.42);
+    round(0.35, 0.9, -4.2, -W - 0.5);
+  },
+  blockers: (box) => {
+    const { halfWidth: W, depth: D, floor: F } = STORE;
+    const windows: Hole[] = [[-4.35, -1.6, 0.75, 2.7], [1.6, 4.35, 0.75, 2.7]];
+    wall(-W, W, 4.4, [[-0.84, -0.1, F + 1.04, 2.38], [0.1, 0.84, F + 1.04, 2.38], ...windows], (a, b, c, d) => box([T, d - c, b - a], [-0.1, (c + d) / 2, (a + b) / 2]));
+    wall(-D, 0, 3.95, [[-7.8, -6.7, 1.75, 2.75]], (a, b, c, d) => box([b - a, d - c, T], [(a + b) / 2, (c + d) / 2, -(W - 0.09)]));
+    wall(-D, 0, 3.95, [[-6.9, -5.5, 2, 2.85]], (a, b, c, d) => box([b - a, d - c, T], [(a + b) / 2, (c + d) / 2, W - 0.09]));
+    box([T, 4.3, 2 * W], [-D + 0.1, 1.75, 0]);
+    box([0.08, 1.2, 2 * W + 0.3], [0.08, 4.8, 0]);
+    box([0.08, 0.45, 7.4], [0.08, 5.6, 0]);
+    box([D + 0.3, 0.1, 2 * W + 0.5], [-D / 2 - 0.15, 4.56 - (0.075 * D) / 2, 0], 0.075);
+    // Window bars
+    for (const c of [-2.975, 2.975]) {
+      for (let i = 1; i < 3; i++) box([0.05, 1.95, 0.035], [-0.06, 1.72, c - 1.375 + i * 0.917]);
+      box([0.05, 0.035, 2.75], [-0.06, 1.72, c]);
+    }
+    // The awning, and what's under it
+    box([2.05, 0.04, 2 * W - 0.1], [1.05, 3.03, 0], -0.353);
+    box([0.03, 0.22, 2 * W - 0.1], [2.0, 2.6, 0]);
+    box([0.6, 0.18, 1.8], [0.6, F + 0.75, 3], 0.4);
+    box([0.03, 0.26, 1.7], [0.38, F + 1.2, 3]);
+    box([0.6, 0.9, 0.6], [0.6, F + 0.45, -3]);
+    box([0.1, 1.2, 0.85], [2.3, 0.75, -1.8]);
+    // Furniture the sun can reach
+    for (const y of [0.43, 0.92, 1.41, 1.9]) box([2.75, 0.05, 0.56], [-2.93, F + y, -2.35]);
+    box([2.6, 0.25, 0.35], [-2.93, F + 1.05, -2.35]);
+    box([0.62, 0.5, 2.7], [-0.55, F + 0.32, -2.95]);
+    box([1.9, 0.05, 0.9], [-3, F + 0.76, 2.45]);
+    box([0.4, 1.4, 0.4], [-0.95, F + 0.85, 3.1]);
+    box([1.2, 1.8, 0.04], [-4.25, F + 1.43, 3.55]);
+    box([0.6, 1.05, 4.9], [-6.15, F + 0.52, -1.075]);
+  },
+};
+
+export const HOUSE_SHAPES: Record<string, HouseShape> = { saloon, clinic, store };

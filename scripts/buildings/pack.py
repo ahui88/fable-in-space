@@ -16,7 +16,7 @@ for n,s in shapes.items():
     base=np.floor(uv.reshape(-1,2)[np.concatenate([[0],np.cumsum(s['size'])[:-1]])]); uv=uv-np.repeat(base,s['size'],0) # no far-away numbers
     spot=s['uv2'] if s['uv2'] is not None else np.full((N,2),-1.); 
     if s['uv2'] is not None: spot=np.stack([spot[:,0],1-spot[:,1]],1)
-    glow=np.minimum(7,s['glow']); code=s['layer']+32*glow
+    glow=np.minimum(7,s['glow']); code=s['layer']+64*glow
     most=float(np.abs(uv).max())+1e-3; D=np.concatenate([np.round(pos[:,[0,2,1]]*2000),np.round(s['normal'][:,[0,2,1]]*127),np.round(uv/most*32767),code[:,None],np.round(lit*255),np.round(np.where(spot<0,0,spot)*65535)],1).astype(np.int64)
     # Corners -> triangles
     at=np.concatenate([[0],np.cumsum(s['size'])[:-1]]); tri=[]
@@ -26,7 +26,7 @@ for n,s in shapes.items():
     # In the order they're used: packs smaller, draws faster
     first=np.full(len(q),len(inv)); np.minimum.at(first,inv,np.arange(len(inv))); order=np.argsort(first); back=np.empty_like(order); back[order]=np.arange(len(order)); q=q[order]; inv=back[inv]
     parts.append(dict(name=n,corners=len(q),indices=len(inv),wide=bool(len(q)>65535),most=round(most,5),at=[s['at'][0],s['at'][2],s['at'][1]],mapped=s['uv2'] is not None))
-    for a,b,t in((0,3,np.int16),(3,6,np.int8),(6,8,np.int16),(8,9,np.uint8),(9,13,np.uint8),(13,15,np.uint16)): blob+=pad(q[:,a:b].astype(t).tobytes())
+    for a,b,t in((0,3,np.int16),(3,6,np.int8),(6,8,np.int16),(8,9,np.uint16),(9,13,np.uint8),(13,15,np.uint16)): blob+=pad(q[:,a:b].astype(t).tobytes())
     blob+=pad(inv.astype(np.uint32 if len(q)>65535 else np.uint16).tobytes()); print(n,len(q),'corners',len(inv)//3,'triangles')
 h=json.dumps(parts).encode(); h+=b' '*(-len(h)%4); z=gzip.compress(np.uint32(len(h)).tobytes()+h+blob,9,mtime=0); open(f'{OUT}{NAME}.bin','wb').write(z); print(len(z)//1024,'KB')
 for k,m in(('lamps',BR),('sky',1.)):
