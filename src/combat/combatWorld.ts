@@ -20,12 +20,14 @@ import { Enemy } from "../enemies/enemy";
 import type { EnemyModels } from "../enemies/enemyModels";
 import { Navigation } from "../enemies/nav";
 import { LABEL_WIDTH, Stickers } from "../enemies/stickers";
+import { Drain, DrainKit } from "../fx/drain";
 import type { Effects } from "../fx/effects";
 import type { SoundName, Sounds } from "../fx/sounds";
 import type { Hud } from "../ui/hud";
 import type { Level } from "../world/levelKit";
 import type { HeroFighter } from "./heroFighter";
 import { flatDistance, inSweep, lineHitsCapsule, yawTo } from "./targeting";
+import { turnSlots, whirlVelocity, withinReach } from "./whirl";
 import type { Style } from "./xp";
 
 const CYAN = new Color3(0.4, 0.9, 1);
@@ -63,16 +65,17 @@ interface Bolt {
 }
 
 interface Well {
+  /** The middle, on the floor. */
+  ground: Vector3;
+  /** Where the pull comes from: a little above the floor. */
   position: Vector3;
-  velocity: Vector3;
-  rangeLeft: number;
-  /** Seconds since it opened, or null while still flying. */
-  open: number | null;
-  caught: Set<Enemy>;
+  /** Seconds since it opened. Below 0 it's still on its way. */
+  open: number;
+  /** Who is caught, and where on the circle (radians). */
+  caught: Map<Enemy, number>;
   /** Bigger with an upgrade: multiplies both the pull and the blast. */
   size: number;
-  core: Mesh;
-  ring: Mesh;
+  look: Drain;
 }
 
 interface Hit {
@@ -153,8 +156,10 @@ export class CombatWorld {
   private goldBoltMat: StandardMaterial;
   private streaks = new Map<Gun, Mesh>();
   private goldStreakMat: StandardMaterial | null = null;
-  private coreMat: StandardMaterial;
-  private ringMat: StandardMaterial;
+  private seedMat: StandardMaterial;
+  /** Geysers that are still running. The fight is already done with them. */
+  private geysers: Drain[] = [];
+  private drains: DrainKit;
 
   constructor(
     private readonly scene: Scene,
@@ -170,8 +175,8 @@ export class CombatWorld {
     this.setLevel(level);
     this.enemyBoltMat = this.glow("enemyBolt", RED);
     this.goldBoltMat = this.glow("goldBolt", new Color3(1, 0.8, 0.25));
-    this.coreMat = this.glow("wellCore", new Color3(0.05, 0, 0.12));
-    this.ringMat = this.glow("wellRing", VIOLET);
+    this.seedMat = this.glow("wellSeed", VIOLET);
+    this.drains = new DrainKit(scene, this.rays);
   }
 
   private readonly practice = new PracticeLog();
@@ -181,6 +186,8 @@ export class CombatWorld {
   /** The hero has gone somewhere else. */
   setLevel(level: Level): void {
     this.clearWave();
+    for (const w of this.wells) w.look.dispose();
+    this.wells = [];
     this.level = level;
     let nav = this.navs.get(level);
     if (!nav) this.navs.set(level, (nav = new Navigation(this.rays, level.halfSize, level.navCenter)));
@@ -421,22 +428,54 @@ export class CombatWorld {
     b.mesh.scaling.setAll(1.35);
   }
 
-  throwWell(feet: Vector3, yaw: number): void {
-    const hand = this.hand(feet, yaw);
-    const toTarget = this.aim(feet).point.subtract(hand);
-    const core = MeshBuilder.CreateSphere("wellCore", { diameter: 0.5, segments: 16 }, this.scene);
-    core.material = this.coreMat;
-    const ring = MeshBuilder.CreateTorus("wellRing", { diameter: 0.8, thickness: 0.07, tessellation: 40 }, this.scene);
-    ring.material = this.ringMat;
+  private get wellSize(): number {
+    return this.hero.upgrades.has("bigWell") ? UP.bigWell.radius : 1;
+  }
+
+  /** Where a Gravity Well would open now: on the ground, where you look, in range, and never behind a wall. Null: nowhere. */
+  wellSpot(feet: Vector3): Vector3 | null {
+    return this.findWellSpot(feet)?.spot ?? null;
+  }
+
+  private findWellSpot(feet: Vector3): { spot: Vector3; isLimited: boolean } | null {
+    const eye = this.cam.camera.position;
+    const look = this.cam.lookDirection;
+    const skip = Math.max(0, Vector3.Dot(feet.add(new Vector3(0, 1.3, 0)).subtract(eye), look));
+    const from = eye.add(look.scale(skip));
+    const to = eye.add(look.scale(BLASTER.range));
+    const wall = this.rays.cast(from, to, LAYER.world);
+    const enemy = this.firstEnemyHit(from, wall ? wall.point : to)?.enemy; // pointing at a robot means: under that robot
+    const { spot, isLimited } = withinReach(feet, enemy ? enemy.position : wall ? wall.point : to);
+    const drop = (x: number, y: number, z: number) => this.rays.cast(new Vector3(x, y, z), new Vector3(x, y - 14, z), LAYER.world)?.point ?? null;
+
+    // Something you can see, up on a ledge or down below.
+    const head = feet.add(new Vector3(0, 1.7, 0));
+    const isGround = enemy !== undefined || (wall !== null && wall.normal.y > 0.6);
+    if (isGround && !isLimited && this.rays.isClear(head, spot.add(new Vector3(0, 0.4, 0)), LAYER.world)) {
+      const floor = drop(spot.x, spot.y + 0.4, spot.z);
+      if (floor) return { spot: floor, isLimited };
+    }
+    // Otherwise straight ahead, up to the first wall.
+    const chest = feet.add(new Vector3(0, 1.2, 0));
+    const ahead = new Vector3(spot.x, chest.y, spot.z);
+    const block = this.rays.cast(chest, ahead, LAYER.world);
+    if (block) {
+      const way = ahead.subtract(chest).normalize();
+      ahead.copyFrom(chest).addInPlace(way.scale(Math.max(0, block.distance - 0.8)));
+    }
+    const floor = drop(ahead.x, ahead.y, ahead.z) ?? drop(feet.x, feet.y + 0.5, feet.z);
+    return floor && { spot: floor, isLimited: isLimited || block !== null };
+  }
+
+  /** @param spot on the ground, from wellSpot */
+  castWell(feet: Vector3, yaw: number, spot: Vector3): void {
     this.wells.push({
-      position: hand,
-      velocity: toTarget.normalizeToNew().scale(GRAVITY_WELL.throwSpeed),
-      rangeLeft: Math.min(GRAVITY_WELL.throwRange, toTarget.length()),
-      open: null,
-      caught: new Set(),
-      size: this.hero.upgrades.has("bigWell") ? UP.bigWell.radius : 1,
-      core,
-      ring,
+      ground: spot,
+      position: spot.add(new Vector3(0, 1.2, 0)),
+      open: -GRAVITY_WELL.flightTime,
+      caught: new Map(),
+      size: this.wellSize,
+      look: new Drain(this.drains, spot, this.hand(feet, yaw), this.wellSize, (m) => (m.material = this.seedMat)),
     });
     this.sounds.play("throwWell");
   }
@@ -461,7 +500,10 @@ export class CombatWorld {
 
   /** The power goes off around the hero instead of a knockout (Golden Parachute). */
   emergencyBlast(feet: Vector3): void {
-    this.blast(feet.add(new Vector3(0, 1, 0)), this.hero.upgrades.has("bigWell") ? UP.bigWell.radius : 1);
+    const look = new Drain(this.drains, feet.clone(), null, this.wellSize, () => {});
+    look.burst(false); // a wave, but no geyser: you'd see nothing for half a second
+    this.geysers.push(look);
+    this.blast(feet.add(new Vector3(0, 1, 0)), this.wellSize);
     this.hud.announce("GOLDEN PARACHUTE", "Your severance package has been processed.");
     this.hud.hurt();
   }
@@ -504,14 +546,15 @@ export class CombatWorld {
       paper.scaling.setAll(((b.gun?.shot.width ?? 0) / LABEL_WIDTH) * Math.min(1, 0.5 + b.flown * 0.2));
       paper.rotation.set(0.12, Math.PI + roll, roll + b.flown * 0.06 * Math.sign(roll));
     }
-    for (const w of this.wells) {
-      w.core.position = w.open === null ? w.position.subtract(w.velocity.scale(back)) : w.position.clone();
-      w.ring.position = w.core.position;
-      const size = w.open === null ? 1 : 1.6 + Math.sin(w.open * 16) * 0.15 + w.open * 0.5;
-      w.core.scaling.setAll(size);
-      w.ring.scaling.setAll(w.open === null ? 1 : 1 + ((w.open * 2.5) % 1 === 0 ? 0 : (1 - ((w.open * 2.5) % 1)) * 4));
-      w.ring.rotation.addInPlaceFromFloats(dt * 5, dt * 3, 0);
-    }
+    const flow = this.isFrozen ? 0 : dt;
+    for (const w of this.wells) w.look.update(flow, w.open - (w.open > 0 ? 0 : back));
+    this.geysers = this.geysers.filter((g) => {
+      if (g.fade(flow)) return true;
+      g.dispose();
+      return false;
+    });
+    const here = this.hero.isPlacing ? this.findWellSpot(this.heroFeet) : null;
+    this.drains.showOutline(here?.spot ?? null, this.wellSize, here?.isLimited ?? false, dt);
   }
 
   holdStill(): void {
@@ -714,38 +757,26 @@ export class CombatWorld {
   private tickWells(dt: number): void {
     const g = GRAVITY_WELL;
     this.wells = this.wells.filter((w) => {
-      if (w.open === null) {
-        const to = w.position.add(w.velocity.scale(dt));
-        const wall = this.rays.cast(w.position, to);
-        const touched = this.firstEnemyHit(w.position, to);
-        w.rangeLeft -= g.throwSpeed * dt;
-        if (!wall && !touched && w.rangeLeft > 0) {
-          w.position = to;
-          return true;
-        }
-        // Open here, a little off the surface, and close to the ground so it can catch walkers.
-        const at = wall ? wall.point.add(wall.normal.scale(0.9)) : touched ? touched.point : to;
-        const floor = this.rays.cast(at, at.add(new Vector3(0, -8, 0)));
-        w.position = floor && floor.distance > 1.2 && !touched ? floor.point.add(new Vector3(0, 1.2, 0)) : at;
-        w.open = 0;
-        this.sounds.play("well");
-        return true;
-      }
-
+      const wasOpen = w.open >= 0;
       w.open += dt;
+      if (w.open < 0) return true;
+      if (!wasOpen) this.sounds.play("well");
+
+      for (const e of w.caught.keys()) if (!this.enemies.includes(e)) w.caught.delete(e);
       for (const e of this.enemies) {
-        const pull = w.position.subtract(e.center);
-        const distance = pull.length();
-        if (distance > g.radius * w.size || e.isRooted || e.data.heavyweight || !this.rays.isClear(w.position, e.center, LAYER.world)) continue;
-        const speed = Math.min(g.pullSpeed, distance / 0.12); // slow down near the middle instead of jittering
-        e.caughtTicks = 2; // stays "caught" through the pop, which comes right after the pull ends
-        e.caughtBy = distance > 0.05 ? pull.scale(speed / distance) : Vector3.Zero();
-        if (!w.caught.has(e)) {
-          w.caught.add(e);
-          e.brain.hurt(true);
-          this.earn("will", XP.perCatch);
-        }
+        if (w.caught.has(e) || e.isRooted || e.data.heavyweight) continue; // once caught, there's no way out
+        if (Vector3.Distance(e.center, w.position) > g.radius * w.size || !this.rays.isClear(w.position, e.center, LAYER.world)) continue;
+        w.caught.set(e, yawTo(w.position, e.center));
+        e.brain.hurt(true);
+        this.earn("will", XP.perCatch);
       }
+      const held = [...w.caught.keys()];
+      turnSlots([...w.caught.values()], dt).forEach((angle, i) => {
+        const e = held[i];
+        w.caught.set(e, angle);
+        e.caughtTicks = 2; // stays "caught" through the pop, which comes right after the pull ends
+        e.caughtBy = whirlVelocity(w.ground, e.center, e.data.height / 2, angle, w.open);
+      });
       for (const crate of this.level.crates) {
         const pull = w.position.subtract(crate.transformNode.position);
         const distance = pull.length();
@@ -754,9 +785,9 @@ export class CombatWorld {
         crate.setLinearVelocity(crate.getLinearVelocity().scale(0.96)); // spiral in, don't orbit
       }
       if (w.open < g.duration) return true;
+      w.look.burst(true);
+      this.geysers.push(w.look);
       this.blast(w.position, w.size);
-      w.core.dispose();
-      w.ring.dispose();
       return false;
     });
   }
@@ -778,6 +809,7 @@ export class CombatWorld {
         shake: g.shake,
         sound: null,
       });
+      e.launch(g.popLift);
     }
     for (const crate of this.level.crates) {
       const place = crate.transformNode.position;
@@ -785,7 +817,6 @@ export class CombatWorld {
       if (away.length() > radius) continue;
       crate.applyImpulse(away.normalize().scale(70).addInPlaceFromFloats(0, 35, 0), place);
     }
-    this.fx.blast(at, radius, VIOLET);
     this.fx.burst(at, VIOLET, 22, 11);
     this.sounds.play("pop");
     this.cam.addShake(g.shake);

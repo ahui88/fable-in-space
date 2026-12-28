@@ -79,17 +79,23 @@ export const BLASTER = {
 
 export const GRAVITY_WELL = {
   cooldown: 10,
-  throwSpeed: 24,
-  throwRange: 18,
-  /** Pull: how long, how wide, and how fast enemies slide in. */
+  /** How far from the hero it can be placed. */
+  castRange: 12,
+  /** From the hand to the ground. */
+  flightTime: 0.3,
+  /** Pull: how long, how wide, and how fast enemies are dragged in. */
   duration: 2,
   radius: 6,
   pullSpeed: 7,
   cratePull: 260,
+  /** Once inside, they circle: how far from the middle, how high their feet, and how fast (radians per second). */
+  orbit: { radius: 1.8, height: 0.9, bob: 0.25, spin: 2.6 },
   /** The pop at the end. */
   popRadius: 4,
   popDamage: 25,
   popKnockback: 10,
+  /** The geyser also throws them up, in m/s. */
+  popLift: 6,
   hitStop: 0.08,
   shake: 0.6,
 };

@@ -21,6 +21,8 @@ export interface TouchInfo {
   /** 0..1 until the power is ready again. */
   powerWait: number;
   powerLeft: number;
+  /** The Gravity Well is armed: the big button casts it. */
+  placing: boolean;
   /** What the use button does right now, e.g. "TALK". Empty: nothing to use. */
   use: string;
   /** There are people to gesture at. */
@@ -75,6 +77,7 @@ export class TouchControls {
         #touch .emotes button { min-width: 44px; height: 40px; padding: 0 12px; border-radius: 8px; }
         #touch .top button[data-id="interact"] { background: #ffb13d; border-color: #ffb13d; color: #2a1608; }
         @media (orientation: portrait) { #touch .emotes { top: calc(156px + env(safe-area-inset-top)); } #touch .top button { padding: 0 9px; } #touch .top button[data-id="interact"] { position: absolute; right: 0; top: 330px; height: 50px; padding: 0 22px; font-size: 14px; } }
+        #touch .fight button.casts { background: #6a3fc0d8; border-color: #d9c4ff; }
         #touch button.down { background: #3a78a8d0; }
         #touch button.on { background: #ff5a45c8; border-color: #ffd0c8; }
         #touch button.good { background: #ffcf5a; border-color: #ffcf5a; color: #1a1405; }
@@ -121,18 +124,19 @@ export class TouchControls {
   update(playing: boolean, t: TouchInfo): void {
     if (!playing && this.fingers.size > 0) this.letGo();
     const wait = Math.ceil(t.powerWait * 40) / 40;
-    const now = JSON.stringify([playing, t.aiming, wait, Math.ceil(t.powerLeft), t.use, t.hasEmotes, this.emotesOpen, t.canUpgrade, t.canSwap, t.muted, t.flying]);
+    const now = JSON.stringify([playing, t.aiming, t.placing, wait, Math.ceil(t.powerLeft), t.use, t.hasEmotes, this.emotesOpen, t.canUpgrade, t.canSwap, t.muted, t.flying]);
     if (now === this.last) return;
     this.last = now;
     this.root.classList.toggle("waiting", !playing);
     this.flying = t.flying;
     for (const id of ["parry", "jump", "upgrades"] as const) this.part(id).style.display = t.flying ? "none" : "";
     this.part("nextGun").style.display = t.canSwap && !t.flying ? "" : "none";
-    this.label("attack", t.aiming || t.flying ? "FIRE" : "BLADE");
+    this.label("attack", t.placing ? "CAST" : t.aiming || t.flying ? "FIRE" : "BLADE");
+    this.part("attack").classList.toggle("casts", t.placing);
     this.label("aim", t.flying ? "JUNK" : "AIM");
     this.label("dodge", t.flying ? "ROLL" : "DODGE");
     this.part("aim").classList.toggle("on", t.aiming && !t.flying);
-    this.label("power1", t.powerLeft > 0 ? String(Math.ceil(t.powerLeft)) : t.flying ? "TRASH" : "WELL");
+    this.label("power1", t.powerLeft > 0 ? String(Math.ceil(t.powerLeft)) : t.flying ? "TRASH" : t.placing ? "PUT AWAY" : "WELL");
     this.part("power1").classList.toggle("waiting", t.powerLeft > 0);
     this.part("power1").style.background = t.powerLeft > 0 ? `conic-gradient(#5a3a99cc ${360 * (1 - wait)}deg, #1a0f33cc 0)` : "";
     this.part("interact").style.display = t.use ? "" : "none";

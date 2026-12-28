@@ -23,6 +23,8 @@ export interface EnemyMood {
   health: number;
   /** m/s */
   speed: number;
+  /** Off the ground against its will: tumbles around its middle. */
+  tumbles: boolean;
 }
 
 interface Arm {

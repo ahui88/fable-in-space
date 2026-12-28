@@ -17,6 +17,8 @@ export interface CombatInfo {
   /** Seconds until the power is ready, and its full cooldown. */
   powerLeft: number;
   powerCooldown: number;
+  /** The Gravity Well is armed. */
+  placing: boolean;
   /** XP to spend, and the price of the next upgrade (null: all bought). */
   xp: Record<Style, { available: number; next: number | null }>;
   canUpgrade: boolean;
@@ -58,6 +60,7 @@ export class Hud {
         #hud { position: fixed; inset: 0; pointer-events: none; overflow: hidden; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; color: #cfe6ff; }
         #hud > * { position: absolute; }
         #hud .gun { left: 0; right: 0; top: calc(50% + 54px); text-align: center; font-weight: 700; letter-spacing: .03em; color: #fff3d8; text-shadow: 0 1px 3px #000, 0 0 10px #000; opacity: 0; transition: opacity .25s; }
+        #hud .placing { left: 0; right: 0; top: calc(50% + 78px); text-align: center; font-weight: 700; letter-spacing: .03em; color: #e6d8ff; text-shadow: 0 1px 3px #000, 0 0 10px #000; display: none; }
         #hud .crosshair { left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px;
           border-radius: 50%; background: var(--c, #7fe3ff); box-shadow: 0 0 8px var(--c, #3fc8ff); opacity: .85; }
         #hud .crosshair::after { content: ""; position: absolute; inset: -10px; border: 2px solid var(--c, #7fe3ff); border-radius: 50%;
@@ -87,6 +90,7 @@ export class Hud {
         #hud .bar span { position: absolute; inset: 0; text-align: center; font-size: 11px; line-height: 15px; color: #fff; text-shadow: 0 1px 2px #000; }
         #hud .power { left: calc(50% + 186px); bottom: 14px; width: 40px; height: 40px; border-radius: 50%; border: 2px solid #b98cff;
           background: #1a0f33cc; color: #e6d8ff; text-align: center; line-height: 36px; font-size: 15px; font-weight: 700; }
+        #hud .power.armed { background: #b98cff; color: #1a0f33; box-shadow: 0 0 12px #b98cff; }
         #hud .power.waiting { border-color: #6b5a8a; color: #a594c4; }
         #hud .pools { right: 16px; bottom: 16px; width: 190px; font-size: 12px; }
         #hud .pools div { display: flex; justify-content: space-between; margin-top: 5px; }
@@ -135,6 +139,7 @@ export class Hud {
       <div class="overheated">OVERHEATED</div>
       <div class="boost">DOUBLE DAMAGE</div>
       <div class="gun"></div>
+      <div class="placing"></div>
       <div class="title"><b>FABLE IN SPACE</b> · TEST RANGE</div>
       <div class="help"></div>
       <div class="debug"></div>
@@ -162,13 +167,14 @@ export class Hud {
     const move = (["moveForward", "moveLeft", "moveBack", "moveRight"] as const).map((a) => b.label(a)).join("");
     const rows: [string, string][] = [
       [move, "move"], [b.label("sprint"), "sprint"], [b.label("jump"), "jump"], [b.label("dodge"), "dodge"], [b.label("parry"), "parry (red eyes: yes, purple: dodge!)"],
-      [b.label("attack"), "blade (keep holding: heavy)"], [b.label("aim"), `aim, then ${b.label("attack").toLowerCase()} fires`], [b.label("nextGun"), "next blaster (or the wheel)"], [b.label("power1"), "Gravity Well"],
+      [b.label("attack"), "blade (keep holding: heavy)"], [b.label("aim"), `aim, then ${b.label("attack").toLowerCase()} fires`], [b.label("nextGun"), "next blaster (or the wheel)"], [b.label("power1"), `Gravity Well, then ${b.label("attack").toLowerCase()} casts it`],
       [b.label("interact"), this.isStory ? "talk, use" : "start a wave"], [b.label("upgrades"), "upgrades"], [b.label("mirror"), "look at your hero"], ...(this.isStory ? [[b.label("work"), "jobs and shops"] as [string, string]] : []), [b.label("mute"), "sound on/off"],
       ...(this.isStory ? [[["emote1", "emote2", "emote3", "emote4"].map((e) => b.label(e as "emote1")).join(" "), "nod, dance, mock, threaten"] as [string, string]] : []),
       [b.label("toggleDebug"), "show/hide this"], ["Esc", "release the mouse"],
     ];
     this.$(".help").textContent = rows.map(([key, what]) => key.padEnd(13) + what).join("\n");
     this.powerKey = b.label("power1");
+    this.text(".placing", `${b.label("attack")}: cast  ·  ${b.label("power1")}: put away`);
     this.text(".spend", `Press ${b.label("upgrades")} to upgrade`);
   }
 
@@ -224,6 +230,8 @@ export class Hud {
 
     const waiting = c.powerLeft > 0;
     this.$(".power").classList.toggle("waiting", waiting);
+    this.$(".power").classList.toggle("armed", c.placing);
+    this.$(".placing").style.display = c.placing && !this.isTouch ? "block" : "none";
     this.text(".power", waiting ? String(Math.ceil(c.powerLeft)) : this.powerKey.slice(0, 3));
     this.$(".power").style.background = waiting
       ? `conic-gradient(#5a3a99cc ${360 * (1 - c.powerLeft / c.powerCooldown)}deg, #1a0f33cc 0)`

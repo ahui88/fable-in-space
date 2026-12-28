@@ -38,7 +38,7 @@ async def phone(p, browser, name, w, h):
     await page.wait_for_selector("text=Tap to play", timeout=90000)
     await page.screenshot(path=f"{OUT}/touch-{name}-start.png")
     await page.evaluate("""() => { window.seen = {}; const g = game, old = g.hero.onCombatIntent; g.hero.onCombatIntent = (i) => { old(i); const f = g.fighter;
-        if (i.lightAttack) seen.light = 1; if (i.firing) seen.firing = 1; if (i.power1) seen.well = 1; if (f.dodge.isRolling) seen.dodge = 1; if (f.parry.isBusy) seen.parry = 1; if (f.blade.isBusy && f.blade.isHeavy) seen.heavy = 1; if (g.hero.state === 'airborne') seen.jump = 1; }; }""")
+        if (i.lightAttack) seen.light = 1; if (i.firing) seen.firing = 1; if (g.world.wells.length) seen.well = 1; if (f.dodge.isRolling) seen.dodge = 1; if (f.parry.isBusy) seen.parry = 1; if (f.blade.isBusy && f.blade.isHeavy) seen.heavy = 1; if (g.hero.state === 'airborne') seen.jump = 1; }; }""")
     state = lambda: page.evaluate(STATE)
     f = Fingers(await ctx.new_cdp_session(page))
     async def spot(id):
@@ -76,7 +76,11 @@ async def phone(p, browser, name, w, h):
     await tap("jump"); await page.wait_for_timeout(1200)
     await tap("dodge"); await page.wait_for_timeout(700)
     await tap("parry"); await page.wait_for_timeout(900)
-    await tap("power1"); await page.wait_for_timeout(600)
+    await tap("power1"); await page.wait_for_timeout(400)
+    says = await page.evaluate("['attack', 'power1'].map((x) => document.querySelector(`#touch [data-id=${x}]`).textContent)")
+    await page.screenshot(path=f"{OUT}/touch-{name}-cast.png")
+    check(f"{name}: WELL arms it, and the big button says CAST", says == ["CAST", "PUT AWAY"], says)
+    await tap("attack"); await page.wait_for_timeout(900)
     await tap("attack", 1500); await page.wait_for_timeout(800)
     s = await state()
     check(f"{name}: blade, heavy, jump, dodge, parry and Gravity Well", {"light", "heavy", "jump", "dodge", "parry", "well"} <= set(s["seen"]) and "firing" not in s["seen"], s["seen"])

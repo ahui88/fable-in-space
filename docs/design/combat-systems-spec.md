@@ -36,6 +36,7 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 | 2026-12-23 | Upgrade trees built in Just build it mode; the 12 upgrades, names and costs are Claude's first version. Air combo and plunge come from Anthony's idea of 2026-12-18 |
 | 2026-12-23 | Anthony, after playing: overheating no longer resets the heat to 0. It locks the blaster briefly, then you can shoot again while it's still hot |
 | 2026-12-23 | Anthony asked Claude to build the rest of M1. The health, enemy, Gravity Well, feedback and XP numbers below are Claude's first version, to be judged by playing |
+| 2026-12-28 | Gravity Well (Anthony): **Q to arm, left click to cast, limited range**; look "Down the Drain". The 12 m, the lift and the circling are Claude's first version |
 
 ## Movement (M0, shipped)
 
@@ -65,7 +66,7 @@ Living document. Each feature gets a section: player fantasy, rules, numbers, ed
 | **Ready** (default) | — | Blade light attack on press; *keep holding* for heavy | Full speed, sprint allowed | Normal chase cam |
 | **Aim** | Hold RMB / release | Fire blaster (hold = auto-fire) | Strafe at 60% walk (3.0 m/s), no sprint; hero faces the crosshair | Zoomed over-shoulder |
 
-`Q` throws Gravity Well toward the crosshair in either stance (spec in #7).
+`Q` arms the Gravity Well in either stance, the next LMB casts it (see Gravity Well).
 
 ### Aim camera
 
@@ -289,18 +290,28 @@ All numbers live in `src/config/combatData.ts`. One brain runs every enemy: idle
 - He never uses the same attack three times in a row.
 - Beating him sends his helpers home. Knocked out: the wave starts over with a fresh boss.
 
-## Gravity Well (#7) · *built 2026-12-23, awaiting playtest*
+## Gravity Well (#7, #56) · *built 2026-12-23, new casting and look 2026-12-28, awaiting playtest*
 
 **Player fantasy:** gather everyone in one spot, then decide what to do about it.
 
+**Decided by Anthony, 2026-12-28:** the look is **Down the Drain** (from five previews, see the art bible). **Q arms it, left click casts it, and it can only be placed within a limited range.**
+
 | Value | Number |
 |---|---|
-| Throw | Q, straight at the crosshair, up to 18 m; opens where it lands |
+| Arm | Q shows the outline of the pull on the ground, where you look. Nothing is used up yet |
+| Cast | Left click. That click never swings or shoots, even when held. 0.3 s later it opens |
+| Put away | Q again, or raise the blaster. Free. Being knocked out or talking to someone does it too |
+| Range | 12 m from the hero (it used to fly up to 18 m). Point farther and it stays at the limit, with a dashed outline |
 | Pull | 2 s, 6 m radius; enemies can't act while caught |
-| Pop | 25 damage within 4 m, 10 m/s knockback |
-| Cooldown | 10 s from the throw |
+| Hold | They're lifted 0.9 m and circle the middle at 1.8 m, apart from each other. The blade reaches them |
+| Geyser | 25 damage within 4 m, 10 m/s outward, 6 m/s up |
+| Cooldown | 10 s from the cast |
 
-Crates are pulled and thrown too. The dummy is bolted down. Walls block both the pull and the pop. Pressed during a roll, it goes off when the roll ends.
+- It always opens on the ground. Pointing at a robot means under that robot. It never opens behind a wall, and walls block the pull and the blast.
+- You can arm and cast it while the blaster is already raised, and walk, jump, roll and parry with it armed. Pressed during a roll or parry, a button counts right after it.
+- Crates are pulled and thrown too. The dummy is bolted down, the boss is too heavy.
+- **Phones:** WELL arms it and turns to the nearest robot in range, the big button says CAST.
+- Damage, pull radius and cooldown are as they were. Shorter range and an extra click make it a bit slower to use; the lift means caught robots need a moment to land. To be judged by playing.
 
 ## Hit feedback & sounds (#10) · *built 2026-12-23, awaiting playtest*
 
@@ -309,7 +320,7 @@ Crates are pulled and thrown too. The dummy is bolted down. Walls block both the
 | Light | 0.04 s | 0.12 | White flash, sparks, number |
 | Finisher | 0.08 s | 0.3 | Bigger number, knockback 4 m/s |
 | Heavy | 0.1 s | 0.4 | Bigger number, knockback 8 m/s |
-| Gravity Well pop | 0.08 s | 0.6 | Blast bubble |
+| Gravity Well geyser | 0.08 s | 0.6 | A column of light, a wave along the ground |
 | Being hurt | 0.05 s | 0.35+ | Red screen edges, a shove |
 
 - Buttons pressed during a freeze still count.

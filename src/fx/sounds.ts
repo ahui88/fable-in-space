@@ -124,8 +124,15 @@ const RECIPES = {
     { type: "noise", from: 200, to: 2600, length: 2.4, volume: 0.3 },
   ],
   door: [{ type: "noise", from: 2600, to: 500, length: 0.35, volume: 0.25 }, { type: "triangle", from: 180, to: 90, length: 0.2, volume: 0.3, delay: 0.25 }],
+  wellReady: [{ type: "sine", from: 240, to: 360, length: 0.12, volume: 0.2 }],
+  wellAway: [{ type: "sine", from: 330, to: 200, length: 0.12, volume: 0.16 }],
   throwWell: [{ type: "sine", from: 190, to: 520, length: 0.24, volume: 0.35 }],
-  well: [{ type: "sine", from: 62, to: 190, length: 2, volume: 0.55 }],
+  // Water going down a very big drain
+  well: [
+    { type: "sine", from: 62, to: 190, length: 2, volume: 0.5 },
+    { type: "noise", from: 260, to: 1500, length: 2, volume: 0.3 },
+    { type: "triangle", from: 96, to: 240, length: 1.8, volume: 0.16, delay: 0.2 },
+  ],
   pop: [
     { type: "noise", from: 2600, to: 90, length: 0.6, volume: 0.8 },
     { type: "sine", from: 170, to: 28, length: 0.6, volume: 0.9 },

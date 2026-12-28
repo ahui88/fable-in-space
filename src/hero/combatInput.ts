@@ -28,6 +28,8 @@ export interface CombatButtons {
   aimHeld: boolean;
   /** The first power's button went down since the last tick. */
   power1Pressed: boolean;
+  /** The power is armed: the outline on the ground is showing. */
+  placing?: boolean;
 }
 
 /** What the player wants on this tick. */
@@ -39,19 +41,26 @@ export interface CombatIntent {
   bladeHeld: boolean;
   /** The trigger is down. True on every tick it's held; the blaster sets its own fire rate. */
   firing: boolean;
-  /** Use the first power now. */
+  /** Arm the first power now (or put it away). */
   power1: boolean;
+  /** Cast the armed power here. */
+  cast: boolean;
+  /** Raising the blaster puts an armed power away. */
+  putAway: boolean;
 }
 
 export class CombatInput {
   /** True from a blade press until the button is let go. */
   private bladePress = false;
   private wasAiming = false;
+  /** That click cast a power. Until the button is let go, it does nothing else. */
+  private spent = false;
 
   /** Call once per gameplay tick. */
   tick(buttons: CombatButtons): CombatIntent {
     // If you click and let go of aim within the same tick, the click was a shot.
     const lastShot = this.wasAiming && buttons.attackPressed;
+    const raises = buttons.aimHeld && !this.wasAiming;
     this.wasAiming = buttons.aimHeld;
 
     const intent: CombatIntent = {
@@ -60,7 +69,20 @@ export class CombatInput {
       bladeHeld: false,
       firing: false,
       power1: buttons.power1Pressed,
+      cast: false,
+      putAway: raises,
     };
+
+    // An armed power comes first: the attack button means "here", nothing else.
+    if (buttons.placing && !raises) {
+      intent.stance = buttons.aimHeld ? "aim" : "ready";
+      intent.cast = buttons.attackPressed;
+      this.spent ||= buttons.attackPressed;
+      this.bladePress = false;
+      return intent;
+    }
+    this.spent &&= buttons.attackHeld && !buttons.attackPressed;
+    if (this.spent) return intent;
 
     if (intent.stance === "aim") {
       // A very quick click can go down and up between two ticks; it should still fire.
@@ -81,5 +103,6 @@ export class CombatInput {
   reset(): void {
     this.bladePress = false;
     this.wasAiming = false;
+    this.spent = false;
   }
 }

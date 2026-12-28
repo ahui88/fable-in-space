@@ -52,7 +52,7 @@ When scope gets tight, cut from the bottom of this list first.
 - **Free-aim note:** free aim works well for blasters and powers, but pure free-aim melee tends to feel whiffy. Plan: melee gets a *soft target assist* (attacks magnetize toward the nearest enemy in front of you). This keeps free aim for ranged while making blades feel good. Revisit after playtesting M1.
 - Hit feedback ("juice"): hit-stop, camera shake, knockback, damage numbers, enemy flash.
 - **Controls (decided 2026-12-18):** LMB = blade (keep holding for heavy); hold RMB = aim blaster, then LMB fires while aiming. Dodge = Left Alt, sprint = Shift. Powers on keys (first: Q). Key binds become changeable in a settings menu in M3.
-- **First psionic power: Gravity Well** — a thrown singularity that pulls nearby enemies and debris into a point, then pops. Combos with blade and blaster.
+- **First psionic power: Gravity Well** — Q shows where, a click opens it (since 2026-12-28): the ground becomes a whirlpool that lifts nearby enemies and debris into a twister, then a geyser throws them out. Combos with blade and blaster.
 - **Power cost: cooldowns** — each power has its own timer (no psi energy bar for now).
 - **First enemies:** *Rusher bot* (charges and melees, tests dodge + blade) and *Hover drone* (keeps distance and shoots, tests blaster / closing the gap).
 - **Movement tuning (playtest):** speeds and camera feel good; jump raised to ~1.45 m. Add coyote time + jump buffering in M1; "human" feel (anticipation, apex hang, landing squash) comes with M2 animation.

@@ -1314,8 +1314,8 @@ export class Director {
 
   private get fightHint(): string {
     const b = this.s.input.bindings;
-    if (this.s.isTouch()) return "BLADE to swing. AIM, then FIRE, to shoot. WELL throws a Gravity Well";
-    return `${b.label("attack")}: blade · hold ${b.label("aim").toLowerCase()}: aim and shoot · ${b.label("dodge")}: dodge · ${b.label("power1")}: Gravity Well`;
+    if (this.s.isTouch()) return "BLADE to swing. AIM, then FIRE, to shoot. WELL, then CAST, for a Gravity Well";
+    return `${b.label("attack")}: blade · hold ${b.label("aim").toLowerCase()}: aim and shoot · ${b.label("dodge")}: dodge · ${b.label("power1")}, then ${b.label("attack").toLowerCase()}: Gravity Well`;
   }
 
   private deedDone(d: Deed): void {

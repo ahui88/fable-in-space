@@ -51,6 +51,10 @@ export class HeroFighter implements Fighter {
   private world: CombatWorld | null = null;
   /** Pressed during a roll, the power goes off when the roll ends. */
   private powerBuffer = new PressBuffer(HERO_COMBAT.dodge.duration);
+  private castBuffer = new PressBuffer(HERO_COMBAT.dodge.duration);
+  private placing = false;
+  /** Where to look while casting. */
+  private castYaw = 0;
   private downLeft = 0;
   private safeLeft = 0;
   private sinceHurt = Infinity;
@@ -196,15 +200,43 @@ export class HeroFighter implements Fighter {
     if (this.heat.isOverheated && !this.wasOverheated) world.sounds.play("overheat");
     this.wasOverheated = this.heat.isOverheated;
 
-    // ── Gravity Well ──
+    // ── Gravity Well ── The first press arms it, a click casts it. Only casting uses it up.
     this.powerBuffer.tick(dt, intent.power1);
-    if (this.powerBuffer.waiting && !this.dodge.isRolling && this.cooldowns.use(GRAVITY_WELL_NAME, this.wellCooldown)) {
-      this.powerBuffer.clear();
-      this.sinceWell = 0;
-      world.throwWell(ctx.feet, ctx.cameraYaw);
+    this.castBuffer.tick(dt, intent.cast);
+    if (intent.putAway) this.putAway();
+    if (!this.dodge.isRolling) {
+      if (this.powerBuffer.waiting && this.placing) this.putAway();
+      else if (this.powerBuffer.waiting && this.cooldowns.isReady(GRAVITY_WELL_NAME)) {
+        this.powerBuffer.clear();
+        this.placing = true;
+        world.sounds.play("wellReady");
+      }
+      if (this.placing && this.castBuffer.waiting) this.cast(ctx, world);
     }
 
     return this.motion(ctx);
+  }
+
+  get isPlacing(): boolean {
+    return this.placing;
+  }
+
+  /** Not now after all. Costs nothing. */
+  putAway(): void {
+    if (this.placing) this.world?.sounds.play("wellAway");
+    this.placing = false;
+    this.powerBuffer.clear();
+    this.castBuffer.clear();
+  }
+
+  private cast(ctx: FightContext, world: CombatWorld): void {
+    this.castBuffer.clear();
+    const spot = world.wellSpot(ctx.feet);
+    if (!spot || !this.cooldowns.use(GRAVITY_WELL_NAME, this.wellCooldown)) return;
+    this.placing = false;
+    this.sinceWell = 0;
+    this.castYaw = flatDistance(ctx.feet, spot) > 0.3 ? yawTo(ctx.feet, spot) : ctx.cameraYaw;
+    world.castWell(ctx.feet, this.castYaw, spot);
   }
 
   /** Busy with something else, but what's pressed now follows right after. */
@@ -212,6 +244,8 @@ export class HeroFighter implements Fighter {
     this.dodge.tick(dt, dodgePressed, () => false);
     this.blade.tick(dt, { pressed: intent.lightAttack, held: intent.bladeHeld, onGround, mayStart: false });
     this.powerBuffer.tick(dt, intent.power1);
+    this.castBuffer.tick(dt, intent.cast);
+    if (intent.putAway) this.putAway();
     this.heat.tick(dt, false);
   }
 
@@ -245,6 +279,7 @@ export class HeroFighter implements Fighter {
     if (this.isUnhurtable) damage = 0; // still knocked about, so a fight feels the same
     if (damage >= this.health.current && this.upgrades.has("lastChance") && this.cooldowns.use(GRAVITY_WELL_NAME, this.wellCooldown)) {
       const { health, safeTime } = UP.lastChance;
+      this.placing = false;
       if (this.health.current > health) this.health.damage(this.health.current - health);
       else this.health.heal(health - this.health.current);
       this.sinceHurt = 0;
@@ -266,7 +301,7 @@ export class HeroFighter implements Fighter {
       this.dodge.reset();
       this.parry.reset();
       this.heat.reset();
-      this.powerBuffer.clear();
+      this.putAway();
       this.isPlunging = false;
       this.slamPause = 0;
       this.boostLeft = 0;
@@ -277,6 +312,7 @@ export class HeroFighter implements Fighter {
 
   /** Back on the spawn pad: whatever was going on is over. */
   respawned(): void {
+    this.putAway();
     this.isPlunging = false;
     this.slamPause = 0;
     this.blade.reset();
@@ -371,7 +407,7 @@ export class HeroFighter implements Fighter {
         isDown: false,
       };
     }
-    return { velocity: null, faceYaw: null, canJump: true, fall: 1, isDown: false };
+    return { velocity: null, faceYaw: this.sinceWell < 0.25 ? this.castYaw : null, canJump: true, fall: 1, isDown: false };
   }
 
   private lieDown(dt: number): FightMotion {

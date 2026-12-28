@@ -20,7 +20,7 @@ import { CombatWorld } from "./combat/combatWorld";
 import { Arsenal } from "./combat/arsenal";
 import { GRAVITY_WELL_NAME, HeroFighter } from "./combat/heroFighter";
 import type { Style } from "./combat/xp";
-import { BLASTER } from "./config/combatData";
+import { BLASTER, GRAVITY_WELL } from "./config/combatData";
 import { TRIP_OBJECTIVES } from "./config/casinoData";
 import { OBJECTIVES } from "./config/storyData";
 import { FIRST_GUN, GUN_IDS } from "./config/gunData";
@@ -394,8 +394,9 @@ async function start(): Promise<void> {
 
     // Input and camera look are per-frame, so the mouse always feels instant.
     const { snap, onEnemy } = TUNING.touch;
-    if (input.isTouch && input.wasPressed("aim")) {
-      const target = world.aimHelp(snap.range, snap.angle);
+    const arms = input.wasPressed("power1") && !fighter.isPlacing && fighter.cooldowns.isReady(GRAVITY_WELL_NAME);
+    if (input.isTouch && (input.wasPressed("aim") || arms)) {
+      const target = world.aimHelp(arms ? GRAVITY_WELL.castRange : snap.range, snap.angle);
       if (target) cam.turnTo(target, snap.seconds);
     }
     const nearEnemy = input.isTouch && world.aim(hero.feet).enemy !== null;
@@ -440,6 +441,7 @@ async function start(): Promise<void> {
     (places?.here ?? level).update?.(isWaiting ? 0 : step, center);
     places?.lighting.follow(center);
     director?.box.setPaused(isWaiting);
+    if (director?.isBusyTalking) fighter.putAway();
     if (director && !isWaiting) director.frame(step);
     else if (!isRange && !director) sounds.music.play("calm");
     else if (isRange) sounds.music.play(world.isFighting ? "fight" : "off");
@@ -470,6 +472,7 @@ async function start(): Promise<void> {
       heatWarning: BLASTER.heat.warnAt,
       powerLeft: fighter.cooldowns.secondsLeft(GRAVITY_WELL_NAME),
       powerCooldown: fighter.wellCooldown,
+      placing: fighter.isPlacing,
       xp: { strength: pool("strength"), skill: pool("skill"), will: pool("will") },
       canUpgrade: fighter.upgrades.canBuySomething,
       boosted: fighter.isBoosted,
@@ -484,6 +487,7 @@ async function start(): Promise<void> {
         aiming: input.isHeld("aim"),
         powerLeft,
         powerWait: powerLeft / fighter.wellCooldown,
+        placing: fighter.isPlacing,
         use: isRange ? (world.isFighting ? "" : `START WAVE ${world.wave + 1}`) : use,
         hasEmotes: !isRange && !world.isFighting,
         canUpgrade: fighter.upgrades.canBuySomething,
@@ -506,7 +510,7 @@ async function start(): Promise<void> {
     if (input.isTouch) {
       if (wasPlaying !== input.hasMouse) refreshPrompt();
       const left = flight.fight?.ship.trashWait ?? 0;
-      touch.update(input.hasMouse, { aiming: false, powerLeft: left, powerWait: left / SHIP.trash.wait, use: "", hasEmotes: false, canUpgrade: false, canSwap: false, muted: sounds.muted, flying: true });
+      touch.update(input.hasMouse, { aiming: false, placing: false, powerLeft: left, powerWait: left / SHIP.trash.wait, use: "", hasEmotes: false, canUpgrade: false, canSwap: false, muted: sounds.muted, flying: true });
     }
     wasPlaying = input.hasMouse;
     fx.update(paused ? 0 : step);

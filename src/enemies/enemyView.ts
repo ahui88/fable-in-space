@@ -60,6 +60,9 @@ const STRIDE = 1.5;
 export class EnemyView {
   private root: TransformNode;
   private turner: TransformNode;
+  /** 0..1: how much it's tumbling. */
+  private tumbling = 0;
+  private readonly ownTime = Math.random() * 20;
   private parts: Map<string, TransformNode>;
   private rest = new Map<string, Vector3>();
   private eye: StandardMaterial;
@@ -206,7 +209,7 @@ export class EnemyView {
   update(dt: number, feet: Vector3, facing: number, m: EnemyMood): void {
     this.time += dt;
     this.root.position.copyFrom(feet);
-    this.turner.rotation.y = facing;
+    this.tumble(dt, facing, m.tumbles);
     this.move(dt, m);
 
     const heat = m.state === "windup" ? 0.4 + 0.6 * m.windup : m.state === "attack" ? 1 : 0;
@@ -233,6 +236,21 @@ export class EnemyView {
     this.barBack.setEnabled(showBar);
     this.bar.setEnabled(showBar);
     this.bar.scaling.x = Math.max(0.001, m.health);
+  }
+
+  /** Helpless in the air. It turns around its middle, not around its feet. */
+  private tumble(dt: number, facing: number, isOn: boolean): void {
+    this.tumbling += ((isOn ? 1 : 0) - this.tumbling) * (1 - Math.exp(-(isOn ? 7 : 14) * dt));
+    if (this.tumbling < 0.002) this.tumbling = 0;
+    const t = this.time + this.ownTime;
+    this.turner.rotation.set(Math.sin(t * 3.1) * 1.15 * this.tumbling, facing + Math.sin(t * 1.7) * 0.8 * this.tumbling, Math.cos(t * 2.3) * 0.95 * this.tumbling);
+    if (this.tumbling === 0) {
+      this.turner.position.setAll(0);
+      return;
+    }
+    const middle = new Vector3(0, this.data.height / 2, 0);
+    const turned = middle.applyRotationQuaternion(this.turner.rotation.toQuaternion());
+    this.turner.position.copyFrom(middle).subtractInPlace(turned);
   }
 
   dispose(): void {

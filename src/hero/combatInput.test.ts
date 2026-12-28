@@ -15,7 +15,7 @@ function make() {
 
 describe("CombatInput", () => {
   it("does nothing when nothing is pressed", () => {
-    expect(make().tick()).toEqual({ stance: "ready", lightAttack: false, bladeHeld: false, firing: false, power1: false });
+    expect(make().tick()).toEqual({ stance: "ready", lightAttack: false, bladeHeld: false, firing: false, power1: false, cast: false, putAway: false });
   });
 
   it("swings on the very tick the button goes down, once per press", () => {
@@ -70,5 +70,30 @@ describe("CombatInput", () => {
   it("the power works in both stances", () => {
     expect(make().tick({ power1Pressed: true }).power1).toBe(true);
     expect(make().tick({ ...AIM, power1Pressed: true }).power1).toBe(true);
+  });
+
+  // ── An armed power (issue #56) ──
+  const PLACING = { placing: true };
+
+  it("casts an armed power with a click that does nothing else, however long it's held", () => {
+    const { tick } = make();
+    expect(tick({ ...PRESS, ...PLACING })).toMatchObject({ cast: true, lightAttack: false, bladeHeld: false, firing: false });
+    expect(tick(HOLD)).toMatchObject({ cast: false, lightAttack: false, bladeHeld: false });
+    expect(tick({ ...HOLD, ...AIM })).toMatchObject({ firing: false });
+    tick(AIM);
+    expect(tick({ ...PRESS, ...AIM }).firing).toBe(true); // a new press is a shot again
+  });
+
+  it("puts an armed power away when you raise the blaster, but not when it was up already", () => {
+    const { tick } = make();
+    expect(tick({ ...AIM, ...PLACING })).toMatchObject({ putAway: true, cast: false, stance: "aim" });
+    expect(tick({ ...AIM, ...PLACING }).putAway).toBe(false);
+    expect(tick({ ...AIM, ...PRESS, ...PLACING })).toMatchObject({ cast: true, firing: false });
+  });
+
+  it("stops shooting while a power is armed", () => {
+    const { tick } = make();
+    expect(tick({ ...PRESS, ...AIM }).firing).toBe(true);
+    expect(tick({ ...HOLD, ...AIM, ...PLACING }).firing).toBe(false);
   });
 });

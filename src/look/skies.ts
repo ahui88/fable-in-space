@@ -39,7 +39,8 @@ export interface PlanetLook {
 /** Shared by all skies: is the finished picture developed later, or right here? */
 export const film = { later: false, exposure: 1, contrast: 1, mode: "" };
 
-const COMMON = `
+/** For anything the graphics card draws by itself: soft noise, and colors that fit the film. */
+export const COMMON = `
   precision highp float;
   uniform sampler2D cloudy; uniform vec4 film; uniform float time;
   vec4 rough(vec2 p) { return texture2D(cloudy, p) * 2.0 - 1.0; }
@@ -120,7 +121,7 @@ const RING = `${COMMON}
 
 /** Soft random clouds, four different ones in one picture that repeats without a seam. */
 let clouds: { scene: Scene; texture: RawTexture } | null = null;
-function cloudy(scene: Scene): RawTexture {
+export function cloudy(scene: Scene): RawTexture {
   if (clouds?.scene === scene) return clouds.texture;
   const n = 256;
   const data = new Uint8Array(n * n * 4);

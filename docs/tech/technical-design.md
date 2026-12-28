@@ -81,6 +81,8 @@
 | `src/combat/heroFighter.ts` | The hero's fighting half: decides which action wins, and how it changes movement |
 | `src/combat/combatWorld.ts` | Enemies, bolts, wells, waves; all damage goes through `damageEnemy` |
 | `src/enemies/` | `brain` (decisions, tested; every enemy has a list of attacks), `enemy` (body and steering), `nav` (pathfinding), `enemyModels` (loads the robots), `enemyPose` (how they hold themselves, tested), `enemyView` (moves the parts, eyes, health bar) |
+| `src/combat/whirl.ts` | Gravity Well math: how far it may be placed, and how the caught ones circle (tested) |
+| `src/fx/drain.ts` | What a Gravity Well looks like: whirlpool, twister, pebbles, geyser, and the outline |
 | `src/combat/parry.ts` | Timing of the parry (tested) |
 | `scripts/build-enemies.py` | Models the robots in Blender |
 | `src/fx/` | `effects` (sparks, trails, blasts) and `sounds` (generated audio) |
@@ -142,6 +144,8 @@ See `CLAUDE.md` and GDD §5. Not built yet: Deed event bus, save system, zone lo
 | 2026-12-26 | The curtain waits for the ship's rooms, 15 seconds at most; on a planet the browser fetches them ahead of time | You never see a ship without walls, and nobody is stuck behind a slow connection |
 | 2026-12-28 | Pictures the game paints itself are a `PaintedTexture` (`src/look/painted.ts`), never a plain `DynamicTexture` | When the graphics card resets, browsers wipe ordinary canvases, so signs and clothes turned black (#55). An offscreen canvas kept in ordinary memory survives. `reset-test.py` proves it with a real crash |
 | 2026-12-28 | After a reset the ship's rooms are fetched again; the sky mirror is put on Babylon's rebuild list by hand | Babylon 9 forgets raw cube textures, and rebuilds HDR ones in the wrong format |
+| 2026-12-28 | An armed power changes what the attack button means, and `CombatInput` decides that | One place knows what a click is for. The click that casts is "spent" until the button is let go, so it can't also swing or shoot |
+| 2026-12-28 | The whirlpool is a cloth with a ray under every corner: 160 rays for the outline (only when it moves, 0.4 ms), 432 once when it opens (1.2 ms) | It follows stairs and stops at ledges. A flat disc would float or sink in |
 
 ## Known technical debt
 

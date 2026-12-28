@@ -218,6 +218,15 @@ The rooms keep their shape. Only the condition changes, when you close the workb
 
 Dusty red rock, a pale evening sky, low sun. Shops in worn colors with false fronts and big signs; ConEv is the only clean blue. Pink belongs to the Morale Adjuster: when the town turns pink, something is wrong.
 
+### Gravity Well: Down the Drain (Anthony, 2026-12-28, #56)
+
+- **Look:** the ground turns into a violet whirlpool, a twister of light and dust stands on it, pebbles are swept in; then a geyser. Chosen from five: Event Horizon (a real black hole), Written Off (paperwork), Small World (a tiny planet), Down the Drain, Breach of Contract (space cracks like glass).
+- **Violet is Will's color.** Blade is orange, danger is red or purple eyes. The outline is pale violet; dashed and warm when it's at the limit of its range.
+- **Order of reading:** the whirlpool's rim shows exactly how far the pull reaches. In the last 0.22 s everything draws in, a breath before the geyser.
+- **Everything moves on the graphics card** (`src/fx/drain.ts`): five small shaders, no pictures. The pool is a cloth laid over the ground when it opens, so it follows steps and stops at ledges and walls.
+- **Dust and pebbles** take their color from the air of the place.
+- **Whoever is caught tumbles around the middle of the body** (`enemyView.ts`). Health bars stay level.
+
 ## Asset pipeline
 
 - Formats: glTF/GLB. Textures power-of-two, ≤ 2048 px (the ship's light maps: 3072).

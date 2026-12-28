@@ -4,6 +4,20 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-28 — Down the Drain (#56)
+
+**Built** (look and controls chosen by Anthony; mode: Just build it)
+- **Gravity Well has a new look:** the street turns into a whirlpool with a twister on it, robots are lifted and circle it, then a geyser throws them out.
+- **Q arms it, left click casts it.** An outline on the ground shows exactly who'll be caught. 12 m is as far as it goes. Q again puts it away for free.
+
+**Learned (concepts)**
+- *Show the rule, don't explain it.* Nobody could see that the well reaches 6 m. The outline is now that number, drawn on the floor.
+- *One button, two meanings, one referee.* The left button swings, shoots and now casts. A single small file decides which, so a click can never do two things.
+- *Everybody needs their own place.* All robots used to be pulled to the same point, so four looked like one. Now each has a spot on a circle and pushes the neighbors a little.
+- *Let the graphics card do the repeating.* 70 pebbles are one object. Each corner works out by itself where it is right now, from the time and a few random numbers. Like a formula filled down a column instead of 70 values typed by hand.
+
+---
+
 ## 2026-12-28 — The black clothes bug (#55)
 
 **Fixed**
