@@ -50,6 +50,8 @@ _Add a section per M1 issue as each is built: its "Done when" checks, edge cases
 
 ### #58 The town reacts · 2026-12-29 · **Fail: 4 medium bugs open, the worst: people walk through walls**
 
+> **Fixed after this pass** (rechecked by the builder: 18 unit tests for the rules, one of them 150 people with random trouble for a minute each; eight stepped fights in the real street with no wall, crate, robot or jump; a real graphics reset; pictures; not by a second QA pass): bugs 1 to 11, and both older ones. Bug 4: passers-by now come to the gate for fights in the yard. The hands-up pose now has the arms up, and the sign stands higher than the hero's head.
+
 Separate QA pass on `realism-preview` (5ea5984), lifelike look, dev server. Scripts stepped the real game in 1/60 s: about 90 fights, 24 of them with working robots and a hero who runs around. No crash, no page errors, nobody stuck except bug 2. `npm run typecheck` and `npm test` (324) pass. The browser tests in `scripts/`, the smoke test too, were not run in this pass.
 
 | Done when | Result |

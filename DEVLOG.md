@@ -10,11 +10,13 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 - **A nobody's fight:** people run behind crates and into the shops, and watch through the windows.
 - **Loved:** they cheer, clap and film from a safe distance, and applaud afterwards.
 - **Feared:** they run from you. Without a fight, whoever you walk up to puts their hands up.
+- **Fights in the yard** draw a crowd to the gate.
 - **ConEv's lunch sign** comes out of the street after some fights, with the real time on it.
 
 **Learned (concepts)**
 - *States.* A person is always in exactly one: calm, flinch, flee, hide, look, back, or hands up. Each knows what may come next. Like the status column of an order: "shipped" can't become "in the cart", so a whole family of bugs can't happen.
 - *Deciding and walking are two jobs.* One file only says "behind those crates, now". Another knows how legs get there. So the decisions can be tested in a thousandth of a second, without a street.
+- *Ask where you are, not where you were.* People walked through walls because the way out was worked out from what they had been doing ("hiding in the shop"), and that note got lost when something new happened. Now it starts from where they stand. Like calculating a balance from the transactions instead of trusting a field somebody forgot to update.
 - *Measure, then look.* Following five people through six fights showed that one of them had been walking through a crate every two minutes, long before any robot came.
 
 ---
