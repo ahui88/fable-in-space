@@ -179,6 +179,12 @@ export class RealBody {
       rig.position.setAll(0);
     }
     walk(this.joints);
+    // Both at rest: the old one has been moving about meanwhile
+    for (const o of this.old) {
+      o.turn.copyFrom(o.restTurn);
+      o.place.copyFrom(o.restPlace);
+    }
+    walk(this.old);
     this.pairUp();
     for (const m of c.meshes as Mesh[]) {
       if (!m.getTotalVertices()) continue;
@@ -254,7 +260,7 @@ export class RealBody {
 
   /** Every drawn frame, after the old body has its pose. */
   update(dt: number, doing: Doing, actor: Performer | null): void {
-    if (!this.isReady) return;
+    if (!this.isReady) return this.followOld(); // what he holds needs a hand, also before the new one is here
     if (realLook.on !== this.isShown) {
       this.isShown = realLook.on;
       for (const m of this.meshes) m.isVisible = this.isShown;

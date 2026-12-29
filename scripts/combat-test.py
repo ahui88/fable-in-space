@@ -42,6 +42,8 @@ async def main():
         await pg.goto(URL + "?range")
         await pg.wait_for_selector("text=Click to play", timeout=60000)
         await pg.evaluate(HELPERS)
+        # Both hands hold a gun a little differently: today's one while the lifelike one loads. Here: the lifelike one (without this line: today's)
+        await pg.wait_for_function("!game.hero.model.real || game.hero.model.real.isReady", timeout=200000)
         await pg.evaluate("document.querySelector('#hud .prompt').style.display = 'none'")
 
         async def check(name, js, ok):

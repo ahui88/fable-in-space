@@ -19,6 +19,7 @@ import { PoseLayer } from "../people/pose";
 import { Spring } from "../people/random";
 import type { FighterPose, Layer, Shot } from "./heroAnimator";
 import { RealBody } from "../real/body";
+import { realLook } from "../real/look";
 import type { GunRack } from "./gunModel";
 import type { SwordModel } from "./swordModel";
 import { Track } from "./track";
@@ -175,6 +176,7 @@ export class HeroModel {
     if (p.action?.kind !== this.lastPose?.kind) this.weapons.newMove();
     this.lastPose = p.action;
     this.weapons.build = this.person.look.build ?? 0;
+    this.weapons.isLifelike = realLook.on && this.real.isReady;
     this.weapons.show(p, aiming, hitting, !away, this.clock);
     this.real.holds.gun = this.weapons.gunInHand;
     this.real.holds.sword = this.weapons.inHand;
