@@ -115,6 +115,19 @@ export async function squeeze(kind: Kind | null, order: Order): Promise<Packed |
 // ── Onto the card ────────────────────────────────────────────────────────────
 type Inside = { _gl: WebGL2RenderingContext; _createHardwareTexture(): InternalTexture["_hardwareTexture"]; _bindTextureDirectly(target: number, t: InternalTexture | null, force?: boolean): boolean; _internalTexturesCache: InternalTexture[]; updateTextureSamplingMode(mode: number, t: InternalTexture, mipMaps?: boolean): void };
 
+/** Everything of ours that's on a card. After a reset none of it exists anymore. */
+const onCard = new Map<unknown, Set<InternalTexture>>();
+function forgetCard(engine: AbstractEngine): void {
+  const cache = (engine as unknown as Inside)._internalTexturesCache;
+  for (const t of onCard.get(engine) ?? []) {
+    t._hardwareTexture = null;
+    t.isReady = false; // so nobody draws with it until it's packed again
+    const i = cache.indexOf(t);
+    if (i >= 0) cache.splice(i, 1);
+  }
+  onCard.delete(engine);
+}
+
 function blank(scene: Scene, wide: number, high: number, depth: number): { t: InternalTexture; e: Inside } {
   const e = scene.getEngine() as unknown as Inside;
   const t = new InternalTexture(scene.getEngine(), InternalTextureSource.Unknown);
@@ -129,6 +142,8 @@ function blank(scene: Scene, wide: number, high: number, depth: number): { t: In
   t.format = 5;
   t.label = "squeezed";
   e._internalTexturesCache.push(t);
+  const ours = onCard.get(e) ?? new Set();
+  onCard.set(e, ours.add(t));
   return { t, e };
 }
 
@@ -163,7 +178,12 @@ function swap(texture: BaseTexture, t: InternalTexture, e: Inside): void {
   e.updateTextureSamplingMode(Texture.TRILINEAR_SAMPLINGMODE, t, false); // "true" would draw the smaller sizes anew, and a packed picture brings its own
   t.isReady = true;
   texture._texture = t;
-  old?.dispose();
+  if (!old) return retouch(texture);
+  onCard.get(e)?.delete(old);
+  if (old._hardwareTexture) old.dispose();
+  retouch(texture);
+}
+function retouch(texture: BaseTexture): void {
   (texture as unknown as { _markAllSubMeshesAsTexturesDirty(): void })._markAllSubMeshesAsTexturesDirty();
 }
 
@@ -177,7 +197,10 @@ export function afterReset(scene: Scene, redo: () => void): () => void {
     all = new Set();
     again.set(engine, all);
     const each = all;
-    engine.onContextRestoredObservable.add(() => each.forEach((f) => f()));
+    engine.onContextRestoredObservable.add(() => {
+      forgetCard(engine);
+      each.forEach((f) => f());
+    });
   }
   all.add(redo);
   return () => void all.delete(redo);
@@ -203,6 +226,7 @@ export function smallTexture(url: string, scene: Scene, { flip = true, smooth = 
   };
   const forget = afterReset(scene, () => void load());
   t.onDisposeObservable.addOnce(() => {
+    if (t._texture) onCard.get(scene.getEngine())?.delete(t._texture);
     (t as unknown as { _isGone?: boolean })._isGone = true;
     forget();
   });
