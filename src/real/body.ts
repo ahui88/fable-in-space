@@ -161,6 +161,10 @@ export class RealBody {
 
   private async load(scene: Scene, shadows: ShadowGenerator): Promise<void> {
     const [c, clips] = await Promise.all([unpack(models[`../assets/real/${this.id}.bin`]).then((b) => LoadAssetContainerAsync(new Uint8Array(b), scene, { pluginExtension: ".glb" })) as Promise<AssetContainer>, loadMoves()]);
+    // All of them or nobody: a body whose head is still on its way is not a nice sight
+    const mats = realMaterials(this.id, partLists[`../assets/real/${this.id}.json`], scene);
+    const pictures = [...mats.values()].flatMap((m) => m.getActiveTextures());
+    for (let waited = 0; waited < 120 && pictures.some((t) => !t.isReady()); waited += 0.1) await new Promise((go) => setTimeout(go, 100));
     if (this.person.root.isDisposed()) return;
     this.clips = clips;
     c.addAllToScene();
@@ -176,7 +180,6 @@ export class RealBody {
     }
     walk(this.joints);
     this.pairUp();
-    const mats = realMaterials(this.id, partLists[`../assets/real/${this.id}.json`], scene);
     for (const m of c.meshes as Mesh[]) {
       if (!m.getTotalVertices()) continue;
       const mat = mats.get((m.material?.name ?? "").replace(/\.\d+$/, ""));

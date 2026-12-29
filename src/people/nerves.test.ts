@@ -233,6 +233,22 @@ describe("ways", () => {
     expect(p.run(10).nerves.isCalm).toBe(true);
   });
 
+  it.each(["visit", "gawk"])("he turns out to be somebody to fear, during a %s: they leave once, and don't come back for more", (state) => {
+    const p = new Person(new Hideouts(), { ...calm({ x: 1.35, z: -4 }), standing: "loved" });
+    Object.assign(p.s, { danger: true, isYard: true, foes: [{ x: 0, z: 34 }], hero: { x: 0, z: 30 } });
+    for (let i = 0; i < 400 && p.nerves.state !== state; i++) p.run(0.1);
+    expect(p.nerves.state).toBe(state);
+    p.s.standing = "feared";
+    let changes = 0;
+    for (let i = 0, was = p.nerves.state; i < 600; i++) {
+      p.run(1 / 60);
+      if (p.nerves.state !== was) changes++;
+      was = p.nerves.state;
+    }
+    expect(changes).toBeLessThanOrEqual(2);
+    expect(p.nerves.state).toMatch(/back|calm/);
+  });
+
   it("he isn't feared anymore: hands down", () => {
     const p = new Person(new Hideouts(), { ...calm({ x: 0, z: -12 }), standing: "feared", hero: { x: 0, z: -10 } });
     p.run(2);

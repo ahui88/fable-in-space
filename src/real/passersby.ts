@@ -38,6 +38,8 @@ export interface Street {
   /** Where the camera looks. */
   ahead: Vector3;
   foes: readonly Spot2[];
+  /** People with names. They don't step aside. */
+  folk: readonly Spot2[];
   /** A fight, or shots. */
   danger: boolean;
   /** All of it behind the shut gate. */
@@ -172,7 +174,7 @@ export class Passersby {
       return o !== w && o.figure.root.isEnabled() && near < 0.8 && near > 0.01 && isOnFloor(p.x, p.z) && o.speed > 0.05 && Math.cos(o.yaw - w.yaw) > 0.2 && (dx * Math.sin(w.yaw) + dz * Math.cos(w.yaw)) / near > 0.3;
     });
     const wants = waits ? 0 : Math.min(most, isIn && wish.runs ? 3 : most, isLast ? 0.9 + left * 3.2 : most);
-    const way = steer(position, goal, left, [...(isIn ? [] : this.walkers).filter((o) => o !== w && o.figure.root.isEnabled()).map((o): [number, number, number] => [o.figure.root.position.x, o.figure.root.position.z, 0.4]), ...(isIn ? [] : OBSTACLES), ...street.foes.map((f): [number, number, number] => [f.x, f.z, 1.1]), [street.hero.x, street.hero.z, 0.6], ...(street.sign ? [[street.sign.x, street.sign.z, 1] as [number, number, number]] : [])]);
+    const way = steer(position, goal, left, [...(isIn ? [] : this.walkers).filter((o) => o !== w && o.figure.root.isEnabled()).map((o): [number, number, number] => [o.figure.root.position.x, o.figure.root.position.z, 0.4]), ...(isIn ? [] : OBSTACLES), ...(isIn ? [] : street.folk).map((f): [number, number, number] => [f.x, f.z, 0.5]), ...street.foes.map((f): [number, number, number] => [f.x, f.z, 1.1]), [street.hero.x, street.hero.z, 0.6], ...(street.sign ? [[street.sign.x, street.sign.z, 1] as [number, number, number]] : [])]);
     w.yaw = turn(w.yaw, way, TURN[wish.runs ? "run" : "walk"] * dt);
     const off = Math.abs(Math.atan2(Math.sin(way - w.yaw), Math.cos(way - w.yaw)));
     w.speed += Math.max(-PUSH * 2 * dt, Math.min(PUSH * dt, wants * Math.max(0.12, Math.cos(Math.min(off, 1.5))) - w.speed));

@@ -9,10 +9,12 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 **Built**
 - The lifelike town takes less than half the graphics memory: 774 MB instead of about 1,850 on Full, 443 instead of about 910 on Light. Same look, same download.
 - Previews to choose from: three bunkhouses, three ConEv offices.
+- A second QA pass on the town: five findings fixed. The best one: the words on three blasters had been backwards since they were built.
 
 **Learned (concepts)**
 - *Small file, big picture.* A webp is small on disk, but a graphics card can't read it: it unpacks it, and one face becomes 21 MB. There are formats a card can read while packed. Like a zipped CSV against a columnar database file: both small, but only one can be queried without unpacking.
 - *Waiting is not working.* The first version packed quickly but asked the game for every next picture, and the game only answers between two frames. Now every worker has the next job on its desk already. That made it more than twice as fast without touching the math.
+- *A copy is a snapshot.* The soup blaster's coil copied its pictures before they had arrived, and so kept copies of nothing. Now it points to the same pictures. Paste as value against paste as link.
 
 ## 2026-12-28 — The town reacts (#58, lifelike version only)
 

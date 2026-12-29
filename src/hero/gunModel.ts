@@ -182,7 +182,15 @@ export class GunModel {
       m.metadata = { dark: true };
       if (!(part.name in gun.look.lights) && part.name !== "meter") {
         m.material = paint;
-        if (part.name === gun.look.glowing) m.material = this.hotPaint = paint.clone("gun hot metal");
+        if (part.name === gun.look.glowing) {
+          // The same pictures, not copies: copies made before the pictures arrive stay empty
+          const hot = paint.clone("gun hot metal", true);
+          for (const k of ["albedoTexture", "bumpTexture", "metallicTexture"] as const) {
+            if (hot[k] !== paint[k]) hot[k]?.dispose();
+            hot[k] = paint[k];
+          }
+          m.material = this.hotPaint = hot;
+        }
         m.receiveShadows = true;
       } else {
         const lamp = this.lamp(`gun ${part.name}`);

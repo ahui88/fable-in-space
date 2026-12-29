@@ -246,13 +246,14 @@ export class Nerves {
       }
       case "visit":
         if (isNear) this.go("flinch", 0.1);
-        else if (meets || !s.isYard) this.leave(s, home);
+        else if (isFeared) this.shun(s, home);
+        else if (!s.isYard) this.leave(s, home);
         else if (s.arrived) this.go("gawk", between(this.chance, 0.8, 2.5));
         break;
       case "gawk":
         this.quiet = s.isYard ? 0 : this.quiet + dt;
         if (isNear) this.go("flinch", 0.1);
-        else if (isFeared) this.leave(s, home);
+        else if (isFeared) this.shun(s, home);
         else if (this.quiet > this.wait) this.go("look", between(this.chance, ...GATE.look[s.standing]));
         else if (s.standing === "loved") this.cheer(dt, s);
         else this.next(dt, ["Film", "Nervous", "Stand"]);
@@ -338,6 +339,12 @@ export class Nerves {
     this.go("back");
     this.hurries = hurries;
     this.path = around(s.at, [...wayOut(s.at), home()]);
+  }
+
+  /** Not worth seeing from HIM. For this fight they've made up their mind. */
+  private shun(s: Sight, home: () => Spot2): void {
+    this.hears = Infinity;
+    this.leave(s, home);
   }
 
   /** While it lasts. */

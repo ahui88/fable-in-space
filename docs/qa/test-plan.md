@@ -48,6 +48,22 @@ The five browser scripts need Python Playwright and Chrome. The cloud workspace 
 
 _Add a section per M1 issue as each is built: its "Done when" checks, edge cases, and playtest prompts for Anthony._
 
+### #58 The town reacts, second pass · 2026-12-29 · **Fail, then fixed**
+
+A second, separate QA pass on `realism-preview` (f03dae9), with the pictures packed for the graphics card. The 11 findings of the first pass hold, except that people at the gate had the fault of bug 2 in a new place.
+
+| # | Severity | Finding | State |
+|---|---|---|---|
+| 1 | Major | You become feared while people watch from the gate: they switch between leaving and coming about 60 times a second | Fixed: for this fight they've made up their mind (`shun` in `nerves.ts`), unit test, checked in the real street |
+| 2 | Major | The soup blaster's coil was invisible (came with the packed pictures) | Fixed: both materials share their pictures (`gunModel.ts`), picture checked |
+| 3 | Minor | Passers-by walk through Marl on the way to the gate | Fixed: they steer around people with names. Three yard fights, no contact |
+| 4 | Cosmetic | Hard-edged shadow patches on a neck, on Full only. Older than this change | Open: look at it on a real graphics card |
+| 5 | Cosmetic | A passer-by without a head while pictures load | Fixed: a body shows up when all its pictures are there |
+| 6 | Cosmetic | Passers-by overlap for a moment now and then | Open, mostly under 0.7 s |
+| 7 | Found on the way | The words on three blasters read backwards, in the live game too | Fixed in the models and in `scripts/guns/kit.py` |
+
+**Not checked:** real speed, feel, sound, phones.
+
 ### #58 The town reacts · 2026-12-29 · **Fail: 4 medium bugs open, the worst: people walk through walls**
 
 > **Fixed after this pass** (rechecked by the builder: 18 unit tests for the rules, one of them 150 people with random trouble for a minute each; eight stepped fights in the real street with no wall, crate, robot or jump; a real graphics reset; pictures; not by a second QA pass): bugs 1 to 11, and both older ones. Bug 4: passers-by now come to the gate for fights in the yard. The hands-up pose now has the arms up, and the sign stands higher than the hero's head.
