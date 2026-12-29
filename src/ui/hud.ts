@@ -245,7 +245,7 @@ export class Hud {
     this.$(".overheated").style.display = c.overheated ? "block" : "none";
 
     this.badge(".power.first", this.powerKey, c.powerLeft, c.powerCooldown, c.placing);
-    this.$(".power.second").style.display = c.second ? "block" : "none";
+    this.$(".power.second").style.display = c.second && !this.isTouch ? "block" : "none";
     if (c.second) this.badge(".power.second", this.secondKey, c.second.left, c.second.cooldown, c.second.isOn);
     this.$(".placing").style.display = c.placing && !this.isTouch ? "block" : "none";
 
