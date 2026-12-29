@@ -4,6 +4,16 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-29 — Lighter pictures (lifelike version only)
+
+**Built**
+- The lifelike town takes less than half the graphics memory: 774 MB instead of about 1,850 on Full, 443 instead of about 910 on Light. Same look, same download.
+- Previews to choose from: three bunkhouses, three ConEv offices.
+
+**Learned (concepts)**
+- *Small file, big picture.* A webp is small on disk, but a graphics card can't read it: it unpacks it, and one face becomes 21 MB. There are formats a card can read while packed. Like a zipped CSV against a columnar database file: both small, but only one can be queried without unpacking.
+- *Waiting is not working.* The first version packed quickly but asked the game for every next picture, and the game only answers between two frames. Now every worker has the next job on its desk already. That made it more than twice as fast without touching the math.
+
 ## 2026-12-28 — The town reacts (#58, lifelike version only)
 
 **Built** (a mix of four previews, chosen by Anthony; mode: Just build it)

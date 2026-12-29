@@ -45,11 +45,26 @@ Anthony: "Move on to the next building."
 - **The tuxedo is barely haunted:** it stands in the window and turns to you, but only while you aren't looking (`House.haunt`).
 - **Two customers:** one just looking, from 8 to 21. One waits at the refunds window (back in 5 years), day and night.
 - **On the other side of the street:** a house can be `turned` in `townData.ts`. Its numbers and its script stay the same.
-- **Pictures:** 41 layers now. The numbering has room for 64 (`code` in `pack.py` and `built.ts`: layer + 64 x shine). On Full and medium graphics they take about 380 MB of a graphics card's memory, on Light about 115. **Before a fifth building, they should be packed for the graphics card** (compressed textures), or share more.
+- **Pictures:** 41 layers now. The numbering has room for 64 (`code` in `pack.py` and `built.ts`: layer + 64 x shine). On Full and medium graphics they take about 380 MB of a graphics card's memory, on Light about 115. Since 2026-12-29 they are packed (see "Pictures packed for the graphics card"), so there is room for a fifth building.
 - **People's pictures got lighter:** they come in the size that fits the graphics setting (`setPeopleDetail` in `src/real/skin.ts`). All pictures together on Light: 839 MB, was 1,458.
 - **Test:** `scripts/store-test.py`.
 
 **Not yet:** you can't pick anything up or see the clothes on a mirror in there. The bunkhouse and the office stay closed.
+
+## Pictures packed for the graphics card (2026-12-29)
+The download stays the same. What changes is how much of the graphics card's memory the pictures take, with the same look.
+
+| Everything in the town, at 960 x 540 | Before | Now |
+|---|---|---|
+| Full graphics | about 1,850 MB | 774 MB |
+| Light graphics | about 910 MB | 443 MB |
+
+- **How:** `src/look/squeeze/`. `blocks.ts` turns every 4 x 4 pixels into 16 bytes: BC7 on computers, ASTC on phones, tablets and Macs. `worker.ts` does that in the background, on up to four processor cores. `squeeze.ts` hands out the work and puts the result on the card.
+- **Who uses it:** lifelike people, buildings, blasters, sword, suit, the ship's walls. Not the desert sand (it loses too much) and not painted pictures (signs, today's clothes).
+- **Order:** hero first, then buildings, then everybody else. Packing takes about a fifth of a second for a million pixels on one core. Buildings appear a few seconds later than before; most of that happens behind the title screen.
+- **If a browser or card can't do it,** or something fails, pictures go the ordinary way. `?plain` in the address switches it off, to compare.
+- **After a reset of the graphics card** everything is packed again: the hero is back first.
+- **The shadow map** kept a picture with four numbers per pixel that nobody looks at. Now one number: 96 MB less on Full.
 
 ## Rebuild the people
 `scripts/real-people/`: `cast.py` (who plays whom), `build.py` (Blender), `pack.mjs`, `moves.py`, `ground.py`. Publish build: `npx vite build -c vite.preview.config.ts`.
@@ -58,4 +73,4 @@ Anthony: "Move on to the next building."
 - Aging, scars, horns, good and evil, and bought clothes don't show on the new hero.
 - Buildings, dog and robots are today's. Other places have the new people, but not the new light or ground.
 - Passers-by can't be bumped into. Smiles are mild while speaking.
-- About 34 MB more files. Speed on real computers not measured yet.
+- About 34 MB more files. Speed on real computers and phones not measured yet. The phone format (ASTC) was only checked with a separate decoder, not on a phone.
