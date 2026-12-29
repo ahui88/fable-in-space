@@ -6,10 +6,11 @@
 // plates, and the whole sword is only seven things to draw, folded or not.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { Color3, Matrix, Mesh, Quaternion, StandardMaterial, Texture, TransformNode, Vector3, type Scene, type ShadowGenerator } from "../core/babylon";
+import { Color3, Matrix, Mesh, Quaternion, StandardMaterial, TransformNode, Vector3, type Scene, type ShadowGenerator } from "../core/babylon";
 import { Bone, PBRMaterial, Skeleton, VertexBuffer } from "../core/babylonModels";
 import { unpack } from "../core/packed";
 import { film } from "../look/skies";
+import { smallTexture } from "../look/squeeze/squeeze";
 import { foldSword, PLATES, WIRE_FROM } from "./swordFold";
 
 const files = import.meta.glob(["../assets/sword/*.webp", "../assets/sword/*.bin"], { eager: true, query: "?url", import: "default" }) as Record<string, string>;
@@ -163,7 +164,7 @@ const glow = (film.mode === "light" ? 1 : 1.7) * (1 + 0.9 * Math.min(1, heat)) *
       if (name === "metal") p.roughness = 0.4;
       else {
         const picture = (kind: string, isColor: boolean) => {
-          const t = new Texture(url(`${name}-${kind}.webp`), this.scene);
+          const t = smallTexture(url(`${name}-${kind}.webp`), this.scene);
           t.gammaSpace = isColor;
           t.anisotropicFilteringLevel = 8;
           return t;

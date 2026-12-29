@@ -25,6 +25,8 @@ export type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
 export type { Material } from "@babylonjs/core/Materials/material";
 export { RawTexture2DArray } from "@babylonjs/core/Materials/Textures/rawTexture2DArray";
 export type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
+export { InternalTexture, InternalTextureSource } from "@babylonjs/core/Materials/Textures/internalTexture"; // for look/squeeze
+export type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
 export { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 export { HDRCubeTexture } from "@babylonjs/core/Materials/Textures/hdrCubeTexture";
 export { RawCubeTexture } from "@babylonjs/core/Materials/Textures/rawCubeTexture";

@@ -9,10 +9,11 @@
 //      falls in through the windows.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { Color3, DynamicTexture, Mesh, Texture, TransformNode, Vector3, type HemisphericLight, type Scene } from "../core/babylon";
+import { Color3, DynamicTexture, Mesh, type Texture, TransformNode, Vector3, type HemisphericLight, type Scene } from "../core/babylon";
 import { PaintedTexture } from "../look/painted";
 import { MaterialPluginBase, PBRMaterial, RawTexture2DArray, VertexBuffer, type MaterialDefines, type UniformBuffer } from "../core/babylonModels";
 import { unpack } from "../core/packed";
+import { afterReset, kindFor, showStack, smallTexture, squeeze, type Packed } from "../look/squeeze/squeeze";
 
 const files = import.meta.glob(["../assets/town/*.webp", "../assets/town/*.bin"], { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 const url = (name: string): string | undefined => files[`../assets/town/${name}`];
@@ -22,6 +23,7 @@ const url = (name: string): string | undefined => files[`../assets/town/${name}`
  * sharp, small things don't. `where` says for each layer: its place in the big stack, or 100 + its place in the small one.
  */
 interface Stack { color: RawTexture2DArray; relief: RawTexture2DArray; small: RawTexture2DArray }
+const exact = { premultiplyAlpha: "none", colorSpaceConversion: "none" } as const;
 let stack: Promise<Stack> | null = null;
 /** That `where`, for the shader. Out here, because a material asks for its shader before its plugin is done being made. */
 let where = "";
@@ -73,13 +75,31 @@ async function loadStack(scene: Scene, size: number): Promise<Stack> {
     for (let p = 3; p < data.length; p += 4) data[p] = metal ? metal[p - 3] : 0;
     return data;
   };
+  /** Packed, if the graphics card knows how. Otherwise the way it always was. */
+  const stackOf = async (of: number[], to: number, isRelief: boolean, plain: () => Promise<RawTexture2DArray>): Promise<RawTexture2DArray> => {
+    const kind = kindFor(scene.getEngine());
+    const bitmap = (image: HTMLImageElement) => createImageBitmap(image, image.naturalWidth === to ? exact : { ...exact, resizeWidth: to, resizeHeight: to, resizeQuality: "high" });
+    const packed = (): Promise<(Packed | null)[]> => Promise.all(of.map((i) => squeeze(kind, async () => {
+      const metal = isRelief ? metals[i] : null;
+      return { picture: await bitmap((isRelief ? reliefs : colors)[i] as HTMLImageElement), metal: metal && (await bitmap(metal)), zeroAlpha: isRelief && !metal };
+    }).catch(() => null)));
+    const isWhole = (l: (Packed | null)[]): l is Packed[] => l.length > 0 && l.every((x) => x !== null);
+    const layers = kind ? await packed() : [];
+    if (!isWhole(layers)) return plain();
+    const t = new RawTexture2DArray(new Uint8Array(4), 1, 1, 1, 5, scene, false, false, 3);
+    t.wrapU = t.wrapV = 1;
+    t.anisotropicFilteringLevel = size > 600 ? 8 : 2;
+    showStack(t, layers, scene);
+    afterReset(scene, () => void packed().then((l) => isWhole(l) && showStack(t, l, scene)));
+    return t;
+  };
   const isSmall = (i: number) => size < 600 || (reliefs[i] as HTMLImageElement).naturalWidth < 600;
   const order = names.map((_, i) => i);
   const [big, small] = [order.filter((i) => !isSmall(i)), order.filter(isSmall)];
   where = order.map((i) => (isSmall(i) ? 100 + small.indexOf(i) : big.indexOf(i)).toFixed(1)).join(", ");
-  const color = await fill(order, size, (i) => read(colors[i] as HTMLImageElement, size));
-  const few = await fill(small, 512, relief(512));
-  return { color, relief: big.length > 0 ? await fill(big, 1024, relief(1024)) : few, small: few };
+  const color = await stackOf(order, size, false, () => fill(order, size, (i) => read(colors[i] as HTMLImageElement, size)));
+  const few = await stackOf(small, 512, true, () => fill(small, 512, relief(512)));
+  return { color, relief: big.length > 0 ? await stackOf(big, 1024, true, () => fill(big, 1024, relief(1024))) : few, small: few };
 }
 
 /** How bright things are, right now. Shared by all parts of a building. */
@@ -194,7 +214,7 @@ export interface Built { parts: Map<string, Mesh>; glow: { inside: Glow; outside
 export async function loadBuilt(scene: Scene, name: string, at: Vector3, lamp: readonly [number, number, number], inside: (part: string) => boolean, isLight: boolean, tint: () => number): Promise<Built> {
   const [pictures, packed] = await Promise.all([(stack ??= loadStack(scene, isLight ? 512 : 1024)), unpack(url(`${name}.bin`) as string)]);
   const picture = (file: string) => new Promise<Texture>((done, fail) => {
-    const t = new Texture(url(file) as string, scene, { invertY: false, samplingMode: 3, onLoad: () => done(t), onError: (m) => fail(new Error(m)) });
+    const t = smallTexture(url(file) as string, scene, { flip: false, onLoad: () => done(t), onError: (m) => fail(new Error(m)) });
     t.gammaSpace = false;
     t.wrapU = t.wrapV = 0;
   });

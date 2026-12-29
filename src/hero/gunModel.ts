@@ -8,10 +8,11 @@
 
 import { BLASTER } from "../config/combatData";
 import { gunOf, type Gun, type GunId, type Light } from "../config/gunData";
-import { Mesh, StandardMaterial, Texture, TransformNode, type Scene, type ShadowGenerator } from "../core/babylon";
+import { Mesh, StandardMaterial, TransformNode, type Scene, type ShadowGenerator } from "../core/babylon";
 import { PBRMaterial, VertexBuffer } from "../core/babylonModels";
 import { unpack } from "../core/packed";
 import { film } from "../look/skies";
+import { smallTexture } from "../look/squeeze/squeeze";
 import type { FighterPose } from "./heroAnimator";
 
 const files = import.meta.glob(["../assets/guns/*.webp", "../assets/guns/*.bin"], { eager: true, query: "?url", import: "default" }) as Record<string, string>;
@@ -195,7 +196,7 @@ export class GunModel {
   private paint(name: string): PBRMaterial {
     const p = new PBRMaterial(`gun ${name}`, this.scene);
     const picture = (kind: string, isColor: boolean) => {
-      const t = new Texture(url(`${name}-${kind}.webp`), this.scene);
+      const t = smallTexture(url(`${name}-${kind}.webp`), this.scene);
       t.gammaSpace = isColor;
       t.anisotropicFilteringLevel = 8;
       return t;

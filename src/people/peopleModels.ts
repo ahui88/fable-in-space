@@ -23,6 +23,7 @@ import { Color3, type DynamicTexture, Matrix, Mesh, Quaternion, Texture, Transfo
 import { PaintedTexture } from "../look/painted";
 import { LoadAssetContainerAsync, PBRMaterial, VertexBuffer, type BaseTexture, type AbstractMesh, type AssetContainer } from "../core/babylonModels";
 import { dataUrlBytes, urlOrBytes } from "../core/dataUrl";
+import { smallTexture } from "../look/squeeze/squeeze";
 import { surface, type Kind } from "../look/surface";
 import { mixColor } from "../story/transformation";
 import { calmEyes, lifelike } from "./lifelike";
@@ -106,7 +107,7 @@ export class PeopleModels {
     p.mouths = { man: paintMouth(man, mFace), woman: paintMouth(woman, wFace) };
     const [parts, facts] = await Promise.all([pixels(suitParts, SUIT_SIZE), pixels(suitFacts, SUIT_SIZE)]);
     const picture = (url: string) => {
-      const t = new Texture(url, scene, false, false);
+      const t = smallTexture(url, scene, { flip: false });
       t.gammaSpace = false;
       t.anisotropicFilteringLevel = 8;
       return t;

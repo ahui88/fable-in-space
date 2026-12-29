@@ -2,6 +2,7 @@
 import { Color3, Texture, type Scene } from "../core/babylon";
 import { MaterialPluginBase, RawTexture, PBRMaterial, type MaterialDefines, type UniformBuffer } from "../core/babylonModels";
 import type { Graphics } from "../look/film";
+import { afterReset, kindFor, show as showPacked, squeeze } from "../look/squeeze/squeeze";
 
 const files = import.meta.glob("../assets/real/*.webp", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 export interface RealPart { name: string; alpha: boolean; normal: boolean; shine: boolean }
@@ -89,7 +90,7 @@ let isWatching = false;
 function watch(scene: Scene): void {
   if (isWatching) return;
   isWatching = true;
-  scene.getEngine().onContextRestoredObservable.add(async () => {
+  afterReset(scene, async () => {
     for (const p of [...pictures]) {
       p.now = 0;
       await show(p).catch((e) => console.warn("A picture didn't come back", e));
@@ -106,7 +107,12 @@ async function show(p: Picture): Promise<void> {
   if (size === p.now) return;
   p.now = size;
   const plain = { premultiplyAlpha: "none", colorSpaceConversion: "none" } as const;
-  const small = await createImageBitmap(image, size < image.naturalWidth ? { ...plain, resizeWidth: size, resizeHeight: Math.round((size * image.naturalHeight) / image.naturalWidth), resizeQuality: "high" } : plain);
+  const open = () => createImageBitmap(image, size < image.naturalWidth ? { ...plain, resizeWidth: size, resizeHeight: Math.round((size * image.naturalHeight) / image.naturalWidth), resizeQuality: "high" } : plain);
+  const scene = p.t.getScene();
+  const packed = scene && (await squeeze(kindFor(scene.getEngine()), async () => ({ picture: await open() })).catch(() => null));
+  if (p.now !== size) return; // another size was asked for meanwhile
+  if (packed) return showPacked(p.t, packed, scene);
+  const small = await open();
   p.t.updateURL(`${p.url}#${size}`, small, () => small.close());
 }
 

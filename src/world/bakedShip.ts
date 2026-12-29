@@ -13,6 +13,7 @@ import { Color3, HemisphericLight, Mesh, StandardMaterial, Texture, TransformNod
 import { HDRCubeTexture, PBRMaterial, SphericalPolynomial, VertexBuffer } from "../core/babylonModels";
 import { unpack } from "../core/packed";
 import { film } from "../look/skies";
+import { smallTexture } from "../look/squeeze/squeeze";
 import type { Lighting, ShipCondition } from "./place";
 import { drawInstruments } from "./shipScreens";
 
@@ -180,7 +181,7 @@ export class ShipRooms {
     const picture = async (name: string, isColor: boolean, most: number): Promise<Texture> => {
       const from = isLight ? await smaller(url(name), most) : url(name);
       return new Promise((done, fail) => {
-        const t = keep(new Texture(from, scene, { invertY: true, samplingMode: 3, onLoad: () => done(t), onError: (m) => fail(new Error(`${name}: ${m}`)) }));
+        const t = keep(smallTexture(from, scene, { onLoad: () => done(t), onError: (m) => fail(new Error(`${name}: ${m}`)) }));
         t.gammaSpace = isColor;
         t.anisotropicFilteringLevel = isLight ? 2 : 16;
       });

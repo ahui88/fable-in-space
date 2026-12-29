@@ -6,7 +6,7 @@
 // low, and glows where you look toward the sun.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { Color3, Matrix, PointLight, Vector3, type Camera, type DirectionalLight, type HemisphericLight, type Scene } from "../core/babylon";
+import { Color3, Matrix, PointLight, Vector3, type Camera, type DirectionalLight, type HemisphericLight, type Scene, type ShadowGenerator } from "../core/babylon";
 import "@babylonjs/core/Rendering/depthRendererSceneComponent";
 import { Effect, PostProcess } from "../core/babylonModels";
 import { OPEN_HOUSES, toTown } from "../config/townData";
@@ -79,6 +79,14 @@ Effect.ShadersStore.hazeFragmentShader = `precision highp float; varying vec2 vU
 
 const hex = (s: string): RGB => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255) as RGB;
 const toHex = (c: RGB): string => `#${c.map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0")).join("")}`;
+
+/** The shadow's edges come from its depth. Beside that, Babylon keeps a picture nobody looks at: one number per pixel is enough there, not four (96 MB less). */
+function slim(shadows: ShadowGenerator): void {
+  const s = shadows as unknown as { _useRedTextureType: boolean };
+  if (s._useRedTextureType) return;
+  s._useRedTextureType = true;
+  shadows.recreateShadowMap();
+}
 
 export class Day {
   /** Hours, 0..24. */
@@ -243,6 +251,7 @@ export class Day {
     this.detail = this.film.graphics;
     void setPeopleDetail(this.detail);
     const fine = this.detail === "full";
+    slim(shadows);
     shadows.mapSize = fine ? 4096 : 2048;
     if (fine) {
       shadows.useContactHardeningShadow = true;
