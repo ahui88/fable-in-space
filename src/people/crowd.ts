@@ -13,7 +13,10 @@ import { RealBody } from "../real/body";
 import { PoseLayer } from "./pose";
 import { Wander } from "./random";
 
-export type Move = "Stand" | "Talk" | "FoldArms" | "Dance" | "Nod" | "ShakeHead" | "Punch" | "Zombie" | "Phone" | "Fix" | "Hurt" | "Walk" | "Sit";
+export type Move = "Stand" | "Talk" | "FoldArms" | "Dance" | "Nod" | "ShakeHead" | "Punch" | "Zombie" | "Phone" | "Fix" | "Hurt" | "Walk" | "Sit" | Fright;
+/** What only the lifelike bodies can do: hide, run, watch a fight. */
+export type Fright = "Run" | "Cower" | "Cheer" | "Clap" | "Film" | "Nervous" | "Peek" | "HandsUp";
+const STAND_IN: Partial<Record<Move, Move>> = { Run: "Walk", Cower: "Stand", Cheer: "Stand", Clap: "Stand", Film: "Stand", Nervous: "Stand", Peek: "Stand", HandsUp: "Stand" };
 
 /** Seconds to blend from one move into the next. */
 const BLEND = 0.55;
@@ -116,7 +119,7 @@ export class Figure {
   }
 
   private clip(move: Move): Clip {
-    const c = this.people.clips.get(move);
+    const c = this.people.clips.get(STAND_IN[move] ?? move);
     if (!c) throw new Error(`There is no animation called "${move}"`);
     return c;
   }

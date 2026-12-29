@@ -85,7 +85,7 @@ import { realLook } from "./real/look";
 import { OPEN_HOUSES, toTown, turnOf } from "./config/townData";
 import { House, type Lit } from "./world/house";
 import { buildTownGround, townHeight } from "./real/townGround";
-import { Passersby } from "./real/passersby";
+import { standingOf, Town } from "./real/town";
 import { PreviewPanel } from "./real/panel";
 import { TOWN_SKY } from "./world/miningTown";
 import { buildTestLevel } from "./world/testLevel";
@@ -137,7 +137,12 @@ async function start(): Promise<void> {
     }
     ground.height = here && realLook.on ? townHeight : () => 0;
   };
-  const panel = day && new PreviewPanel(day, () => sendRobots());
+  const panel = day && new PreviewPanel(day, () => sendRobots(), () => {
+    // The next thing they think of you: a nobody, loved, feared
+    if (!director || director.isBusyTalking) return;
+    director.story.good = { nobody: 75, loved: -75, feared: 0 }[standingOf(director.story.good)];
+    showBody();
+  }, () => standingOf(director?.story.good ?? 0));
   const viewpointColor = () => viewAt(viewpoint.mood).color;
   const houses = places ? OPEN_HOUSES.map((h) => new House(h, scene, level.shadows, people, viewpointColor, () => sounds.play(({ swing: "hinge", slide: "slide", shop: "bell" } as const)[h.door.kind]))) : [];
   /** Where you used to wake up: beside the clinic, in the street. */
@@ -154,6 +159,7 @@ async function start(): Promise<void> {
       lit.length = 0;
       const { dog } = director;
       lit.push({ at: hero.root.position, meshes: () => hero.root.getChildMeshes() }, { at: dog.at, meshes: () => dog.parts });
+      for (const { figure } of town?.passersby.walkers ?? []) lit.push({ at: figure.root.position, meshes: () => figure.root.getChildMeshes(), isGone: () => !figure.root.isEnabled() });
     }
     for (const house of houses) {
       const { floor, old, keeper, wake } = house.house;
@@ -186,12 +192,13 @@ async function start(): Promise<void> {
     for (const h of houses) await h.load(film.graphics === "light").catch((e) => console.warn(`The ${h.house.name} didn't load`, e));
   };
   let seenDirector: Director | null = null;
-  const passersby = places && new Passersby(people);
 
   // ── Combat ───────────────────────────────────────────────────────────────
   const fx = new Effects(scene);
   const sounds = new Sounds();
   canvas.addEventListener("click", () => sounds.unlock());
+  /** The street, and what it thinks of you. */
+  const town = places && new Town(people, scene, level.shadows, houses, () => sounds.play("sign"));
   const fighter = new HeroFighter();
   if (isRange) {
     // The test range has one of everything.
@@ -548,7 +555,11 @@ async function start(): Promise<void> {
     day?.update(isWaiting ? 0 : step, places?.here.id === "overtime" && !places.isAsleep, center);
     showLand();
     showHouses(isWaiting ? 0 : step);
-    if (day) passersby?.update(isWaiting ? 0 : step, places?.here.id === "overtime" && !places.isAsleep, day.hour, hero.position);
+    if (day) town?.update(isWaiting ? 0 : step, {
+      isHere: places?.here.id === "overtime" && !places.isAsleep, isTalking: director?.isBusyTalking ?? false, hour: day.hour,
+      hero: hero.position, camera: cam.at, ahead: cam.lookDirection, isFighting: world.isFighting, foes: world.enemies, heat: fighter.heat.heat,
+      good: director?.story.good ?? 0, folk: director?.folk.values() ?? [],
+    });
     panel?.update(menus.isTitleOpen, director?.box.isOpen ?? false);
     places?.lighting.follow(center);
     director?.box.setPaused(isWaiting);
@@ -771,7 +782,7 @@ async function start(): Promise<void> {
   }
 
   // Handy for poking at things from the browser console: `game.hero`, `game.scene`, ...
-  const game: Record<string, unknown> = { day, houses, passersby, viewpoint, film, brush, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director, playtest };
+  const game: Record<string, unknown> = { day, houses, town, passersby: town?.passersby, viewpoint, film, brush, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director, playtest };
   (window as unknown as { game: unknown }).game = game;
 
   engine.runRenderLoop(() => scene.render());

@@ -174,7 +174,9 @@ export class Townsperson {
     this.figure.root.setEnabled(distance < 70);
     if (distance > FAR) return;
     const looks = (this.isTalking || distance < 4.2) && !(this.isSmiling && !this.isTalking);
-    this.turnTo(dt, looks ? Math.atan2(hero.x - this.at.x, hero.z - this.at.z) : this.home, looks);
+    const danger = this.alarm && this.canBeAlarmed ? this.alarm.look : null;
+    if (danger) this.turnTo(dt, Math.atan2(danger.x - this.at.x, danger.z - this.at.z), true);
+    else this.turnTo(dt, looks ? Math.atan2(hero.x - this.at.x, hero.z - this.at.z) : this.home, looks);
     this.pickMove(dt);
     const near = Vector3.DistanceSquared(camera, this.at) < FACE * FACE;
     this.figure.update(dt, this.actor, looks ? this.see(eyes, distance) : null, near && this.isHere && (this.isTalking || distance < 5 || (this.odd = !this.odd)));
@@ -203,8 +205,20 @@ export class Townsperson {
     return (LOOKS[this.id].body === "woman" ? 1.65 : 1.7) * this.figure.root.scaling.y - (this.sits ? 0.45 : 0);
   }
 
+  /** A fight, or a feared hero: what they do about it, and where they look (real/folkNerves.ts). Null: the usual. */
+  alarm: { move: Move; look: { x: number; z: number }; feeling: Feeling } | null = null;
+  /** Would do something about it. Not while talking, sitting, or dancing for the Company. */
+  get canBeAlarmed(): boolean {
+    return this.isHere && !this.sits && !this.isTalking && !this.isSmiling && this.reaction <= 0 && this.figure.real?.isReady === true;
+  }
+
   private pickMove(dt: number): void {
     if (this.sits) return; // he's comfortable
+    if (this.alarm && this.canBeAlarmed) {
+      this.untilHabit = 0;
+      if (this.actor.mood !== this.alarm.feeling) this.actor.feel(this.alarm.feeling, 1, 0.5);
+      return this.figure.play(this.alarm.move);
+    }
     if (this.reaction > 0) {
       this.reaction -= dt;
       if (this.reaction > 0) return;

@@ -4,6 +4,21 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-28 — The town reacts (#58, lifelike version only)
+
+**Built** (a mix of four previews, chosen by Anthony; mode: Just build it)
+- **A nobody's fight:** people run behind crates and into the shops, and watch through the windows.
+- **Loved:** they cheer, clap and film from a safe distance, and applaud afterwards.
+- **Feared:** they run from you. Without a fight, whoever you walk up to puts their hands up.
+- **ConEv's lunch sign** comes out of the street after some fights, with the real time on it.
+
+**Learned (concepts)**
+- *States.* A person is always in exactly one: calm, flinch, flee, hide, look, back, or hands up. Each knows what may come next. Like the status column of an order: "shipped" can't become "in the cart", so a whole family of bugs can't happen.
+- *Deciding and walking are two jobs.* One file only says "behind those crates, now". Another knows how legs get there. So the decisions can be tested in a thousandth of a second, without a street.
+- *Measure, then look.* Following five people through six fights showed that one of them had been walking through a crate every two minutes, long before any robot came.
+
+---
+
 ## 2026-12-28 — Delegation (#57)
 
 **Built** (chosen by Anthony from five ideas; mode: Just build it)

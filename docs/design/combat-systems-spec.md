@@ -332,6 +332,35 @@ All numbers live in `src/config/combatData.ts`. One brain runs every enemy: idle
 - Robots neither see nor hurt them. They don't copy a Gravity Well or a plunge's damage, and they don't push crates.
 - Never inside a wall. They leave after 6 s, a knockout, when you talk to someone or go somewhere else.
 
+## The town reacts (#58) · *built 2026-12-28 in the lifelike version only (branch `realism-preview`)*
+
+**Decided by Anthony, 2026-12-28:** a mix of four previews. What people do depends on who you are.
+
+Numbers: `src/config/townReactionData.ts`. Rules: `src/people/nerves.ts` (passers-by, tested), `src/real/folkNerves.ts` (people with names). Walking: `src/real/passersby.ts`. Together: `src/real/town.ts`.
+
+| | You're a nobody | Loved (good 40 or more) | Feared (good -40 or less) |
+|---|---|---|---|
+| Afraid of | the nearest robot | the nearest robot | **you** |
+| During a fight | run behind crates or into a shop, crouch, watch through the window | stand behind the crates and cheer, clap, film. A robot down: everybody cheers. Too near (4.5 m): crouch | run from you, indoors if they can |
+| Afterwards | 1.5 to 5 s later: a careful look, then on their way | applause for 4 to 7 s | stay in for 6 to 11 s, and until you're 9 m away |
+| No fight | nothing | nothing | within 3 m: hands up until you're 5.2 m away, then they run |
+
+- **Who notices:** whoever is within 22 m of a robot or of you, after 0.12 to 0.7 s. Shots without robots count within 14 m, for 3.5 s.
+- **Places:** six behind three stacks of crates, six behind windows in the three open buildings. One person each. No place left: down where they stand.
+- **Found:** a robot within 3.2 m, or on their side of the crates, for 0.8 s: they run somewhere else.
+- **People with names stay put**, so quests always find them. They crouch, cheer, clap or put their hands up (3.5 s, then not for 25 s). Dot folds her arms. Nobody reacts in a conversation, on a chair, behind a counter, or while dancing for the Company.
+- **Nobody gets hurt.** Robots, shots and powers ignore them, and they block nothing.
+- **ConEv's lunch sign:** rises out of the street 1.6 s after a fight of 6 s or more, with the real time on it. The first fight always, then 3 in 10. It waits up to 12 s until you look down the street, stays for 24 s, and sinks when you come within 1.5 m, start a fight or a conversation.
+- **Today's look:** no change.
+
+### Done when
+- [ ] Flinch, run, hide, look, go on: all three moods, in the street and in the yard
+- [ ] Nobody walks through a wall, a crate, a closed door or a robot, or gets stuck
+- [ ] Two never hide in the same place
+- [ ] Everybody goes back to normal after a fight, a knockout, a trip, a conversation, pausing, changing the look (B) or the time
+- [ ] The sign shows the right time, and never stands in your way
+- [ ] Still smooth with five people running
+
 ## Hit feedback & sounds (#10) · *built 2026-12-23, awaiting playtest*
 
 | Hit | Freeze | Shake (0-1) | Extra |

@@ -125,6 +125,8 @@ const RECIPES = {
   ],
   /** Two dry hinges and a slap of wood. */
   hinge: [{ type: "triangle", from: 520, to: 340, length: 0.16, volume: 0.05 }, { type: "triangle", from: 360, to: 610, length: 0.2, volume: 0.045, delay: 0.17 }, { type: "noise", from: 900, to: 260, length: 0.09, volume: 0.16, delay: 0.06 }],
+  /** A hatch in the street, a motor, and a cheerful note from the Company. */
+  sign: [{ type: "noise", from: 500, to: 1400, length: 0.16, volume: 0.16 }, { type: "sawtooth", from: 85, to: 150, length: 0.75, volume: 0.07, delay: 0.1 }, { type: "sine", from: 1047, to: 1047, length: 0.5, volume: 0.07, delay: 0.88 }, { type: "sine", from: 1319, to: 1319, length: 0.6, volume: 0.06, delay: 1.0 }],
   /** A bell over a shop door. */
   bell: [{ type: "sine", from: 2350, to: 2330, length: 0.7, volume: 0.05 }, { type: "sine", from: 3920, to: 3900, length: 0.4, volume: 0.022 }, { type: "sine", from: 2350, to: 2335, length: 0.8, volume: 0.035, delay: 0.16 }, { type: "triangle", from: 240, to: 170, length: 0.12, volume: 0.05, delay: 0.02 }],
   /** Doors in a rail: one goes, one thinks about it. */

@@ -108,6 +108,9 @@ export interface Doing {
   isSeen: boolean;
 }
 
+/** Fear is faster than habit. */
+const SUDDEN = new Set<Move>(["Run", "Cower", "HandsUp"]);
+
 /** How high the ground is here, above the flat floor the game walks on. */
 export const ground = { height: (_x: number, _z: number): number => 0 };
 
@@ -310,7 +313,7 @@ export class RealBody {
   private play(dt: number, move: Move): void {
     const list = REAL_MOVES[move];
     this.recorded += ((list ? 1 : 0) - this.recorded) * (1 - Math.exp(-6 * dt));
-    if (list && (move !== this.move || (this.clip && this.time > this.clip.length))) {
+    if (list && (move !== this.move || (this.clip && !list.hold && this.time > this.clip.length))) {
       const names = (this.sex === "f" && list.f) || list.m;
       const next = this.get(names[Math.floor(Math.random() * names.length)]);
       if (next === this.clip) this.time %= next.length;
@@ -320,8 +323,15 @@ export class RealBody {
     if (!this.clip) return;
     this.time += dt;
     this.since += dt;
-    readClip(this.clip, this.time, this.pose);
-    const t = Math.min(1, this.since / 0.7);
+    let at = this.time;
+    if (list?.hold) {
+      const [from, to] = list.hold;
+      const long = to - from;
+      const s = at % (2 * long);
+      at = from + (s < long ? s : 2 * long - s);
+    }
+    readClip(this.clip, at, this.pose);
+    const t = Math.min(1, this.since / (SUDDEN.has(move) ? 0.32 : 0.7));
     if (t < 1) {
       copyPose(this.pose, this.other);
       copyPose(this.from, this.pose);
