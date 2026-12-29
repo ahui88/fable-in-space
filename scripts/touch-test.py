@@ -37,7 +37,7 @@ async def phone(p, browser, name, w, h):
     await page.goto(URL + "?range")
     await page.wait_for_selector("text=Tap to play", timeout=90000)
     await page.screenshot(path=f"{OUT}/touch-{name}-start.png")
-    await page.evaluate("""() => { window.seen = {}; const g = game, old = g.hero.onCombatIntent; g.hero.onCombatIntent = (i) => { old(i); const f = g.fighter;
+    await page.evaluate("""() => { window.seen = {}; window.START = game.hero.feet.clone(); const g = game, old = g.hero.onCombatIntent; g.hero.onCombatIntent = (i) => { old(i); const f = g.fighter;
         if (i.lightAttack) seen.light = 1; if (i.firing) seen.firing = 1; if (g.world.wells.length) seen.well = 1; if (f.dodge.isRolling) seen.dodge = 1; if (f.parry.isBusy) seen.parry = 1; if (f.blade.isBusy && f.blade.isHeavy) seen.heavy = 1; if (g.hero.state === 'airborne') seen.jump = 1; }; }""")
     state = lambda: page.evaluate(STATE)
     f = Fingers(await ctx.new_cdp_session(page))
@@ -83,6 +83,7 @@ async def phone(p, browser, name, w, h):
     await tap("attack"); await page.wait_for_timeout(900)
     await tap("power2"); await page.wait_for_timeout(400)
     check(f"{name}: INTERNS calls two of them", await page.evaluate("game.world.interns.crew.length") == 2)
+    check(f"{name}: the round key symbols of the computer version stay hidden", await page.evaluate("[...document.querySelectorAll('#hud .power')].every((e) => getComputedStyle(e).display === 'none')"))
     boxes = await page.evaluate("[...document.querySelectorAll('#touch .fight button')].filter((b) => b.offsetParent).map((b) => { const r = b.getBoundingClientRect(); return [b.dataset.id, r.x + r.width / 2, r.y + r.height / 2, r.width / 2]; })")
     close = [(p[0], q[0]) for i, p in enumerate(boxes) for q in boxes[i + 1:] if ((p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2) ** 0.5 < p[3] + q[3] - 1]
     check(f"{name}: no two fight buttons overlap, and all are on the screen", not close and all(0 <= b[1] - b[3] and b[1] + b[3] <= w for b in boxes), [close, len(boxes)])
@@ -104,11 +105,13 @@ async def phone(p, browser, name, w, h):
     await tap("interact")
     fighting = await page.evaluate("game.world.isFighting")
     await page.screenshot(path=f"{OUT}/touch-{name}-wave.png")
-    await page.evaluate("""() => { const g = game; g.world.clearWave(); const p = g.hero.feet, y = g.cam.yaw + 0.5; const e = g.world.spawn('rusher', p.clone().set(p.x + Math.sin(y) * 7, 0, p.z + Math.cos(y) * 7)); e.brain.tick = () => 'stay'; window.E = e; }""")
+    await page.evaluate("""() => { const g = game; g.world.clearWave(); g.hero.placeAt(window.START, g.cam.yaw); const p = window.START, y = g.cam.yaw - 0.5; const e = g.world.spawn('rusher', p.clone().set(p.x + Math.sin(y) * 7, 0, p.z + Math.cos(y) * 7)); e.brain.tick = () => 'stay'; window.E = e; }""")
     await page.wait_for_timeout(300)
     await tap("aim"); await page.wait_for_timeout(500)
-    on = await page.evaluate("game.world.aim(game.hero.feet).enemy === window.E")
-    check(f"{name}: starting a wave; AIM turns to the nearest enemy", fighting and on, [fighting, on])
+    # How far off he aims, in degrees. (Not "is the line free": a post of the test range may stand in between.)
+    off = await page.evaluate("(() => { const to = window.E.center.subtract(game.cam.camera.position).normalize(), l = game.cam.lookDirection; return Math.acos(Math.min(1, to.x * l.x + to.y * l.y + to.z * l.z)) * 180 / Math.PI; })()")
+    on = off < 3
+    check(f"{name}: starting a wave; AIM turns to the nearest enemy", fighting and on, [fighting, round(off, 1)])
     await tap("aim"); await page.evaluate("""() => { const g = game; g.world.clearWave(); g.fighter.cooldowns.clear(); g.hero.placeAt(g.hero.feet.clone().set(0, 0.5, 0), 0); g.cam.jump(0); const p = g.hero.feet.clone().set(0, 0, 0), y = 0.3; window.E = g.world.spawn('rusher', p.clone().set(p.x + Math.sin(y) * 10, 0, p.z + Math.cos(y) * 10)); E.brain.tick = () => 'stay'; }""")
     await page.wait_for_timeout(900); await tap("power1"); await page.wait_for_timeout(1500) # out in the open
     miss = await page.evaluate("(() => { const s = game.world.wellSpot(game.hero.feet), e = E.position; return Math.hypot(s.x - e.x, s.z - e.z); })()")
