@@ -324,10 +324,11 @@ export class RealBody {
     this.time += dt;
     this.since += dt;
     let at = this.time;
-    if (list?.hold) {
-      const [from, to] = list.hold;
+    const hold = (this.sex === "f" && list?.holdF) || list?.hold;
+    if (hold) {
+      const [from, to, speed] = hold;
       const long = to - from;
-      const s = at % (2 * long);
+      const s = (at * speed) % (2 * long);
       at = from + (s < long ? s : 2 * long - s);
     }
     readClip(this.clip, at, this.pose);

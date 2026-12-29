@@ -84,6 +84,19 @@ interface Picture { t: Texture; url: string; now: number; most: Record<Graphics,
 const pictures: Picture[] = [];
 let level: Graphics = "medium";
 
+let isWatching = false;
+/** After a reset of the graphics card, Babylon draws every picture again, but these were thrown away once they were on it. */
+function watch(scene: Scene): void {
+  if (isWatching) return;
+  isWatching = true;
+  scene.getEngine().onContextRestoredObservable.add(async () => {
+    for (const p of [...pictures]) {
+      p.now = 0;
+      await show(p).catch((e) => console.warn("A picture didn't come back", e));
+    }
+  });
+}
+
 async function show(p: Picture): Promise<void> {
   if (!pictures.includes(p)) pictures.push(p);
   const image = new Image();
@@ -119,6 +132,7 @@ export function realMaterials(who: string, parts: RealPart[], scene: Scene): Map
     t.anisotropicFilteringLevel = 8;
     return t;
   };
+  watch(scene);
   const out = new Map<string, PBRMaterial>();
   for (const p of parts) {
     const m = new PBRMaterial(`${who} ${p.name}`, scene);

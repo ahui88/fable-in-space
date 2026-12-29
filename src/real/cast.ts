@@ -5,8 +5,10 @@ export const REAL_WOMEN = new Set(["dot", "doc", "nessa", "tilly", "nan", "lou",
 export const REAL_MEN = new Set(["hero", "pip", "gus", "marl", "bo", "vesper", "ferris", "moss", "barnaby", "hollis", "bertram", "walker1", "walker3", "walker5", "patron1", "patron2", "patient1", "patient2", "shopper2"]);
 export const isReal = (id: string): boolean => REAL_MEN.has(id) || REAL_WOMEN.has(id);
 
-/** What the recorded movement is called for each thing people do. Several: one is picked each time. `hold`: only these seconds of it, back and forth. */
-export const REAL_MOVES: Partial<Record<Move, { m: string[]; f?: string[]; hold?: [number, number] }>> = {
+/** From this second to that one, back and forth, at this speed. */
+type Hold = [from: number, to: number, speed: number];
+/** What the recorded movement is called for each thing people do. Several: one is picked each time. `hold`: only this part of it. */
+export const REAL_MOVES: Partial<Record<Move, { m: string[]; f?: string[]; hold?: Hold; holdF?: Hold }>> = {
   Stand: { m: ["idle_neutral_01", "idle_neutral_02", "idle_neutral_05", "idle_waiting_01", "idle_look_around_01", "gestic_listen_neutral_01"], f: ["idle_neutral_01", "idle_neutral_02", "idle_waiting_01", "idle_look_around_01", "gestic_listen_neutral_01"] },
   FoldArms: { m: ["gestic_listen_neutral_02", "gestic_thoughtful_01", "idle_waiting_01"], f: ["gestic_listen_neutral_02", "idle_waiting_01", "idle_touch_hair_01"] },
   Talk: { m: ["gestic_talk_neutral_01", "gestic_talk_neutral_02", "gestic_talk_relaxed_01", "gestic_talk_excited_01"], f: ["gestic_talk_neutral_01", "gestic_talk_neutral_02", "gestic_talk_relaxed_01"] },
@@ -20,8 +22,8 @@ export const REAL_MOVES: Partial<Record<Move, { m: string[]; f?: string[]; hold?
   Cower: { m: ["crouch_idle", "crouch_gestic"], f: ["crouch_idle"] },
   Cheer: { m: ["cheer_01", "cheer_02"], f: ["cheer_01", "cheer_02"] },
   Clap: { m: ["claphands_01"], f: ["claphands_01"] },
-  Film: { m: ["take_picture"], f: ["take_picture"], hold: [2.6, 3.9] },
+  Film: { m: ["take_picture"], f: ["take_picture"], hold: [2.6, 3.9, 1] },
   Nervous: { m: ["idle_nervous_01"], f: ["idle_nervous_01"] },
-  Peek: { m: ["listen_door"], hold: [1.6, 4.6] },
-  HandsUp: { m: ["listen_door"], hold: [1.6, 4.6] },
+  Peek: { m: ["listen_door"], hold: [1.6, 4.6, 1] },
+  HandsUp: { m: ["cheer_02"], f: ["cheer_02"], hold: [2.72, 2.88, 0.1], holdF: [5.94, 6.08, 0.1] }, // one moment of a cheer, held: arms up
 };

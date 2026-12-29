@@ -1,5 +1,5 @@
 // TOWN — the street notices you: passers-by, people with names, and the Company with its stopwatch.
-import { NERVES, type Standing } from "../config/townReactionData";
+import { GATE, NERVES, type Standing } from "../config/townReactionData";
 import type { Scene, ShadowGenerator, Vector3 } from "../core/babylon";
 import type { PeopleModels } from "../people/peopleModels";
 import type { Townsperson } from "../people/townsperson";
@@ -49,7 +49,7 @@ export class Town {
     this.heat = heat;
     const scored = isFighting && foes.length < this.foes;
     this.foes = foes.length;
-    const street: Street = { hero, camera: news.camera, foes, danger: isFighting || foes.length > 0 || this.shots > 0, scored, standing: standingOf(news.good), sign: this.sign.spot };
+    const street: Street = { hero, camera: news.camera, ahead: news.ahead, foes, isYard: isFighting && hero.z > GATE.z && foes.every((f) => f.z > GATE.z), danger: isFighting || foes.length > 0 || this.shots > 0, scored, standing: standingOf(news.good), sign: this.sign.spot };
     this.passersby.update(dt, isHere, news.hour, street);
     if (isHere) this.folk.update(dt, news.folk, street, (p) => this.houses.some((h) => h.isShown && h.holds(p.at)));
     this.sign.update(dt, isFighting && isHere, isHere && realLook.on && !news.isTalking, hero, { at: news.camera, ahead: news.ahead });

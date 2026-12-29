@@ -30,8 +30,12 @@ export class FolkNerves {
   update(dt: number, folk: Iterable<Townsperson>, street: Street, isIndoors: (p: Townsperson) => boolean): void {
     for (const p of folk) {
       p.alarm = null;
-      if (!realLook.on || !p.canBeAlarmed || isIndoors(p)) continue;
       let m = this.minds.get(p.id);
+      if (!realLook.on || !p.canBeAlarmed || isIndoors(p)) {
+        // Busy with something else, a talk for instance. By then it's over.
+        if (m) [m.wait, m.claps, m.hands, m.quiet] = [0, 0, 0, 1];
+        continue;
+      }
       if (!m) this.minds.set(p.id, (m = { flinch: -1, quiet: 99, wait: 0, claps: 0, hands: 0, rests: 0, move: "Cower", next: 0 }));
       this.think(dt, p, m, street);
     }

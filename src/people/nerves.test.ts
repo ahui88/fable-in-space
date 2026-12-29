@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { CRATES, fightTime, NERVES } from "../config/townReactionData";
-import { isIndoors, OPEN_HOUSES } from "../config/townData";
+import { isIndoors, OPEN_HOUSES, toHouse } from "../config/townData";
 import { behind, Hideouts, Nerves, passes, type Sight, type Spot2, type Wish } from "./nerves";
 
 const DT = 1 / 30;
-const calm = (at: Spot2): Sight => ({ at: { ...at }, hero: { x: 0, z: 40 }, foes: [], danger: false, standing: "nobody", scored: false, arrived: false });
+const calm = (at: Spot2): Sight => ({ at: { ...at }, hero: { x: 0, z: 40 }, foes: [], danger: false, isYard: false, standing: "nobody", scored: false, arrived: false });
 /** Walks straight wherever they want to go. */
 class Person {
   readonly nerves: Nerves;
@@ -157,5 +157,101 @@ describe("nerves", () => {
   });
   it("comes out sooner for somebody they love than for somebody they fear", () => {
     expect(NERVES.quiet.loved[1]).toBeLessThan(NERVES.quiet.feared[0]);
+  });
+});
+
+describe("ways", () => {
+  const crosses = (path: Spot2[], from: Spot2) => {
+    const bad: string[] = [];
+    let a = from;
+    for (const b of path) {
+      for (let t = 0; t <= 1; t += 0.02) {
+        const p = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+        for (const h of OPEN_HOUSES) {
+          const [x, z] = toHouse(h, p.x, p.z);
+          if (Math.abs(x) < 0.12 && Math.abs(z) > 0.3 && Math.abs(z) < h.halfWidth) bad.push(`${h.name} wall ${z.toFixed(1)}`);
+        }
+        for (const [x, z] of CRATES) if (Math.hypot(p.x - x, p.z - z) < 1.08) bad.push(`crates ${x}`);
+      }
+      a = b;
+    }
+    return bad;
+  };
+  /** Trouble at any moment: wherever they are, they find a way that isn't through something. */
+  it("nobody walks through a wall or a crate, whatever happens when", () => {
+    const bad: string[] = [];
+    let seed = 5;
+    const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let round = 0; round < 150; round++) {
+      const s: Sight = { ...calm({ x: chance() < 0.5 ? -1.35 : 2.75, z: -4 - chance() * 14 }) };
+      const n = new Nerves(new Hideouts(), chance);
+      let [path, step]: [Spot2[] | null, number] = [null, 0];
+      let left = 0;
+      for (let t = 0; t < 60; t += DT) {
+        if ((left -= DT) < 0) {
+          left = 0.5 + chance() * 9;
+          const kind = chance();
+          s.standing = chance() < 0.4 ? "feared" : chance() < 0.5 ? "loved" : "nobody";
+          s.danger = kind < 0.6;
+          s.isYard = kind < 0.2;
+          s.hero = s.isYard ? { x: 0, z: 30 } : chance() < 0.3 ? { x: s.at.x + 1.5, z: s.at.z + 1 } : { x: chance() * 4 - 2, z: -chance() * 20 };
+          s.foes = s.danger && chance() < 0.8 ? [{ x: s.isYard ? 2 : chance() * 6 - 3, z: s.isYard ? 34 : -chance() * 20 }] : [];
+        }
+        s.arrived = path !== null && step >= path.length;
+        const wish = n.update(DT, s, () => ({ x: 1.35, z: Math.max(-18, Math.min(-4, s.at.z)) }));
+        if (wish.path !== path) {
+          [path, step] = [wish.path, 0];
+          if (path) bad.push(...crosses(path, s.at).map((b) => `${n.state} ${n.hideout?.id}: ${b} from ${s.at.x.toFixed(1)} ${s.at.z.toFixed(1)}`));
+        }
+        const goal = path?.[step];
+        if (!goal) continue;
+        const at = s.at as Spot2;
+        const d = Math.hypot(goal.x - at.x, goal.z - at.z);
+        const go = Math.min(d, (wish.runs ? 5 : 1.4) * DT);
+        if (d > 1e-6) [at.x, at.z] = [at.x + ((goal.x - at.x) / d) * go, at.z + ((goal.z - at.z) / d) * go];
+        if (d - go < 0.05) step++;
+      }
+    }
+    expect([...new Set(bad)].slice(0, 12)).toEqual([]);
+  });
+
+  it("a fight in the yard: a loved hero's crowd comes to the gate, cheers, and claps when he comes out", () => {
+    const h = new Hideouts();
+    const people = [0, 1, 2, 3, 4].map((i) => new Person(h, { ...calm({ x: 1.35, z: -4 - i * 3 }), standing: "loved" }));
+    for (const p of people) Object.assign(p.s, { danger: true, isYard: true, foes: [{ x: 0, z: 34 }], hero: { x: 0, z: 30 } }) && p.run(18);
+    expect(people.map((p) => p.nerves.state)).toEqual(Array(5).fill("gawk"));
+    expect(new Set(people.map((p) => p.nerves.hideout?.id)).size).toBe(5);
+    for (const p of people) Object.assign(p.s, { danger: false, isYard: false, foes: [], hero: { x: 0, z: 24 } }) && p.run(4);
+    expect(people.every((p) => p.nerves.state === "look" && ["Clap", "Cheer", "Film"].includes(p.wish.move))).toBe(true);
+    for (const p of people) p.run(60);
+    expect(people.every((p) => p.nerves.isCalm)).toBe(true);
+  });
+
+  it("nobody comes to watch somebody they fear", () => {
+    const p = new Person(new Hideouts(), { ...calm({ x: 1.35, z: -4 }), standing: "feared" });
+    Object.assign(p.s, { danger: true, isYard: true, foes: [{ x: 0, z: 34 }], hero: { x: 0, z: 30 } });
+    expect(p.run(10).nerves.isCalm).toBe(true);
+  });
+
+  it("he isn't feared anymore: hands down", () => {
+    const p = new Person(new Hideouts(), { ...calm({ x: 0, z: -12 }), standing: "feared", hero: { x: 0, z: -10 } });
+    p.run(2);
+    p.s.standing = "loved";
+    expect(p.run(0.2).nerves.state).toBe("back");
+  });
+
+  it("the danger walks around the crates: the second one doesn't crouch on top of the first", () => {
+    const h = new Hideouts();
+    h.isOpen = () => false;
+    for (const turn of [0.3, 0.64, 0.9]) {
+      const [a, b] = [{}, {}];
+      const [x, z] = CRATES[2];
+      const at = { x: x + 1, z: z - 2 };
+      const one = h.take(a, at, { x, z: z + 8 }, "nobody", () => 0);
+      const two = h.take(b, at, { x: x + Math.sin(turn) * 8, z: z + Math.cos(turn) * 8 }, "nobody", () => 0);
+      expect(Math.hypot((one?.at.x ?? 0) - (two?.at.x ?? 0), (one?.at.z ?? 0) - (two?.at.z ?? 0))).toBeGreaterThan(0.84);
+      h.leave(a);
+      h.leave(b);
+    }
   });
 });

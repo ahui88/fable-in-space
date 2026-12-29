@@ -246,13 +246,14 @@ export class Sounds {
     this.setLevels(this.levels.sound, this.levels.music);
   }
 
-  play(name: SoundName): void {
+  /** @param near 0 to 1: how loud, for something far away */
+  play(name: SoundName, near = 1): void {
     if (!this.ctx || this.isMuted || this.ctx.state !== "running") return;
     const now = this.ctx.currentTime;
     if (now - (this.lastPlayed.get(name) ?? -1) < 0.03) return; // two at once is just louder
     this.lastPlayed.set(name, now);
     const detune = 0.94 + Math.random() * 0.12; // never quite the same twice
-    for (const layer of RECIPES[name] as Layer[]) this.playLayer(layer, now + (layer.delay ?? 0), detune);
+    for (const layer of RECIPES[name] as Layer[]) this.playLayer(near < 1 ? { ...layer, volume: layer.volume * near } : layer, now + (layer.delay ?? 0), detune);
   }
 
   /** One syllable of nobody's language, at someone's own pitch. */

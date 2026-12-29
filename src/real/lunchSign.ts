@@ -19,6 +19,8 @@ export class LunchSign {
   /** 0 in the ground, 1 all the way up. */
   private up = 0;
   private last = 0;
+  /** From the hero, a frame ago. */
+  private far = 0;
 
   /** @param onMove it starts to rise or sink */
   constructor(private readonly scene: Scene, private readonly shadows: ShadowGenerator, private readonly onMove: () => void, private readonly chance: () => number = Math.random) {}
@@ -47,9 +49,12 @@ export class LunchSign {
     if (!this.root) return;
     this.stays -= dt;
     const { position } = this.root;
-    if (!isAllowed || Math.hypot(position.x - hero.x, position.z - hero.z) < SIGN.shy) this.stays = Math.min(this.stays, 0);
+    const far = Math.hypot(position.x - hero.x, position.z - hero.z);
+    const nears = dt > 0 ? Math.max(0, Math.min(12, (this.far - far) / dt)) : 0;
+    this.far = far;
+    if (!isAllowed || far < SIGN.shy.near + nears * SIGN.shy.seconds) this.stays = Math.min(this.stays, 0);
     const before = this.up;
-    this.up = Math.max(0, Math.min(1, this.up + ((this.stays > 0 ? 1 : -1) * dt) / SIGN.rise));
+    this.up = Math.max(0, Math.min(1, this.up + (this.stays > 0 ? dt / SIGN.rise : -dt / SIGN.drop)));
     if (before === 1 && this.up < 1) this.onMove();
     if (before !== this.up) {
       const s = smoothstep(this.up);
@@ -64,7 +69,7 @@ export class LunchSign {
     const flat = Math.hypot(ahead.x, ahead.z) || 1;
     const middle = ([x, z]: [number, number]) => ((x - at.x) * ahead.x + (z - at.z) * ahead.z) / flat / (Math.hypot(x - at.x, z - at.z) || 1);
     const score = (s: [number, number]) => middle(s) * 40 - Math.abs(Math.hypot(s[0] - at.x, s[1] - at.z) - 8.5) * 0.5;
-    const [best] = SIGN.spots.filter((s) => middle(s) > 0.9 && Math.hypot(s[0] - hero.x, s[1] - hero.z) > SIGN.shy + 0.9).sort((a, b) => score(b) - score(a));
+    const [best] = SIGN.spots.filter((s) => middle(s) > 0.9 && Math.hypot(s[0] - hero.x, s[1] - hero.z) > SIGN.shy.near + 1).sort((a, b) => score(b) - score(a));
     if (!best || Math.hypot(best[0] - at.x, best[1] - at.z) > 18) return false;
     const [x, z] = best;
     this.isFirst = false;

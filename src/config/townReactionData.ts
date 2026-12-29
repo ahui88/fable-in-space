@@ -44,7 +44,7 @@ export const PACE = { man: { walk: 1.402, run: 5.839 }, woman: { walk: 1.295, ru
 
 /** The crate stacks along the street (world/miningTown.ts): their middle, and how much room they need. */
 export const CRATES: Two[] = [[-3.3, -19.04], [4.84, -4.45], [-4.23, -7.69]];
-export const CRATE = { half: 0.95, behind: 1.5, beside: 0.5 };
+export const CRATE = { behind: 1.5, beside: 0.5, /** Nobody walks nearer to the middle than this. */ around: 1.25, /** Two people need this much room. */ apart: 0.85 };
 
 /** Where to stand behind the windows, in the house's own meters. `glass`: near enough to lean on it. */
 export const WINDOWS: Record<string, { at: Two; glass: boolean }[]> = {
@@ -52,6 +52,22 @@ export const WINDOWS: Record<string, { at: Two; glass: boolean }[]> = {
   clinic: [{ at: [-0.55, 2.5], glass: true }, { at: [-0.55, -2.85], glass: true }],
   store: [{ at: [-1.22, -2.3], glass: false }, { at: [-0.55, 2.15], glass: true }],
 };
+/**
+ * The yard behind the gate is where most fights are. The gate is shut, so it's safe to watch: they come running.
+ * `spots`: where they stand. `way`: from the street through the square, past the pedestal, Dot and Marl.
+ */
+export const GATE = {
+  z: 22,
+  spots: [[-1.2, 20.2], [1.1, 20.3], [-2.5, 20.5], [2.4, 20.6], [0, 19.2]] as Two[],
+  way: [[2.1, -0.4], [2.1, 2.6], [0.1, 6.6], [0.1, 13.6]] as Two[],
+  /** How many of them care: a nobody's fight, a loved hero's. */
+  curious: { nobody: 0.6, loved: 1, feared: 0 } as Record<Standing, number>,
+  /** Seconds until they've heard it. */
+  hears: [0.6, 3.5] as Two,
+  /** Afterwards: a last look, or applause until he has come out. Seconds. */
+  look: { nobody: [2, 4], loved: [9, 13], feared: [0, 0] } as Record<Standing, Two>,
+};
+
 /** The way in, from the street: in front of the porch, over the doorstep, and past the doors. */
 export const WAY_IN: Two[] = [[3.2, 0], [1, 0], [-1.05, 0]];
 
@@ -74,13 +90,15 @@ export const LUNCH_SIGN = {
   after: 1.6,
   stays: 24,
   rise: 0.9,
-  /** It goes back down before you walk into it. */
-  shy: 1.5,
+  /** It drops before you walk into it: this near, plus this many seconds of the way you're running at it. */
+  shy: { near: 1.5, seconds: 0.5 },
+  drop: 0.3,
   /** Hatches in the middle of the street, between the two lanes, and in the yard. The one you see best is used. */
-  spots: [[0, -6], [0, -12], [0, -18], [0, -24], [4.6, -12.6], [-4.5, -13.8], [3.4, 7.6], [-3.2, 5.6]] as Two[],
+  spots: [[0, -6], [0, -11], [0, -16], [0, -23.1], [4.6, -12.6], [-4.5, -13.8], [3.4, 7.6], [-3.2, 5.6]] as Two[],
   /** Looking the other way? It waits this long for you. Seconds. */
   patience: 12,
-  size: { wide: 1.9, high: 1.28, up: 0.75 },
+  /** High enough to read it over his own head. */
+  size: { wide: 1.9, high: 1.28, up: 1.5 },
   top: "THIS FIGHT TOOK",
   bottom: ["It will be deducted from\neverybody's lunch.", "Lunch has been adjusted.\nThank you for watching.", "Lunch is now\na state of mind."],
 };

@@ -141,10 +141,14 @@ async function start(): Promise<void> {
     // The next thing they think of you: a nobody, loved, feared
     if (!director || director.isBusyTalking) return;
     director.story.good = { nobody: 75, loved: -75, feared: 0 }[standingOf(director.story.good)];
+    viewpoint.settle(director.story.good);
     showBody();
   }, () => standingOf(director?.story.good ?? 0));
   const viewpointColor = () => viewAt(viewpoint.mood).color;
-  const houses = places ? OPEN_HOUSES.map((h) => new House(h, scene, level.shadows, people, viewpointColor, () => sounds.play(({ swing: "hinge", slide: "slide", shop: "bell" } as const)[h.door.kind]))) : [];
+  const houses = places ? OPEN_HOUSES.map((h) => new House(h, scene, level.shadows, people, viewpointColor, () => {
+    const near = Math.min(1, 4 / Math.max(4, Math.hypot(hero.feet.x - h.at[0], hero.feet.z - h.at[2])));
+    if (near > 0.15) sounds.play(({ swing: "hinge", slide: "slide", shop: "bell" } as const)[h.door.kind], near * near);
+  })) : [];
   /** Where you used to wake up: beside the clinic, in the street. */
   let oldWake: Place["wake"] | null = null;
   const lit: Lit[] = [];

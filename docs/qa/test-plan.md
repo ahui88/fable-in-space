@@ -48,6 +48,54 @@ The five browser scripts need Python Playwright and Chrome. The cloud workspace 
 
 _Add a section per M1 issue as each is built: its "Done when" checks, edge cases, and playtest prompts for Anthony._
 
+### #58 The town reacts · 2026-12-29 · **Fail: 4 medium bugs open, the worst: people walk through walls**
+
+Separate QA pass on `realism-preview` (5ea5984), lifelike look, dev server. Scripts stepped the real game in 1/60 s: about 90 fights, 24 of them with working robots and a hero who runs around. No crash, no page errors, nobody stuck except bug 2. `npm run typecheck` and `npm test` (324) pass. The browser tests in `scripts/`, the smoke test too, were not run in this pass.
+
+| Done when | Result |
+|---|---|
+| Flinch, run, hide, look, go on: all three moods, street and yard | **Partly.** Works in all three moods in the street and in the square (z 4 to 14), boss included. Fights in the real yard behind the gate never reach the passers-by (bug 4) |
+| Nobody walks through a wall, a crate, a closed door or a robot, or gets stuck | **Fail**: walls (bug 1), crates (bug 5), hands up for good (bug 2). Doors: open every time somebody went through them |
+| Two never hide in the same place | **Partly.** Never the same place on the list, but two can stand in the same spot (bug 6) |
+| Back to normal after a fight, a knockout, a trip, a conversation, pausing, B, the time | **Partly**: conversation (bug 7) and changing the mood (bug 2). The rest is fine |
+| The sign shows the right time, never stands in your way | Time: pass. In your way: **fail**, you run through it (bug 3) |
+| Still smooth with five people running | Pass as far as this machine can tell: `town.update` takes 0.2 ms calm, 0.5 ms with everybody running, 0.4 ms cheering (median). Real smoothness needs a real graphics card |
+
+**Bugs**
+
+1. **Medium-high:** people indoors walk out through the wall or the window. Four ways, all of them measured, one of them (the second) also seen in a picture:
+   - nobody or loved: start a new fight while somebody is on the way out of a shop (N again, a few seconds after the last robot);
+   - feared, after a fight: walk into the shop up to somebody at the window (hands up), then leave;
+   - the same during the fight;
+   - feared: meet somebody who is on the way to the door.
+
+   `leave()` and `flee()` in `nerves.ts` only add the way to the door if `isIndoors`, and that is only true in "hide" and "look". In "surrender", "back" and "flinch" it's false, and `leave()` has already forgotten the house.
+2. **Medium:** hands stay up when you aren't feared anymore. Feared, stand in front of a passer-by, press G: still hands up after 11 s as a loved hero, and after a change from feared to loved in a fight somebody still wasn't back to normal 60 s after it. "surrender" only ends when you're 5.2 m away; it never asks for the mood.
+3. **Medium:** you run through the sign. It starts to sink at 1.5 m and needs 0.9 s. When you reach it, 67% of the way up is left at 5 m/s and 81% at 9 m/s, so the board goes through your chest. It isn't solid either. About 5 m would be enough for walking, 8 m for sprinting, or make it drop much faster.
+4. **Medium, design:** in the real game no fight reaches the passers-by. They notice robots within 22 m, never walk farther north than z 0.2, and the gate locks every story fight, bounty and practice fight in at z 24.2 or more. A 25 s practice fight: Bo and Marl react 99% of the time, Dot 75%, the five passers-by 0%. Only "Send in robots" (preview), shots in the street and a feared hero move them.
+5. **Low-medium:** through crates. With moving robots about 1 run in 13 and 1 walk in 20 goes through a corner of a stack, for up to 0.9 s. `steer()` turns away too late, and in the last 1.2 m it ignores the stack they hide behind.
+6. **Low-medium:** two people in one spot. In 4 of 24 fights with moving robots two crouched 0.24 to 0.54 m apart, for up to 14 s. Each side of a stack is worked out from where the danger is at that moment. If the robot walks 37 degrees around the stack between the first and the second person, `behind()` gives exactly the same point for both.
+7. **Low-medium:** a named person crouches again after your talk. Right after a fight, talk to Tilly while she crouches: she gets up and talks. 30 s later the talk ends, and she ducks again for 4.6 s with nothing around. `FolkNerves` skips people who are talking, so their clock stands still. Hands up can come back the same way (read in the code).
+8. **Low:** the hatch at (0, -24) is on the outer lane. A passer-by walked through the board. `stroll()` doesn't know about the sign.
+9. **Low:** indoors people walk through each other, for up to 3 s in the store's door. Other walkers are left out while they're on a floor.
+10. **Low:** late in the evening they come out, take a few steps and vanish in the middle of the street (their hour is over). Older than this issue, but hiding makes it more visible.
+11. **Low:** every door sounds equally loud, also from 20 m away. Four door sounds in one fight.
+
+**Older, found on the way, not from #58**
+- After a graphics reset every lifelike person, the hero too, is black and stays black (looked at after 5 s, after 30 s and 25 s of play later). The sign, the houses and the street come back. Seen with software rendering only; try it on a real card.
+- After pressing G (or any big change of good and evil) a frame costs 11 to 34 ms of extra computing for more than 20 s here, against 1 ms before: the changing colors mark every material as new, every frame. Judge the smoothness of this feature a while after pressing G.
+
+**Fine:** the sign's time (400, 361 and 2,520 steps: 7, 6 and 42 SEC; 5.92 s: no sign), 30.5% of 1,000 later fights, up for 24 s, never rises nearer than 2.6 m in 56 tries, comes up at the right moment when you walk back from the yard within 12 s of the end, sinks for B and is gone after a trip, never after a knockout; new time and text the second time; survives a graphics reset. Knockout in all three moods: everybody calm after 14 to 19 s. Pausing while they run: they freeze and go on. B in the middle, also with people indoors: back in the street, nobody left inside. To the ship while three were indoors: back to normal. Light: nobody keeps the room's light outside, nothing twice in the lists. Five more fights leave no mesh, material, texture or node (five phones and one sign are made once). You can talk to people who crouch; faces go back to normal. Dot folds her arms. Sliding feet, walking on the spot, spinning and jumping: none found.
+
+**Not covered:** real frame rate, feel and sound, a phone, the whole first quest played through with this build (only its yard and people), loading a save in the middle of a fight (read in the code: the page reloads, so everything starts fresh).
+
+**Playtest questions for Anthony**
+- Send in robots as a nobody, in the middle of the street. Do you notice anybody running before they're gone?
+- Loved: do you look at the people cheering during the fight, or only afterwards?
+- Feared: walk up and down the street for two minutes. Powerful, or a chore?
+- Win a fight and run straight on. Do you read the sign before you're through it?
+- Press N again right after a fight, and watch the shop doors.
+
 ### #57 Delegation · 2026-12-28 · **Pass with notes, medium bugs fixed the same day, awaiting playtest**
 
 **Fixed after this pass** (rechecked by the builder with `combat-test.py` 116, `reset-test.py` 19, `combat-input-test.py` 26, `story-test.py` 46, and pictures of nine outfits; not by a second QA pass, and the phone tests were not run again): bugs 1 to 7, 9 and 10. Someone who already uses V gets a spare key (X, Z, G, T or B). Bug 8: gifts don't age him anymore; the 82% glow for old saves is left as is. The balance table is from before their close shots hit, so Delegation with a blaster is a little stronger now.

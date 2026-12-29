@@ -25,7 +25,7 @@ const AROUND = { z: -19, long: 1.7, aside: [0.95, 0.45] };
 /** Seconds to start or stop. */
 const SOFT = 0.45;
 /** How fast they turn, radians per second, and how fast they get up to speed, meters per second per second. */
-const TURN = { walk: 4, run: 9 };
+const TURN = { walk: 4, run: 12 };
 const PUSH = 11;
 /** Farther than this a face is a few pixels. */
 const FACE = 11;
@@ -35,9 +35,13 @@ const FEELS: Partial<Record<Move, Feeling>> = { Run: "shocked", Cower: "worried"
 export interface Street {
   hero: Vector3;
   camera: Vector3;
+  /** Where the camera looks. */
+  ahead: Vector3;
   foes: readonly Spot2[];
   /** A fight, or shots. */
   danger: boolean;
+  /** All of it behind the shut gate. */
+  isYard: boolean;
   /** The hero just finished one off. */
   scored: boolean;
   standing: Standing;
@@ -62,6 +66,8 @@ interface Walker {
   path: Spot2[] | null;
   step: number;
   phone: Mesh | null;
+  /** Out and about. Null: nobody has looked yet. */
+  isOut: boolean | null;
   feels: Feeling | null;
 }
 
@@ -78,7 +84,7 @@ export class Passersby {
       const at = w.start * around(w.lane);
       const [x, z, yaw] = place(w.lane, at);
       figure.root.position.set(x, 0, z);
-      this.walkers.push({ figure, actor: new Performer(w.name), nerves: new Nerves(this.hideouts), woman: w.woman, lane: w.lane, at, pace: w.pace, go: 1, until: w.until, yaw, speed: 0, path: null, step: 0, phone: null, feels: null });
+      this.walkers.push({ figure, actor: new Performer(w.name), nerves: new Nerves(this.hideouts), woman: w.woman, lane: w.lane, at, pace: w.pace, go: 1, until: w.until, yaw, speed: 0, path: null, step: 0, phone: null, isOut: null, feels: null });
     }
   }
 
@@ -86,7 +92,12 @@ export class Passersby {
     const { hero } = street;
     for (const w of this.walkers) {
       const { root } = w.figure;
-      const shows = w.figure.real?.isReady === true && isHere && realLook.on && hour > 5.8 && (hour < w.until || !w.nerves.isCalm);
+      const isThere = w.figure.real?.isReady === true && isHere && realLook.on;
+      // They go home and come out when nobody is looking.
+      const wants = hour > 5.8 && hour < w.until;
+      if (!isThere) w.isOut = null;
+      else if (w.isOut === null || (w.isOut !== wants && w.nerves.isCalm && isUnseen(root.position, street))) w.isOut = wants;
+      const shows = isThere && w.isOut === true;
       root.setEnabled(shows);
       if (!shows) {
         if (!w.nerves.isCalm) w.nerves.reset();
@@ -99,7 +110,7 @@ export class Passersby {
       }
       const at = root.position;
       const arrived = w.path !== null && w.step >= w.path.length;
-      const wish = w.nerves.update(dt, { at, hero, foes: street.foes, danger: street.danger, standing: street.standing, scored: street.scored, arrived }, () => this.backTo(w));
+      const wish = w.nerves.update(dt, { at, hero, foes: street.foes, danger: street.danger, isYard: street.isYard, standing: street.standing, scored: street.scored, arrived }, () => this.backTo(w));
       if (w.nerves.isCalm) this.stroll(dt, w, hero);
       else this.hurry(dt, w, wish, street);
       const floor = isOnFloor(at.x, at.z) ? STRAW.floor : 0;
@@ -153,7 +164,14 @@ export class Passersby {
     const most = PACE[w.woman ? "woman" : "man"][wish.runs ? "run" : "walk"];
     // Indoors nobody sprints.
     const isIn = isOnFloor(position.x, position.z);
-    const wants = Math.min(most, isIn && wish.runs ? 3 : most, isLast ? 0.9 + left * 3.2 : most);
+    // One after the other through a door
+    const waits = isIn && this.walkers.some((o) => {
+      const p = o.figure.root.position;
+      const [dx, dz] = [p.x - position.x, p.z - position.z];
+      const near = Math.hypot(dx, dz);
+      return o !== w && o.figure.root.isEnabled() && near < 0.8 && near > 0.01 && isOnFloor(p.x, p.z) && o.speed > 0.05 && Math.cos(o.yaw - w.yaw) > 0.2 && (dx * Math.sin(w.yaw) + dz * Math.cos(w.yaw)) / near > 0.3;
+    });
+    const wants = waits ? 0 : Math.min(most, isIn && wish.runs ? 3 : most, isLast ? 0.9 + left * 3.2 : most);
     const way = steer(position, goal, left, [...(isIn ? [] : this.walkers).filter((o) => o !== w && o.figure.root.isEnabled()).map((o): [number, number, number] => [o.figure.root.position.x, o.figure.root.position.z, 0.4]), ...(isIn ? [] : OBSTACLES), ...street.foes.map((f): [number, number, number] => [f.x, f.z, 1.1]), [street.hero.x, street.hero.z, 0.6], ...(street.sign ? [[street.sign.x, street.sign.z, 1] as [number, number, number]] : [])]);
     w.yaw = turn(w.yaw, way, TURN[wish.runs ? "run" : "walk"] * dt);
     const off = Math.abs(Math.atan2(Math.sin(way - w.yaw), Math.cos(way - w.yaw)));
@@ -178,6 +196,9 @@ export class Passersby {
       if (far < least && OBSTACLES.every(([a, b, r]) => Math.hypot(x - a, z - b) > r + 0.3)) [best, least] = [s, far];
     }
     w.at = (best + 2) % around(w.lane);
+    // Not where somebody else walks already: they'd go on as one
+    const long = around(w.lane);
+    for (let i = 0; i < 4 && this.walkers.some((o) => o !== w && o.lane === w.lane && o.isOut && Math.abs(((o.at - w.at + 1.5 * long) % long) - long / 2) < 1.8); i++) w.at = (w.at + 2) % long;
     const [x, z] = place(w.lane, w.at);
     w.go = 1;
     return { x, z };
@@ -249,6 +270,13 @@ function makePhone(scene: Scene): Mesh {
   return back;
 }
 
+/** Too far away, or behind the camera. */
+function isUnseen(p: Vector3, { camera, ahead }: Street): boolean {
+  const to = p.subtract(camera);
+  const far = to.length();
+  return far > 45 || (far > 3 && Vector3.Dot(to, ahead) < 0.25 * far);
+}
+
 /** Turns toward it, the short way, by this much at most. */
 function turn(from: number, to: number, most: number): number {
   const off = Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -256,7 +284,7 @@ function turn(from: number, to: number, most: number): number {
 }
 
 /** Which way to go there without running into anything. */
-export function steer(at: Spot2, goal: Spot2, left: number, things: [number, number, number][]): number {
+function steer(at: Spot2, goal: Spot2, left: number, things: [number, number, number][]): number {
   let [x, z] = [(goal.x - at.x) / Math.max(left, 1e-3), (goal.z - at.z) / Math.max(left, 1e-3)];
   for (const [ox, oz, r] of things) {
     const [dx, dz] = [ox - at.x, oz - at.z];

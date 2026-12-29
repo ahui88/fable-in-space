@@ -343,14 +343,17 @@ Numbers: `src/config/townReactionData.ts`. Rules: `src/people/nerves.ts` (passer
 | Afraid of | the nearest robot | the nearest robot | **you** |
 | During a fight | run behind crates or into a shop, crouch, watch through the window | stand behind the crates and cheer, clap, film. A robot down: everybody cheers. Too near (4.5 m): crouch | run from you, indoors if they can |
 | Afterwards | 1.5 to 5 s later: a careful look, then on their way | applause for 4 to 7 s | stay in for 6 to 11 s, and until you're 9 m away |
-| No fight | nothing | nothing | within 3 m: hands up until you're 5.2 m away, then they run |
+| **A fight in the yard** (behind the shut gate: most of the real ones) | 3 in 5 come running to the gate and watch, some film | all of them come, cheer, clap and film, and applaud until you're out | nobody comes |
+| No fight | nothing | nothing | within 3 m: arms up until you're 5.2 m away, or not feared anymore, then they run |
 
 - **Who notices:** whoever is within 22 m of a robot or of you, after 0.12 to 0.7 s. Shots without robots count within 14 m, for 3.5 s.
-- **Places:** six behind three stacks of crates, six behind windows in the three open buildings. One person each. No place left: down where they stand.
+- **Places:** six behind three stacks of crates, six behind windows in the three open buildings, five at the gate. One person each. No place left: down where they stand.
+- **Ways:** always worked out from where they stand at that moment: out by the door, back through the square, around the crates. Whatever happens, whenever.
 - **Found:** a robot within 3.2 m, or on their side of the crates, for 0.8 s: they run somewhere else.
 - **People with names stay put**, so quests always find them. They crouch, cheer, clap or put their hands up (3.5 s, then not for 25 s). Dot folds her arms. Nobody reacts in a conversation, on a chair, behind a counter, or while dancing for the Company.
+- **In the evening** they go home when nobody is looking.
 - **Nobody gets hurt.** Robots, shots and powers ignore them, and they block nothing.
-- **ConEv's lunch sign:** rises out of the street 1.6 s after a fight of 6 s or more, with the real time on it. The first fight always, then 3 in 10. It waits up to 12 s until you look down the street, stays for 24 s, and sinks when you come within 1.5 m, start a fight or a conversation.
+- **ConEv's lunch sign:** rises out of the street 1.6 s after a fight of 6 s or more, with the real time on it. The first fight always, then 3 in 10. It waits up to 12 s until you look down the street, stays for 24 s, and drops when you come within 1.5 m (up to 7 m when you run at it), start a fight or a conversation.
 - **Today's look:** no change.
 
 ### Done when

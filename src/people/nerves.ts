@@ -1,12 +1,13 @@
 // NERVES — how one person in the street takes a fight. Only decides; passersby.ts does the walking.
 //
 //   calm → flinch → flee → hide → look → back → calm
-//   and, for a feared hero who comes too near: surrender (hands up until he's gone)
+//   surrender: a feared hero came too near. Hands up until he's gone
+//   visit → gawk → look: a fight in the yard, behind the gate. Safe to watch!
 //
 // No Babylon in here, so the rules can be tested on their own.
 
-import { CRATE, CRATES, NERVES, WAY_IN, WINDOWS, type Standing } from "../config/townReactionData";
-import { OPEN_HOUSES, toTown, type OpenHouse } from "../config/townData";
+import { CRATE, CRATES, GATE, NERVES, WAY_IN, WINDOWS, type Standing } from "../config/townReactionData";
+import { OPEN_HOUSES, toHouse, toTown, type OpenHouse } from "../config/townData";
 import type { Move } from "./crowd";
 import { between, type Chance } from "./random";
 
@@ -14,7 +15,7 @@ export interface Spot2 {
   x: number;
   z: number;
 }
-export type State = "calm" | "flinch" | "flee" | "hide" | "look" | "back" | "surrender";
+export type State = "calm" | "flinch" | "flee" | "hide" | "look" | "back" | "surrender" | "visit" | "gawk";
 
 /** What this person knows right now. */
 export interface Sight {
@@ -23,6 +24,8 @@ export interface Sight {
   foes: readonly Spot2[];
   /** A fight, or shots. */
   danger: boolean;
+  /** All of it behind the shut gate. */
+  isYard: boolean;
   standing: Standing;
   /** The hero just finished one off. */
   scored: boolean;
@@ -45,6 +48,8 @@ export interface Hideout {
   house: OpenHouse | null;
   crate: Spot2 | null;
   side: number;
+  /** At the gate, to watch. */
+  isGate: boolean;
   /** Behind a window: near enough to lean on the glass. */
   glass: boolean;
   at: Spot2;
@@ -56,10 +61,11 @@ const spot = ([x, z]: readonly [number, number]): Spot2 => ({ x, z });
 /** Every place to hide, and who has it. All people in the street share one. */
 export class Hideouts {
   private readonly all: Hideout[] = [
-    ...CRATES.flatMap((c, i) => [-1, 1].map((side) => ({ id: `crates ${i} ${side}`, house: null, crate: spot(c), side, glass: false, at: spot(c) }))),
-    ...OPEN_HOUSES.flatMap((house) => (WINDOWS[house.name] ?? []).map((w, i) => ({ id: `${house.name} ${i}`, house, crate: null, side: 0, glass: w.glass, at: spot(toTown(house, w.at)) }))),
+    ...CRATES.flatMap((c, i) => [-1, 1].map((side) => ({ id: `crates ${i} ${side}`, house: null, crate: spot(c), side, isGate: false, glass: false, at: spot(c) }))),
+    ...OPEN_HOUSES.flatMap((house) => (WINDOWS[house.name] ?? []).map((w, i) => ({ id: `${house.name} ${i}`, house, crate: null, side: 0, isGate: false, glass: w.glass, at: spot(toTown(house, w.at)) }))),
+    ...GATE.spots.map((s, i) => ({ id: `gate ${i}`, house: null, crate: null, side: 0, isGate: true, glass: false, at: spot(s) })),
   ];
-  private readonly taken = new Map<string, object>();
+  private readonly taken = new Map<string, { who: object; at: Spot2 }>();
 
   /** Which houses are open. Before they've loaded, nobody can run inside. */
   isOpen: (house: OpenHouse) => boolean = () => true;
@@ -69,21 +75,29 @@ export class Hideouts {
     let best: Hideout | null = null;
     let least = Infinity;
     for (const h of this.all) {
-      if (this.taken.has(h.id) || h.id === not || (h.house && !this.isOpen(h.house))) continue;
+      if (h.isGate || this.taken.has(h.id) || h.id === not || (h.house && !this.isOpen(h.house))) continue;
       const to = h.crate ? { ...h, at: behind(h.crate, h.side, danger) } : h;
       const door = h.house ? spot(toTown(h.house, WAY_IN[0])) : to.at;
       let cost = far(at, door) + chance() * 3;
       if (far(to.at, danger) < NERVES.tooClose[standing]) cost += 25;
       if (passes(at, door, danger) < 3) cost += 14;
+      if ([...this.taken.values()].some((t) => far(t.at, to.at) < CRATE.apart)) cost += 40; // the danger moved, and with it the place behind the crates
       if (h.house) cost += standing === "loved" ? 9 : standing === "feared" ? -3 : 1.5;
       if (cost < least) [best, least] = [to, cost];
     }
-    if (best) this.taken.set(best.id, who);
+    if (best) this.taken.set(best.id, { who, at: best.at });
     return best;
   }
 
+  /** A place at the gate, if there's one left. */
+  watch(who: object): Hideout | null {
+    const free = this.all.find((h) => h.isGate && !this.taken.has(h.id)) ?? null;
+    if (free) this.taken.set(free.id, { who, at: free.at });
+    return free;
+  }
+
   leave(who: object): void {
-    for (const [id, w] of this.taken) if (w === who) this.taken.delete(id);
+    for (const [id, t] of this.taken) if (t.who === who) this.taken.delete(id);
   }
 }
 
@@ -103,7 +117,60 @@ export function passes(a: Spot2, b: Spot2, p: Spot2): number {
 
 /** The first moment behind the crates: down, whoever you are. Seconds. */
 const DOWN = 0.6;
-const inside = (h: OpenHouse): Spot2[] => WAY_IN.map((p) => spot(toTown(h, p)));
+const inTown = (h: OpenHouse, x: number, z: number): Spot2 => spot(toTown(h, [x, z]));
+/** Which house they're in, or on the porch of. */
+const houseAt = (at: Spot2): OpenHouse | null => OPEN_HOUSES.find((h) => {
+  const [x, z] = toHouse(h, at.x, at.z);
+  return x < h.porch && x > -h.depth && Math.abs(z) < h.halfWidth;
+}) ?? null;
+const IN = WAY_IN[WAY_IN.length - 1][0];
+
+/** From here into the street: out by the door, or back through the square. */
+export function wayOut(at: Spot2): Spot2[] {
+  const house = houseAt(at);
+  if (house) {
+    const [x, z] = toHouse(house, at.x, at.z);
+    const doors = [...WAY_IN].reverse().map((p) => spot(toTown(house, p)));
+    return x < 0 ? [inTown(house, IN, z), ...doors] : doors.slice(1);
+  }
+  return [...GATE.way].reverse().filter(([, z]) => at.z > 1 && z < at.z - 0.5).map(spot);
+}
+
+/** The whole way to a hiding place, by doors and around crates. */
+export function wayTo(at: Spot2, h: Hideout): Spot2[] {
+  const from = houseAt(at);
+  if (h.house && from === h.house) {
+    const [x, z] = toHouse(from, at.x, at.z);
+    const [, to] = toHouse(from, h.at.x, h.at.z);
+    return [...(x < 0 ? [inTown(from, IN, z)] : [inTown(from, WAY_IN[1][0], 0), inTown(from, IN, 0)]), inTown(from, IN, to), h.at];
+  }
+  const out = wayOut(at);
+  if (h.isGate) return around(at, [...(from || at.z <= 1 ? out : []), ...GATE.way.filter(([, z]) => z > at.z + 0.5).map(spot), h.at]);
+  if (!h.house) return around(at, [...out, h.at]);
+  const [, to] = toHouse(h.house, h.at.x, h.at.z);
+  return around(at, [...out, ...WAY_IN.map((p) => spot(toTown(h.house as OpenHouse, p))), inTown(h.house, IN, to), h.at]);
+}
+
+/** One more corner wherever the way would go through a stack of crates. */
+export function around(at: Spot2, path: Spot2[]): Spot2[] {
+  const out: Spot2[] = [];
+  let from = at;
+  for (const to of path) {
+    const corners: { d: number; p: Spot2 }[] = [];
+    for (const [x, z] of CRATES) {
+      const c = { x, z };
+      if (passes(from, to, c) >= CRATE.around) continue;
+      const l = far(from, to) || 1;
+      const [dx, dz] = [(to.x - from.x) / l, (to.z - from.z) / l];
+      const side = (x - from.x) * dz - (z - from.z) * dx > 0 ? -1 : 1; // the side they pass on anyway
+      const p = { x: x + dz * side * CRATE.around * 1.45, z: z - dx * side * CRATE.around * 1.45 };
+      if (far(p, from) > 0.5 && far(p, to) > 0.5) corners.push({ d: far(from, p), p });
+    }
+    out.push(...corners.sort((a, b) => a.d - b.d).map((c) => c.p), to);
+    from = to;
+  }
+  return out;
+}
 
 export class Nerves {
   state: State = "calm";
@@ -117,12 +184,16 @@ export class Nerves {
   private path: Spot2[] | null = null;
   private move: Move = "Walk";
   private untilNext = 0;
+  private standing: Standing = "nobody";
+  /** This fight in the yard: seconds until they've heard it. Null: not asked yet. Infinity: don't care. */
+  private hears: number | null = null;
 
   constructor(private readonly hideouts: Hideouts, private readonly chance: Chance = Math.random) {}
 
   get isCalm(): boolean {
     return this.state === "calm";
   }
+  /** Behind a window. */
   get isIndoors(): boolean {
     return this.hideout?.house != null && (this.state === "hide" || this.state === "look");
   }
@@ -131,25 +202,29 @@ export class Nerves {
   reset(): void {
     this.hideouts.leave(this);
     this.hideout = null;
-    this.path = null;
     this.state = "calm";
+    this.path = null;
     this.hands = 0;
+    this.hears = null;
   }
 
   /** @param home where they get back onto their way */
   update(dt: number, s: Sight, home: () => Spot2): Wish {
     this.time += dt;
     this.hands = Math.max(0, this.hands - dt);
+    this.standing = s.standing;
     const threat = this.threat(s);
-    const isNear = s.danger && [s.hero, ...s.foes].some((p) => far(p, s.at) < (s.foes.length ? NERVES.alarm : NERVES.shot.near));
+    const isNear = s.danger && !s.isYard && [s.hero, ...s.foes].some((p) => far(p, s.at) < (s.foes.length ? NERVES.alarm : NERVES.shot.near));
     const isFeared = s.standing === "feared";
     const meets = isFeared && this.hands === 0 && far(s.hero, s.at) < NERVES.handsUp;
+    const goes = this.isCurious(dt, s);
 
     switch (this.state) {
       case "calm":
       case "back":
         if (isNear) this.go("flinch", between(this.chance, ...NERVES.flinch));
         else if (meets) this.go("surrender");
+        else if (goes) this.visit(s);
         else if (this.state === "back" && s.arrived) this.go("calm");
         break;
       case "flinch":
@@ -161,28 +236,43 @@ export class Nerves {
         break;
       case "hide": {
         const isFound = !this.hideout?.house && (far(threat, s.at) < NERVES.found || this.isSeen(s.at, threat));
-        this.bothered = s.danger && isFound ? this.bothered + dt : 0;
+        this.bothered = isNear && isFound ? this.bothered + dt : 0;
         this.quiet = isNear || (isFeared && far(s.hero, s.at) < NERVES.gone) ? 0 : this.quiet + dt;
-        if (meets && far(s.hero, s.at) < NERVES.handsUp) this.go("surrender");
+        if (meets) this.go("surrender");
         else if (this.bothered > NERVES.patience) this.flee(s, threat, this.hideout?.id ?? null);
         else if (this.quiet > this.wait) this.go("look", between(this.chance, ...NERVES.look[s.standing]));
         else this.watch(dt, s, threat);
         break;
       }
+      case "visit":
+        if (isNear) this.go("flinch", 0.1);
+        else if (meets || !s.isYard) this.leave(s, home);
+        else if (s.arrived) this.go("gawk", between(this.chance, 0.8, 2.5));
+        break;
+      case "gawk":
+        this.quiet = s.isYard ? 0 : this.quiet + dt;
+        if (isNear) this.go("flinch", 0.1);
+        else if (isFeared) this.leave(s, home);
+        else if (this.quiet > this.wait) this.go("look", between(this.chance, ...GATE.look[s.standing]));
+        else if (s.standing === "loved") this.cheer(dt, s);
+        else this.next(dt, ["Film", "Nervous", "Stand"]);
+        break;
       case "look":
-        if (isNear) this.go("hide");
+        if (isNear) this.go(this.hideout?.isGate ? "flinch" : "hide");
         else if (meets) this.go("surrender");
-        else if (this.time > this.wait) this.leave(home);
+        else if (s.isYard && this.hideout?.isGate) this.go("gawk", 1); // the next round
+        else if (this.time > this.wait) this.leave(s, home);
         else this.lookAround(dt, s);
         break;
       case "surrender":
-        if (far(s.hero, s.at) > NERVES.handsDown) {
+        if (!isFeared) {
+          // He changed. So they calm down
+          if (isNear) this.go("flinch", 0.1);
+          else this.leave(s, home);
+        } else if (far(s.hero, s.at) > NERVES.handsDown) {
           this.hands = NERVES.handsAgain;
-          if (s.danger) this.flee(s, threat);
-          else {
-            this.hurries = true;
-            this.leave(home);
-          }
+          if (isNear) this.flee(s, threat);
+          else this.leave(s, home, true);
         }
         break;
     }
@@ -202,6 +292,14 @@ export class Nerves {
     return (threat.x - c.x) * (at.x - c.x) + (threat.z - c.z) * (at.z - c.z) > 0.35 * far(threat, c) * far(at, c);
   }
 
+  /** A fight in the yard: each of them hears it once, and goes or doesn't. */
+  private isCurious(dt: number, s: Sight): boolean {
+    if (!s.isYard) return (this.hears = null) !== null;
+    this.hears ??= this.chance() < GATE.curious[s.standing] ? between(this.chance, ...GATE.hears) : Infinity;
+    this.hears -= dt;
+    return this.hears < 0;
+  }
+
   private go(state: State, wait = 0): void {
     this.state = state;
     this.time = 0;
@@ -214,46 +312,43 @@ export class Nerves {
   }
 
   private flee(s: Sight, threat: Spot2, not: string | null = null): void {
-    const out = this.isIndoors ? this.wayOut() : [];
     this.hideouts.leave(this);
     this.hideout = this.hideouts.take(this, s.at, threat, s.standing, this.chance, not);
     this.go("flee");
-    const h = this.hideout;
-    this.path = h ? [...out, ...(h.house ? this.wayIn(h, h.house) : [h.at])] : null;
-    if (!h) this.hide(); // no room anywhere: down, right here
+    if (this.hideout) this.path = wayTo(s.at, this.hideout);
+    else this.hide(); // no room anywhere: down, right here
   }
 
-  private wayIn(h: Hideout, house: OpenHouse): Spot2[] {
-    const way = inside(house);
-    const [x, z] = [way[2].x, h.at.z];
-    return [...way, { x, z }, h.at];
-  }
-  private wayOut(): Spot2[] {
-    const h = this.hideout;
-    return h?.house ? this.wayIn(h, h.house).slice(0, -1).reverse() : [];
+  private visit(s: Sight): void {
+    this.hideouts.leave(this);
+    this.hideout = this.hideouts.watch(this);
+    if (!this.hideout) return void (this.hears = Infinity);
+    this.go("visit");
+    this.path = wayTo(s.at, this.hideout);
   }
 
   private hide(): void {
-    const { quiet } = NERVES;
-    this.go("hide", 0);
+    this.go("hide", between(this.chance, ...NERVES.quiet[this.standing]));
     this.path = null;
-    this.wait = between(this.chance, ...quiet[this.standing]);
   }
-  private standing: Standing = "nobody";
 
-  private leave(home: () => Spot2): void {
-    const out = this.isIndoors ? this.wayOut() : [];
+  private leave(s: Sight, home: () => Spot2, hurries = false): void {
     this.hideouts.leave(this);
     this.hideout = null;
     this.go("back");
-    this.path = [...out, home()];
+    this.hurries = hurries;
+    this.path = around(s.at, [...wayOut(s.at), home()]);
   }
 
   /** While it lasts. */
   private watch(dt: number, s: Sight, threat: Spot2): void {
     const h = this.hideout;
-    if (h?.house) return void (this.move = h.glass ? "Peek" : "Nervous");
-    if (s.standing !== "loved" || far(threat, s.at) < NERVES.tooClose.loved - 1 || !h) return void (this.move = "Cower");
+    if (h?.house) this.move = h.glass ? "Peek" : "Nervous";
+    else if (s.standing !== "loved" || far(threat, s.at) < NERVES.tooClose.loved - 1 || !h) this.move = "Cower";
+    else this.cheer(dt, s);
+  }
+
+  private cheer(dt: number, s: Sight): void {
     if (s.scored) {
       this.move = "Cheer";
       this.untilNext = 3.2;
@@ -276,7 +371,6 @@ export class Nerves {
   }
 
   private wish(s: Sight, threat: Spot2): Wish {
-    this.standing = s.standing;
     const stay = (move: Move, look: Spot2 | null): Wish => ({ path: null, runs: false, move, look });
     switch (this.state) {
       case "calm":
@@ -284,13 +378,15 @@ export class Nerves {
       case "flinch":
         return stay("Stand", threat);
       case "flee":
+      case "visit":
         return { path: this.path, runs: true, move: "Run", look: null };
       case "back":
         return { path: this.path, runs: this.hurries, move: this.hurries ? "Run" : "Walk", look: null };
       case "surrender":
         return stay("HandsUp", s.hero);
       case "hide":
-        return stay(this.time < DOWN && !this.isIndoors ? "Cower" : this.move, this.move === "Cower" || this.isIndoors ? threat : s.standing === "loved" ? s.hero : threat);
+        return stay(this.time < DOWN && !this.isIndoors ? "Cower" : this.move, this.move === "Cower" || this.isIndoors || s.standing !== "loved" ? threat : s.hero);
+      case "gawk":
       case "look":
         return stay(this.move, s.hero);
     }
