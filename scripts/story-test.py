@@ -202,7 +202,11 @@ async def main():
         check("a reload keeps body and clothes", back["beard"] and back["horns"] and await ev("[...S().worn].sort().join()") == "moustache,tuxedo", back)
         await key("KeyU"); await pg.click("#upgrades [data-do=refund]"); await pg.click("#upgrades [data-do=close]"); await ev("T.run(0.2)"); young = await ev(look)
         check("a refund gives the years back", not young["beard"] and young["build"] < 0, young)
-        n = await ev("game.scene.meshes.length + game.scene.textures.length + game.scene.materials.length")
+        n = -1 # buildings and their people still arrive in the background: count once nothing new comes in
+        for _ in range(20):
+            before, n = n, await ev("game.scene.meshes.length + game.scene.textures.length + game.scene.materials.length")
+            if n == before: break
+            await pg.wait_for_timeout(4000)
         await ev("for (let i = 0; i < 12; i++) { game.director.story.good = i % 2 ? 80 : -80; game.showBody(); }")
         after = await ev("game.scene.meshes.length + game.scene.textures.length + game.scene.materials.length")
         check("changing back and forth leaves nothing behind", abs(after - n) <= 6, [n, after])
