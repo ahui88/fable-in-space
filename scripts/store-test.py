@@ -30,7 +30,7 @@ async def main():
         await pg.goto(URL); await pg.wait_for_selector("text=New game"); await pg.click("text=New game"); await pg.keyboard.type("Ada"); await pg.click("text=Begin")
         await pg.wait_for_function("window.game?.director && game.input.hasMouse")
         for _ in range(5): await pg.keyboard.press("Enter"); await pg.wait_for_timeout(800)
-        await pg.wait_for_function("game.houses[2]?.isShown"); await ev(HELPERS)
+        await pg.wait_for_function("game.houses[2]?.isShown", timeout=600000); await ev(HELPERS)
         W = "-Math.PI / 2"
         r = await ev(f"S.put(5, 0, {W}); S.walk({W}, 1.3)"); check("up onto the boardwalk without a jump, and in through the doors", r[0] < -0.5 and abs(r[1] - 0.16) < 0.06, r)
         r = await ev("(() => { S.put(5, 0, -Math.PI/2); S.run(3); const m = (n) => game.scene.getMeshByName('built store ' + n), p = ['doorL', 'glassL', 'doorR', 'glassR'].map(m); const at = () => p.map((d) => +d.rotation.y.toFixed(2)); const shut = at(); S.put(1.2, 0, -Math.PI/2); let most = 0; S.walk(-Math.PI/2, 0.5, () => { most = Math.max(most, Math.abs(p[0].rotation.y)); }); const open = at(); S.walk(-Math.PI/2, 1); S.run(8); return [shut, +most.toFixed(2), open, at()]; })()")

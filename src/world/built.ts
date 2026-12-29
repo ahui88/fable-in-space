@@ -12,8 +12,9 @@
 import { Color3, DynamicTexture, Mesh, type Texture, TransformNode, Vector3, type HemisphericLight, type Scene } from "../core/babylon";
 import { PaintedTexture } from "../look/painted";
 import { MaterialPluginBase, PBRMaterial, RawTexture2DArray, VertexBuffer, type MaterialDefines, type UniformBuffer } from "../core/babylonModels";
+import { dataUrlBytes } from "../core/dataUrl";
 import { unpack } from "../core/packed";
-import { afterReset, kindFor, showStack, smallTexture, squeeze, type Packed } from "../look/squeeze/squeeze";
+import { afterReset, kindFor, showStack, smallTexture, squeeze, TURN, type Packed } from "../look/squeeze/squeeze";
 
 const files = import.meta.glob(["../assets/town/*.webp", "../assets/town/*.bin"], { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 const url = (name: string): string | undefined => files[`../assets/town/${name}`];
@@ -23,83 +24,81 @@ const url = (name: string): string | undefined => files[`../assets/town/${name}`
  * sharp, small things don't. `where` says for each layer: its place in the big stack, or 100 + its place in the small one.
  */
 interface Stack { color: RawTexture2DArray; relief: RawTexture2DArray; small: RawTexture2DArray }
-const exact = { premultiplyAlpha: "none", colorSpaceConversion: "none" } as const;
 let stack: Promise<Stack> | null = null;
 /** That `where`, for the shader. Out here, because a material asks for its shader before its plugin is done being made. */
 let where = "";
 const LAYERS = Object.keys(files).filter((f) => /\/col-\d+\.webp$/.test(f)).length;
 
+/** Packed, if the graphics card knows how. Otherwise the way it always was. */
 async function loadStack(scene: Scene, size: number): Promise<Stack> {
-  const c = document.createElement("canvas");
-  const ctx = c.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
-  const open = async (name: string): Promise<HTMLImageElement | null> => {
-    const at = url(name);
-    if (!at) return null;
-    const image = new Image();
-    // Not image.decode(): that would unpack all of them at once, a few hundred MB
-    await new Promise((done, fail) => {
-      image.onload = done;
-      image.onerror = () => fail(new Error(`${name} didn't load`));
-      image.src = at;
-    });
-    return image;
-  };
-  const read = (image: HTMLImageElement, to: number): Uint8ClampedArray => {
-    c.width = c.height = to;
-    ctx.drawImage(image, 0, 0, to, to);
-    return ctx.getImageData(0, 0, to, to).data;
-  };
-  const make = (data: Uint8Array, to: number) => {
-    const t = new RawTexture2DArray(data, to, to, data.length / (to * to * 4), 5, scene, true, false, 3);
-    t.wrapU = t.wrapV = 1;
-    t.anisotropicFilteringLevel = size > 600 ? 8 : 2;
-    return t;
-  };
   const names = Array.from({ length: LAYERS }, (_, i) => String(i).padStart(2, "0"));
-  const all = async (kind: string) => Promise.all(names.map((n) => open(`${kind}-${n}.webp`)));
-  const [colors, reliefs, metals] = await Promise.all([all("col"), all("nrm"), all("met")]);
-  /** Lets the picture on the screen go on in between. */
-  const breathe = () => new Promise((done) => setTimeout(done));
-  const fill = async (of: number[], to: number, get: (i: number) => Uint8ClampedArray) => {
-    const each = to * to * 4;
-    const data = new Uint8Array(each * Math.max(1, of.length));
-    for (const [k, i] of of.entries()) {
-      data.set(get(i), k * each);
-      if (k % 4 === 3) await breathe();
-    }
-    return make(data, to);
-  };
-  const relief = (to: number) => (i: number) => {
-    const metal = metals[i] ? read(metals[i], to) : null;
-    const data = read(reliefs[i] as HTMLImageElement, to);
-    for (let p = 3; p < data.length; p += 4) data[p] = metal ? metal[p - 3] : 0;
-    return data;
-  };
-  /** Packed, if the graphics card knows how. Otherwise the way it always was. */
-  const stackOf = async (of: number[], to: number, isRelief: boolean, plain: () => Promise<RawTexture2DArray>): Promise<RawTexture2DArray> => {
-    const kind = kindFor(scene.getEngine());
-    const bitmap = (image: HTMLImageElement) => createImageBitmap(image, image.naturalWidth === to ? exact : { ...exact, resizeWidth: to, resizeHeight: to, resizeQuality: "high" });
-    const packed = (): Promise<(Packed | null)[]> => Promise.all(of.map((i) => squeeze(kind, async () => {
-      const metal = isRelief ? metals[i] : null;
-      return { picture: await bitmap((isRelief ? reliefs : colors)[i] as HTMLImageElement), metal: metal && (await bitmap(metal)), zeroAlpha: isRelief && !metal };
-    }).catch(() => null)));
-    const isWhole = (l: (Packed | null)[]): l is Packed[] => l.length > 0 && l.every((x) => x !== null);
-    const layers = kind ? await packed() : [];
-    if (!isWhole(layers)) return plain();
-    const t = new RawTexture2DArray(new Uint8Array(4), 1, 1, 1, 5, scene, false, false, 3);
-    t.wrapU = t.wrapV = 1;
-    t.anisotropicFilteringLevel = size > 600 ? 8 : 2;
-    showStack(t, layers, scene);
-    afterReset(scene, () => void packed().then((l) => isWhole(l) && showStack(t, l, scene)));
-    return t;
-  };
-  const isSmall = (i: number) => size < 600 || (reliefs[i] as HTMLImageElement).naturalWidth < 600;
+  const fetchAll = async (kind: string): Promise<(Blob | null)[]> => Promise.all(names.map(async (n) => {
+    const at = url(`${kind}-${n}.webp`);
+    if (!at) return null;
+    const bytes = dataUrlBytes(at);
+    if (bytes) return new Blob([bytes as BlobPart], { type: "image/webp" });
+    const answer = await fetch(at);
+    if (!answer.ok) throw new Error(`${kind}-${n} didn't load`);
+    return answer.blob();
+  }));
+  const [colors, reliefs, metals] = await Promise.all([fetchAll("col"), fetchAll("nrm"), fetchAll("met")]);
+  const wide = await Promise.all(reliefs.map((f) => webpWidth(f as Blob)));
+  const isSmall = (i: number) => size < 600 || wide[i] < 600;
   const order = names.map((_, i) => i);
   const [big, small] = [order.filter((i) => !isSmall(i)), order.filter(isSmall)];
   where = order.map((i) => (isSmall(i) ? 100 + small.indexOf(i) : big.indexOf(i)).toFixed(1)).join(", ");
-  const color = await stackOf(order, size, false, () => fill(order, size, (i) => read(colors[i] as HTMLImageElement, size)));
-  const few = await stackOf(small, 512, true, () => fill(small, 512, relief(512)));
-  return { color, relief: big.length > 0 ? await stackOf(big, 1024, true, () => fill(big, 1024, relief(1024))) : few, small: few };
+
+  const dress = (t: RawTexture2DArray) => {
+    t.wrapU = t.wrapV = 1;
+    t.anisotropicFilteringLevel = size > 600 ? 8 : 2;
+    return t;
+  };
+  const plainly = async (of: number[], to: number, isRelief: boolean): Promise<RawTexture2DArray> => {
+    const c = document.createElement("canvas");
+    const ctx = c.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
+    c.width = c.height = to;
+    const read = async (file: Blob): Promise<Uint8ClampedArray> => {
+      const image = await createImageBitmap(file); // one at a time: all of them unpacked are a few hundred MB
+      ctx.drawImage(image, 0, 0, to, to);
+      image.close();
+      return ctx.getImageData(0, 0, to, to).data;
+    };
+    const each = to * to * 4;
+    const data = new Uint8Array(each * Math.max(1, of.length));
+    for (const [k, i] of of.entries()) {
+      const one = await read((isRelief ? reliefs : colors)[i] as Blob);
+      if (isRelief) {
+        const metal = metals[i] ? await read(metals[i]) : null;
+        for (let p = 3; p < one.length; p += 4) one[p] = metal ? metal[p - 3] : 0;
+      }
+      data.set(one, k * each);
+    }
+    return dress(new RawTexture2DArray(data, to, to, data.length / each, 5, scene, true, false, 3));
+  };
+  const stackOf = async (of: number[], to: number, isRelief: boolean): Promise<RawTexture2DArray> => {
+    const kind = kindFor(scene.getEngine());
+    const pack = async (): Promise<Packed[] | null> => {
+      const l = await Promise.all(of.map((i) => squeeze(kind, { file: (isRelief ? reliefs : colors)[i] as Blob, size: to, metal: isRelief ? metals[i] : null, zeroAlpha: isRelief && !metals[i], turn: TURN.place })));
+      return l.length > 0 && l.every((x): x is Packed => x?.wide === to) ? l : null;
+    };
+    const layers = kind && (await pack());
+    if (!layers) return plainly(of, to, isRelief);
+    const t = dress(new RawTexture2DArray(new Uint8Array(4), 1, 1, 1, 5, scene, false, false, 3));
+    showStack(t, layers, scene);
+    afterReset(scene, () => void pack().then((l) => l && showStack(t, l, scene)));
+    return t;
+  };
+  const [color, few, much] = await Promise.all([stackOf(order, size, false), stackOf(small, 512, true), big.length > 0 ? stackOf(big, 1024, true) : null]);
+  return { color, relief: much ?? few, small: few };
+}
+
+/** How wide a picture is, from the first bytes of its file. */
+async function webpWidth(file: Blob): Promise<number> {
+  const b = new DataView(await file.slice(0, 32).arrayBuffer());
+  const kind = String.fromCharCode(...[12, 13, 14, 15].map((i) => b.getUint8(i)));
+  if (kind === "VP8 ") return b.getUint16(26, true) & 0x3fff;
+  if (kind === "VP8L") return (b.getUint16(21, true) & 0x3fff) + 1;
+  return (b.getUint8(24) | (b.getUint8(25) << 8) | (b.getUint8(26) << 16)) + 1;
 }
 
 /** How bright things are, right now. Shared by all parts of a building. */
@@ -212,13 +211,12 @@ export interface Built { parts: Map<string, Mesh>; glow: { inside: Glow; outside
 /** @param lamp the color of its lamps
  *  @param inside which parts are indoors: their lamps burn all day, and the sky only reaches them through windows */
 export async function loadBuilt(scene: Scene, name: string, at: Vector3, lamp: readonly [number, number, number], inside: (part: string) => boolean, isLight: boolean, tint: () => number): Promise<Built> {
-  const [pictures, packed] = await Promise.all([(stack ??= loadStack(scene, isLight ? 512 : 1024)), unpack(url(`${name}.bin`) as string)]);
   const picture = (file: string) => new Promise<Texture>((done, fail) => {
     const t = smallTexture(url(file) as string, scene, { flip: false, onLoad: () => done(t), onError: (m) => fail(new Error(m)) });
     t.gammaSpace = false;
     t.wrapU = t.wrapV = 0;
   });
-  const [lamps, sky] = await Promise.all([picture(`${name}-lamps.webp`), picture(`${name}-sky.webp`)]);
+  const [pictures, packed, lamps, sky] = await Promise.all([(stack ??= loadStack(scene, isLight ? 512 : 1024)), unpack(url(`${name}.bin`) as string), picture(`${name}-lamps.webp`), picture(`${name}-sky.webp`)]);
   const skyLight = scene.getLightByName("skyLight") as HemisphericLight;
   const glow = { inside: { lamps: 1, sky: 1, bounce: Color3.Black() }, outside: { lamps: 0, sky: 1, bounce: Color3.Black() } };
   const root = new TransformNode(`built ${name}`, scene);

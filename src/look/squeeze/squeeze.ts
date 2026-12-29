@@ -11,12 +11,14 @@
 
 import { Texture, type Scene } from "../../core/babylon";
 import { InternalTexture, InternalTextureSource, type AbstractEngine, type BaseTexture } from "../../core/babylonModels";
+import { dataUrlBytes } from "../../core/dataUrl";
 import type { Kind } from "./blocks";
 import type { Done, Job } from "./worker";
 import PackWorker from "./worker?worker&inline";
 
 export interface Packed { kind: Kind; wide: number; high: number; levels: Uint8Array[] }
-interface Extras { metal?: ImageBitmap | null; zeroAlpha?: boolean; flip?: boolean; smaller?: boolean }
+/** What to pack: files, or their addresses. The rest as in worker.ts. */
+export interface Order { file: string | Blob; size?: number; metal?: string | Blob | null; zeroAlpha?: boolean; flip?: boolean; turn?: Turn; isWanted?: () => boolean }
 
 const FORMAT: Record<Kind, number> = { bc7: 0x8e8c, astc: 0x93b0 };
 /** Switched off with ?plain in the address: to compare. */
@@ -29,70 +31,85 @@ export function kindFor(engine: AbstractEngine): Kind | null {
 }
 
 // ── The packers ──────────────────────────────────────────────────────────────
-interface Packer { worker: Worker; done: ((d: Done | null) => void) | null }
+/** Who goes first: the hero and what is in the hand, then buildings, then everybody else. */
+export type Turn = 0 | 1 | 2;
+export const TURN = { hero: 0, place: 1, others: 2 } as const;
+
+interface Packer { worker: Worker; open: Map<number, (d: Done | null) => void> }
+interface Waiting { order: Order; kind: Kind; turn: Turn; go: (d: Done | null) => void }
 const packers: Packer[] = [];
-const queue: ((p: Packer | null) => void)[] = [];
+const queue: Waiting[] = [];
 let isBroken = false;
 let jobs = 0;
-const MOST = Math.max(1, Math.min(3, (globalThis.navigator?.hardwareConcurrency ?? 2) - 1));
+const MOST = Math.max(1, Math.min(4, (globalThis.navigator?.hardwareConcurrency ?? 2) - 1));
+/** One it works on, one that's ready: so it never waits for the game's next frame. */
+const EACH = 2;
+/** Seconds after which we stop hoping. */
+const PATIENCE = 90;
 
-function free(): Promise<Packer | null> {
-  if (isBroken) return Promise.resolve(null);
-  const idle = packers.find((p) => !p.done);
-  if (idle) {
-    idle.done = () => {}; // taken
-    return Promise.resolve(idle);
-  }
-  if (packers.length < MOST) {
-    try {
-      const p: Packer = { worker: new PackWorker(), done: () => {} };
-      p.worker.onmessage = ({ data }: MessageEvent<Done>) => p.done?.(data);
-      p.worker.onerror = () => {
-        isBroken = true;
-        p.done?.(null);
-        for (const next of queue.splice(0)) next(null);
-      };
-      packers.push(p);
-      return Promise.resolve(p);
-    } catch {
-      isBroken = true;
-      return Promise.resolve(null);
+function giveUp(): void {
+  isBroken = true;
+  for (const p of packers) for (const go of p.open.values()) go(null);
+  for (const w of queue.splice(0)) w.go(null);
+}
+function hire(): Packer {
+  const p: Packer = { worker: new PackWorker(), open: new Map() };
+  p.worker.onmessage = ({ data }: MessageEvent<Done>) => p.open.get(data.id)?.(data);
+  p.worker.onerror = giveUp;
+  packers.push(p);
+  return p;
+}
+const filesOf = async (from: string | Blob): Promise<Blob> => {
+  if (typeof from !== "string") return from;
+  const bytes = dataUrlBytes(from);
+  if (bytes) return new Blob([bytes as BlobPart]);
+  const answer = await fetch(from);
+  if (!answer.ok) throw new Error(`${from}: ${answer.status}`);
+  return answer.blob();
+};
+
+function handOut(): void {
+  while (queue.length > 0 && !isBroken) {
+    let p = packers.reduce<Packer | null>((best, x) => (!best || x.open.size < best.open.size ? x : best), null);
+    if ((!p || p.open.size > 0) && packers.length < MOST) {
+      try {
+        p = hire();
+      } catch {
+        return giveUp();
+      }
     }
+    if (!p || p.open.size >= EACH) return;
+    const { order, kind, go } = queue.shift() as Waiting;
+    if (order.isWanted?.() === false) {
+      go(null);
+      continue;
+    }
+    const [id, packer] = [++jobs, p];
+    const late = setTimeout(() => answer(null), PATIENCE * 1000);
+    const answer = (d: Done | null) => {
+      if (!packer.open.delete(id)) return;
+      clearTimeout(late);
+      go(d);
+      handOut();
+    };
+    packer.open.set(id, answer);
+    Promise.all([filesOf(order.file), order.metal ? filesOf(order.metal) : null]).then(
+      ([file, metal]) => packer.worker.postMessage({ id, kind, file, size: order.size ?? 99999, metal, zeroAlpha: order.zeroAlpha ?? false, flip: order.flip ?? false } satisfies Job),
+      () => answer(null),
+    );
   }
-  return new Promise((go) => queue.push(go));
-}
-function release(p: Packer): void {
-  p.done = null;
-  const next = queue.shift();
-  if (!next) return;
-  p.done = () => {};
-  next(p);
 }
 
-/**
- * @param open opens the picture, only when it's its turn: unpacked, all of them at once would fill the memory
- * @returns null: do it the ordinary way
- */
-export async function squeeze(kind: Kind | null, open: () => Promise<{ picture: ImageBitmap } & Extras>): Promise<Packed | null> {
-  if (!kind) return null;
-  const packer = await free();
-  if (!packer) return null;
-  try {
-    const { picture, metal = null, zeroAlpha = false, flip = false, smaller = false } = await open();
-    const id = ++jobs;
-    const done = await new Promise<Done | null>((go) => {
-      const late = setTimeout(() => go(null), 30000);
-      packer.done = (d) => {
-        if (d && d.id !== id) return;
-        clearTimeout(late);
-        go(d);
-      };
-      packer.worker.postMessage({ id, kind, picture, metal, zeroAlpha, flip, smaller } satisfies Job, metal ? [picture, metal] : [picture]);
-    });
-    return done?.levels ? { kind, wide: done.wide, high: done.high, levels: done.levels } : null;
-  } finally {
-    release(packer);
-  }
+/** @returns null: do it the ordinary way */
+export async function squeeze(kind: Kind | null, order: Order): Promise<Packed | null> {
+  if (!kind || isBroken) return null;
+  const done = await new Promise<Done | null>((go) => {
+    const turn = order.turn ?? TURN.others;
+    const before = queue.findIndex((q) => q.turn > turn);
+    queue.splice(before < 0 ? queue.length : before, 0, { order, kind, turn, go });
+    handOut();
+  });
+  return done?.levels ? { kind, wide: done.wide, high: done.high, levels: done.levels } : null;
 }
 
 // ── Onto the card ────────────────────────────────────────────────────────────
@@ -166,14 +183,6 @@ export function afterReset(scene: Scene, redo: () => void): () => void {
   return () => void all.delete(redo);
 }
 
-const plain = { premultiplyAlpha: "none", colorSpaceConversion: "none" } as const;
-export async function openPicture(url: string): Promise<ImageBitmap> {
-  const image = new Image();
-  image.src = url;
-  await image.decode();
-  return createImageBitmap(image, plain);
-}
-
 /**
  * A picture for a material, like `new Texture(url)`, only smaller in memory.
  * @param flip as Babylon does with pictures from files, unless told otherwise
@@ -185,7 +194,7 @@ export function smallTexture(url: string, scene: Scene, { flip = true, smooth = 
   const t = new Texture(null, scene, false, flip);
   t.name = url;
   const load = async () => {
-    const p = await squeeze(kind, async () => ({ picture: await openPicture(url), flip })).catch(() => null);
+    const p = await squeeze(kind, { file: url, flip, turn: TURN.hero });
     if ((t as unknown as { _isGone?: boolean })._isGone) return;
     if (p) {
       show(t, p, scene);

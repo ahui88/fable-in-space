@@ -1,13 +1,28 @@
 // The packing itself, away from the game: a big picture takes most of a second.
-import { half, packAll, type Kind } from "./blocks";
+import { packAll, type Kind } from "./blocks";
 
-/** @param picture any size · @param metal its red becomes the first one's alpha · @param flip upside down, as WebGL likes some pictures */
-export interface Job { id: number; kind: Kind; picture: ImageBitmap; metal: ImageBitmap | null; zeroAlpha: boolean; flip: boolean; smaller: boolean }
+/** A picture, still as the file it came in. size: no wider than that. metal: its red becomes the first one's alpha. flip: upside down, as WebGL likes some pictures. */
+export interface Job { id: number; kind: Kind; file: Blob; size: number; metal: Blob | null; zeroAlpha: boolean; flip: boolean }
 export interface Done { id: number; wide: number; high: number; levels: Uint8Array[] | null }
 
-let gl: WebGL2RenderingContext | null | undefined;
-/** The exact numbers in a picture. An ordinary canvas forgets the color of see-through pixels, and hair needs it. */
+/**
+ * The exact numbers in a picture. An ordinary canvas is the quick way, without bothering the graphics
+ * card, but it forgets the color of see-through pixels, and hair needs that. Then the card has to help.
+ */
 function read(p: ImageBitmap): Uint8Array {
+  const c = new OffscreenCanvas(p.width, p.height).getContext("2d", { willReadFrequently: true });
+  if (c) {
+    c.drawImage(p, 0, 0);
+    const out = c.getImageData(0, 0, p.width, p.height).data;
+    let i = 3;
+    while (i < out.length && out[i] === 255) i += 4;
+    if (i >= out.length) return new Uint8Array(out.buffer);
+  }
+  return readWithCard(p);
+}
+
+let gl: WebGL2RenderingContext | null | undefined;
+function readWithCard(p: ImageBitmap): Uint8Array {
   gl ??= new OffscreenCanvas(1, 1).getContext("webgl2");
   if (!gl) throw new Error("no WebGL in here");
   const [t, f] = [gl.createTexture(), gl.createFramebuffer()];
@@ -35,21 +50,35 @@ function upsideDown(p: Uint8Array, wide: number, high: number): Uint8Array {
   return out;
 }
 
-self.onmessage = ({ data }: MessageEvent<Job>) => {
-  const { id, kind, picture, metal, zeroAlpha, flip, smaller } = data;
-  let [wide, high] = [picture.width, picture.height];
-  let levels: Uint8Array[] | null = null;
+const exact = { premultiplyAlpha: "none", colorSpaceConversion: "none" } as const;
+async function open(file: Blob, size: number): Promise<{ p: Uint8Array; wide: number; high: number }> {
+  let image = await createImageBitmap(file, exact);
+  if (image.width > size) {
+    const large = image;
+    image = await createImageBitmap(large, { ...exact, resizeWidth: size, resizeHeight: Math.round((size * large.height) / large.width), resizeQuality: "high" });
+    large.close();
+  }
+  const { width: wide, height: high } = image;
+  const p = read(image);
+  image.close();
+  return { p, wide, high };
+}
+
+async function work({ id, kind, file, size, metal, zeroAlpha, flip }: Job): Promise<void> {
+  let answer: Done = { id, wide: 0, high: 0, levels: null };
   try {
-    let p = read(picture);
+    const { p, wide, high } = await open(file, size);
     if (metal || zeroAlpha) {
-      const m = metal && read(metal);
+      const m = metal && (await open(metal, size)).p;
+      if (m && m.length !== p.length) throw new Error("not the same size");
       for (let i = 0; i < p.length; i += 4) p[i + 3] = m ? m[i] : 0;
     }
-    if (flip) p = upsideDown(p, wide, high);
-    if (smaller) [p, wide, high] = [half(p, wide, high), wide >> 1, high >> 1];
-    levels = packAll(kind, p, wide, high);
+    answer = { id, wide, high, levels: packAll(kind, flip ? upsideDown(p, wide, high) : p, wide, high) };
   } catch { /* the game knows another way */ }
-  picture.close();
-  metal?.close();
-  (self as unknown as Worker).postMessage({ id, wide, high, levels } satisfies Done, (levels ?? []).map((l) => l.buffer as ArrayBuffer));
+  (self as unknown as Worker).postMessage(answer, (answer.levels ?? []).map((l) => l.buffer as ArrayBuffer));
+}
+
+let last = Promise.resolve();
+self.onmessage = ({ data }: MessageEvent<Job>) => {
+  last = last.then(() => work(data)); // one after the other
 };
