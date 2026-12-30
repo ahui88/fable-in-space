@@ -58,9 +58,9 @@ vec3 hsBurn(inout vec3 c, float d, float reach, float beat) {
 vec3 hsSeams(inout vec3 c, float d, float wide, float good) {
   vec2 l = hsLine(d, wide * (0.45 + 0.55 * good)) * smoothstep(0.0, 0.35, good);
   float near = exp(-d / 0.0045) * good;
-  vec3 gold = vec3(0.96, 0.60, 0.16);
+  vec3 gold = vec3(0.98, 0.76, 0.34);
   c = clamp(mix(c, gold, l.x) * (1.0 + near * vec3(0.16, 0.05, -0.08)), 0.0, 1.0);
-  return vec3(1.0, 0.25, 0.022) * (l.x * 0.9 + near * 0.035);
+  return vec3(1.0, 0.47, 0.13) * (l.x * 0.34 + near * 0.012);
 }
 `;
 
@@ -77,7 +77,7 @@ const CODE: Record<Kind, string> = {
     hsC = mix(hsC, hsLum(hsC) * vec3(0.90, 0.885, 0.88), heroA.w * 0.5 * hsSkin);
     float hsReach = smoothstep(mix(1.02, 0.33, hsE), mix(1.30, 0.62, hsE), hsLn.b) * hsSkin * step(0.001, heroA.w);
     if (hsReach > 0.001) hsGlow += hsBurn(hsC, hsLn.g * 0.008, hsReach, hsBeat);
-    if (heroA.z > 0.001) hsGlow += hsSeams(hsC, hsLn.r * 0.008, 0.00072, heroA.z) * hsSkin;`,
+    if (heroA.z > 0.001) hsGlow += hsSeams(hsC, hsLn.r * 0.008, 0.0005, heroA.z) * hsSkin;`,
   body: `
     vec3 hsMap = texture2D(heroMap, hsUv).rgb, hsLn = texture2D(heroLines, hsUv).rgb;
     float hsRest = max(0.0, 1.0 - hsMap.r - hsMap.g - hsMap.b);
@@ -93,7 +93,7 @@ const CODE: Record<Kind, string> = {
       else { vec2 l = hsLine(d, 0.0006 + 0.0013 * order) * smoothstep(0.08, 0.5, order);
         hsC *= 1.0 - exp(-d / 0.010) * order * 0.55;
         hsGlow += (vec3(1.0, 0.07, 0.006) * (1.0 - l.y) + vec3(1.0, 0.24, 0.025) * l.y) * l.x * 1.6 * hsBeat; } }
-    if (heroA.z > 0.001) hsGlow += hsSeams(hsC, hsLn.r * 0.008, hsMap.b > 0.5 ? 0.0007 : 0.0012, heroA.z);`,
+    if (heroA.z > 0.001) hsGlow += hsSeams(hsC, hsLn.r * 0.008, hsMap.b > 0.5 ? 0.0005 : 0.0010, heroA.z);`,
   hair: `hsC = hsGray(clamp(hsC * mix(1.0, 1.45, heroA.y), 0.0, 1.0), hsLum(textureLod(albedoSampler, hsUv, 5.0).rgb) * 1.3, heroA.y, 0.40);`,
   eye: `
     { float r = length(hsUv - vec2(0.2625, 0.932)), l = hsLum(hsC);
