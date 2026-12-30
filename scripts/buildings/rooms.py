@@ -11,8 +11,8 @@ def room(W,D,CE,wall,floor,ceil,trim,front=(),step=1.9):
     inner(lambda y,z:(-TH,-y,z),-W+TH,W-TH,[(-b,-a,c,d) for a,b,c,d in front]); inner(lambda y,z:(-D+TH,y,z),-W+TH,W-TH,[]); inner(lambda x,z:(-x,-W+TH,z),TH,D-TH,[]); inner(lambda x,z:(x,W-TH,z),-D+TH,-TH,[])
     o=.04; a,b,c,d=-D+TH-o,-TH+o,-W+TH-o,W-TH+o   # floor and ceiling reach into the walls a little: where two edges only just meet, the outside glitters through
     world_sheet('room',[(a,c,F),(b,c,F),(b,d,F),(a,d,F)],floor,1,0); world_sheet('room',[(a,d,CE),(b,d,CE),(b,c,CE),(a,c,CE)],ceil,1,0)
-    for s in(-1,1): board('in',(D-2*TH,.03,.14),(-D/2,s*(W-TH-.012),F+.07),trim,seg=.6)
-    board('in',(.03,2*W-2*TH,.14),(-D+TH+.012,0,F+.07),trim,seg=.6,grain=1); x=-step*.8
+    for s in(-1,1): board('in',(D-2*TH,.03,.18),(-D/2,s*(W-TH-.012),F+.05),trim,seg=.6)
+    board('in',(.03,2*W-2*TH,.18),(-D+TH+.012,0,F+.05),trim,seg=.6,grain=1); x=-step*.8
     while x>-D+.4: board('in',(.14,2*W-2*TH,.14),(x,0,CE-.06),trim,seg=.6,cut=.012,grain=1); x-=step
 def doors(half,top,mat,panel,lamp='brass',words=None):
     """Two glass doors on springs, each made around its hinge, at y=0. Returns where the hinges are."""

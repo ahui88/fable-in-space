@@ -154,7 +154,7 @@ def bunkhouse(N):
     s('shared',330,130,CR_,('DRAWER 7 IS SHARED',48,30,RED_,SF,1),('by three people. Take turns.',90,21,INK_,SR,0)); s('wakeup',330,150,'#101418',('WAKE-UP CALL',50,26,'#ff8a4a',SF,1),('04:00',118,60,'#ff5a2a','DejaVu Sans Mono',1))
     s('closeit',330,120,'#e8c23a',('MIND YOUR FINGERS',48,30,INK_,SF,1),('Drawers close at eight. All of them.',86,18,INK_,SR,0)); s('lost',220,190,'#dcc596',('LOST',56,48,'#3a2416',RYE_,0),('ONE NIGHT’S SLEEP',92,20,'#3a2416',SF,1),('Reward: a smaller one.',124,16,'#3a2416',SR,0),('Ask for number 11.',166,16,RED_,SR,0))
     s('dream',330,110,BL_,('DREAM RESPONSIBLY',50,28,'#eaf6ff',SF,1),('Your dreams belong to ConEv. See clause 9.',82,15,'#a8cbe4',SF,0))
-    for i in range(12): s(f'n{i+1}',78,58,'#eaf0f2',(str(i+1),46,42,INK_,SF,1))
+    for i in range(30): s(f'n{i+1}',60,45,'#eaf0f2',(str(i+1),36,35,INK_,SF,1))
     return q.done()
 def office(N):
     q=Sheet(N); s=q.sign; c=q.c; col=q.col

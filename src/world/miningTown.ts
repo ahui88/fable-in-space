@@ -370,7 +370,7 @@ function buildDecor(kit: LevelKit): void {
       kit.ball([0.14, 0.14, 0.14], [0.65, 1.68, -0.3], DARK);
     });
     const rand = random(3);
-    for (let i = 0; i < 9; i++) kit.rock([0.35, 0.3, 0.35], [5 + rand() * 3.5, 0.1, 1 + rand() * 7], ROCK, i);
+    for (let i = 0; i < 9; i++) kit.rock([0.35, 0.3, 0.35], [4.9 + rand() * 1.5, 0.1, 1 + rand() * 7], ROCK, i);
   });
 }
 

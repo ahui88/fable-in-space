@@ -51,7 +51,7 @@ export const WINDOWS: Record<string, { at: Two; glass: boolean }[]> = {
   saloon: [{ at: [-0.55, 2.5], glass: true }, { at: [-0.55, -2.5], glass: true }],
   clinic: [{ at: [-0.55, 2.5], glass: true }, { at: [-0.55, -2.85], glass: true }],
   store: [{ at: [-1.22, -2.3], glass: false }, { at: [-0.55, 2.15], glass: true }],
-  office: [{ at: [-0.55, 2.35], glass: true }, { at: [-0.55, -2.6], glass: true }],
+  office: [{ at: [-0.55, 2.35], glass: true }, { at: [-0.55, -3.65], glass: true }],
 };
 /**
  * The yard behind the gate is where most fights are. The gate is shut, so it's safe to watch: they come running.

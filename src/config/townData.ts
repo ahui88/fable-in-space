@@ -161,9 +161,9 @@ export const OFFICE: OpenHouse = {
   porchLamps: [[0.4, 2.2, -1.38], [0.4, 2.2, 1.38]],
   colors: { lamp: [0.86, 0.96, 1], onPeople: [0.88, 0.96, 1], around: [0.46, 0.52, 0.58], below: [0.15, 0.18, 0.23] },
   patrons: [
-    { id: "clerk1", at: [-1.92, -1.93], yaw: -Math.PI / 2, does: "sits", from: 0, to: 24 },
-    { id: "clerk2", isWoman: true, at: [-3.82, 1.93], yaw: -Math.PI / 2, does: "sits", from: 0, to: 24 },
-    { id: "clerk3", at: [-1.12, -1.5], yaw: Math.PI / 2, does: "stands", from: 0, to: 24 },
+    { id: "clerk1", at: [-1.66, -1.93], yaw: -Math.PI / 2, does: "sits", from: 0, to: 24 },
+    { id: "clerk2", isWoman: true, at: [-3.6, 1.93], yaw: -Math.PI / 2, does: "sits", from: 0, to: 24 },
+    { id: "clerk3", at: [-0.5, -2.1], yaw: 0, does: "stands", from: 0, to: 24 },
   ],
   light: { lamps: 2.0, outside: 2.6, day: 4.5, shade: 2.0, sun: 0.16 },
 };

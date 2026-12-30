@@ -4,6 +4,17 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-29 — The bunkhouse and the regional office (lifelike version only)
+
+**Built** (Anthony chose B for both; mode: Just build it)
+- **The bunkhouse:** people sleep in filing drawers. Two are open, with somebody in them.
+- **The regional office:** an open plan with a glass box above it. Pip works in there now, so the first errand ends indoors.
+- With these, all five buildings of the street are open.
+
+**Learned (concepts)**
+- *Light sits in the corners.* To be fast, the light on furniture is only worked out at the corners of each board, and the card fills in between. If something covers a corner, the darkness spreads into what you can see. Like averages in a pivot table: one wrong extreme value, and the whole row looks off.
+- *Tests can starve what they test.* Without a graphics card, drawing took all the time that loading needed, and the test gave up after ten minutes. Now it doesn't draw while it waits: one minute.
+
 ## 2026-12-29 — Lighter pictures (lifelike version only)
 
 **Built**

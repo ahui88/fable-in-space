@@ -816,6 +816,19 @@ Known and accepted: with the casino empty after the "open" ending, its gift shop
 - Lie to customs, then bribe them next time. Which one do you want to do again?
 - Is waiting for payday exciting at all?
 
+### Bunkhouse and regional office (lifelike preview only) · 2026-12-30 · **passed with notes, awaiting playtest**
+
+Separate QA pass: first errand, all four states of the town, 500 s of random running and 218 bursts in tight corners, fights, sleepers, dialogue. No blockers.
+
+Fixed afterwards: the two clerks sat in front of their chairs; people ran through the man at the water; rocks stuck in the porch; drawer numbers repeated; a dotted bright line along the carpet.
+
+Known: **robots can't reach the office's back corners** beside the glass box. The gap is narrower than they are. You can hide there, and shoot from there.
+
+**Playtest questions for Anthony**
+- Is the back corner a clever spot, or cheating?
+- Does the first errand still feel quick, now that Pip is indoors?
+- Does the edge of the carpet flicker when you turn?
+
 ### Touch controls (phone testing version) · 2026-12-24 · **automated checks pass, awaiting a real phone**
 
 Covered by `touch-test.py`, sideways, upright and on a small phone. Not covered: real frame rate, feel, iOS Safari, sound on a phone.

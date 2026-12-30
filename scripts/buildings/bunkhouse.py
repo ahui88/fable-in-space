@@ -30,7 +30,7 @@ n=0
 for s in(-1,1):
     for i in range(5):
         for k in range(3):
-            n+=1; x=X0-w*(i+.5); z=F+.12+h*(k+.5); out=OUT.get((s,i,k),0); face((x,s*(Y+.03-out),z),0 if s>0 else math.pi,(n-1)%12+1,n%4==1 or (s,i,k) in((1,2,0),(-1,3,1)))
+            n+=1; x=X0-w*(i+.5); z=F+.12+h*(k+.5); out=OUT.get((s,i,k),0); face((x,s*(Y+.03-out),z),0 if s>0 else math.pi,n,n%4==1 or (s,i,k) in((1,2,0),(-1,3,1)))
             if out:
                 for q in(-1,1): board('in',(.02,out+.3,h*.42),(x+q*(w/2-.07),s*(Y+.18-out/2),z-h*.24),'steel',grain=1,seg=.4)
                 board('in',(w-.14,out+.9,.02),(x,s*(Y+.48-out/2),z-h*.42),'steel',grain=1,seg=.4)
