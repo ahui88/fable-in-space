@@ -54,9 +54,12 @@ def build(who):
         p.use_smooth=True
         if all(eye[v] for v in p.vertices): p.material_index=ei; n+=1
     print('  eyes',n,'faces',len(ob.data.polygons),[m.name for m in ob.data.materials])
+    if who.startswith('sleeper'):   # nobody sleeps in a helmet
+        import bmesh; bm=bmesh.new(); bm.from_mesh(ob.data); off={i for i,m in enumerate(ob.data.materials) if m and any(k in m.name.lower() for k in('helmet','tools'))}; bmesh.ops.delete(bm,geom=[f for f in bm.faces if f.material_index in off],context='FACES'); bm.to_mesh(ob.data); bm.free()
+        for m in [ob.data.materials[i] for i in sorted(off)]: m.name='gone'
     parts=[]; pics={os.path.basename(p)[:-4].lower():p for p in glob.glob(d+'*.tga')}
     for m in list(ob.data.materials):
-        if m.name=='eyes': continue
+        if m.name.startswith(('eyes','gone')): continue
         base=m.name.lower(); base=base.split('.')[0]; kind='_'.join(base.split('_')[1:]) or base
         c=[k for k in pics if k.startswith(base) and '_color' in k] or [k for k in pics if base.split('_')[-1] in k and '_color' in k]
         if not c: print('  no picture for',m.name,list(pics)); continue

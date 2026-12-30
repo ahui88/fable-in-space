@@ -234,20 +234,20 @@ function buildStreet(kit: LevelKit): void {
     kit.at(2.7, 0, -5.9, 0.3, () => table(kit));
     kit.at(-3.6, 0, -5.6, 0, () => barrels(kit));
   }));
-  west(9.5, () => house(kit, { w: 8, d: 7, h: 3.3, wall: PLUM, roof: RUST, trim: "#3f2c42", name: "BUNKHOUSE\n(SLEEP IS A PRIVILEGE)", style: SHOP }));
+  west(9.5, () => kit.only("old bunkhouse", () => house(kit, { w: 8, d: 7, h: 3.3, wall: PLUM, roof: RUST, trim: "#3f2c42", name: "BUNKHOUSE\n(SLEEP IS A PRIVILEGE)", style: SHOP })));
   east(-10.5, () => kit.only("old store", () => {
     house(kit, { w: 9.5, d: 7, h: 3.9, wall: TEAL, roof: "#7a4a34", trim: "#21403f", name: "COMPANY STORE", style: SHOP });
     kit.sign("SALE! WAS 10, NOW 12", 2, 0.5, [-3.1, 0.75, -3.72], ANGRY);
     kit.at(3.4, 0, -5.4, 0.2, () => crateStack(kit));
   }));
   // The office: bigger and shinier than anything else, naturally.
-  east(5, () => {
+  east(5, () => kit.only("old office", () => {
     house(kit, { w: 12, d: 7.5, h: 5.2, wall: "#8fa3b5", roof: "#3b4658", trim: "#24507a", name: "CONSOLIDATED EVERYTHING", style: COMPANY });
     kit.sign("REGIONAL OFFICE", 3, 0.5, [0, 3.7, -3.85], COMPANY);
     for (const s of [-1, 1]) kit.light([1.6, 1.2, 0.08], [s * 3.9, 4.0, -3.78], "#7fa9c4");
     kit.tube([0.18, 4, 0.08], [4.3, 7.2, 1], STEEL);
     kit.light([0.22, 0.22, 0.22], [4.3, 9.25, 1], "#ff4a3a");
-  });
+  }));
   east(-22, () => {
     // Water tower
     for (const [x, z] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) kit.box([0.25, 5, 0.25], [x, 2.5, z], WOOD);
@@ -325,7 +325,7 @@ function buildDecor(kit: LevelKit): void {
       kit.light([0.42, 0.3, 0.42], [0, 1.02, 0], "#ff9a3a", [0.2, 0.5, 0.1]);
       kit.light([0.24, 0.5, 0.24], [0.04, 1.2, 0], "#ffd05a", [0.1, 0.2, 0.25]);
     });
-    const signs: [string, number, number, number][] = [["26 HOURS IS\nNOT A DAY", -7.2, 7, 0.5], ["SOUP SHOULD\nBE HOT", 3, 12.2, -0.3], ["WE DIG. YOU\nDON'T.", -2.8, 12.6, 0.1], ["FAIR PAY\nNOW", -4.9, 10.5, -0.12]];
+    const signs: [string, number, number, number][] = [["26 HOURS IS\nNOT A DAY", -5.9, 5.3, 0.5], ["SOUP SHOULD\nBE HOT", 3, 12.2, -0.3], ["WE DIG. YOU\nDON'T.", -2.8, 12.6, 0.1], ["FAIR PAY\nNOW", -4.9, 10.5, -0.12]];
     for (const [words, x, z, r] of signs) kit.at(x, 0, z, r, () => {
       kit.box([0.08, 1.9, 0.08], [0, 0.95, 0.06], WOOD);
       kit.sign(words, 1.25, 0.8, [0, 1.65, 0], ANGRY, [0, 0, r * 0.15]);
@@ -362,7 +362,7 @@ function buildDecor(kit: LevelKit): void {
     });
   });
   kit.only("joking", () => {
-    kit.at(8.6, 5.95, 5, Math.PI / 2, () => {
+    kit.at(8.78, 5.95, 5, Math.PI / 2, () => {
       kit.box([0.7, 0.55, 0.55], [0, 1.1, 0], "#f0e6d2");
       kit.box([0.74, 0.1, 0.59], [0, 1.1, 0], "#ff5fa2");
       kit.light([0.4, 0.1, 0.05], [0, 1.2, -0.3], "#ffd05a");

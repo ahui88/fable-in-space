@@ -178,12 +178,12 @@ async function start(): Promise<void> {
         house.show(wants);
         if (!wants) house.empty();
         here.show(old, !wants);
-        here.people[keeper.id] = wants ? { at: spot(keeper.at, floor), yaw: keeper.yaw + turn } : { at: new Vector3(keeper.before.at[0], 0, keeper.before.at[1]), yaw: keeper.before.yaw };
+        if (keeper) here.people[keeper.id] = wants ? { at: spot(keeper.at, floor), yaw: keeper.yaw + turn } : { at: new Vector3(keeper.before.at[0], 0, keeper.before.at[1]), yaw: keeper.before.yaw };
         oldWake ??= here.wake;
         if (wake) here.wake = wants ? { at: spot(wake.at, floor + 1), yaw: wake.yaw + turn, view: wake.view + turn, sits: true } : oldWake;
-        director?.resettle(keeper.id);
+        if (keeper) director?.resettle(keeper.id);
       } else if (!isHere && house.isShown) house.show(false);
-      const owner = director?.folk.get(keeper.id);
+      const owner = keeper && director?.folk.get(keeper.id);
       if (owner && !lit.some((l) => l.at === owner.at)) lit.push({ at: owner.at, meshes: () => owner.everything, isGone: () => !house.isShown });
       house.update(dt, day.hour, day.dark, scene.imageProcessingConfiguration.exposure, lit);
     }

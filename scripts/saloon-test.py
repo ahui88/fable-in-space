@@ -30,7 +30,9 @@ async def main():
         await pg.goto(URL); await pg.wait_for_selector("text=New game"); await pg.click("text=New game"); await pg.keyboard.type("Ada"); await pg.click("text=Begin")
         await pg.wait_for_function("window.game?.director && game.input.hasMouse")
         for _ in range(5): await pg.keyboard.press("Enter"); await pg.wait_for_timeout(800)
-        await pg.wait_for_function("game.houses[0]?.isShown", timeout=600000); await ev(HELPERS)
+        # Without a graphics card, drawing would take all the time that loading needs. So don't draw, just let the game go on
+        await ev("""async () => { const g = game, h = () => g.houses[0]; g.engine.stopRenderLoop(); g.engine.getDeltaTime = () => 1000 / 60;
+          for (let i = 0; i < 1500 && !(h()?.isShown && h().patrons.every((p) => p.figure.real.isReady) && g.hero.model.real.isReady); i++) { g.scene.onBeforeRenderObservable.notifyObservers(g.scene); g.input.endFrame(); await new Promise((r) => setTimeout(r, 300)); } }"""); await ev(HELPERS)
         W = "-Math.PI / 2"
         r = await ev(f"S.put(4.5, 0, {W}); S.walk({W}, 1.1)"); check("up onto the porch without a jump, and in through the doors", r[0] < -0.5 and abs(r[1] - 0.16) < 0.06, r)
         r = await ev("(() => { S.put(3, 0, -Math.PI/2); let most = 0; const d = game.scene.getMeshByName('built saloon doorL'); S.walk(-Math.PI/2, 1.2, () => { most = Math.max(most, Math.abs(d.rotation.y)); }); S.run(5); return [most, d.rotation.y]; })()"); check("the doors swing open and come to rest", r[0] > 0.9 and abs(r[1]) < 0.03, r)

@@ -121,7 +121,7 @@ export class House {
   private readonly lamps: PointLight[] = [];
   private readonly inside = new Map<Lit, readonly AbstractMesh[]>();
   private readonly spots: Mesh[] = [];
-  private readonly patrons: { figure: Figure; at: Vector3; from: number; to: number; untilMove: number; does: "stands" | "sits" | "lies" }[] = [];
+  private readonly patrons: { figure: Figure; at: Vector3; from: number; to: number; untilMove: number; does: OpenHouse["patrons"][number]["does"] }[] = [];
   private isOn = false;
   private isAsked = false;
 
@@ -181,7 +181,8 @@ export class House {
       const spot = new Vector3(x, F + (p.up ?? 0), z);
       figure.root.position.copyFrom(spot);
       figure.root.rotation.y = p.yaw + turnOf(house);
-      if (p.does === "lies") figure.root.rotation.x = -Math.PI / 2;
+      if (p.does === "lies" || p.does === "sleeps") figure.root.rotation.x = -Math.PI / 2;
+      if (p.does === "sleeps" && figure.real) figure.real.isAsleep = true;
       figure.play(p.does === "sits" ? "Sit" : "Stand");
       figure.root.setEnabled(false);
       this.patrons.push({ figure, at: spot, from: p.from, to: p.to, does: p.does, untilMove: 4 + Math.random() * 6 });

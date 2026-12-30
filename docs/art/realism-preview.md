@@ -49,7 +49,30 @@ Anthony: "Move on to the next building."
 - **People's pictures got lighter:** they come in the size that fits the graphics setting (`setPeopleDetail` in `src/real/skin.ts`). All pictures together on Light: 839 MB, was 1,458.
 - **Test:** `scripts/store-test.py`.
 
-**Not yet:** you can't pick anything up or see the clothes on a mirror in there. The bunkhouse and the office stay closed.
+**Not yet:** you can't pick anything up or see the clothes on a mirror in there. (The bunkhouse and the office opened on 2026-12-29.)
+
+## The bunkhouse and the regional office (2026-12-29)
+Anthony chose from three rooms each (`bunkhouse-ideas.jpg`, `conev-office-ideas.jpg`): **B for both**, "Just build it".
+
+**The bunkhouse: the filing cabinet.** Two walls of steel drawers, thirty beds, "You are filed under: TIRED".
+- Two drawers are open, and somebody sleeps in each, eyes shut, under a blanket (`does: "sleeps"` in `townData.ts`).
+- By the door: a price list (sleep 8 an hour, dreams 5 each), a coin box, a bench for whoever waits for a drawer.
+- Outside: plum boards, the washing on the porch, everybody's boots by the door. Nobody runs the place, so a house's `keeper` may be left out now.
+
+**The office: the open plan.** Twelve desks behind low walls, and the Regional Manager's glass box two steps above them.
+- **Pip works in there.** He stands in front of the glass box, so the first errand of the game leads you up the whole aisle. With today's look (key B) he stands in the street as before.
+- Three colleagues: two at their desks, one looking at the water (10 credits; 20 to be seen looking).
+- The suggestion box is right above the bin. You can walk into the glass box. The chair is empty.
+- When a fight starts, people hide behind the office's windows, too.
+
+- **Scripts:** `scripts/buildings/bunkhouse.py`, `office.py`, and `rooms.py` for what they share (front, doors, bedding, signs on walls). The first ideas are in `scripts/buildings/ideas/`.
+- **Five new people** (Microsoft Rocketbox, MIT): `sleeper1`, `sleeper2`, `clerk1` to `clerk3`, 4 MB together.
+- **Pictures:** 52 layers of 64. Eleven new ones: plum, blue and navy boards, carpet, partitions, blankets, painted steel, brass, two sheets of signs.
+- **Tests:** `scripts/bunkhouse-test.py`, `scripts/office-test.py`.
+
+**Not yet:** you can't rent a drawer, and nobody notices when you sit in the manager's chair. All five buildings of the street are open now.
+
+**Learned:** light is kept at the corners of every board. A panel laid on top of a bigger board hides those corners, so they stay black and shine through as a dark rim. Build a frame around the panel instead.
 
 ## Pictures packed for the graphics card (2026-12-29)
 The download stays the same. What changes is how much of the graphics card's memory the pictures take, with the same look.

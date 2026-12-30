@@ -10,5 +10,9 @@ CAST = dict(hero='Medical_Male_02', pip='Business_Male_02', dot='Female_Adult_09
   # At the clinic: one waits, one has been helped
   patient1='Construction_Male_07', patient2='Male_Adult_08',
   # At the store: one is just looking (3 credits), one wants his money back
-  shopper1='Female_Adult_08', shopper2='Male_Adult_16')
+  shopper1='Female_Adult_08', shopper2='Male_Adult_16',
+  # In the bunkhouse: two are filed under Tired
+  sleeper1='Construction_Male_04', sleeper2='Construction_Male_06',
+  # In the regional office
+  clerk1='Business_Male_04', clerk2='Business_Female_03', clerk3='Business_Male_05')
 REPO = 'https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/HEAD/'

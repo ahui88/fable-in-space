@@ -116,6 +116,8 @@ export const ground = { height: (_x: number, _z: number): number => 0 };
 
 export class RealBody {
   isReady = false;
+  /** Eyes shut, for good. Say so before the body has arrived. */
+  isAsleep = false;
   private readonly old: Joint[];
   private joints: Joint[] = [];
   private pairs: { from: Joint; to: number; fromRest: Quaternion; toRest: Quaternion }[] = [];
@@ -204,6 +206,7 @@ export class RealBody {
         this.morphs.set(t.name, [...(this.morphs.get(t.name) ?? []), t]);
       }
     }
+    if (this.isAsleep) for (const n of ["AK_09_EyeBlinkLeft", "AK_10_EyeBlinkRight"]) for (const t of this.morphs.get(n) ?? []) t.influence = 1;
     this.isReady = true;
     this.update(0.016, { move: "Stand", moves: 1, isSeen: false }, null); // nobody waits with their arms out
   }

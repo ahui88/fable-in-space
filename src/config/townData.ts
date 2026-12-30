@@ -21,16 +21,16 @@ export interface OpenHouse {
   porch: number;
   /** Half its width. "swing": on springs, like a saloon. "slide": into the wall, unless it sticks. "shop": glass, with a bell. */
   door: { kind: "swing" | "slide" | "shop"; half: number };
-  /** Who it belongs to: where they stand now, and where they stood in the street. */
-  keeper: { id: PersonId; at: Two; yaw: number; before: { at: Two; yaw: number } };
+  /** Who it belongs to: where they stand now, and where they stood in the street. Nobody stands in the bunkhouse. */
+  keeper?: { id: PersonId; at: Two; yaw: number; before: { at: Two; yaw: number } };
   /** Lamps, for people: x, height, z. Walls and furniture have theirs in the pictures of light. */
   lamps: Three[];
   /** Lamps on the porch, for people who stand there at night. */
   porchLamps: Three[];
   /** Colors: of the lamps themselves, of what they throw on people, and of what comes back from the floor. */
   colors: { lamp: Three; onPeople: Three; around: Three; below: Three };
-  /** Customers. Seats are where their chairs are. `from`, `to`: hours they're in. "lies": `up` is how high the bed is. */
-  patrons: { id: string; isWoman?: boolean; at: Two; yaw: number; does: "stands" | "sits" | "lies"; up?: number; from: number; to: number }[];
+  /** Customers. Seats are where their chairs are. `from`, `to`: hours they're in. "lies", "sleeps": `up` is how high the bed is. */
+  patrons: { id: string; isWoman?: boolean; at: Two; yaw: number; does: "stands" | "sits" | "lies" | "sleeps"; up?: number; from: number; to: number }[];
   /** Where you wake up after a knockout: on the edge of a bed. */
   wake?: { at: Two; yaw: number; view: number };
   /** Clothes nobody is wearing. They turn to you while you aren't looking. */
@@ -125,7 +125,50 @@ export const STORE: OpenHouse = {
   light: { lamps: 2.3, outside: 2.6, day: 4.5, shade: 1.9, sun: 0.16 },
 };
 
-export const OPEN_HOUSES: readonly OpenHouse[] = [STRAW, CLINIC, STORE];
+/** People in drawers. Two of them are open. */
+export const BUNKHOUSE: OpenHouse = {
+  name: "bunkhouse",
+  old: "old bunkhouse",
+  at: [-9, 0, 9.5],
+  halfWidth: 4.0,
+  depth: 7.8,
+  floor: 0.16,
+  porch: 2.1,
+  door: { kind: "shop", half: 0.95 },
+  lamps: [[-1.0, 2.8, 0], [-3.0, 2.8, 0], [-5.0, 2.8, 0], [-6.9, 2.8, 0]],
+  porchLamps: [[0.4, 2.2, -1.32], [0.4, 2.2, 1.32]],
+  colors: { lamp: [0.86, 0.96, 1], onPeople: [0.88, 0.96, 1], around: [0.42, 0.5, 0.56], below: [0.17, 0.2, 0.21] },
+  patrons: [
+    { id: "sleeper1", at: [-4.5, 2.33], yaw: 0, does: "sleeps", up: 0.41, from: 0, to: 24 },
+    { id: "sleeper2", at: [-5.68, -2.75], yaw: Math.PI, does: "sleeps", up: 1.34, from: 0, to: 24 },
+  ],
+  light: { lamps: 2.0, outside: 2.6, day: 4.5, shade: 2.3, sun: 0.16 },
+};
+
+/** Twelve desks, three people, and a chair that nobody has an appointment with. */
+export const OFFICE: OpenHouse = {
+  name: "office",
+  old: "old office",
+  at: [9, 0, 5],
+  turned: true,
+  halfWidth: 5.8,
+  depth: 9.6,
+  floor: 0.16,
+  porch: 2.0,
+  door: { kind: "shop", half: 1.0 },
+  keeper: { id: "pip", at: [-6.55, 0.48], yaw: Math.PI / 2, before: { at: [6.9, 5.2], yaw: -Math.PI / 2 } },
+  lamps: [[-1.2, 3.3, -3.6], [-1.2, 3.3, 0], [-1.2, 3.3, 3.6], [-3.5, 3.3, -3.6], [-3.5, 3.3, 0], [-3.5, 3.3, 3.6], [-5.8, 3.3, 0], [-8, 3.1, 0]],
+  porchLamps: [[0.4, 2.2, -1.38], [0.4, 2.2, 1.38]],
+  colors: { lamp: [0.86, 0.96, 1], onPeople: [0.88, 0.96, 1], around: [0.46, 0.52, 0.58], below: [0.15, 0.18, 0.23] },
+  patrons: [
+    { id: "clerk1", at: [-1.92, -1.93], yaw: -Math.PI / 2, does: "sits", from: 0, to: 24 },
+    { id: "clerk2", isWoman: true, at: [-3.82, 1.93], yaw: -Math.PI / 2, does: "sits", from: 0, to: 24 },
+    { id: "clerk3", at: [-1.12, -1.5], yaw: Math.PI / 2, does: "stands", from: 0, to: 24 },
+  ],
+  light: { lamps: 2.0, outside: 2.6, day: 4.5, shade: 2.0, sun: 0.16 },
+};
+
+export const OPEN_HOUSES: readonly OpenHouse[] = [STRAW, CLINIC, STORE, BUNKHOUSE, OFFICE];
 
 /** How far a house is turned, for whoever and whatever is in it. */
 export const turnOf = (h: OpenHouse): number => (h.turned ? Math.PI : 0);

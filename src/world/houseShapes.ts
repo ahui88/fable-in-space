@@ -5,7 +5,7 @@
 // numbers as in scripts/buildings/<name>.py.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { CLINIC, STORE, STRAW, type OpenHouse } from "../config/townData";
+import { BUNKHOUSE, CLINIC, OFFICE, STORE, STRAW, type OpenHouse } from "../config/townData";
 
 export type Three = [number, number, number];
 export interface Solids {
@@ -248,4 +248,150 @@ const store: HouseShape = {
   },
 };
 
-export const HOUSE_SHAPES: Record<string, HouseShape> = { saloon, clinic, store };
+/** Its two glass doors and its windows, for the sun. */
+const glassFront = (H: OpenHouse, top: number, doorTop: number, windows: Hole[], box: Blocker): void => {
+  const { halfWidth: W, floor: F, door: { half } } = H;
+  wall(-W, W, top, [[-half + 0.11, -0.1, F + 1.04, doorTop - 0.17], [0.1, half - 0.11, F + 1.04, doorTop - 0.17], ...windows], (a, b, c, d) => box([T, d - c, b - a], [-0.1, (c + d) / 2, (a + b) / 2]));
+  for (const [a, b, c, d] of windows) {
+    for (let i = 1; i < 3; i++) {
+      box([0.05, d - c, 0.03], [-0.06, (c + d) / 2, a + ((b - a) * i) / 3]);
+      box([0.05, 0.03, b - a], [-0.06, c + ((d - c) * i) / 3, (a + b) / 2]);
+    }
+  }
+};
+/** The other three sides, the roof, and the false front above it. */
+const shut = (H: OpenHouse, front: number, box: Blocker): void => {
+  const { halfWidth: W, depth: D } = H;
+  const back = front - 0.1 - 0.085 * D;
+  for (const s of [-1, 1]) box([D, back + 0.8, T], [-D / 2, back / 2 - 0.1, s * (W - 0.09)]);
+  box([T, back + 0.4, 2 * W], [-D + 0.1, back / 2 - 0.2, 0]);
+  box([D + 0.3, 0.1, 2 * W + 0.5], [-D / 2 - 0.15, front + 0.02 - (0.085 * D) / 2, 0], 0.085);
+  box([0.08, 1.25, 2 * W + 0.3], [0.08, front + 0.42, 0]);
+  box([0.08, 0.42, 2 * W * 0.72], [0.08, front + 1.2, 0]);
+};
+
+const DRAWERS = { front: 1.62, from: -1.55, wide: 1.18, high: 0.93 };
+const bunkhouse: HouseShape = {
+  solids: (put) => {
+    const { box, round } = put;
+    const { halfWidth: W, depth: D, floor: F } = BUNKHOUSE;
+    shell(BUNKHOUSE, put, 5.4, 4.0, 2.5);
+    box([D, 0.4, 2 * W], [-D / 2, 3.33, 0]); // the ceiling
+    box([D + 0.4, 0.2, 2 * W], [-D / 2, 3.8, 0], [0, 0, 0.085]);
+    box([2.4, 0.12, 2 * W + 0.2], [1.15, 2.85, 0], [0, 0, -0.158]);
+    // Two walls of drawers. The open ones stick out into the room
+    const { front, from, wide, high } = DRAWERS;
+    const long = wide * 5;
+    for (const s of [-1, 1]) box([long, 3, W - front], [from - long / 2, F + 1.5, s * (front + (W - front) / 2)]);
+    const drawer = (side: 1 | -1, i: number, k: number, out: number) => box([wide - 0.06, high - 0.1, out], [from - wide * (i + 0.5), F + 0.12 + high * (k + 0.5), side * (front + 0.02 - out / 2)]);
+    drawer(1, 2, 0, 1.2);
+    drawer(-1, 3, 1, 0.78);
+    drawer(-1, 1, 0, 0.55);
+    drawer(1, 4, 2, 0.22);
+    box([0.5, 2.8, 0.2], [from - wide * 4.45, F + 1.4, -front + 0.3]); // the ladder
+    box([0.16, 0.5, 0.3], [from + 0.12, 1.4, 1.93]);
+    box([0.62, 1.15, 0.5], [-7.15, F + 0.57, 1.0]);
+    round(0.2, 0.6, -6.2, 0.85);
+    // By the door
+    box([0.5, 0.85, 1.1], [-0.62, F + 0.42, -2.9]);
+    box([0.7, 0.5, 1.0], [-0.72, F + 0.25, 3.05]);
+    // The porch
+    for (const z of [-W + 0.12, -1.55, 1.55, W - 0.12]) box([0.18, 3, 0.18], [1.95, 1.5, z]);
+    box([0.5, 0.9, 1.16], [0.52, F + 0.45, -2.55]);
+    round(0.42, 1.0, 1.05, 2.75);
+    round(0.36, 0.9, 2.75, 3.5);
+    round(0.5, 0.6, -1.6, W + 0.45);
+    round(0.35, 0.9, -3, W + 0.45);
+  },
+  blockers: (box) => {
+    const { halfWidth: W, floor: F } = BUNKHOUSE;
+    glassFront(BUNKHOUSE, 4.05, 2.5, [[-3.3, -1.75, 1.0, 2.3], [1.75, 3.3, 1.0, 2.3]], box);
+    shut(BUNKHOUSE, 4.05, box);
+    // The porch
+    box([2.35, 0.06, 2 * W + 0.3], [1.2, 2.88, 0], -0.158);
+    for (const z of [-W + 0.12, -1.55, 1.55, W - 0.12]) box([0.13, 2.8, 0.13], [1.95, 1.4, z]);
+    for (const [z, w, h] of [[-3.35, 0.5, 0.6], [-2.67, 0.45, 0.8], [-2.02, 0.45, 0.5]]) box([0.03, h, w], [1.95, 2.21 - h / 2, z]);
+    box([0.45, 0.45, 1.1], [0.52, F + 0.25, -2.55]);
+    box([0.6, 0.5, 0.5], [1.05, F + 0.4, 2.75]);
+    box([0.6, 0.9, 0.6], [2.75, 0.45, 3.5]);
+    // Drawers the sun can reach
+    const { front, from } = DRAWERS;
+    for (const s of [-1, 1]) box([0.08, 3, W - front], [from, F + 1.5, s * (front + (W - front) / 2)]);
+  },
+};
+
+/** The regional office: rows of desks, and a glass box two steps up. */
+const ROWS = [-2.1, -4.0, -5.9];
+const BOX = { x: -7.55, half: 2.6, up: 0.55 };
+const office: HouseShape = {
+  solids: (put) => {
+    const { box, round } = put;
+    const { halfWidth: W, depth: D, floor: F } = OFFICE;
+    shell(OFFICE, put, 6.8, 5.2, 2.6);
+    box([D, 0.4, 2 * W], [-D / 2, 3.88, 0]); // the ceiling
+    box([D + 0.4, 0.2, 2 * W], [-D / 2, 4.95, 0], [0, 0, 0.085]);
+    box([2.1, 0.4, 2 * W + 0.2], [0.94, 3.22, 0]);
+    // Low walls, and a desk behind each
+    for (const x of ROWS) for (const s of [-1, 1]) {
+      box([0.1, 1.32, 4.05], [x - 0.95, F + 0.66, s * 2.975]);
+      box([1.5, 1.32, 0.1], [x - 0.2, F + 0.66, s * 2.95]);
+      box([0.9, 1.32, 0.1], [x - 0.5, F + 0.66, s * 0.95]);
+      for (const z of [1.95, 4]) {
+        box([0.66, 0.66, 1.5], [x - 0.5, F + 0.33, s * z]);
+        box([0.44, 0.5, 0.5], [x - 0.58, F + 0.88, s * z]);
+      }
+    }
+    for (const [x, z] of [[-1.62, -1.95], [-3.52, 1.95]]) box([0.5, 0.85, 0.5], [x, F + 0.42, z]);
+    // The glass box: a way up, walls you can see through
+    const deep = D - 0.18 + BOX.x;
+    box([deep, 0.6, 2 * BOX.half], [BOX.x - deep / 2, F + BOX.up - 0.3, 0]);
+    box([1.15, 0.2, 1.35], [BOX.x + 0.44, F + BOX.up / 2 - 0.11, 0], [0, 0, -0.565]);
+    for (const s of [-1, 1]) {
+      box([0.08, 3, BOX.half - 0.7], [BOX.x, F + 1.9, s * (0.7 + (BOX.half - 0.7) / 2)]);
+      box([deep, 3, 0.1], [BOX.x - deep / 2, F + 1.9, s * BOX.half]);
+    }
+    box([0.08, 0.95, 1.4], [BOX.x, 3.23, 0]);
+    box([0.8, 0.9, 2.2], [-8.45, F + BOX.up + 0.42, 0]);
+    box([0.4, 1.9, 1.2], [-9.12, F + BOX.up + 0.95, 0]);
+    // The corners beside it
+    for (const z of [-3.35, -4.45]) box([0.62, 1.25, 1.0], [-9.12, F + 0.62, z]);
+    box([0.5, 1.1, 1.6], [-9.05, F + 0.55, 3.75]);
+    box([0.5, 0.5, 0.5], [-8.62, F + 0.2, 3.2]);
+    round(0.3, 1.2, -8, 4.9);
+    round(0.25, 0.65, -7.2, -5.2);
+    // By the door
+    box([0.36, 1.55, 0.36], [-0.45, F + 0.77, -1.42]);
+    round(0.26, 0.7, -0.45, 1.42);
+    round(0.2, 0.6, -6.95, 0.98);
+    // The porch: four columns, two benches, two hedges
+    for (const z of [-W + 0.35, -1.85, 1.85, W - 0.35]) round(0.27, 3, 1.62, z);
+    for (const s of [-1, 1]) {
+      box([0.5, 0.9, 1.16], [0.5, F + 0.45, s * 2.9]);
+      round(0.36, 1.1, 1.25, s * 4.15);
+    }
+    box([0.4, 0.8, 0.5], [-3.12, 0.4, W + 0.36]);
+    round(0.35, 0.9, -2, W + 0.5);
+  },
+  blockers: (box) => {
+    const { halfWidth: W, floor: F } = OFFICE;
+    glassFront(OFFICE, 5.4, 2.6, [[-5.1, -3.3, 1.0, 2.65], [-3.0, -1.7, 1.0, 2.65], [1.7, 3.0, 1.0, 2.65], [3.3, 5.1, 1.0, 2.65]], box);
+    shut(OFFICE, 5.4, box);
+    box([2.1, 0.36, 2 * W + 0.2], [0.94, 3.2, 0]);
+    for (const z of [-W + 0.35, -1.85, 1.85, W - 0.35]) {
+      box([0.34, 2.9, 0.34], [1.62, F + 1.45, z]);
+      box([0.24, 2.9, 0.24], [1.62, F + 1.45, z]);
+    }
+    for (const s of [-1, 1]) {
+      box([0.45, 0.45, 1.1], [0.5, F + 0.25, s * 2.9]);
+      box([0.62, 0.62, 0.62], [1.25, F + 0.74, s * 4.15]);
+      box([0.4, 0.4, 0.4], [1.25, F + 0.2, s * 4.15]);
+      // Low walls the sun can reach
+      box([0.06, 1.28, 4.0], [ROWS[0] - 0.95, F + 0.64, s * 2.975]);
+      box([1.5, 1.28, 0.06], [ROWS[0] - 0.2, F + 0.64, s * 2.95]);
+      box([0.9, 1.28, 0.06], [ROWS[0] - 0.5, F + 0.64, s * 0.95]);
+    }
+    box([0.34, 1.4, 0.34], [-0.45, F + 0.7, -1.42]);
+  },
+};
+
+export const HOUSE_SHAPES: Record<string, HouseShape> = { saloon, clinic, store, bunkhouse, office };

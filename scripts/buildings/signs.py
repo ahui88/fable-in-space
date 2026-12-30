@@ -129,3 +129,42 @@ def store(N):
     a=np.frombuffer(bytes(s.get_data()),np.uint8).reshape(N,N,4)[:,:,2::-1].astype(np.float32).copy(); PH=os.environ.get('POLYHAVEN','/home/claude/ph'); r=np.asarray(Image.open(glob.glob(PH+'/*/rusty_metal_04/1k/*diff*')[0]).convert('L').resize((N,N))).astype(np.float32)/255; m=np.zeros((N,N),np.float32)
     for n in('storename','refunds','sale','fresh','axes'): x,y,w,h=R[n]; m[y:y+h,x:x+w]=1
     chip=np.clip((r-.6)*5,0,1)*m*.5; a=a*(1-chip[...,None])+np.array([110,86,66.])*chip[...,None]; return np.clip(a+np.random.default_rng(3).normal(0,4,(N,N,1)),0,255).astype(np.uint8),C
+
+# ── The bunkhouse and the regional office. Here every sign says where it goes by itself: next to the last one ──
+class Sheet:
+    def __init__(s,N): s.N=N; s.s=cairo.ImageSurface(cairo.FORMAT_RGB24,N,N); s.c=cairo.Context(s.s); s.at=[0,0,0]; s.S={}
+    def col(s,h): s.c.set_source_rgb(*[int(h[i:i+2],16)/255 for i in(1,3,5)])
+    def sign(s,k,w,h,bg,*L,edge=None):
+        """L: (words, height from the top, size, color, font, bold)"""
+        if s.at[0]+w>s.N: s.at=[0,s.at[1]+s.at[2]+3,0]
+        x,y=s.at[0],s.at[1]; s.at[0]+=w+3; s.at[2]=max(s.at[2],h); assert y+h<=s.N,k; s.S[k]=[x/s.N,y/s.N,w/s.N,h/s.N]; c=s.c; s.col(bg); c.rectangle(x,y,w,h); c.fill()
+        if edge: s.col(edge); c.set_line_width(3); c.rectangle(x+7,y+7,w-14,h-14); c.stroke()
+        for t,dy,z,k2,f,b in L:
+            c.select_font_face(f,0,b); c.set_font_size(z); e=c.text_extents(t); mx=w-(32 if edge else 12)
+            if e[2]>mx: c.set_font_size(z*mx/e[2]); e=c.text_extents(t)
+            s.col(k2); c.move_to(x+w/2-e[2]/2-e[0],y+dy); c.show_text(t); c.new_path()
+        return x,y,w,h
+    def done(s): return np.clip(np.frombuffer(bytes(s.s.get_data()),np.uint8).reshape(s.N,s.N,4)[:,:,2::-1].astype(np.float32)+np.random.default_rng(3).normal(0,3,(s.N,s.N,1)),0,255).astype(np.uint8),s.S
+SF,SR,RYE_='DejaVu Sans','DejaVu Serif','Rye'; RED_,INK_,CR_,BL_,GO_='#a8301f','#2a2420','#efe6d2','#24507a','#ffd27a'
+def bunkhouse(N):
+    q=Sheet(N); s=q.sign
+    s('bunkname',1024,176,'#3f2c42',('BUNKHOUSE',103,92,'#e9d3a2',RYE_,0),('Sleep is a privilege',148,30,'#d8c39a',SR,0),edge='#b98f4e')
+    s('filed',760,126,BL_,('YOU ARE FILED UNDER:  TIRED',80,46,'#eaf6ff',SF,1)); s('lights',250,96,'#e8c23a',('LIGHTS OUT',40,32,INK_,SF,1),('when the coin runs out',72,18,INK_,SR,0))
+    s('rate',330,410,CR_,('SLEEP',72,66,RED_,RYE_,0),('1 hour ........ 8',134,30,INK_,SR,0),('8 hours ..... 80',178,30,INK_,SR,0),('Dreams ..... 5 ea.',222,30,INK_,SR,0),('Snoring ..... free',266,30,INK_,SR,0),('(to the snorer)',296,19,INK_,SR,0),('Weekends: see Form 0',360,22,RED_,SF,1),edge='#8a7448')
+    s('shared',330,130,CR_,('DRAWER 7 IS SHARED',48,30,RED_,SF,1),('by three people. Take turns.',90,21,INK_,SR,0)); s('wakeup',330,150,'#101418',('WAKE-UP CALL',50,26,'#ff8a4a',SF,1),('04:00',118,60,'#ff5a2a','DejaVu Sans Mono',1))
+    s('closeit',330,120,'#e8c23a',('MIND YOUR FINGERS',48,30,INK_,SF,1),('Drawers close at eight. All of them.',86,18,INK_,SR,0)); s('lost',220,190,'#dcc596',('LOST',56,48,'#3a2416',RYE_,0),('ONE NIGHT’S SLEEP',92,20,'#3a2416',SF,1),('Reward: a smaller one.',124,16,'#3a2416',SR,0),('Ask for number 11.',166,16,RED_,SR,0))
+    s('dream',330,110,BL_,('DREAM RESPONSIBLY',50,28,'#eaf6ff',SF,1),('Your dreams belong to ConEv. See clause 9.',82,15,'#a8cbe4',SF,0))
+    for i in range(12): s(f'n{i+1}',78,58,'#eaf0f2',(str(i+1),46,42,INK_,SF,1))
+    return q.done()
+def office(N):
+    q=Sheet(N); s=q.sign; c=q.c; col=q.col
+    s('officename',1024,126,BL_,('CONSOLIDATED EVERYTHING',76,62,'#eaf6ff',SF,1),('REGIONAL OFFICE   ·   We’re here to be here',108,21,'#a8cbe4',SF,0),edge='#eaf6ff')
+    for i in range(12): s(f'd{i+1}',72,54,'#eaf0f2',(str(i+1),43,38,INK_,SF,1))
+    s('manager',470,94,'#1c1c22',('REGIONAL MANAGER',44,34,GO_,RYE_,0),('By appointment. There are no appointments.',74,16,'#d8cfae',SR,0)); s('synergy',430,184,BL_,('TOGETHER WE ARE',56,28,'#a8cbe4',SF,0),('REPLACEABLE',116,54,'#eaf6ff',SF,1),('ConEv · Morale Department',156,17,'#a8cbe4',SF,0))
+    x,y,w,h=s('portrait',270,350,'#d8c9a0'); col('#33475c'); c.rectangle(x+15,y+15,w-30,h-30); c.fill(); col('#aebac4'); c.rectangle(x+84,y+70,102,94); c.fill(); col('#1c2a36'); c.move_to(x+38,y+334); c.line_to(x+70,y+190); c.line_to(x+200,y+190); c.line_to(x+232,y+334); c.fill(); col('#ff5a2a'); [c.rectangle(x+k,y+101,22,9) for k in(102,145)]; c.fill(); col('#6a7a88'); c.rectangle(x+106,y+136,58,10); c.fill(); col(CR_); c.move_to(x+109,y+190); c.line_to(x+161,y+190); c.line_to(x+135,y+254); c.fill(); col(RED_); c.move_to(x+127,y+190); c.line_to(x+143,y+190); c.line_to(x+148,y+260); c.line_to(x+135,y+280); c.line_to(x+122,y+260); c.fill()
+    x,y,w,h=s('graph',360,244,'#f4f2ea',('MORALE',34,25,INK_,SF,1)); col('#b8b4a8'); [c.rectangle(x+32,y+52+i*32,w-58,1.5) for i in range(6)]; c.fill(); col(RED_); c.set_line_width(6); c.move_to(x+38,y+76); [c.line_to(x+38+i*45,y+k) for i,k in enumerate((76,108,102,146,160,192,212))]; c.stroke()
+    s('screen',190,140,'#0c2a20',('PLEASE HOLD',58,24,'#7dffb0','DejaVu Sans Mono',1),('hour 6',94,20,'#7dffb0','DejaVu Sans Mono',0)); s('screen2',190,140,'#0c1c2a',('LOADING',52,24,'#8fd0ff','DejaVu Sans Mono',1),('99 %',84,24,'#8fd0ff','DejaVu Sans Mono',1),('since March',114,15,'#8fd0ff','DejaVu Sans Mono',0))
+    x,y,w,h=s('paper',116,152,'#f6f2e6',('FORM 1',28,19,INK_,SF,1)); col('#8a8478'); [c.rectangle(x+12,y+44+i*12,92-(i%3)*18,2) for i in range(8)]; c.fill()
+    s('water',230,150,'#eaf6ff',('WATER',50,40,BL_,SF,1),('10 credits to look',86,20,INK_,SR,0),('20 to be seen looking',118,17,INK_,SR,0)); s('ideas',230,90,'#2f6a48',('SUGGESTIONS',42,28,'#f0f0e0',SF,1),('Thank you. Both of you.',72,15,'#f0f0e0',SR,0))
+    s('days',300,200,'#f4f2ea',('DAYS WITHOUT',42,25,INK_,SF,1),('A COMPLAINT',72,25,INK_,SF,1),('0',156,76,RED_,SF,1),('(new record)',184,16,INK_,SR,0),edge=BL_); s('waithere',440,88,CR_,('PLEASE WAIT HERE. AND THERE.',54,25,INK_,SF,1)); s('formsof',240,56,CR_,('FORMS ABOUT FORMS',36,19,INK_,SF,1))
+    return q.done()

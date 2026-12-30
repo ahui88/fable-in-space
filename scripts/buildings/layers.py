@@ -22,6 +22,17 @@ TILES3=dict(teal=('weathered_brown_planks',2.5,0,1,(1,1,1)),checks=('checkered_p
 PROPS3=dict(worn_metal_rack=512,wooden_bookshelf_worn=512,standing_chalkboard_01=512,wooden_crate_02=512,vintage_suitcase_01=512,cardboard_box_01=512,suit=512,painted_wooden_table=512,
  lubricant_spray=256,all_purpose_cleaner=256,multi_cleaner_5_litre=256,leather_cleaner_can=256,cleaner_tin_01=256,oil_tin=256,spray_paint_bottles=256,cement_bag=256,wooden_axe=256,wooden_axe_02=256,hatchet=256,picke_dirty_01=256,sledgehammer_01=256,rusted_spade_01=256,wooden_broom=256,fishermans_hat=256,
  rubber_boots=256,pot_enamel_01=256,vintage_oil_lamp=256,alarm_clock_01=256,rubber_duck_toy=256,food_apple_01=256,bananas=256,wicker_basket_01=256,watering_can_metal_01=256,Megaphone_01=256,wooden_ladder=256,vintage_electric_kettle=256,plastic_jerrycan=256,metal_tool_chest=256,binoculars=256,modified_thermos=256)
+# Added for the bunkhouse and the regional office
+TILES4=dict(plum=('weathered_brown_planks',2.5,0,1,(1,1,1)),blue=('weathered_brown_planks',2.5,0,1,(1,1,1)),navy=('weathered_brown_planks',2.5,0,1,(1,1,1)),carpet=('cotton_jersey',.7,0,1,(1,1,1)),felt=('cotton_jersey',.7,0,1,(1,1,1)),quilt=('cotton_jersey',.7,0,1,(1,1,1)),olive=('cotton_jersey',.7,0,1,(1,1,1)),steel=('painted_metal_shutter',1.4,0,1,(1,1,1)),brass=('painted_metal_shutter',1.0,1,1,(1,1,1)))
+PAINT4=dict(plum=((86,66,82.),.8),blue=((112,132,150.),.55),navy=((38,72,112.),.45),carpet=(40,74,118.),felt=(92,120,146.),quilt=(150,70,52.),olive=(104,104,70.),steel=(108,130,146.),brass=(214,166,86.))
+def dyed(k):
+    """Cloth in another color, painted steel, brass."""
+    p=np.array(PAINT4[k]); rg=np.random.default_rng(1)
+    if k in('carpet','felt','quilt','olive'): c,x=pair('cotton_jersey',N,0); l=c.astype(np.float32).mean(-1,keepdims=True); l=l/l.mean(); return np.clip(l**1.6*p*(1+.05*rg.normal(size=(N,N,1))),0,255).astype(np.uint8),x
+    q=np.asarray(Image.open(find('rusty_metal_04','diff')).convert('L').resize((N,N))).astype(np.float32)/255; soft=cv2.GaussianBlur(q,(0,0),6)[...,None]/q.mean(); x=np.zeros((N,N,4),np.float32); x[...,:2]=128
+    if k=='brass': x[...,2]=70+40*q; x[...,3]=230; c=p*(.8+.3*q[...,None])
+    else: chip=np.clip((q-.62)*7,0,1)[...,None]; x[...,2]=105+60*chip[...,0]; c=p*(.93+.07*soft)*(1-chip)+chip*np.array([96,66,48.])
+    return np.clip(c,0,255).astype(np.uint8),np.clip(x,0,255).astype(np.uint8)
 def white(c,paint=(206,200,186.),bare_=1):
     """Old boards, painted white a long time ago."""
     f=c.astype(np.float32); g=f.mean(-1,keepdims=True); l=g/g.mean(); r=(f[...,0:1]-f[...,2:3])/g; bare=np.clip((r-.42)*4.5,0,1)*.75+np.clip((.72-l)*3,0,1)*.5; bare=np.clip(bare,0,1)*bare_; return np.clip(np.array(paint)*np.clip(.55+.45*l,.3,1.15)*(1-bare)+f*.95*bare,0,255).astype(np.uint8)
@@ -75,7 +86,13 @@ if __name__=='__main__':
         if k=='teal': c=white(c,(56,102,98.),.8)
         where[k]=dict(layer=len(L),meters=m); L.append((c,x))
     c,cells=signs.store(N); x=np.zeros((N,N,4),np.uint8); x[...,:2]=128; x[...,2]=165; where['sign3']=dict(layer=len(L),cells=cells); L.append((c,x))
-    fill(PROPS3); small={w['layer'] for w in where.values() if 'box' in w}|{w['layer'] for k,w in where.items() if k.startswith('sign')}; assert len(L)<=64  # pack.py and built.ts count that far
+    fill(PROPS3)
+    for k,(n,m,me,g,t) in TILES4.items():
+        if k in('plum','blue','navy'): c,x=pair(n,N,me,g,t); c=white(c,*PAINT4[k])
+        else: c,x=dyed(k)
+        where[k]=dict(layer=len(L),meters=m); L.append((c,x))
+    for k,f in(('sign4',signs.bunkhouse),('sign5',signs.office)): c,cells=f(N); x=np.zeros((N,N,4),np.uint8); x[...,:2]=128; x[...,2]=165; where[k]=dict(layer=len(L),cells=cells); L.append((c,x))
+    small={w['layer'] for w in where.values() if 'box' in w}|{w['layer'] for k,w in where.items() if k.startswith('sign')}; assert len(L)<=64  # pack.py and built.ts count that far
     for f in glob.glob('out/col-*')+glob.glob('out/n*-*.webp')+glob.glob('out/met-*'): os.remove(f)
     tot=0
     for i,(c,x) in enumerate(L):
