@@ -87,6 +87,7 @@ import { House, type Lit } from "./world/house";
 import { buildTownGround, townHeight } from "./real/townGround";
 import { standingOf, Town } from "./real/town";
 import { PreviewPanel } from "./real/panel";
+import { trial } from "./real/trial";
 import { TOWN_SKY } from "./world/miningTown";
 import { buildTestLevel } from "./world/testLevel";
 
@@ -143,7 +144,7 @@ async function start(): Promise<void> {
     director.story.good = { nobody: 75, loved: -75, feared: 0 }[standingOf(director.story.good)];
     viewpoint.settle(director.story.good);
     showBody();
-  }, () => standingOf(director?.story.good ?? 0));
+  }, () => standingOf(director?.story.good ?? 0), () => showBody());
   const viewpointColor = () => viewAt(viewpoint.mood).color;
   const houses = places ? OPEN_HOUSES.map((h) => new House(h, scene, level.shadows, people, viewpointColor, () => {
     const near = Math.min(1, 4 / Math.max(4, Math.hypot(hero.feet.x - h.at[0], hero.feet.z - h.at[2])));
@@ -243,7 +244,7 @@ async function start(): Promise<void> {
     if (director) director.story.years = t.years;
     const worn = director?.story.worn;
     const hat = worn?.has("hardHat") ?? false;
-    heroLook.apply(t, worn?.has("tuxedo") ? "tuxedo" : worn?.has("goldSuit") ? "goldSuit" : null, hat || (worn?.has("topHat") ?? false));
+    heroLook.apply(trial.aged(t), trial.outfit ?? (worn?.has("tuxedo") ? "tuxedo" : worn?.has("goldSuit") ? "goldSuit" : null), hat || (worn?.has("topHat") ?? false));
     hero.model.wear("hardHat", hat);
     hero.model.wear("topHat", worn?.has("topHat") ?? false);
     hero.model.wear("monocle", worn?.has("monocle") ?? false);

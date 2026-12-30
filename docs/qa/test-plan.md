@@ -816,6 +816,19 @@ Known and accepted: with the casino empty after the "open" ending, its gift shop
 - Lie to customs, then bribe them next time. Which one do you want to do again?
 - Is waiting for payday exciting at all?
 
+### The hero changes with you (lifelike preview only) · 2026-12-30 · **passed with notes, awaiting playtest**
+
+`hero-change-test.py` (14 checks), `combat-test.py` (117), `story-test.py`, `reset-test.py` pass. `touch-test.py` ran out of time on the test machine after two checks; the layout was looked at in pictures. Two checks of `look-test.py` fail in the lifelike version since the light changes with the hour (not new).
+
+Separate QA pass: no blockers. Fixed afterwards: the stars were too small at playing distance and faded whenever he walked; the metal hand could turn back into skin; the short beard looked like scales; cracks merged from afar.
+
+Known: the antenna goes through the brim of hats. After a graphics reset, head and jacket come back a moment later than the rest.
+
+**Playtest questions for Anthony**
+- Do you notice the stars while playing, or do they get in the way?
+- Do you want to know what the next review says?
+- Good or evil: which one would you rather look at for ten hours?
+
 ### Bunkhouse and regional office (lifelike preview only) · 2026-12-30 · **passed with notes, awaiting playtest**
 
 Separate QA pass: first errand, all four states of the town, 500 s of random running and 218 bursts in tight corners, fights, sleepers, dialogue. No blockers.

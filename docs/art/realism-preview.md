@@ -106,9 +106,11 @@ Anthony chose from pictures: a **customer rating** over his head together with *
 - **One set of rules.** `story/transformation.ts` decides, as before. `real/heroChange.ts` shows it on the lifelike hero, `hero/heroLook.ts` on today's. Key B switches; the halo and the horns are still there.
 - **Nothing is painted anew.** The graphics card mixes the skin in every frame from eight numbers (`real/heroSkin.ts`). So changes are gradual, and going back costs nothing.
 - **The older face:** all men in the Rocketbox library share one layout for face pictures. Wrinkles and shape come from an older man, colors and features stay the hero's.
-- **Beard:** 287 locks of hair. Each one follows the skin at its root, so it moves when he talks.
+- **Beard:** 462 locks of hair. Each one follows the skin at its root, so it moves when he talks.
 - **Suits** load when they're first worn. Until then he keeps his jacket on.
 - **Rating:** `config/ratingData.ts` (ten reviews), `real/rating.ts`. It fades in fights.
+- **Try it:** the preview's bar has shortcuts (`real/trial.ts`): G loved or feared, Y age, H knockouts, O clothes. Nothing of that is saved.
+- **Graphics memory:** 931 MB on Full (903 before).
 - **Rebuild:** `scripts/real-people/hero/make.py`, then `pack.mjs`. The studio pictures come from `final.py` and `boards.py` in the same folder.
 - **Test:** `scripts/hero-change-test.py`.
 

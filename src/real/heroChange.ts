@@ -5,7 +5,7 @@
 // (story/transformation.ts), so they can't disagree. The skin is in heroSkin.ts.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { Scar } from "../config/looks";
+import { SCARS, type Scar } from "../config/looks";
 import { Color3, type Mesh, type Scene } from "../core/babylon";
 import type { PBRMaterial } from "../core/babylonModels";
 import { clamp } from "../core/math";
@@ -14,6 +14,7 @@ import type { Transformation } from "../story/transformation";
 import type { RealBody } from "./body";
 import { heroState, suitMaterials } from "./heroSkin";
 import { Rating } from "./rating";
+import { trial } from "./trial";
 
 /** How fast he becomes what he is: he shouldn't pop into old age when a panel closes. */
 const PACE = 0.9;
@@ -100,9 +101,10 @@ export class HeroChange {
   /** What's on and what's off. */
   private sort(): void {
     const suit = this.outfit && this.suits.get(this.outfit)?.isReady ? SUITS[this.outfit] : null;
-    const has = (s: Scar) => this.scars.has(s);
+    const mine = trial.parts === null ? this.scars : new Set(SCARS.slice(0, trial.parts));
+    const has = (s: Scar) => mine.has(s);
     [heroState.scar, heroState.scars] = [has("cheek") ? 1 : 0, has("arm") ? 1 : 0];
-    const key = JSON.stringify([suit, [...this.scars], this.now.beard > 0.5]);
+    const key = JSON.stringify([suit, [...mine], this.now.beard > 0.5]);
     if (key === this.sorted) return;
     this.sorted = key;
     const on: Record<string, boolean> = {
