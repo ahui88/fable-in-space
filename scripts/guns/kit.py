@@ -96,7 +96,9 @@ def grip(m,secs,lean=.26,**k):
     """The part the hand holds. secs: (how far down, half length front to back, half thickness, how far forward)."""
     return loft([oval((f-d*lean,0,-d),a,b,(cos(lean),0,-sin(lean)) if False else (1,0,0),(0,1,0)) for d,a,b,f in secs],m,bevel=.12,**k)
 def text(t,size,at,m,rot=(pi/2,0,0),font='/usr/share/fonts/opentype/inter/Inter-Black.otf',depth=.02,align='CENTER'):
-    c=bpy.data.curves.new('t','FONT'); c.body=t; c.size=size; rye=GAME and 'rye' in font.lower(); c.resolution_u=1 if rye else 2 if GAME else 12; c.extrude=0 if rye else depth; c.align_x=align; c.align_y='CENTER'; c.font=bpy.data.fonts.load(font,check_existing=True); o=bpy.data.objects.new('t',c); sc.collection.objects.link(o); me=bpy.data.meshes.new_from_object(o); bpy.data.objects.remove(o); return put(me,m,at,rot,bevel=0,smooth=False)
+    c=bpy.data.curves.new('t','FONT'); c.body=t; c.size=size; rye=GAME and 'rye' in font.lower(); c.resolution_u=1 if rye else 2 if GAME else 12; c.extrude=0 if rye else depth; c.align_x=align; c.align_y='CENTER'; c.font=bpy.data.fonts.load(font,check_existing=True); o=bpy.data.objects.new('t',c); sc.collection.objects.link(o); me=bpy.data.meshes.new_from_object(o); bpy.data.objects.remove(o)
+    if GAME: me.transform(Matrix.Diagonal((-1,1,1,1))); me.flip_normals()  # the game's left is Blender's right: words must be written backwards here to read right there
+    return put(me,m,at,rot,bevel=0,smooth=False)
 def bolt(at,m,r=.35,axis='y',l=.3): 
     o=lathe([(-l/2,r),(l/2,r)],at,m,axis,n=6,bevel=.05); return o
 def guard(m,x0=1.6,x1=7.2,top=6.2,low=1.6,r=.28): return tube([(x1,0,top),(x1+.15,0,top-1.6),(x1-.9,0,low+.4),((x0+x1)/2,0,low),(x0+1.0,0,low+.1),(x0+.1,0,low+.5)],r,m,k=12)

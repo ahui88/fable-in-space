@@ -4,6 +4,13 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-29 — Words that read backwards
+
+**Fixed:** the lettering on three blasters (Return to Sender, Soup of the Day, Formal Complaint) had been mirrored since they were built. Only the letters were turned around, in the models and in the script that makes them.
+
+**Learned (concepts)**
+- *Left hand, right hand.* Blender and the game disagree on which way is left. Shapes that look the same on both sides don't show it. Words do. So the script now writes them backwards on purpose.
+
 ## 2026-12-28 — Delegation (#57)
 
 **Built** (chosen by Anthony from five ideas; mode: Just build it)
