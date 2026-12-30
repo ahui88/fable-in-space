@@ -11,7 +11,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Quaternion, TransformNode, Vector3, type AbstractMesh, type Mesh, type Scene, type ShadowGenerator } from "../core/babylon";
-import { LoadAssetContainerAsync, type AssetContainer, type MorphTarget } from "../core/babylonModels";
+import { LoadAssetContainerAsync, type AssetContainer, type MorphTarget, type PBRMaterial } from "../core/babylonModels";
 import { unpack } from "../core/packed";
 import type { Muscle } from "../config/faceData";
 import type { Move } from "../people/crowd";
@@ -21,6 +21,8 @@ import { PoseLayer } from "../people/pose";
 import { realLook } from "./look";
 import { REAL_MOVES, REAL_WOMEN } from "./cast";
 import { copyPose, loadMoves, mixPose, MOVE_BONES, newPose, readClip, type Pose, type RealClip } from "./moves";
+import { HeroChange } from "./heroChange";
+import { heroMaterials } from "./heroSkin";
 import { realMaterials, type RealPart } from "./skin";
 
 const models = import.meta.glob(["../assets/real/*.bin", "!../assets/real/moves.bin"], { eager: true, query: "?url", import: "default" }) as Record<string, string>;
@@ -108,6 +110,8 @@ export interface Doing {
   isSeen: boolean;
 }
 
+/** So close to the skin that their shadow would only be a row of blocks. */
+const FLAT = new Set(["mark jaw", "mark eye", "beard"]);
 /** Fear is faster than habit. */
 const SUDDEN = new Set<Move>(["Run", "Cower", "HandsUp"]);
 
@@ -165,6 +169,7 @@ export class RealBody {
     const [c, clips] = await Promise.all([unpack(models[`../assets/real/${this.id}.bin`]).then((b) => LoadAssetContainerAsync(new Uint8Array(b), scene, { pluginExtension: ".glb" })) as Promise<AssetContainer>, loadMoves()]);
     // All of them or nobody: a body whose head is still on its way is not a nice sight
     const mats = realMaterials(this.id, partLists[`../assets/real/${this.id}.json`], scene);
+    if (this.hero) heroMaterials(mats, scene);
     const pictures = [...mats.values()].flatMap((m) => m.getActiveTextures());
     for (let waited = 0; waited < 120 && pictures.some((t) => !t.isReady()); waited += 0.1) await new Promise((go) => setTimeout(go, 100));
     if (this.person.root.isDisposed()) return;
@@ -190,15 +195,17 @@ export class RealBody {
     this.pairUp();
     for (const m of c.meshes as Mesh[]) {
       if (!m.getTotalVertices()) continue;
-      const mat = mats.get((m.material?.name ?? "").replace(/\.\d+$/, ""));
+      const part = (m.material?.name ?? "").replace(/\.\d+$/, "");
+      const mat = mats.get(part);
       const was = m.material;
       if (mat) m.material = mat;
       if (was && mat) mat.sideOrientation = was.sideOrientation;
+      this.parts.set(m, part);
       m.isPickable = false;
       m.alwaysSelectAsActiveMesh = true;
       m.receiveShadows = true;
       m.metadata = { dark: true };
-      shadows.addShadowCaster(m, false);
+      if (!FLAT.has(part)) shadows.addShadowCaster(m, false);
       this.meshes.push(m);
       const mm = m.morphTargetManager;
       for (let i = 0; mm && i < mm.numTargets; i++) {
@@ -207,8 +214,45 @@ export class RealBody {
       }
     }
     if (this.isAsleep) for (const n of ["AK_09_EyeBlinkLeft", "AK_10_EyeBlinkRight"]) for (const t of this.morphs.get(n) ?? []) t.influence = 1;
+    this.mats = mats;
     this.isReady = true;
+    if (this.hero) this.change = new HeroChange(this, mats, scene);
+    for (const f of this.whenReady.splice(0)) f();
     this.update(0.016, { move: "Stand", moves: 1, isSeen: false }, null); // nobody waits with their arms out
+  }
+
+  private mats = new Map<string, PBRMaterial>();
+  /** What each mesh is: the name of its material in the model. */
+  private parts = new Map<Mesh, string>();
+  private off = new Set<string>();
+  private whenReady: (() => void)[] = [];
+  /** Only the hero has this: he changes. */
+  change: HeroChange | null = null;
+  /** Now, or as soon as the body is here. */
+  soon(f: () => void): void {
+    if (this.isReady) f();
+    else this.whenReady.push(f);
+  }
+  part(name: string): Mesh[] {
+    return this.meshes.filter((m) => this.parts.get(m) === name);
+  }
+  /** Parts that aren't there: a beard at twenty, a suit in the closet. */
+  setOff(names: Set<string>): void {
+    this.off = names;
+    for (const m of this.meshes) m.isVisible = this.isShown && !names.has(this.parts.get(m) ?? "");
+  }
+  /** Give parts the materials that have arrived since. */
+  dress(): void {
+    for (const m of this.meshes) {
+      const mat = this.mats.get(this.parts.get(m) ?? "");
+      if (!mat || m.material === mat || this.parts.get(m) === "eyeL") continue;
+      mat.sideOrientation = m.material?.sideOrientation ?? mat.sideOrientation;
+      m.material = mat;
+    }
+  }
+  /** One of the model's shapes, 0 to 1: Old, Strong, Lean, Long. */
+  shape(name: string, much: number): void {
+    for (const t of this.morphs.get(name) ?? []) if (t.influence !== much) t.influence = much;
   }
 
   /** Something the old body wears that the new one should keep. */
@@ -266,7 +310,7 @@ export class RealBody {
     if (!this.isReady) return this.followOld(); // what he holds needs a hand, also before the new one is here
     if (realLook.on !== this.isShown) {
       this.isShown = realLook.on;
-      for (const m of this.meshes) m.isVisible = this.isShown;
+      for (const m of this.meshes) m.isVisible = this.isShown && !this.off.has(this.parts.get(m) ?? "");
       for (const m of this.person.meshes) m.isVisible = true;
     }
     if (!this.isShown) return this.followOld();

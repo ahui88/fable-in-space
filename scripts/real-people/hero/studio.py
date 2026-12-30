@@ -1,9 +1,9 @@
 # A photo studio for the hero. shoot(name, look, views)
-import bpy,sys,math,os; sys.path.insert(0,'/home/claude/hero-lab'); from load import *
+import bpy,sys,math,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from load import *
 from mathutils import Vector,Matrix,Euler
 import cv2; from paint import *
 from maps import raster
-HM=np.load('map-Medical_Male_02.npz'); OUT='/home/claude/hero-lab/out/'; os.makedirs(OUT,exist_ok=True)
+HM=np.load('map-Medical_Male_02.npz'); OUT=os.path.dirname(os.path.abspath(__file__))+'/out/'; os.makedirs(OUT,exist_ok=True)
 def lin(c): c=np.array([int(c[i:i+2],16) for i in(1,3,5)])/255; return tuple(np.where(c<=.04045,c/12.92,((c+.055)/1.055)**2.4))+(1,)
 def img(a,name,data=False): put(a,f'{OUT}{name}.png'); i=bpy.data.images.load(f'{OUT}{name}.png',check_existing=False); i.colorspace_settings.name='Non-Color' if data else 'sRGB'; return i
 class Mat:

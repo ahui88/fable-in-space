@@ -48,6 +48,8 @@ interface ClipTracks {
   places: (Track | null)[];
 }
 
+/** The lifelike hero has his own answer to these (real/heroChange.ts). */
+const TODAY_ONLY = new Set<Extra>(["horns", "shards", "bowTie", "pouches"]);
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
 
@@ -93,6 +95,7 @@ export class HeroModel {
 
   addScar(scar: Scar): void {
     this.person.addScar(scar);
+    this.real.soon(() => this.real.change?.addScar(scar));
   }
 
   private worn = new Map<Extra, { hairColor: string; meshes: ReturnType<Person["wear"]> }>();
@@ -110,7 +113,7 @@ export class HeroModel {
       const meshes = this.person.wear({ ...HERO_LOOK, extras: [extra], hairColor });
       this.worn.set(extra, { hairColor, meshes });
       for (const m of meshes) {
-        this.real.keep(m);
+        if (!TODAY_ONLY.has(extra)) this.real.keep(m);
         m.parent = this.real.bone(m.name.split(" ").at(-2) ?? "Head");
       }
     }
@@ -166,6 +169,7 @@ export class HeroModel {
     this.layer.bend(this.bones.map((b) => b.node.rotationQuaternion as Quaternion), this.actor.posture, this.atEase.step(atEase ? 1 : 0, atEase ? 0.7 : 0.15, dt));
     if (isSeen && !this.real.isReady) this.person.face().pose(this.actor.face.now, this.actor.eyes);
     this.real.update(dt, { moves: /^(move|calm)$/.test(this.shotKey) ? 1 : 0, isSeen }, this.actor);
+    this.real.change?.update(dt, realLook.on, atEase);
   }
 
   /** @param away nobody to fight: the sword is folded up on his hip */

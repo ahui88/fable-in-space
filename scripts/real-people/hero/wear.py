@@ -59,6 +59,9 @@ def metal_arm(H):
         if s>.5 and along>L*.985: f.material_index=k
         elif s>.45 and along>.03: gone.append(f)
     B.ops.delete(bm,geom=gone,context='FACES'); bm.to_mesh(me); bm.free()
+    metal_arm_parts(H)
+def metal_arm_parts(H):
+    e,w=bone(H,'L Forearm')[0],bone(H,'L Hand')[0]; ax=(w-e).normalized()
     M=metal((.46,.47,.50),.30); D=metal((.10,.10,.115),.45,name='dark'); O=painted((.80,.30,.05)); P=lambda t:e+ax*(w-e).length*t; add=lambda o,**k_: (bevel(o),follow(o,H,k_ or {'L Forearm':1}))
     add(turned(P(-.02),P(.10),[(0,.030),(.15,.046),(.5,.050),(.85,.046),(1,.030)],D)); add(turned(P(.05),P(.30),[(0,.036),(.08,.050),(.75,.047),(.86,.044),(.88,.036),(1,.036)],M)); add(turned(P(.27),P(.70),[(0,.026),(.04,.043),(.5,.040),(.52,.0375),(.55,.0375),(.57,.040),(.92,.036),(1,.024)],O)); add(turned(P(.60),P(1.0),[(0,.020),(.1,.030),(.5,.028),(.55,.033),(.75,.033),(.80,.027),(1,.026)],M))
     s=ax.orthogonal().normalized(); u=ax.cross(s)

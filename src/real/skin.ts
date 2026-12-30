@@ -130,6 +130,18 @@ export async function setPeopleDetail(to: Graphics): Promise<void> {
   await showAll(() => level === to); // it may change again meanwhile
 }
 
+/** One picture of a person, packed for the graphics card, in the size that fits the setting. Null if there is none. */
+export function personPicture(who: string, part: string, kind: string, scene: Scene, most: Record<Graphics, number>, isColor: boolean): Texture | null {
+  const url = files[`../assets/real/${who}-${part}-${kind}.webp`];
+  if (!url) return null;
+  const t = new Texture(null, scene, false, false);
+  watch(scene);
+  void show({ t, url, now: 0, isHero: who === "hero", most }).catch((e) => console.warn(`${who}'s ${part} didn't load`, e));
+  t.gammaSpace = isColor;
+  t.anisotropicFilteringLevel = 8;
+  return t;
+}
+
 export function realMaterials(who: string, parts: RealPart[], scene: Scene): Map<string, PBRMaterial> {
   const picture = (part: string, kind: string, color: boolean): Texture | null => {
     const url = files[`../assets/real/${who}-${part}-${kind}.webp`];

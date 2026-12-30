@@ -177,7 +177,7 @@ async def main():
         check("the happy miners only have barks left", not await ev("D().box.isOpen") and await ev("game.storyHud.isSaying('tilly')"))
 
         # ── What it did to him (Milestone 4) ──
-        look = """() => { game.showBody(); const m = game.hero.model.person, l = m.look; return { eyes: m.meshes.find((x) => x.name.startsWith('Eyes')).metadata.dark, horns: game.hero.model.worn.get('shards')?.meshes[0].isEnabled() ?? false, halo: game.heroLook.halo.isEnabled(), hair: l.hairColor, beard: !!l.beard, build: l.build }; }"""
+        look = """() => { game.showBody(); const m = game.hero.model.person, l = m.look; return { eyes: m.meshes.find((x) => x.name.startsWith('Eyes')).metadata.dark, horns: game.hero.model.worn.get('shards')?.meshes[0].isEnabled() ?? false, halo: game.heroLook.hasHalo ?? game.heroLook.halo.isEnabled(), hair: l.hairColor, beard: !!l.beard, build: l.build }; }"""
         evil = await ev(look)
         check("evil shows: red eyes and horns, no halo", evil["eyes"] is False and evil["horns"] and not evil["halo"], evil)
         await ev("game.fighter.xp.total.strength = 900; game.fighter.xp.total.will = 900"); await key("KeyU")
