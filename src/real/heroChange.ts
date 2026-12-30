@@ -18,8 +18,8 @@ import { Rating } from "./rating";
 /** How fast he becomes what he is: he shouldn't pop into old age when a panel closes. */
 const PACE = 0.9;
 const SUITS: Record<Outfit, "tux" | "gold"> = { tuxedo: "tux", goldSuit: "gold" };
-const BROWN = Color3.FromInts(74, 56, 45);
-const GRAY = Color3.FromInts(196, 188, 175);
+const BROWN = Color3.FromInts(84, 63, 50);
+const GRAY = Color3.FromInts(206, 199, 186);
 
 export class HeroChange {
   private scars = new Set<Scar>();
@@ -44,12 +44,17 @@ export class HeroChange {
     this.goal = {
       old: t.old, gray: t.gray, good: t.good, evil: t.evil, will: t.trees.will, skill: t.trees.skill, build: t.build,
       // It comes by itself at fifty, and is as long as it gets at seventy.
-      beard: t.beard ? 1 : 0, long: clamp((t.years - 52) / 18, 0, 1),
+      beard: t.beard ? 1 : 0, long: clamp((t.years - 51) / 16, 0, 1),
     };
     this.outfit = outfit;
     this.rating.set(t.good, t.evil);
     if (outfit && !this.suits.has(outfit)) this.fetch(outfit);
     this.sort();
+  }
+
+  /** Where the next ceiling is above him: his rating shouldn't stick out of the roof. */
+  set roof(height: number) {
+    this.rating.roof = height;
   }
 
   /** Every drawn frame. */
@@ -82,6 +87,7 @@ export class HeroChange {
     const name = SUITS[outfit];
     const mats = suitMaterials(name, this.mats, this.scene);
     this.body.dress();
+    this.sorted = ""; // that also gave him back the hand he was born with
     // In his old clothes until the new ones are here
     const wait = () => {
       if (!mats.every((m) => m.getActiveTextures().every((t) => t.isReady()))) return void setTimeout(wait, 100);

@@ -72,6 +72,8 @@ export class HeroModel {
   private clock = 0;
   private buffer = new Float32Array(4);
   private lastPose: FighterPose["action"] = null;
+  /** Nobody to fight, nothing to aim at. Walking about is fine. */
+  private isPeaceful = true;
 
   private constructor(scene: Scene) {
     this.root = new TransformNode("heroModel", scene);
@@ -169,12 +171,13 @@ export class HeroModel {
     this.layer.bend(this.bones.map((b) => b.node.rotationQuaternion as Quaternion), this.actor.posture, this.atEase.step(atEase ? 1 : 0, atEase ? 0.7 : 0.15, dt));
     if (isSeen && !this.real.isReady) this.person.face().pose(this.actor.face.now, this.actor.eyes);
     this.real.update(dt, { moves: /^(move|calm)$/.test(this.shotKey) ? 1 : 0, isSeen }, this.actor);
-    this.real.change?.update(dt, realLook.on, atEase);
+    this.real.change?.update(dt, realLook.on, this.isPeaceful);
   }
 
   /** @param away nobody to fight: the sword is folded up on his hip */
   showWeapons(p: FighterPose, aiming: boolean, away = false): void {
     const a = p.action;
+    this.isPeaceful = away && !aiming && !a;
     const swinging = a?.kind === "swing" && (a.phase === "active" || (a.phase === "windup" && a.progress > HERO_ANIM.trail.fromWindup));
     const hitting = swinging || p.action?.kind === "plunge" || (p.action?.kind === "slam" && p.action.seconds < 0.08);
     if (p.action?.kind !== this.lastPose?.kind) this.weapons.newMove();

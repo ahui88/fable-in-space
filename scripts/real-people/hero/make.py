@@ -40,9 +40,9 @@ def beardstrips():
     W,Hh=1024,512; S4=2; C=np.zeros((Hh*S4,W*S4),np.float32); A=np.zeros_like(C); r=np.random.default_rng(12)
     for lock in range(8):
         x0=(lock+.5)*W/8
-        for h in range(120):
-            a=r.normal(0,.40); a=max(-.95,min(.95,a)); L=(.62+.38*r.random())*(1-.35*abs(a)); t=np.linspace(0,1,26); bend=r.normal(0,5); wave=r.normal(0,3.2)*np.sin(t*r.uniform(2,6)+r.random()*6); x=x0+a*46*(1-.42*t**1.5)+bend*t*t+wave*t; y0=(r.random()**1.6)*.24+.10*abs(a); y=(y0+t*max(.2,L-y0))*(Hh-14)+2; p=(np.stack([x,y],1)*S4*8).astype(np.int32); tone=float(.45+.55*r.random())
-            for i in range(25): w=max(1,int(round((2.6*(1-t[i]*.72))*S4))); cv2.line(C,tuple(p[i].tolist()),tuple(p[i+1].tolist()),tone,w,cv2.LINE_AA,3); cv2.line(A,tuple(p[i].tolist()),tuple(p[i+1].tolist()),1.,w,cv2.LINE_AA,3)
+        for h in range(34):
+            big=h>=22; a=((h-22)/11*2-1)*.86+r.normal(0,.05) if big else r.uniform(-.95,.95); L=(.66+.34*r.random())*(1-.18*abs(a)); t=np.linspace(0,1,26); bend=r.normal(0,11); wave=r.normal(0,4.5)*np.sin(t*r.uniform(2,6)+r.random()*6); y0=r.random()*.16; x=x0+a*52*(1-.22*t)+bend*t*t+wave*t; y=(y0+t*max(.2,L-y0))*(Hh-14)+2; p=(np.stack([x,y],1)*S4*8).astype(np.int32); tone=float(.42+.58*r.random()); thick=r.uniform(4.6,7.0) if big else r.uniform(1.8,3.0)
+            for i in range(25): w=max(1,int(round(thick*(1-t[i]*.62)*S4))); sh=tone*(.72+.28*t[i]); cv2.line(C,tuple(p[i].tolist()),tuple(p[i+1].tolist()),sh,w,cv2.LINE_AA,3); cv2.line(A,tuple(p[i].tolist()),tuple(p[i+1].tolist()),1.,w,cv2.LINE_AA,3)
     C=cv2.resize(C,(W,Hh),interpolation=cv2.INTER_AREA); A=cv2.resize(A,(W,Hh),interpolation=cv2.INTER_AREA); C=np.where(A>.02,C/np.maximum(A,.02),0); g=cv2.GaussianBlur(C*A,(0,0),5)/np.maximum(cv2.GaussianBlur(A,(0,0),5),1e-3); C=np.where(A>.05,C,g); out=(np.clip(np.dstack([C,C,C,A]),0,1)*255).astype(np.uint8); Image.fromarray(out).save(f'{DST}hero-beard-col.webp',quality=88,method=6,exact=True); print('beard-col',os.path.getsize(f'{DST}hero-beard-col.webp')//1024,'KB')
 TILE=dict(steel=0,dark=1,paint=2,hand=3)
 def partsheet():
@@ -134,14 +134,14 @@ def model():
             if all(np.linalg.norm(p[z]-o[0])>gap for o in out): out.append((p[z],q[z]/np.linalg.norm(q[z]),k[z]))
             if len(out)>=n: break
         return out
-    J=roots(j,620,.0062); M_=roots(mo,130,.0052); print('beard',len(J),len(M_),'locks'); S_,Lo,faces,uv,nn=[],[],[],[],[]
+    J=roots(j,900,.0047); M_=roots(mo,160,.0044); print('beard',len(J),len(M_),'locks'); S_,Lo,faces,uv,nn=[],[],[],[],[]
     for kind,R in((0,J),(1,M_)):
         for p,q,k in R:
-            lock=int(rng.integers(8)); side=np.cross(np.array([0,0,1.]),q); side/=np.linalg.norm(side)+1e-6; tilt=rng.normal(0,.12); down=np.array([p[0]*(5 if kind else -1.2),-.10-(.15 if kind else 0),-1.]); down/=np.linalg.norm(down); wd=(.0062 if kind else .0085*np.interp(abs(p[0]),[.05,.075],[1,.7]))*(.85+.4*rng.random()); ln=(.0095,.018) if kind else (.0105*np.interp(abs(p[0]),[.05,.075],[1,.62]),.047*(.72+.42*rng.random())*(1 if abs(p[0])<.03 else np.interp(abs(p[0]),[.03,.06,.075],[.95,.5,.3]))); b0=len(S_)
+            lock=int(rng.integers(8)); side=np.cross(np.array([0,0,1.]),q); side/=np.linalg.norm(side)+1e-6; tilt=rng.normal(0,.26); down=np.array([p[0]*(5 if kind else -1.2),-.10-(.15 if kind else 0),-1.]); down/=np.linalg.norm(down); wd=(.0066 if kind else .0088*np.interp(abs(p[0]),[.05,.075],[1,.7]))*(.85+.4*rng.random()); ln=(.0095,.018) if kind else (.0105*np.interp(abs(p[0]),[.05,.075],[1,.62]),.047*(.72+.42*rng.random())*(1 if abs(p[0])<.03 else np.interp(abs(p[0]),[.03,.06,.075],[.95,.5,.3]))); b0=len(S_)
             for arr,L_ in((S_,ln[0]),(Lo,ln[1])):
                 at=p-q*.0012; 
                 for r_ in range(5):
-                    t=r_/4; s_=side*math.cos(tilt)+down*math.sin(tilt); wide=wd*(1+.15*t); arr.append(at-s_*wide); arr.append(at+s_*wide)
+                    t=r_/4; s_=side*math.cos(tilt)+down*math.sin(tilt); wide=wd*(1+.15*t)*(.85 if arr is S_ and not kind else 1.15); arr.append(at-s_*wide); arr.append(at+s_*wide)
                     if r_<4: stand=(.62 if L_<.02 else .42)*(1-t)**1.1; d_=q*stand+down*(.55+t); d_/=np.linalg.norm(d_); at=at+d_*L_/4
             for r_ in range(5):
                 for sd in(0,1): uv.append(((lock+.06+.88*sd)/8,1-(r_/4*.985+.006))); nn.append(q*.8+np.array([side[0]*(sd*2-1)*.35,side[1]*(sd*2-1)*.35,.18]))

@@ -4,6 +4,17 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-30 — The lifelike hero changes with you (lifelike version only)
+
+**Built** (Anthony chose C with B for good and evil, B for ageing; mode: Just build it)
+- He ages into a weathered seventy with a long gray beard, grows muscles, and collects Dr. Maybe's spare parts.
+- Good and evil: a customer rating with reviews floats over his head, gold seams or glowing cracks run through skin and jacket.
+- Tuxedo and gold suit are real photographed suits now.
+
+**Learned (concepts)**
+- *Recipes instead of results.* We don't save what he looks like. We save a few numbers, and the graphics card cooks the skin from them, 60 times a second. Like a formula in a spreadsheet instead of a pasted value: change the input, and everything follows.
+- *Distance pictures.* A picture that says "3 mm to the nearest crack" can draw that crack thin, wide or glowing. A picture of the crack itself can only draw that one crack.
+
 ## 2026-12-29 — The bunkhouse and the regional office (lifelike version only)
 
 **Built** (Anthony chose B for both; mode: Just build it)

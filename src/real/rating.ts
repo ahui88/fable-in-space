@@ -1,9 +1,9 @@
 // RATING — five stars and a review, floating over the hero's head. The words and rules are in config/ratingData.ts.
 import { RATING, reviewsFor, starsFor } from "../config/ratingData";
-import { Mesh, MeshBuilder, StandardMaterial, type Scene, type TransformNode } from "../core/babylon";
+import { Mesh, MeshBuilder, StandardMaterial, Vector3, type Scene, type TransformNode } from "../core/babylon";
 import { PaintedTexture } from "../look/painted";
 
-const [W, H] = [1024, 384];
+const [W, H] = [1024, 460];
 const POINTS = Array.from({ length: 10 }, (_, i) => [Math.sin((i * Math.PI) / 5) * (i % 2 ? 0.42 : 1), -Math.cos((i * Math.PI) / 5) * (i % 2 ? 0.42 : 1)]);
 
 export class Rating {
@@ -15,6 +15,8 @@ export class Rating {
   private evil = 0;
   private time = 0;
   private light = 0;
+  /** How high the ceiling is, in the world. */
+  roof = 99;
 
   constructor(scene: Scene, private readonly head: TransformNode) {
     this.picture = new PaintedTexture("customer rating", { width: W, height: H }, scene, true);
@@ -58,7 +60,16 @@ export class Rating {
     const hiccup = Math.sin(this.time * 1.7) * Math.sin(this.time * 0.63) > (this.evil > 0 ? 0.7 : 0.9) && Math.sin(this.time * 55) > 0;
     this.mat.alpha = this.light * (hiccup ? 0.35 : 0.94 + 0.05 * Math.sin(this.time * 9));
     this.head.computeWorldMatrix(true);
-    this.plane.position.copyFrom(this.head.getAbsolutePosition()).addInPlaceFromFloats(0, RATING.above + 0.008 * Math.sin(this.time * 1.4), 0);
+    const head = this.head.getAbsolutePosition();
+    const camera = this.plane.getScene().activeCamera;
+    const { perMeter, from, to } = RATING.grows;
+    let size = camera ? Math.min(to, Math.max(from, Vector3.Distance(camera.globalPosition, head) * perMeter)) : 1;
+    // The stars stay where they are and the rest grows upward, as far as there's room
+    const tall = (RATING.wide * H) / W;
+    const room = (this.roof - head.y - RATING.above - 0.06) / tall + 0.41;
+    size = Math.max(0.7, Math.min(size, room));
+    this.plane.scaling.setAll(size);
+    this.plane.position.copyFrom(head).addInPlaceFromFloats(0, RATING.above + (tall / 2) * (size - 0.82) + 0.008 * Math.sin(this.time * 1.4), 0);
   }
 
   private draw(stars: number, review: string, isBad: boolean): void {
@@ -72,7 +83,7 @@ export class Rating {
     c.shadowBlur = 16;
     for (let i = 0; i < 5; i++) {
       const off = i - 2;
-      const [x, y, r] = [W / 2 + off * 178, 236 + off * off * 17, 76];
+      const [x, y, r] = [W / 2 + off * 178, 306 + off * off * 17, 76];
       const path = () => {
         c.beginPath();
         // The last star of a bad courier hangs a little loose
@@ -96,10 +107,27 @@ export class Rating {
       c.stroke();
       c.globalAlpha = 1;
     }
-    c.font = "700 54px Inter, system-ui, sans-serif";
-    c.textAlign = "center";
-    for (let i = 0; i < 3; i++) c.fillText(`“${review}”`, W / 2, 76, W - 40);
     c.shadowBlur = 0;
+    // Two lines if it's a long one, on a dark haze, so that rock, sky and walls all do behind it
+    c.font = "800 74px Inter, system-ui, sans-serif";
+    c.textAlign = "center";
+    const words = `“${review}”`.split(" ");
+    let lines = [words.join(" ")];
+    if (c.measureText(lines[0]).width > W - 90) {
+      const wide = (n: number) => Math.max(c.measureText(words.slice(0, n).join(" ")).width, c.measureText(words.slice(n).join(" ")).width);
+      const cut = words.map((_, n) => n).slice(1).reduce((best, n) => (wide(n) < wide(best) ? n : best), 1);
+      lines = [words.slice(0, cut).join(" "), words.slice(cut).join(" ")];
+    }
+    lines.forEach((line, n) => {
+      const [y, w] = [172 - (lines.length - 1 - n) * 84, Math.min(W - 60, c.measureText(line).width)];
+      c.fillStyle = "rgba(14, 9, 16, 0.5)";
+      c.shadowColor = "rgba(14, 9, 16, 0.9)";
+      c.shadowBlur = 26;
+      c.fillRect(W / 2 - w / 2 - 8, y - 62, w + 16, 78);
+      c.shadowBlur = 0;
+      c.fillStyle = isBad ? RATING.words.evil : RATING.words.good;
+      c.fillText(line, W / 2, y, W - 60);
+    });
     this.picture.update();
   }
 }

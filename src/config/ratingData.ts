@@ -5,11 +5,15 @@ export const RATING = {
   /** Meters above the head joint, and how wide the whole thing is. */
   above: 0.39,
   wide: 0.62,
+  /** It grows with the camera's distance, so it can be read while playing: this much per meter, within these limits. */
+  grows: { perMeter: 0.42, from: 1, to: 2.7 },
   /** Seconds before the next review appears. */
   turn: 14,
   /** In a fight and while aiming it mustn't be in the way. */
   inFight: 0.22,
-  colors: { good: "#ff9d1c", evil: "#ff4526" },
+  colors: { good: "#ffa21f", evil: "#ff4020" },
+  /** Paler than the stars: red letters in front of red rock can't be read. */
+  words: { good: "#fff0c8", evil: "#ffd8cc" },
 } as const;
 
 /** What customers write. The better or worse you get, the further down the list. */

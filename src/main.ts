@@ -541,6 +541,10 @@ async function start(): Promise<void> {
     // Draw everyone smoothly between ticks.
     hero.renderInterpolated(alpha, cam.pitch);
     if (mirror.isOpen) hero.watches = cam.at.clone(); // he looks himself in the eye
+    if (hero.model.real.change) {
+      const head = hero.position.add(new Vector3(0, 0.9, 0));
+      hero.model.real.change.roof = rays.cast(head, head.add(new Vector3(0, 4, 0)), LAYER.world)?.point.y ?? 99;
+    }
     hero.perform(paused && !mirror.isOpen ? 0 : step, cam.at);
     world.render(alpha, paused ? 0 : frameSeconds);
     if (fighter.upgrades.has("delegation")) internView.prepare();

@@ -91,17 +91,33 @@ The download stays the same. What changes is how much of the graphics card's mem
 - **After a reset of the graphics card** everything is packed again: the hero is back first.
 - **The shadow map** kept a picture with four numbers per pixel that nobody looks at. Now one number: 96 MB less on Full.
 
-## The hero changes with you: previews (2026-12-30, waiting for Anthony's choice)
-Studio pictures, not in the game yet. Scripts: `scripts/real-people/ideas/`.
-- **Growing old:** A ages well (trimmed beard) or B space takes its toll (weathered, big beard). All men in the Rocketbox library share one layout for face pictures, so real older skin blends into his face, and his own features stay.
-- **Good and evil:** A halo and horns, B gold seams or glowing cracks, C a customer rating over his head.
-- **Marks, muscles, clothes:** one version each, today's rules. Every skeleton in the library is the same to the millimeter, so suits are photographed bodies under his own head, and all movements keep working.
+## The hero changes with you (2026-12-30)
+Anthony chose from pictures: a **customer rating** over his head together with **gold seams or glowing cracks**, and ageing that **takes its toll**. "Just build it."
+
+| What you do | What the lifelike hero shows |
+|---|---|
+| Get older (22 to about 70) | Real older skin, gray strand by strand, a beard at 50 that is long at 70 |
+| Be good (from +15) | Up to five stars, friendly reviews, gold seams in skin and jacket, golden eyes |
+| Be evil (from -15) | Down to one star, less friendly reviews, a black jacket, cracks with embers that creep up from the collar, burning eyes |
+| Strength, Skill, Will | Muscles; blue shoulders, cuffs and boots; violet stripes that glow a little |
+| Get knocked out | Scar, red eye in a steel ring, metal left arm, plate on the right shoulder, jaw plate, antenna |
+| Wear a suit | A photographed tuxedo or gold suit under his own head |
+
+- **One set of rules.** `story/transformation.ts` decides, as before. `real/heroChange.ts` shows it on the lifelike hero, `hero/heroLook.ts` on today's. Key B switches; the halo and the horns are still there.
+- **Nothing is painted anew.** The graphics card mixes the skin in every frame from eight numbers (`real/heroSkin.ts`). So changes are gradual, and going back costs nothing.
+- **The older face:** all men in the Rocketbox library share one layout for face pictures. Wrinkles and shape come from an older man, colors and features stay the hero's.
+- **Beard:** 287 locks of hair. Each one follows the skin at its root, so it moves when he talks.
+- **Suits** load when they're first worn. Until then he keeps his jacket on.
+- **Rating:** `config/ratingData.ts` (ten reviews), `real/rating.ts`. It fades in fights.
+- **Rebuild:** `scripts/real-people/hero/make.py`, then `pack.mjs`. The studio pictures come from `final.py` and `boards.py` in the same folder.
+- **Test:** `scripts/hero-change-test.py`.
+
+**Learned:** store a line not as a line, but as "how far is it to the line?" That stays smooth when it gets smaller, and one number decides how wide the line is. So the cracks can grow.
 
 ## Rebuild the people
 `scripts/real-people/`: `cast.py` (who plays whom), `build.py` (Blender), `pack.mjs`, `moves.py`, `ground.py`. Publish build: `npx vite build -c vite.preview.config.ts`.
 
 ## Missing before it could go live
-- Aging, scars, horns, good and evil, and bought clothes don't show on the new hero.
 - Buildings, dog and robots are today's. Other places have the new people, but not the new light or ground.
 - Passers-by can't be bumped into. Smiles are mild while speaking.
 - About 34 MB more files. Speed on real computers and phones not measured yet. The phone format (ASTC) was only checked with a separate decoder, not on a phone.

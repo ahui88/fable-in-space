@@ -44,7 +44,7 @@ vec3 hsGray(vec3 c, float soft, float much, float bright) {
 /** A line this wide, never thinner than the screen can show. x: how much, y: how close to its middle. */
 vec2 hsLine(float d, float wide) {
   float px = max(length(dFdx(vPositionW)), length(dFdy(vPositionW))); // meters
-  float w = max(wide, min(px, 0.012) * 1.25);
+  float w = max(wide, min(px, 0.012) * 0.8);
   return vec2((1.0 - smoothstep(w * 0.25, w, d)) * min(1.0, wide / w + 0.3), clamp(1.0 - d / w, 0.0, 1.0));
 }
 /** Skin that burns from the inside. reach: how much of it, here. */
