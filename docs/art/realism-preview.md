@@ -91,6 +91,12 @@ The download stays the same. What changes is how much of the graphics card's mem
 - **After a reset of the graphics card** everything is packed again: the hero is back first.
 - **The shadow map** kept a picture with four numbers per pixel that nobody looks at. Now one number: 96 MB less on Full.
 
+## The hero changes with you: previews (2026-12-30, waiting for Anthony's choice)
+Studio pictures, not in the game yet. Scripts: `scripts/real-people/ideas/`.
+- **Growing old:** A ages well (trimmed beard) or B space takes its toll (weathered, big beard). All men in the Rocketbox library share one layout for face pictures, so real older skin blends into his face, and his own features stay.
+- **Good and evil:** A halo and horns, B gold seams or glowing cracks, C a customer rating over his head.
+- **Marks, muscles, clothes:** one version each, today's rules. Every skeleton in the library is the same to the millimeter, so suits are photographed bodies under his own head, and all movements keep working.
+
 ## Rebuild the people
 `scripts/real-people/`: `cast.py` (who plays whom), `build.py` (Blender), `pack.mjs`, `moves.py`, `ground.py`. Publish build: `npx vite build -c vite.preview.config.ts`.
 
