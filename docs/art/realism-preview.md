@@ -62,11 +62,13 @@ Anthony chose from three rooms each (`bunkhouse-ideas.jpg`, `conev-office-ideas.
 **The office: the open plan.** Twelve desks behind low walls, and the Regional Manager's glass box two steps above them.
 - **Pip works in there.** He stands in front of the glass box, so the first errand of the game leads you up the whole aisle. With today's look (key B) he stands in the street as before.
 - Three colleagues: two at their desks, one looking at the water (10 credits; 20 to be seen looking).
+- Robots don't fit through to the back corners beside the glass box. Open question: clever spot, or cheating?
 - The suggestion box is right above the bin. You can walk into the glass box. The chair is empty.
 - When a fight starts, people hide behind the office's windows, too.
 
 - **Scripts:** `scripts/buildings/bunkhouse.py`, `office.py`, and `rooms.py` for what they share (front, doors, bedding, signs on walls). The first ideas are in `scripts/buildings/ideas/`.
 - **Five new people** (Microsoft Rocketbox, MIT): `sleeper1`, `sleeper2`, `clerk1` to `clerk3`, 4 MB together.
+- **Graphics memory with all five buildings:** 903 MB on Full, 517 MB on Light (before: 774 and 443). The QA round also found that four shiny materials were never packed: their metal picture is half as big as the rest, and the packer refused. It sent a whole stack back to the big format (128 MB on Full). Now the packer enlarges the metal picture first (`worker.ts`).
 - **Pictures:** 52 layers of 64. Eleven new ones: plum, blue and navy boards, carpet, partitions, blankets, painted steel, brass, two sheets of signs.
 - **Tests:** `scripts/bunkhouse-test.py`, `scripts/office-test.py`.
 

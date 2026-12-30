@@ -51,12 +51,14 @@ function upsideDown(p: Uint8Array, wide: number, high: number): Uint8Array {
 }
 
 const exact = { premultiplyAlpha: "none", colorSpaceConversion: "none" } as const;
-async function open(file: Blob, size: number): Promise<{ p: Uint8Array; wide: number; high: number }> {
+/** @param as exactly this big, so that it fits another picture */
+async function open(file: Blob, size: number, as?: { wide: number; high: number }): Promise<{ p: Uint8Array; wide: number; high: number }> {
   let image = await createImageBitmap(file, exact);
-  if (image.width > size) {
-    const large = image;
-    image = await createImageBitmap(large, { ...exact, resizeWidth: size, resizeHeight: Math.round((size * large.height) / large.width), resizeQuality: "high" });
-    large.close();
+  const goal = as ?? (image.width > size ? { wide: size, high: Math.round((size * image.height) / image.width) } : { wide: image.width, high: image.height });
+  if (image.width !== goal.wide || image.height !== goal.high) {
+    const before = image;
+    image = await createImageBitmap(before, { ...exact, resizeWidth: goal.wide, resizeHeight: goal.high, resizeQuality: "high" });
+    before.close();
   }
   const { width: wide, height: high } = image;
   const p = read(image);
@@ -69,8 +71,7 @@ async function work({ id, kind, file, size, metal, zeroAlpha, flip }: Job): Prom
   try {
     const { p, wide, high } = await open(file, size);
     if (metal || zeroAlpha) {
-      const m = metal && (await open(metal, size)).p;
-      if (m && m.length !== p.length) throw new Error("not the same size");
+      const m = metal && (await open(metal, size, { wide, high })).p; // often saved at half the size
       for (let i = 0; i < p.length; i += 4) p[i + 3] = m ? m[i] : 0;
     }
     answer = { id, wide, high, levels: packAll(kind, flip ? upsideDown(p, wide, high) : p, wide, high) };
