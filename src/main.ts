@@ -88,7 +88,7 @@ import { buildTownGround, townHeight } from "./real/townGround";
 import { standingOf, Town } from "./real/town";
 import { PreviewPanel } from "./real/panel";
 import { trial } from "./real/trial";
-import { loadRobots, RealRobot } from "./real/robots";
+import { loadRobots } from "./real/robots";
 import { TOWN_SKY } from "./world/miningTown";
 import { buildTestLevel } from "./world/testLevel";
 
@@ -125,7 +125,7 @@ async function start(): Promise<void> {
   const viewpoint = new Viewpoint();
 
   // ── The lifelike preview ─────────────────────────────────────────────────
-  void loadRobots(scene).then(() => (scene.isDisposed ? undefined : RealRobot.rehearse(scene, level.shadows, level.glow)));
+  void loadRobots(scene, level.shadows, level.glow);
   const day = places && new Day(scene, cam.camera, places.lighting, film, TOWN_SKY.look, TOWN_SKY.sun, TOWN_SKY.planets);
   const land = places ? buildTownGround(scene, level.shadows) : [];
   const flat = scene.getMeshByName("ground");

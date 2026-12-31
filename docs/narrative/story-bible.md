@@ -21,7 +21,7 @@ Every line people say is in `src/config/`: `workData.ts` (jobs, shops, rumors), 
 ## The world so far · *written by Claude 2026-12-24, Anthony to confirm by playing*
 
 - **The hero** flies the *Second Notice*, named after his mail. He owes 9,000 credits.
-- **Consolidated Everything (ConEv)** owns the galaxy's jobs, shops and water. Polite, cheerful, monstrous. Speaks in memos. Its robots are staff: sales Rushers, HR drones, Compliance officers.
+- **Consolidated Everything (ConEv)** owns the galaxy's jobs, shops and water. Polite, cheerful, monstrous. Speaks in memos. Its robots are staff: sales Rushers, HR drones, Compliance officers. (Lifelike version only, 2026-12-31: some of the staff are aliens. They joined for the benefits, too. Regional Managers are from the deep sea; the pressure suits them.)
 - **The Regional Manager** is a three-meter robot in a tie. He's middle management: beating him changes one town, not the company.
 - **Overtime** is a mining planet with a 25-hour day and 26-hour shifts.
 - **The Amalgamated Diggers, Local 404** are on strike. Stubborn, warm, sarcastic. They want weekends and hot soup.
@@ -104,7 +104,7 @@ What they want to hear is who they are.
 
 - **The board** is run by nobody. Posters appear overnight.
 - **Customs** is one very small drone with a very large stamp. Honest to the core, easily insulted, easily bribed.
-- **On the posters:** the Unpaid Intern, the Kevins, Gary from Accounting, Lucky Seven, Tiny, the Former Employee of the Month. All robots, all victims of the same company.
+- **On the posters:** the Unpaid Intern, the Kevins, Gary from Accounting, Lucky Seven, Tiny, the Former Employee of the Month. Lifelike version only: the Committee, five heads in one suit, and most of the others are aliens there. In today's look: all robots, all victims of the same company.
 - **Rumors** always start with something true. By the third person it's about the wrong planet, a spoon, or an eleven-foot man.
 
 ## Quest 1: Handle With Care

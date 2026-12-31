@@ -105,7 +105,7 @@ export class Enemy {
     this.controller.shape.filterCollideMask = LAYER.world | LAYER.crate;
     this.controller.maxCharacterSpeedForSolver = 30;
     this.controller.characterStrength = this.data.heavyweight ? 4000 : 300;
-    this.view = new EnemyView(kind, ENEMIES[kind], scene, models, shadows, glow, mod.size);
+    this.view = new EnemyView(kind, ENEMIES[kind], scene, models, shadows, glow, mod.size, mod.look);
     this.readPosition();
     this.prev.copyFrom(this.position);
   }

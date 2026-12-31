@@ -116,27 +116,36 @@ Anthony chose from pictures: a **customer rating** over his head together with *
 
 **Learned:** store a line not as a line, but as "how far is it to the line?" That stays smooth when it gets smaller, and one number decides how wide the line is. So the cracks can grow.
 
-## The robots: machines in real clothes, cyberpunk (2026-12-30)
-Anthony chose from three styles: **"Machines in real clothes but maybe make it more cyberpunk like"**. "Just build it."
+## The office cast: robots and aliens (2026-12-31)
+Replaces the first set (machines in real clothes, cyberpunk, 2026-12-30; still in the history of this branch). Anthony sent a reference picture and wrote **"Something along the lines of this as reference"**. The cast is our own; his picture is not in the repository. His choices: all six; Manager **A: The deep one**; Compliance officer **D: The gate**; the ones he didn't pick come back **as bounties**. "Just build it."
 
-| Robot | Clothes | What makes it cyberpunk | Joke |
+| Who | Fights as | Looks like | Joke |
 |---|---|---|---|
-| **Rusher** | Red blazer, one sleeve gone | A bare metal arm with cables and light rings, a quiff of cables, a screen for a tie | A blue hologram over his shoulder: -70% |
-| **HR drone** | Collar and tie | Three lenses, cables that hang from it, rings of light around its rotors | "HR CARES. this is being recorded" |
-| **Compliance officer** | Dark blue uniform | Chest plate, breathing mask with hoses, a shock baton. The shield is a frame with light in it, and a slit that keeps his eyes in view | "have your forms ready" |
-| **Regional Manager** | Pinstripe suit | The stripes glow. Four eyes, launchers on his shoulders | His tie shows the share price, falling. What's left of his hair is glass fiber, combed over |
+| **The Salesman** | Rusher | Bare android, red blazer, a face that is a screen | The hologram says -70% |
+| **HR drone** | HR drone | Three lenses, rotors, collar and tie | "HR CARES. this is being recorded" |
+| **The gate** | Compliance officer | A walking security scanner: a conveyor for a chest, a shield of light | "have your forms ready" |
+| **The deep one** | Regional Manager | A tentacled alien in pinstripes, headset on, four arms' worth of meetings | Coffee in one of the small hands, a falling chart in the other |
+| **The Chair** | The Chair | Mirror face, no features, a cane, a briefcase of light | He still hasn't got out of his chair |
+| **The Intern** | Bounty | Small, two worn tracks, a sad face on a screen | Carries everybody's coffee and files |
 
-- **The Chair** wears the manager's body in a dark red-brown suit with warm white light, and keeps his armchair. **Bounties** get undyed clothes in their own loud color.
-- **Nothing about fighting changes.** The old robot goes on moving, unseen, and its parts are the bones of the new body. Poses, sizes, timing and hits are the same. Shots stick to a rough shape of the new body.
-- **Eyes stay the warning:** yellow, red, purple. While an attack is on its way, a streak of light in the same color lies over them, also in front of the officer's shield. The new eyes alone were half as large on the screen as today's (separate test, 2026-12-31).
-- **Nothing else is yellow, red or purple.** Neon and screens are blue, green or white. They flicker when a robot is badly hurt and go out when it's stunned.
-- **No waiting:** the graphics card practices each robot once after the start, far below the ground. Until a robot can be drawn, the old one stays.
-- **Key B** switches to today's robots, like everything else.
-- **Cost:** 3.7 MB of files. Graphics memory on Full: 965 MB (931 before), on Light 540 MB. Four to six draws per robot instead of up to 15.
-- **Where:** `src/real/robots.ts`, lights in `src/config/realRobotData.ts`, models in `scripts/real-robots/`. **Test:** `scripts/robots-test.py`.
-- **Changed on the way:** the manager's face was bronze first. In daylight it looked like skin, and an angry boss shouldn't be a caricature of anybody. Now it's steel.
+| Bounty | Comes as |
+|---|---|
+| The Kevins | Crabs. Sideways is a career path |
+| Gary from Accounting | A tortoise, since before the company |
+| Tiny | A beetle the size of a door |
+| Former Employee of the Month | A deep-sea fish with its own desk lamp |
+| The Pit Boss (casino quest) | A toad |
+| **The Committee** (new, casino, 240 credits) | Five heads on one suit |
 
-**Learned:** a new body doesn't need new movement. If its joints sit in the same places, every pose the game knows fits right away.
+- **Nothing about fighting changes.** The game's old robot goes on moving, unseen. The new body has bones of its own (as long as it likes) that turn the way the old parts turn. Reach, timing, health and size of what you can hit are the same.
+- **Eyes stay the warning:** yellow, red, purple, with a streak of light over them while an attack is on its way, sized for each face. No other *light* on them is yellow, red or purple.
+- **Shots** stick to a rough shape of the new body, one per bone.
+- **Bounties' looks are fetched when you land** on the planet where they live. Until a body can be drawn, the old robot stays.
+- **Paint:** bounties keep the colors they were modeled in. In today's look they are still painted.
+- **Key B** switches to today's robots.
+- **Where:** `src/real/robots.ts`; who plays whom, lights and sizes in `src/config/realRobotData.ts`; models in `scripts/office-cast/`. **Test:** `scripts/robots-test.py`.
+
+**Learned:** give a body its own skeleton and let it *copy* the movement. The first set had to fit the old joints to the centimeter. Now a crab and a two-legged security gate can share one set of attacks.
 
 ## Rebuild the people
 `scripts/real-people/`: `cast.py` (who plays whom), `build.py` (Blender), `pack.mjs`, `moves.py`, `ground.py`. Publish build: `npx vite build -c vite.preview.config.ts`.

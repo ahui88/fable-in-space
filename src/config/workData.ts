@@ -5,6 +5,7 @@
 // and rumors. Rules are in story/work.ts and story/shifts.ts. Change the numbers here.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { RealLook } from "./realRobotData";
 import { statueOn } from "./fameData";
 import type { StoryState } from "../story/story";
 import type { HouseRule } from "./casinoData";
@@ -18,6 +19,8 @@ export interface EnemyMod {
   size?: number;
   speed?: number;
   damage?: number;
+  /** Lifelike version: comes as somebody else than usual. */
+  look?: RealLook;
 }
 
 export interface Bounty {
@@ -35,12 +38,13 @@ export interface Bounty {
 }
 
 export const BOUNTIES = {
-  intern: { planet: "overtime", name: "The Unpaid Intern", wanted: "Does three jobs at once, all of them running. Very fast. Very tired.", pay: 60, robots: ["rusher"], mod: { speed: 1.4, health: 2.4, size: 0.8 }, paint: "#8fd0e8" },
-  kevins: { planet: "overtime", name: "The Kevins", wanted: "Two compliance officers with one name. They approve each other's forms.", pay: 90, robots: ["shield", "shield"], mod: { health: 1.3 }, all: true, paint: "#e8c24a" },
-  gary: { planet: "overtime", name: "Gary from Accounting", wanted: "Large. Patient. Has kept every receipt since the planet formed. Hits like an audit.", pay: 120, robots: ["shield", "drone"], mod: { health: 2.6, size: 1.45, speed: 0.85, damage: 1.35 }, paint: "#7a5ac0" },
+  intern: { planet: "overtime", name: "The Unpaid Intern", wanted: "Does three jobs at once, all of them running. Very fast. Very tired.", pay: 60, robots: ["rusher"], mod: { speed: 1.4, health: 2.4, size: 0.8, look: "intern" }, paint: "#8fd0e8" },
+  kevins: { planet: "overtime", name: "The Kevins", wanted: "Two compliance officers with one name. They approve each other's forms.", pay: 90, robots: ["shield", "shield"], mod: { health: 1.3, look: "crab" }, all: true, paint: "#e8c24a" },
+  gary: { planet: "overtime", name: "Gary from Accounting", wanted: "Large. Patient. Has kept every receipt since the planet formed. Hits like an audit.", pay: 120, robots: ["shield", "drone"], mod: { health: 2.6, size: 1.45, speed: 0.85, damage: 1.35, look: "tortoise" }, paint: "#7a5ac0" },
   seven: { planet: "casino", name: "Lucky Seven", wanted: "Seven drones who share one brain cell. It's somebody else's turn with it.", pay: 130, robots: ["drone", "drone", "drone", "drone", "drone", "drone", "drone"], mod: { health: 0.35, size: 0.75, damage: 0.5 }, all: true, paint: "#ff8ac0" },
-  bouncer: { planet: "casino", name: "Tiny", wanted: "Bouncer. The name is a joke. Nobody has explained it to him, and nobody will.", pay: 120, robots: ["rusher", "shield", "drone"], mod: { health: 5, size: 1.6, damage: 1.5, speed: 0.95 }, paint: "#2f9a5a" },
-  employee: { planet: "casino", name: "Former Employee of the Month", wanted: "A Regional Manager who was replaced by a spreadsheet. He's taking it badly.", pay: 220, robots: ["boss"], mod: { speed: 1.08, health: 0.9 }, paint: "#e0502e" },
+  bouncer: { planet: "casino", name: "Tiny", wanted: "Bouncer. The name is a joke. Nobody has explained it to him, and nobody will.", pay: 120, robots: ["rusher", "shield", "drone"], mod: { health: 5, size: 1.6, damage: 1.5, speed: 0.95, look: "beetle" }, paint: "#2f9a5a" },
+  employee: { planet: "casino", name: "Former Employee of the Month", wanted: "A Regional Manager who was replaced by a spreadsheet. He's taking it badly.", pay: 220, robots: ["boss"], mod: { speed: 1.08, health: 0.9, look: "angler" }, paint: "#e0502e" },
+  committee: { planet: "casino", name: "The Committee", wanted: "Five Regional Managers in one suit, to save on suits. They voted on this poster. Three against, one for, one asleep.", pay: 240, robots: ["boss"], mod: { speed: 0.95, health: 1.1, look: "committee" }, paint: "#a01f6a" },
 } satisfies Record<string, Bounty>;
 export type BountyId = keyof typeof BOUNTIES;
 /** A robot you've already beaten pays this much of the first price. */

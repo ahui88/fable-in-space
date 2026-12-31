@@ -21,6 +21,7 @@ import {
   type ShadowGenerator,
 } from "../core/babylon";
 import type { EnemyData, EnemyKind } from "../config/combatData";
+import { PLAYED_BY, type RealLook } from "../config/realRobotData";
 import type { Material, PBRMaterial } from "../core/babylonModels";
 import { surface, type Kind } from "../look/surface";
 import { buildParts, type Shape } from "../people/parts";
@@ -90,7 +91,7 @@ export class EnemyView {
   private real: RealRobot | null = null;
   private bones: TransformNode | null = null;
   private wearsPaint: Color3 | null = null;
-  /** What the lifelike body replaces. The last boss keeps his chair. */
+  /** What the lifelike body replaces. */
   private covered = new Set<Mesh>();
 
   private skinOf(kind: Kind): PBRMaterial {
@@ -115,6 +116,7 @@ export class EnemyView {
     private readonly shadows: ShadowGenerator,
     private readonly glow: GlowLayer,
     size = 1,
+    private readonly look?: RealLook,
   ) {
     this.root = new TransformNode(kind, scene);
     this.root.scaling.setAll(size);
@@ -151,6 +153,7 @@ export class EnemyView {
       const leather = this.skinOf("leather");
       for (const { mesh } of buildParts(scene, OFFICE_CHAIR)) {
         mesh.parent = this.turner;
+        this.covered.add(mesh);
         this.addBody(mesh, leather);
       }
     }
@@ -192,7 +195,7 @@ export class EnemyView {
   /** Puts the lifelike body on, if it is here. */
   private dress(): void {
     if (this.real || !this.bones || this.kind === "dummy") return;
-    this.real = RealRobot.dress(this.kind === "chair" ? "boss" : this.kind, this.kind === "chair", this.bones, this.parts, this.eye, this.scene, this.shadows, this.glow);
+    this.real = RealRobot.dress(this.look ?? PLAYED_BY[this.kind], this.bones, this.parts, this.rest, this.eye, this.scene, this.shadows, this.glow);
     if (this.real && this.wearsPaint) this.real.dye(this.wearsPaint);
   }
 
@@ -208,7 +211,7 @@ export class EnemyView {
     for (const way of [velocity, center.subtract(start), belly.subtract(start)]) { // a near miss still counts as a hit: then look at the middle, or below
       const ray = new Ray(start, way.normalizeToNew(), 8);
       let best: PickingInfo | null = null;
-      const solid = this.real?.isShown ? [...this.real.hits, ...this.body.map((b) => b.mesh).filter((m) => !this.covered.has(m))] : this.body.map((b) => b.mesh);
+      const solid = this.real?.isShown ? this.real.hits : this.body.map((b) => b.mesh);
       for (const mesh of solid) {
         const hit = mesh.isEnabled() ? ray.intersectsMesh(mesh) : null;
         if (hit?.hit && (!best || hit.distance < best.distance)) best = hit;

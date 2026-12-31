@@ -5,6 +5,7 @@
 // single place where a hit turns into lost health, XP, numbers, sound and shake.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { RealLook } from "../config/realRobotData";
 import type { HouseRule } from "../config/casinoData";
 import type { EnemyMod } from "../config/workData";
 import type { ChaseCamera } from "../camera/chaseCamera";
@@ -300,25 +301,25 @@ export class CombatWorld {
   }
 
   /** A fight for the story. @param paint makes them look like somebody else's robots */
-  startFight(kinds: EnemyKind[], title: string, detail: string, onCleared: () => void, paint?: Color3, bossName = ENEMIES.boss.name, rule: HouseRule | null = null, wanted: Wanted | null = null): void {
+  startFight(kinds: EnemyKind[], title: string, detail: string, onCleared: () => void, paint?: Color3, bossName = ENEMIES.boss.name, rule: HouseRule | null = null, wanted: Wanted | null = null, bossLook?: RealLook): void {
     this.isFighting = true;
     this.bossName = bossName;
     this.rule = rule;
     this.wanted = wanted;
     this.wantedOnes = [];
     this.onCleared = onCleared;
-    this.enter(kinds, paint);
+    this.enter(kinds, paint, bossLook);
     this.sounds.play("wave");
     this.hud.announce(title, detail);
   }
 
-  private enter(kinds: EnemyKind[], paint?: Color3): void {
+  private enter(kinds: EnemyKind[], paint?: Color3, bossLook?: RealLook): void {
     // Appear at the spots farthest from the hero.
     const spots = [...this.level.enemySpawns].sort((a, b) => flatDistance(b, this.heroFeet) - flatDistance(a, this.heroFeet));
     kinds.forEach((kind, i) => {
       const spot = spots[i % (spots.length - 1)].add(new Vector3(i >= spots.length - 1 ? 1.6 : 0, 0, 0));
       const isTarget = this.wanted !== null && (this.wanted.all || i === 0);
-      const e = this.spawn(kind, spot, isTarget ? this.wanted?.mod : undefined);
+      const e = this.spawn(kind, spot, isTarget ? this.wanted?.mod : kind === "boss" && bossLook ? { look: bossLook } : undefined);
       if (isTarget) this.wantedOnes.push(e);
       e.brain.wake();
       if (paint) e.repaint(paint);

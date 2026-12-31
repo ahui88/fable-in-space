@@ -4,6 +4,16 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-31, evening — The office cast: robots and aliens (lifelike version only)
+
+**Built** (Anthony sent a reference picture; chose all six, the deep one as Manager and the gate as Compliance officer; mode: Just build it)
+- Six new enemies: the Salesman, the HR drone, the gate, the deep one, the Chair in a proper leather chair, and the Intern.
+- The designs he didn't pick are bounties now: crabs, a tortoise, a beetle, a deep-sea fish, a toad as Pit Boss. New on the casino's board: the Committee, five heads in one suit.
+
+**Learned (concepts)**
+- *Copy the movement, not the skeleton.* This morning's robots had to have their joints exactly where the old ones were. Now every body has bones of its own, and each frame they turn the way the old ones turn. Like mapping two charts of accounts: the names and sizes differ, the bookings stay the same.
+- *Load what this place needs.* The bounties' looks come when you land where they live, not at the start.
+
 ## 2026-12-31 — Lifelike robots (lifelike version only)
 
 **Built** (Anthony chose machines in real clothes, more cyberpunk; mode: Just build it)

@@ -2,14 +2,16 @@
 // REAL ROBOTS — the lifelike robots: machines in photographed clothes, with neon and holograms.
 //
 // The game goes on moving its old robots, part by part (enemies/enemyPose.ts). Nobody sees those
-// parts anymore: they are the bones of the new body, which is one skin over all of them.
-// Made in scripts/real-robots/. What a shot can hit is a rough shape of the new body per part.
+// parts anymore. The new body has bones of its own, as long as it likes, and every frame they turn
+// the way the old parts do. What a shot can hit is a rough shape of the new body per bone.
+// Who plays whom: config/realRobotData.ts. Made in scripts/office-cast/ and scripts/real-robots/.
 //
 // The eyes stay the warning. Everything else that shines is one steady color that isn't yellow,
 // red or purple, and never as bright.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { ROBOT_LIGHT, WARNING, type RealRobotKind, type RobotLight } from "../config/realRobotData";
+import { LOOKS, PLAYED_BY, VISITORS, type LookData, type RealLook } from "../config/realRobotData";
+import type { PlaceId } from "../config/storyData";
 import { Color3, Matrix, Mesh, MeshBuilder, StandardMaterial, type Texture, type Vector3, type GlowLayer, type Scene, TransformNode, type ShadowGenerator } from "../core/babylon";
 import { Bone, PBRMaterial, RawTexture, Skeleton, VertexData, type Material } from "../core/babylonModels";
 import { unpack } from "../core/packed";
@@ -28,7 +30,7 @@ type Part = "hard" | "cloth" | "neon" | "hot" | "eye" | "field" | "holo";
 
 /** One kind of robot, ready to be copied. */
 interface Kit {
-  kind: RealRobotKind;
+  look: RealLook;
   bones: Head["bones"];
   parts: Map<Part, Mesh>;
   hits: Map<string, Mesh>;
@@ -37,32 +39,60 @@ interface Kit {
   mats: { hard: PBRMaterial; cloth: PBRMaterial | null; field: PBRMaterial | null; holo: StandardMaterial };
 }
 
-const kits = new Map<RealRobotKind, Kit>();
+const kits = new Map<RealLook, Kit>();
 let loading: Promise<void> | null = null;
 let home: Scene | null = null;
 
-/** Fetches all of them, one after another. Until a kind is here, it looks the way it did. */
-export function loadRobots(scene: Scene): Promise<void> {
+/** What the graphics card practices with. */
+let stage: { shadows: ShadowGenerator; glow: GlowLayer } | null = null;
+const asked = new Map<RealLook, Promise<void>>();
+
+/** Fetches the regular staff, one after another. Until somebody is here, the old robot stands in. */
+export function loadRobots(scene: Scene, shadows: ShadowGenerator, glow: GlowLayer): Promise<void> {
   if (home !== scene) {
     home = scene;
+    stage = { shadows, glow };
     kits.clear();
+    asked.clear();
     loading = null;
     scene.onDisposeObservable.addOnce(() => kits.clear());
   }
   return (loading ??= (async () => {
-    for (const kind of ["rusher", "drone", "shield", "boss"] as const) {
-      try {
-        const kit = await read(kind, scene);
-        if (home === scene) kits.set(kind, kit);
-      } catch (e) {
-        console.warn(`The ${kind} stays as it was`, e);
-      }
-    }
+    for (const look of new Set<RealLook>([...Object.values(PLAYED_BY), "intern"])) await call(look);
   })());
 }
 
-async function read(kind: RealRobotKind, scene: Scene): Promise<Kit> {
-  const raw = await unpack(files[`../assets/real/robot-${kind}.bin`]);
+/** Fetches somebody who only comes for one fight. */
+export function call(look: RealLook): Promise<void> {
+  let coming = asked.get(look);
+  if (!coming) {
+    coming = fetchOne(look);
+    asked.set(look, coming);
+  }
+  return coming;
+}
+/** Everybody you may meet in this place, once the regular staff is here. */
+export function callVisitors(place: PlaceId): void {
+  void loading?.then(async () => {
+    for (const look of VISITORS[place] ?? []) await call(look);
+  });
+}
+
+async function fetchOne(look: RealLook): Promise<void> {
+  const scene = home;
+  if (!scene || !stage) return;
+  try {
+    const kit = await read(look, scene);
+    if (home !== scene || scene.isDisposed) return;
+    kits.set(look, kit);
+    await RealRobot.rehearse(look, scene, stage.shadows, stage.glow);
+  } catch (e) {
+    console.warn(`${look} couldn't come`, e);
+  }
+}
+
+async function read(look: RealLook, scene: Scene): Promise<Kit> {
+  const raw = await unpack(files[`../assets/real/robot-${look}.bin`]);
   const long = new DataView(raw).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, long))) as Head;
   const from = 4 + long;
@@ -85,7 +115,7 @@ async function read(kind: RealRobotKind, scene: Scene): Promise<Kit> {
     d.indices = whole(a.i);
     d.matricesIndices = Float32Array.from(bytes(a.j));
     d.matricesWeights = Float32Array.from(bytes(a.w), (v) => v / 255);
-    const m = make(`real ${kind} ${name}`, d);
+    const m = make(`real ${look} ${name}`, d);
     m.numBoneInfluencers = name === "cloth" ? 4 : 1;
     parts.set(name, m);
   }
@@ -97,23 +127,23 @@ async function read(kind: RealRobotKind, scene: Scene): Promise<Kit> {
     const normals: number[] = [];
     VertexData.ComputeNormals(d.positions, d.indices, normals);
     d.normals = normals;
-    hits.set(name, make(`hit ${kind} ${name}`, d));
+    hits.set(name, make(`hit ${look} ${name}`, d));
   }
   const wardrobe = new Map<string, Texture | null>();
   const other = (which: string): Texture | null => {
-    if (!wardrobe.has(which)) wardrobe.set(which, personPicture(`robot-${kind}`, "cloth", which, scene, { light: 512, medium: 1024, full: 1024 }, true));
+    if (!wardrobe.has(which)) wardrobe.set(which, personPicture(`robot-${look}`, "cloth", which, scene, { light: 512, medium: 1024, full: 1024 }, true));
     return wardrobe.get(which) ?? null;
   };
-  return { kind, bones: head.bones, parts, hits, mats: materials(kind, scene), other };
+  return { look, bones: head.bones, parts, hits, mats: materials(look, parts, scene), other };
 }
 
-function materials(kind: RealRobotKind, scene: Scene): Kit["mats"] {
-  const big = kind === "boss" ? 2048 : 1024;
-  const picture = (part: string, what: string, isColor: boolean, most = big): Texture | null => {
+function materials(look: RealLook, parts: Map<Part, Mesh>, scene: Scene): Kit["mats"] {
+  const { picture: big, bright } = LOOKS[look];
+  const picture = (part: string, what: string, isColor: boolean, most: number = big): Texture | null => {
     const size: Record<Graphics, number> = { light: 512, medium: Math.min(1024, most), full: most };
-    return personPicture(`robot-${kind}`, part, what, scene, size, isColor);
+    return personPicture(`robot-${look}`, part, what, scene, size, isColor);
   };
-  const hard = new PBRMaterial(`robot ${kind} hard`, scene);
+  const hard = new PBRMaterial(`robot ${look} hard`, scene);
   hard.albedoTexture = picture("hard", "col", true);
   hard.bumpTexture = picture("hard", "nrm", false);
   hard.invertNormalMapY = true;
@@ -124,13 +154,13 @@ function materials(kind: RealRobotKind, scene: Scene): Kit["mats"] {
   hard.useMetallnessFromMetallicTextureBlue = true;
   hard.metallic = 1;
   hard.roughness = 1;
-  hard.albedoColor = new Color3(1.5, 1.5, 1.5); // brighter than in the studio: you have to see them coming
+  hard.albedoColor = new Color3(bright, bright, bright); // brighter than in the studio: you have to see them coming
   hard.environmentIntensity = 1.4;
   hard.maxSimultaneousLights = 6;
 
   let cloth: PBRMaterial | null = null;
-  if (kind !== "drone") {
-    cloth = new PBRMaterial(`robot ${kind} cloth`, scene);
+  if (parts.has("cloth")) {
+    cloth = new PBRMaterial(`robot ${look} cloth`, scene);
     cloth.albedoTexture = picture("cloth", "col", true, 1024);
     cloth.bumpTexture = picture("cloth", "nrm", false, 1024);
     cloth.invertNormalMapY = false; // these pictures count down
@@ -139,12 +169,12 @@ function materials(kind: RealRobotKind, scene: Scene): Kit["mats"] {
     cloth.roughness = 0.62;
     cloth.backFaceCulling = false; // you can look into a torn sleeve
     cloth.twoSidedLighting = true;
-    cloth.albedoColor = new Color3(1.35, 1.35, 1.35);
+    cloth.albedoColor = Color3.White().scale(LOOKS[look].suit ?? 1.35);
     cloth.environmentIntensity = 1.2;
     cloth.maxSimultaneousLights = 6;
   }
   let field: PBRMaterial | null = null;
-  if (kind === "shield") {
+  if (parts.has("field")) {
     field = new PBRMaterial("robot shield field", scene);
     field.albedoColor = new Color3(0.08, 0.28, 0.6);
     field.emissiveColor = new Color3(0.02, 0.1, 0.22);
@@ -154,7 +184,7 @@ function materials(kind: RealRobotKind, scene: Scene): Kit["mats"] {
     field.backFaceCulling = false;
     field.maxSimultaneousLights = 2;
   }
-  const holo = new StandardMaterial(`robot ${kind} hologram`, scene);
+  const holo = new StandardMaterial(`robot ${look} hologram`, scene);
   holo.disableLighting = true;
   holo.diffuseColor = Color3.Black();
   holo.specularColor = Color3.Black();
@@ -225,36 +255,44 @@ export class RealRobot {
   /** Lies over the eyes, on this side of whatever he holds in front of them. */
   private readonly alarm: Mesh;
   private readonly alarmPaint: StandardMaterial;
-  private readonly light: RobotLight;
+  private readonly light: LookData;
+  private readonly bones = new Map<string, TransformNode>();
+  /** How much longer its legs are than the old robot's. */
+  private legs = 1;
   private cloth: PBRMaterial | null = null;
   private time = Math.random() * 10;
   private power = 1;
   private holo: Mesh | null = null;
 
-  static dress(kind: RealRobotKind, isChair: boolean, root: TransformNode, bones: Map<string, TransformNode>, eye: Material, scene: Scene, shadows: ShadowGenerator, glow: GlowLayer): RealRobot | null {
-    const kit = home === scene ? kits.get(kind) : undefined;
-    return kit ? new RealRobot(kit, ROBOT_LIGHT[isChair ? "chair" : kind], root, bones, eye, scene, shadows, glow) : null;
+  static dress(look: RealLook, root: TransformNode, parts: Map<string, TransformNode>, rest: Map<string, Vector3>, eye: Material, scene: Scene, shadows: ShadowGenerator, glow: GlowLayer): RealRobot | null {
+    const kit = home === scene ? kits.get(look) : undefined;
+    if (!kit) void loading?.then(() => call(look));
+    return kit ? new RealRobot(kit, root, parts, rest, eye, scene, shadows, glow) : null;
   }
 
-  private constructor(private readonly kit: Kit, light: RobotLight, root: TransformNode, parts: Map<string, TransformNode>, eye: Material, scene: Scene, private readonly shadows: ShadowGenerator, private readonly glow: GlowLayer) {
-    this.light = light;
+  private constructor(private readonly kit: Kit, root: TransformNode, private readonly parts: Map<string, TransformNode>, private readonly rest: Map<string, Vector3>, eye: Material, scene: Scene, private readonly shadows: ShadowGenerator, private readonly glow: GlowLayer) {
+    const light = (this.light = LOOKS[kit.look]);
     this.skeleton = new Skeleton("real robot", "", scene);
     const made = new Map<string, Bone>();
     for (const b of kit.bones) {
       const up = kit.bones.find((x) => x.name === b.parent);
-      const at = up ? b.at.map((v, i) => v - up.at[i]) : b.at;
-      const bone = new Bone(b.name, this.skeleton, made.get(b.parent ?? "") ?? null, Matrix.Translation(at[0], at[1], at[2]));
-      const part = parts.get(b.name);
-      if (part) bone.linkTransformNode(part);
+      const [x, y, z] = up ? b.at.map((v, i) => v - up.at[i]) : b.at;
+      const node = new TransformNode(`${b.name} (real)`, scene);
+      node.parent = (up && this.bones.get(up.name)) ?? root;
+      node.position.set(x, y, z);
+      this.bones.set(b.name, node);
+      const bone = new Bone(b.name, this.skeleton, made.get(b.parent ?? "") ?? null, Matrix.Translation(x, y, z));
+      bone.linkTransformNode(node);
       made.set(b.name, bone);
     }
+    const at = (name: string) => kit.bones.find((b) => b.name === name)?.at[1] ?? 0;
+    const old = -(rest.get("shin_l")?.y ?? 0) - (rest.get("foot_l")?.y ?? 0);
+    if (old > 0 && at("leg_l") > 0) this.legs = (at("leg_l") - at("foot_l")) / old;
     this.neon = this.shine("neon", light.neon, scene);
     this.screen = this.shine("screen", light.screen, scene);
     if (kit.mats.cloth) {
       this.cloth = another(kit.mats.cloth);
       this.cloth.emissiveColor = light.neon.scale(light.thread);
-      const suit = light.suit ? kit.other(light.suit) : null;
-      if (suit) this.cloth.albedoTexture = suit;
       this.own.push(this.cloth);
     }
     const paints: Record<Part, Material | null> = { hard: kit.mats.hard, cloth: this.cloth, neon: this.neon, hot: this.screen, eye, field: kit.mats.field, holo: kit.mats.holo };
@@ -280,20 +318,17 @@ export class RealRobot {
     }
     let eyes: Mesh | null = null;
     for (const [name, source] of kit.hits) {
-      const on = parts.get(name === "eye" ? (parts.has("head") ? "head" : "body") : name);
-      if (!on) continue;
-      const m = source.clone(`${source.name} copy`, on, true);
+      const bone = kit.bones.find((b) => b.name === (name === "eye" ? "head" : name)) ?? kit.bones[0];
+      const m = source.clone(`${source.name} copy`, this.bones.get(bone.name) ?? root, true);
       m.isVisible = false;
       m.setEnabled(true);
       if (name === "eye") {
         eyes = m;
-        const bone = kit.bones.find((b) => b.name === on.name || (b.name === "head" && parts.has("head")));
-        const base = kit.bones.find((b) => b.name === (parts.has("head") ? "head" : "body")) ?? bone;
-        if (base) m.position.set(-base.at[0], -base.at[1], -base.at[2]); // the eyes were measured from the floor
+        m.position.set(-bone.at[0], -bone.at[1], -bone.at[2]); // the eyes were measured from the floor
       } else this.hits.push(m);
     }
     this.eyes = eyes;
-    this.alarm = MeshBuilder.CreatePlane("robot warning", { width: WARNING[kit.kind][0], height: WARNING[kit.kind][1] }, scene);
+    this.alarm = MeshBuilder.CreatePlane("robot warning", { width: light.warning[0], height: light.warning[1] }, scene);
     this.alarmPaint = this.shine("warning", Color3.Red(), scene);
     this.alarmPaint.opacityTexture = halo(scene);
     this.alarmPaint.disableDepthWrite = true;
@@ -303,6 +338,31 @@ export class RealRobot {
     this.alarm.isVisible = false;
     this.alarm.metadata = { dark: true };
     glow.addExcludedMesh(this.alarm);
+  }
+
+  /** The new bones turn like the old parts. */
+  private follow(): void {
+    for (const [name, node] of this.bones) {
+      const part = this.parts.get(name);
+      if (!part) continue;
+      node.rotation.copyFrom(part.rotation);
+      const was = this.rest.get(name);
+      const own = this.kit.bones.find((b) => b.name === name);
+      if (was && own && !own.parent) node.position.y = own.at[1] + (part.position.y - was.y) * this.legs; // bobs, and goes down on its knees
+    }
+    this.carry();
+  }
+
+  /** A cane stays upright and a pile of papers level, as long as the arm isn't busy hitting you. */
+  private carry(): void {
+    const body = this.parts.get("body")?.rotation;
+    for (const [name, side] of [["cane", "r"], ["case", "l"], ["stack", "r"]] as const) {
+      const node = this.bones.get(name);
+      const [arm, fore] = [this.parts.get(`arm_${side}`)?.rotation, this.parts.get(`fore_${side}`)?.rotation];
+      if (!node || !arm || !fore || !body) continue;
+      const busy = name === "stack" ? 0 : Math.min(1, Math.max(0, (-arm.x - 0.45) / 0.6));
+      node.rotation.set(-(arm.x + fore.x + body.x) * (1 - busy), 0, -arm.z * (1 - busy));
+    }
   }
 
   /** The eyes are small and the desert is bright. So a warning is larger than the eye it comes from. */
@@ -333,6 +393,7 @@ export class RealRobot {
 
   /** Another suit: bounties like theirs loud. */
   dye(color: Color3): void {
+    if (this.light.keepsColors) return;
     if (this.cloth) {
       const bare = this.kit.other("bare");
       if (bare) this.cloth.albedoTexture = bare;
@@ -342,9 +403,7 @@ export class RealRobot {
     const shell = this.body[0];
     if (!shell) return;
     const paint = another(this.kit.mats.hard);
-    paint.albedoColor = color.scale(2.4);
-    paint.emissiveColor = color.scale(0.2); // the shell is nearly black: paint alone wouldn't show
-    paint.metallic = 0.3;
+    paint.albedoColor = Color3.Lerp(Color3.White(), color, 0.85).scale(1.35);
     this.own.push(paint);
     shell.paint = paint;
     shell.mesh.material = paint;
@@ -359,6 +418,7 @@ export class RealRobot {
       this.isShown = show;
       for (const m of this.all) m.isVisible = show;
     }
+    this.follow();
     this.warn(news);
     if (!this.isShown) return;
     // Hurt, its lights go bad. Stunned, they go out.
@@ -375,21 +435,16 @@ export class RealRobot {
   }
 
   /** Lets the graphics card practice, far from everybody, so that nobody waits when they come. */
-  static async rehearse(scene: Scene, shadows: ShadowGenerator, glow: GlowLayer): Promise<void> {
+  static async rehearse(look: RealLook, scene: Scene, shadows: ShadowGenerator, glow: GlowLayer): Promise<void> {
     const eye = new StandardMaterial("rehearsal eye", scene);
     eye.disableLighting = true;
-    for (const kit of kits.values()) if (kit.mats.cloth) kit.other("bare");
-    const all: [RealRobotKind, boolean][] = [...kits.keys()].map((k) => [k, false]);
-    if (kits.has("boss")) all.push(["boss", true]); // his brown suit too
-    for (const [kind, isChair] of all) {
-      const root = new TransformNode("rehearsal", scene);
-      root.position.y = -200;
-      const robot = RealRobot.dress(kind, isChair, root, new Map(), eye, scene, shadows, glow);
-      for (let i = 0; i < 100 && robot && !robot.all.every((m) => m.isDisposed() || m.isReady(true)); i++) await new Promise((go) => setTimeout(go, 200));
-      if (scene.isDisposed) return;
-      robot?.dispose();
-      root.dispose();
-    }
+    const root = new TransformNode("rehearsal", scene);
+    root.position.y = -200;
+    const robot = RealRobot.dress(look, root, new Map(), new Map(), eye, scene, shadows, glow);
+    for (let i = 0; i < 100 && robot && !robot.all.every((m) => m.isDisposed() || m.isReady(true)); i++) await new Promise((go) => setTimeout(go, 200));
+    if (scene.isDisposed) return;
+    robot?.dispose();
+    root.dispose();
     eye.dispose();
   }
 
@@ -401,7 +456,7 @@ export class RealRobot {
       this.glow.removeExcludedMesh(m);
       m.dispose();
     }
-    for (const m of [...this.hits, this.eyes]) m?.dispose();
+    for (const m of [...this.hits, this.eyes, ...this.bones.values()]) m?.dispose();
     this.skeleton.dispose();
     for (const m of this.own) m.dispose(false, false);
   }

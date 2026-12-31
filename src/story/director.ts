@@ -6,6 +6,7 @@
 // and lets the town look the way your choices made it.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { callVisitors } from "../real/robots";
 import { gunOf, type GunId } from "../config/gunData";
 import { gunKeys } from "../core/bindings";
 import type { ChaseCamera, Shot } from "../camera/chaseCamera";
@@ -226,6 +227,7 @@ export class Director {
       this.story.hasLanded = true;
     }
     world.setLevel(place);
+    callVisitors(id);
     this.fightsLeft = 0;
     this.wheelLeft = 0;
     this.isPracticing = false;
@@ -1176,7 +1178,7 @@ export class Director {
       else if (this.place.id === "casino") this.story.wonRound();
       else this.story.wonFight();
       if (isFirst) this.voiceIn = 2;
-    }, f.paint && PAINT[f.paint], f.boss, rule === null ? null : HOUSE_RULES[rule]);
+    }, f.paint && PAINT[f.paint], f.boss, rule === null ? null : HOUSE_RULES[rule], null, f.look);
   }
 
   /** Shows what to do at the moment it matters, once each. And points to robots nobody has seen for a while. */

@@ -1,6 +1,6 @@
 # THE OFFICE: a cast of robots and aliens, each with a shape of its own. Our own designs, after Anthony's wish for "something along the lines of" a cyberpunk office.
 from neon import *
-import neon as NN, rk, cv2
+import neon as NN, rk, gk, cv2
 from mathutils import noise as mnoise
 rk.J.update(
  mgr=dict(body=(0,150,0,None),head=(0,247,4,'body'),arm=(40,232,0,'body'),fore=(47,184,0,'arm'),leg=(16,150,0,None),shin=(17,82,0,'leg'),foot=(18,14,0,'shin')),
@@ -188,12 +188,12 @@ def intern():
     lanyard([[(-6,-9,70),(-4,-14,62),(-2,-15,56)],[(6,-9,70),(3,-14,62),(-1.6,-15,56)]],(-1,-15.6,49.4),'INTERN 7','(UNPAID)','#1c6fb0',.72,.06)
     P('head'); rod((0,0,69),(0,0,76),3.4,'rubber'); [lathe([(0,4),(1.2,4)],(0,0,70+2.4*i),'steel','z',n=30) for i in range(3)]; shell([(75,14,11,0),(78,18,14,0),(90,19.5,15,0),(101,18,14,0),(104,13,10,0)],'eggshell',p=3.4,bevel=0,sub=1); shell([(79.4,13,3,-12.4),(81.4,15.4,4,-12.6),(97.6,15.2,4,-12.2),(99.6,13,3,-11.4)],'screen',p=4.5,bevel=.3)
     y=-16.9
-    [ (rbox((5.4,.6,1.5),(6.4*s,y,92.4),'neon',.3,(0,.5*s,0)), rbox((1.5,.6,5),(6.4*s,y,89),'neon',.4)) for s in(-1,1)]; tube([(4.4*sin(a),y,82.6+1.7*(cos(a)-.2)) for a in np.linspace(-1.1,1.1,14)],.5,'neon'); rbox((1.4,.6,2.8),(9.2,y,85),'ice',.6)
+    [ (rbox((5.4,.6,1.7),(6.4*s,y,92.4),'eye' if gk.GAME else 'neon',.3,(0,.5*s,0)), rbox((2.2,.6,5),(6.4*s,y,89),'eye' if gk.GAME else 'neon',.4)) for s in(-1,1)]; tube([(4.4*sin(a),y,82.6+1.7*(cos(a)-.2)) for a in np.linspace(-1.1,1.1,14)],.5,'neon'); rbox((1.4,.6,2.8),(9.2,y,85),'ice',.6)
     [lathe([(-1.4,4.4),(1.6,3.8)],(s*19.6,0,90),'blueish','x',n=30) for s in(-1,1)]; rod((15,3,101),(17,4,113),.5,'steel'); ball(1.3,(17,4,113.6),'glow o'); cup((-6.4,0,104.4),1.0); cup((5.6,1,104.4),1.0); note('get|coffee',(-19.9,-5,84),(pi/2,0,-1.35),6,'#f2e24a'); note('smile|more',(12.6,-14.4,101.8),(pi/2-.3,-.2,.1),5.6,'#ff7ab8')
     for s,q in(('l',1),('r',-1)):
         JT=joints(kind); a,f=JT[f'arm_{s}'][0],JT[f'fore_{s}'][0]; P(f'arm_{s}'); ball(5.2,a,'blueish'); rods(a,f,[(.1,2.2),(.3,3.2),(.8,2.8),(1,2.2)],'eggshell'); P(f'fore_{s}'); ball(3.6,f,'dark'); h=f+V((0,-2,-14)); rods(f,h,[(.1,2),(.35,3.4),(.85,2.8),(1,2.2)],'eggshell'); hand(kind,s,q,f.x,31.5,.78,'dark','steel')
     # stack of everybody else's work
-    P('fore_r'); z=0; rng=np.random.default_rng(2); cols=['#c86a2a','#2a5f8a','#c8a53a','#7a2f3a']
+    P('stack' if gk.GAME else 'fore_r'); z=0; rng=np.random.default_rng(2); cols=['#c86a2a','#2a5f8a','#c8a53a','#7a2f3a']
     n=len(OBS)
     for i in range(4): h=3.2+rng.uniform(0,1.4); m='folder'+cols[i]; mat(m,cols[i],.6,0,.2,'#cfc6b2',0,dirt=.35,scale=S) if m not in MAT else None; r=rng.uniform(-.16,.16); rbox((25,18,h),(rng.uniform(-1,1),rng.uniform(-1,1),z+h/2),m,.5,(0,0,r)); rbox((24,17.4,h*.62),(rng.uniform(-1,1),-.8,z+h/2),'paper',.2,(0,0,r)); z+=h+.1
     for i in range(16): rbox((20,15,.35),(rng.uniform(-1.4,1.4),rng.uniform(-1.4,1.4),z+.2),'paper',.05,(rng.uniform(-.03,.03),rng.uniform(-.03,.03),rng.uniform(-.5,.5))); z+=.62
@@ -220,9 +220,9 @@ def chairm():
         JT=joints(kind); f=JT[f'fore_{s}'][0]; P(f'fore_{s}'); joint(f,6.6,12,'chrome2','gun'); shell([(152,5,5.6,0,f.x),(157,6.6,7.4,0,f.x),(174,7.6,8.6,0,f.x),(183,6,7,0,f.x)],'chrome2',p=2.5,bevel=0,sub=1); lathe([(0,7.9),(1.1,7.9)],(f.x,0,164),'glow w','z',n=48); hand(kind,s,q,f.x,147,1.75,'chrome2','chrome'); P(f'arm_{s}'); lathe([(0,8.6),(3,8.4)],(f.x-.8*q,0,194),'gold','z',n=40)
     P('body'); tieg=[(-3.2,0),(3.2,0),(2.4,-6),(-2.4,-6)]; [prism2([(-1.6,0),(1.6,0),(0,-2.4)],.5,'gold',(18,-27,218),(pi/2,0,0),bevel=.1)]; chain=[(10,-26,190),(14,-28,183),(20,-27,184),(24,-23,190)]; tube(chain,.5,'gold'); 
     # what he leans on, and what he never opens
-    P('fore_r'); x=-43; n=len(OBS); lathe([(0,1.5),(146,1.5)],(0,0,-146),'glow w','z',n=20); [lathe([(0,2.3),(2.4,2.3)],(0,0,z),'gold','z',n=30) for z in(-146,-100,-40)]; ball(4.6,(0,0,3.6),'mirror'); T=Matrix.Translation((x,-7,141)); bpy.context.view_layer.update()
+    P('cane' if gk.GAME else 'fore_r'); x=-43; n=len(OBS); lathe([(0,1.5),(146,1.5)],(0,0,-146),'glow w','z',n=20); [lathe([(0,2.3),(2.4,2.3)],(0,0,z),'gold','z',n=30) for z in(-146,-100,-40)]; ball(4.6,(0,0,3.6),'mirror'); T=Matrix.Translation((x,-7,141)); bpy.context.view_layer.update()
     for o in OBS[n:]: o.matrix_world=T@o.matrix_world
-    P('fore_l'); n=len(OBS); glass('case','#bfe9ff'); 
+    P('case' if gk.GAME else 'fore_l'); n=len(OBS); glass('case','#bfe9ff'); 
     [rod((a,y,b),(c,y,d),.55,'neon',n=10) for y in(-5,5) for a,b,c,d in((-21,0,21,0),(-21,-30,21,-30),(-21,0,-21,-30),(21,0,21,-30))]; [rod((a,-5,b),(a,5,b),.55,'neon',n=10) for a in(-21,21) for b in(0,-30)]; tube([(-6,0,0),(-6,0,4.6),(6,0,4.6),(6,0,0)],.9,'neon'); mm=MAT.get('field2') or bpy.data.materials.new('field2'); mm.use_nodes=True; b=next(q for q in mm.node_tree.nodes if q.type=='BSDF_PRINCIPLED'); b.inputs['Base Color'].default_value=hx('#58c8ff'); b.inputs['Alpha'].default_value=.12; b.inputs['Emission Color'].default_value=hx('#2ab4ff'); b.inputs['Emission Strength'].default_value=.18; MAT['field2']=mm; rbox((42,10,30),(0,0,-15),'field2',.5); rbox((17,.6,11),(-3,0,-22),'paper',.1,(0,.2,0)); text('IOU',5,(-3,-.6,-22),'ink',(pi/2,.2,0)); T=Matrix.Translation((43,-3,133))@Matrix.Rotation(1.15,4,'Z'); bpy.context.view_layer.update()
     for o in OBS[n:]: o.matrix_world=T@o.matrix_world
 HEIGHT=dict(mgr=305,sales=172,hrd=95,officer=196,intern=118,chair=300)
