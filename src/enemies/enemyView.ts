@@ -27,6 +27,7 @@ import { buildParts, type Shape } from "../people/parts";
 import type { EnemyModels } from "./enemyModels";
 import type { Stickers } from "./stickers";
 import { enemyPose, type EnemyMood, type Pose } from "./enemyPose";
+import { ground } from "../real/body";
 import { realLook } from "../real/look";
 import { RealRobot } from "../real/robots";
 
@@ -237,14 +238,16 @@ export class EnemyView {
     this.root.position.copyFrom(feet);
     this.tumble(dt, facing, m.tumbles);
     this.move(dt, m);
-    this.dress();
-    if (this.real) {
-      this.real.update(dt, { isShown: realLook.on, health: m.health, isStaggered: m.state === "stagger" });
-      for (const old of this.covered) old.isVisible = !this.real.isShown;
-    }
 
     const heat = m.state === "windup" ? 0.4 + 0.6 * m.windup : m.state === "attack" ? 1 : 0;
     this.eye.emissiveColor = Color3.Lerp(m.raging ? HOT_EYE.scale(0.55) : CALM_EYE, m.attack?.canParry === false ? DANGER_EYE : HOT_EYE, heat);
+    this.dress();
+    if (this.real) {
+      this.real.update(dt, { isShown: realLook.on, health: m.health, isStaggered: m.state === "stagger", eyes: this.eye.emissiveColor, warning: heat });
+      // The lifelike street isn't flat: feet on the sand, not above it.
+      if (this.real.isShown && this.kind !== "drone" && Math.abs(feet.y) < 0.07) this.root.position.y += ground.height(feet.x, feet.z);
+      for (const old of this.covered) old.isVisible = !this.real.isShown;
+    }
     if (this.charge) this.charge.scaling.setAll(m.state === "windup" ? 0.1 + m.windup : 0.001);
 
     const slamming = m.state === "windup" && m.attack?.shockwave !== undefined;

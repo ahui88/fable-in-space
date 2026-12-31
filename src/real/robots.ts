@@ -9,9 +9,9 @@
 // red or purple, and never as bright.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { ROBOT_LIGHT, type RealRobotKind, type RobotLight } from "../config/realRobotData";
-import { Color3, Matrix, Mesh, StandardMaterial, type Texture, type GlowLayer, type Scene, TransformNode, type ShadowGenerator } from "../core/babylon";
-import { Bone, PBRMaterial, Skeleton, VertexData, type Material } from "../core/babylonModels";
+import { ROBOT_LIGHT, WARNING, type RealRobotKind, type RobotLight } from "../config/realRobotData";
+import { Color3, Matrix, Mesh, MeshBuilder, StandardMaterial, type Texture, type Vector3, type GlowLayer, type Scene, TransformNode, type ShadowGenerator } from "../core/babylon";
+import { Bone, PBRMaterial, RawTexture, Skeleton, VertexData, type Material } from "../core/babylonModels";
 import { unpack } from "../core/packed";
 import type { Graphics } from "../look/film";
 import { personPicture } from "./skin";
@@ -28,11 +28,12 @@ type Part = "hard" | "cloth" | "neon" | "hot" | "eye" | "field" | "holo";
 
 /** One kind of robot, ready to be copied. */
 interface Kit {
+  kind: RealRobotKind;
   bones: Head["bones"];
   parts: Map<Part, Mesh>;
   hits: Map<string, Mesh>;
-  /** The clothes without their color, for whoever brings his own. Loaded when somebody does. */
-  bare: () => Texture | null;
+  /** Other clothes in the same cut. "bare" has no color, for whoever brings his own. Loaded when somebody needs them. */
+  other: (which: string) => Texture | null;
   mats: { hard: PBRMaterial; cloth: PBRMaterial | null; field: PBRMaterial | null; holo: StandardMaterial };
 }
 
@@ -98,8 +99,12 @@ async function read(kind: RealRobotKind, scene: Scene): Promise<Kit> {
     d.normals = normals;
     hits.set(name, make(`hit ${kind} ${name}`, d));
   }
-  let bare: Texture | null | undefined;
-  return { bones: head.bones, parts, hits, mats: materials(kind, scene), bare: () => (bare ??= personPicture(`robot-${kind}`, "cloth", "bare", scene, { light: 512, medium: 1024, full: 1024 }, true)) };
+  const wardrobe = new Map<string, Texture | null>();
+  const other = (which: string): Texture | null => {
+    if (!wardrobe.has(which)) wardrobe.set(which, personPicture(`robot-${kind}`, "cloth", which, scene, { light: 512, medium: 1024, full: 1024 }, true));
+    return wardrobe.get(which) ?? null;
+  };
+  return { kind, bones: head.bones, parts, hits, mats: materials(kind, scene), other };
 }
 
 function materials(kind: RealRobotKind, scene: Scene): Kit["mats"] {
@@ -173,11 +178,33 @@ function another(m: PBRMaterial): PBRMaterial {
   return copy;
 }
 
+let haloOf: { scene: Scene; picture: RawTexture } | null = null;
+/** Light in a lens: a soft spot with a streak across. The eyes still show through it. */
+function halo(scene: Scene): RawTexture {
+  if (haloOf?.scene === scene) return haloOf.picture;
+  const [n, h] = [128, 64];
+  const px = new Uint8Array(n * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < n; x++) {
+    const [a, b] = [((x + 0.5) / n) * 2 - 1, ((y + 0.5) / h) * 2 - 1];
+    const edge = Math.max(0, 1 - a * a) * Math.max(0, 1 - b * b);
+    const spot = Math.exp(-(a * a * 7 + b * b * 5)) * 0.62;
+    const streak = Math.exp(-((b / 0.1) ** 2)) * (1 - Math.abs(a)) ** 0.7;
+    px.set([255, 255, 255, 255 * Math.min(1, spot + streak * 0.8) * Math.min(1, edge * 3)], (y * n + x) * 4);
+  }
+  const picture = RawTexture.CreateRGBATexture(px, n, h, scene, false, false, 2);
+  picture.hasAlpha = true;
+  haloOf = { scene, picture };
+  return picture;
+}
+
 export interface RobotNews {
   isShown: boolean;
   /** 0..1 */
   health: number;
   isStaggered: boolean;
+  /** The color of the eyes, and how close the blow is, 0..1. */
+  eyes: Color3;
+  warning: number;
 }
 
 /** The new body over one robot. */
@@ -194,6 +221,10 @@ export class RealRobot {
   private readonly skeleton: Skeleton;
   private readonly own: Material[] = [];
   private readonly neon: StandardMaterial;
+  private readonly screen: StandardMaterial;
+  /** Lies over the eyes, on this side of whatever he holds in front of them. */
+  private readonly alarm: Mesh;
+  private readonly alarmPaint: StandardMaterial;
   private readonly light: RobotLight;
   private cloth: PBRMaterial | null = null;
   private time = Math.random() * 10;
@@ -218,14 +249,15 @@ export class RealRobot {
       made.set(b.name, bone);
     }
     this.neon = this.shine("neon", light.neon, scene);
-    const hot = this.shine("hot", light.hot, scene);
+    this.screen = this.shine("screen", light.screen, scene);
     if (kit.mats.cloth) {
       this.cloth = another(kit.mats.cloth);
       this.cloth.emissiveColor = light.neon.scale(light.thread);
-      if (light.dye) this.cloth.albedoColor = light.dye;
+      const suit = light.suit ? kit.other(light.suit) : null;
+      if (suit) this.cloth.albedoTexture = suit;
       this.own.push(this.cloth);
     }
-    const paints: Record<Part, Material | null> = { hard: kit.mats.hard, cloth: this.cloth, neon: this.neon, hot, eye, field: kit.mats.field, holo: kit.mats.holo };
+    const paints: Record<Part, Material | null> = { hard: kit.mats.hard, cloth: this.cloth, neon: this.neon, hot: this.screen, eye, field: kit.mats.field, holo: kit.mats.holo };
     for (const [name, source] of kit.parts) {
       const paint = paints[name];
       if (!paint) continue;
@@ -261,6 +293,32 @@ export class RealRobot {
       } else this.hits.push(m);
     }
     this.eyes = eyes;
+    this.alarm = MeshBuilder.CreatePlane("robot warning", { width: WARNING[kit.kind][0], height: WARNING[kit.kind][1] }, scene);
+    this.alarmPaint = this.shine("warning", Color3.Red(), scene);
+    this.alarmPaint.opacityTexture = halo(scene);
+    this.alarmPaint.disableDepthWrite = true;
+    this.alarm.material = this.alarmPaint;
+    this.alarm.billboardMode = 7;
+    this.alarm.isPickable = false;
+    this.alarm.isVisible = false;
+    this.alarm.metadata = { dark: true };
+    glow.addExcludedMesh(this.alarm);
+  }
+
+  /** The eyes are small and the desert is bright. So a warning is larger than the eye it comes from. */
+  private warn({ eyes, warning }: RobotNews): void {
+    const on = this.isShown && warning > 0 && this.eyes !== null;
+    this.alarm.isVisible = on;
+    const camera = this.alarm.getScene().activeCamera;
+    if (!on || !this.eyes || !camera) return;
+    this.eyes.computeWorldMatrix(true);
+    const { centerWorld } = this.eyes.getBoundingInfo().boundingSphere;
+    const size = Math.abs(this.eyes.absoluteScaling.y) || 1; // the model is mirrored
+    const near: Vector3 = camera.globalPosition.subtract(centerWorld).normalize();
+    this.alarm.position.copyFrom(centerWorld).addInPlace(near.scaleInPlace(0.62 * size));
+    this.alarm.scaling.setAll(size * (0.7 + 0.3 * warning));
+    eyes.scaleToRef(1.5, this.alarmPaint.emissiveColor);
+    this.alarmPaint.alpha = Math.min(1, 0.45 + 0.55 * warning);
   }
 
   private shine(name: string, color: Color3, scene: Scene): StandardMaterial {
@@ -276,7 +334,7 @@ export class RealRobot {
   /** Another suit: bounties like theirs loud. */
   dye(color: Color3): void {
     if (this.cloth) {
-      const bare = this.kit.bare();
+      const bare = this.kit.other("bare");
       if (bare) this.cloth.albedoTexture = bare;
       this.cloth.albedoColor = color.scale(1.25);
       return;
@@ -291,12 +349,15 @@ export class RealRobot {
   }
 
   update(dt: number, news: RobotNews): void {
+    // After a reset of the graphics card the pictures come back a moment later. The old body fills in.
+    if (this.isReady && this.body.some(({ paint }) => (paint as PBRMaterial).albedoTexture?.isReady() === false)) this.isReady = false;
     this.isReady ||= this.all.every((m) => m.isReady(true));
     const show = news.isShown && this.isReady;
     if (show !== this.isShown) {
       this.isShown = show;
       for (const m of this.all) m.isVisible = show;
     }
+    this.warn(news);
     if (!this.isShown) return;
     // Hurt, its lights go bad. Stunned, they go out.
     this.time += dt;
@@ -306,6 +367,7 @@ export class RealRobot {
     const goal = news.isStaggered ? 0.12 : bad > 0 ? flicker : 1;
     this.power += (goal - this.power) * (1 - Math.exp(-30 * dt));
     this.light.neon.scaleToRef(this.power, this.neon.emissiveColor);
+    this.light.screen.scaleToRef(this.power, this.screen.emissiveColor);
     if (this.cloth) this.light.neon.scaleToRef(this.power * this.light.thread, this.cloth.emissiveColor);
     if (this.holo) this.holo.isVisible = this.power > 0.5;
   }
@@ -314,10 +376,13 @@ export class RealRobot {
   static async rehearse(scene: Scene, shadows: ShadowGenerator, glow: GlowLayer): Promise<void> {
     const eye = new StandardMaterial("rehearsal eye", scene);
     eye.disableLighting = true;
-    for (const kind of kits.keys()) {
+    for (const kit of kits.values()) if (kit.mats.cloth) kit.other("bare");
+    const all: [RealRobotKind, boolean][] = [...kits.keys()].map((k) => [k, false]);
+    if (kits.has("boss")) all.push(["boss", true]); // his brown suit too
+    for (const [kind, isChair] of all) {
       const root = new TransformNode("rehearsal", scene);
       root.position.y = -200;
-      const robot = RealRobot.dress(kind, false, root, new Map(), eye, scene, shadows, glow);
+      const robot = RealRobot.dress(kind, isChair, root, new Map(), eye, scene, shadows, glow);
       for (let i = 0; i < 100 && robot && !robot.all.every((m) => m.isDisposed() || m.isReady(true)); i++) await new Promise((go) => setTimeout(go, 200));
       if (scene.isDisposed) return;
       robot?.dispose();
@@ -327,6 +392,8 @@ export class RealRobot {
   }
 
   dispose(): void {
+    this.glow.removeExcludedMesh(this.alarm);
+    this.alarm.dispose();
     for (const m of this.all) {
       this.shadows.removeShadowCaster(m);
       this.glow.removeExcludedMesh(m);

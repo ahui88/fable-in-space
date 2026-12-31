@@ -121,17 +121,18 @@ Anthony chose from three styles: **"Machines in real clothes but maybe make it m
 
 | Robot | Clothes | What makes it cyberpunk | Joke |
 |---|---|---|---|
-| **Rusher** | Red blazer, one sleeve gone | A bare metal arm with cables and light rings, a quiff of cables, a screen for a tie | A hologram over his shoulder: -70% |
+| **Rusher** | Red blazer, one sleeve gone | A bare metal arm with cables and light rings, a quiff of cables, a screen for a tie | A blue hologram over his shoulder: -70% |
 | **HR drone** | Collar and tie | Three lenses, cables that hang from it, rings of light around its rotors | "HR CARES. this is being recorded" |
-| **Compliance officer** | Dark blue uniform | Chest plate, breathing mask with hoses, a shock baton. The shield is a frame with light in it | "have your forms ready" |
+| **Compliance officer** | Dark blue uniform | Chest plate, breathing mask with hoses, a shock baton. The shield is a frame with light in it, and a slit that keeps his eyes in view | "have your forms ready" |
 | **Regional Manager** | Pinstripe suit | The stripes glow. Four eyes, launchers on his shoulders | His tie shows the share price, falling. What's left of his hair is glass fiber, combed over |
 
-- **The Chair** wears the manager's body in brown with warm white light, and keeps his armchair. **Bounties** get undyed clothes in their own loud color.
+- **The Chair** wears the manager's body in a dark red-brown suit with warm white light, and keeps his armchair. **Bounties** get undyed clothes in their own loud color.
 - **Nothing about fighting changes.** The old robot goes on moving, unseen, and its parts are the bones of the new body. Poses, sizes, timing and hits are the same. Shots stick to a rough shape of the new body.
-- **Eyes stay the warning:** yellow, red, purple. The neon is blue, blue-green or green, and never blinks in a fight, except when a robot is badly hurt (flickers) or stunned (goes out).
+- **Eyes stay the warning:** yellow, red, purple. While an attack is on its way, a streak of light in the same color lies over them, also in front of the officer's shield. The new eyes alone were half as large on the screen as today's (separate test, 2026-12-31).
+- **Nothing else is yellow, red or purple.** Neon and screens are blue, green or white. They flicker when a robot is badly hurt and go out when it's stunned.
 - **No waiting:** the graphics card practices each robot once after the start, far below the ground. Until a robot can be drawn, the old one stays.
 - **Key B** switches to today's robots, like everything else.
-- **Cost:** 3.7 MB of files. Graphics memory on Full: 965 MB (931 before). Four to six draws per robot instead of up to 15.
+- **Cost:** 3.7 MB of files. Graphics memory on Full: 965 MB (931 before), on Light 540 MB. Four to six draws per robot instead of up to 15.
 - **Where:** `src/real/robots.ts`, lights in `src/config/realRobotData.ts`, models in `scripts/real-robots/`. **Test:** `scripts/robots-test.py`.
 - **Changed on the way:** the manager's face was bronze first. In daylight it looked like skin, and an angry boss shouldn't be a caricature of anybody. Now it's steel.
 

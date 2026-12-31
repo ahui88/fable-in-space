@@ -52,8 +52,9 @@ elif 'shapes' not in A:
         for i in m.node_tree.nodes:
             if i.type!='TEX_IMAGE': continue
             p=bpy.path.abspath(i.image.filepath); a=np.asarray(Image.open(p).convert('RGB')).astype(np.float32)/255; k=p[-5]; a=a.max(2)[...,None].repeat(3,2) if k=='e' else a; webp(a,{'c':'cloth-col','n':'cloth-nrm','e':'cloth-glo'}[k],{'c':1024,'n':1024,'e':1024}[k],88)
-    for m in bpy.data.materials:
-        if m.name.startswith('holo '): i=next(n.image for n in m.node_tree.nodes if n.type=='TEX_IMAGE'); a=np.asarray(Image.open(i.filepath).convert('RGB')).astype(np.float32)/255; H,W=a.shape[:2]; a=cv2.resize(a,(512,max(256,round(H/W*2)*256))); webp(a,'holo-col',512,90)  # packed pictures come in blocks of four
+# the pictures made of light
+for m in bpy.data.materials:
+    if m.name.startswith('holo '): i=next(n.image for n in m.node_tree.nodes if n.type=='TEX_IMAGE'); a=np.asarray(Image.open(i.filepath).convert('RGB')).astype(np.float32)/255; H,W=a.shape[:2]; a=cv2.resize(a,(512,max(256,round(H/W*2)*256))); webp(a,'holo-col',512,90)  # packed pictures come in blocks of four
 # ── The shapes ──
 def arrays(o,g):
     me=o.data; me.calc_loop_triangles(); n=len(me.loop_triangles); L=np.empty(n*3,np.int32); me.loop_triangles.foreach_get('loops',L); V=np.empty(n*3,np.int32); me.loop_triangles.foreach_get('vertices',V)
