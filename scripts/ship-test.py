@@ -161,7 +161,13 @@ async def main():
         # Lifelike people arrive when their pictures have: count when everybody is there
         everybody = "[...D().folk.values()].every((p) => !p.figure.real || p.figure.real.isReady)"
         await step_out("casino"); await pg.wait_for_function(everybody, timeout=200000); await board(); await pg.wait_for_function(everybody, timeout=200000)
-        n = await ev("game.scene.meshes.length"); await step_out("casino"); await board(); await step_out("casino"); await board(); m = await ev("game.scene.meshes.length"); check("coming and going leaves nothing behind", abs(m - n) <= 3, [n, m])
+        # Guests indoors, robots and bounties arrive one after another, each once, and trips here take no time. Something left behind would grow forever
+        seen = [await ev("game.scene.meshes.length")]
+        for _ in range(16):
+            await step_out("casino"); await board(); seen.append(await ev("game.scene.meshes.length"))
+            if seen[-1] == seen[-2]: break
+            await pg.wait_for_timeout(4000)
+        check("coming and going leaves nothing behind", seen[-1] == seen[-2], seen)
 
         # ── The cheeky way ──
         await start("Moe", "both", "s.trip = 'choose'; s.heardHouse = true; s.planet = 'casino'"); await board(); await step_out("casino")
