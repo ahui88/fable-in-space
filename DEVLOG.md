@@ -4,6 +4,17 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-31 — Lifelike robots (lifelike version only)
+
+**Built** (Anthony chose machines in real clothes, more cyberpunk; mode: Just build it)
+- All four robots: a salesman with one bare metal arm, a drone that cares, an officer whose shield is made of light, and a manager whose tie shows the falling share price.
+- Their neon flickers when they're badly hurt, and goes out when they're stunned.
+
+**Learned (concepts)**
+- *Keep the bones, change the body.* The new robots have their joints exactly where the old ones had them. So every pose, warning and hit works without touching the fight. Like a new report on the same data model: nothing upstream has to change.
+- *Rehearse before the curtain.* The first time a graphics card draws something, it has to learn how, and that takes a moment. We let it practice where nobody looks. Before that, the first robot was invisible for a second.
+- *Look again in the real light.* In the studio the manager's bronze face was clearly metal. In the desert sun it wasn't.
+
 ## 2026-12-30 — The lifelike hero changes with you (lifelike version only)
 
 **Built** (Anthony chose C with B for good and evil, B for ageing; mode: Just build it)

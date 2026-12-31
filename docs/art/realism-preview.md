@@ -116,10 +116,31 @@ Anthony chose from pictures: a **customer rating** over his head together with *
 
 **Learned:** store a line not as a line, but as "how far is it to the line?" That stays smooth when it gets smaller, and one number decides how wide the line is. So the cracks can grow.
 
+## The robots: machines in real clothes, cyberpunk (2026-12-30)
+Anthony chose from three styles: **"Machines in real clothes but maybe make it more cyberpunk like"**. "Just build it."
+
+| Robot | Clothes | What makes it cyberpunk | Joke |
+|---|---|---|---|
+| **Rusher** | Red blazer, one sleeve gone | A bare metal arm with cables and light rings, a quiff of cables, a screen for a tie | A hologram over his shoulder: -70% |
+| **HR drone** | Collar and tie | Three lenses, cables that hang from it, rings of light around its rotors | "HR CARES. this is being recorded" |
+| **Compliance officer** | Dark blue uniform | Chest plate, breathing mask with hoses, a shock baton. The shield is a frame with light in it | "have your forms ready" |
+| **Regional Manager** | Pinstripe suit | The stripes glow. Four eyes, launchers on his shoulders | His tie shows the share price, falling. What's left of his hair is glass fiber, combed over |
+
+- **The Chair** wears the manager's body in brown with warm white light, and keeps his armchair. **Bounties** get undyed clothes in their own loud color.
+- **Nothing about fighting changes.** The old robot goes on moving, unseen, and its parts are the bones of the new body. Poses, sizes, timing and hits are the same. Shots stick to a rough shape of the new body.
+- **Eyes stay the warning:** yellow, red, purple. The neon is blue, blue-green or green, and never blinks in a fight, except when a robot is badly hurt (flickers) or stunned (goes out).
+- **No waiting:** the graphics card practices each robot once after the start, far below the ground. Until a robot can be drawn, the old one stays.
+- **Key B** switches to today's robots, like everything else.
+- **Cost:** 3.7 MB of files. Graphics memory on Full: 965 MB (931 before). Four to six draws per robot instead of up to 15.
+- **Where:** `src/real/robots.ts`, lights in `src/config/realRobotData.ts`, models in `scripts/real-robots/`. **Test:** `scripts/robots-test.py`.
+- **Changed on the way:** the manager's face was bronze first. In daylight it looked like skin, and an angry boss shouldn't be a caricature of anybody. Now it's steel.
+
+**Learned:** a new body doesn't need new movement. If its joints sit in the same places, every pose the game knows fits right away.
+
 ## Rebuild the people
 `scripts/real-people/`: `cast.py` (who plays whom), `build.py` (Blender), `pack.mjs`, `moves.py`, `ground.py`. Publish build: `npx vite build -c vite.preview.config.ts`.
 
 ## Missing before it could go live
-- Buildings, dog and robots are today's. Other places have the new people, but not the new light or ground.
+- The dog and the training dummy are today's. Other places have the new people, but not the new light or ground.
 - Passers-by can't be bumped into. Smiles are mild while speaking.
-- About 34 MB more files. Speed on real computers and phones not measured yet. The phone format (ASTC) was only checked with a separate decoder, not on a phone.
+- About 38 MB more files. Speed on real computers and phones not measured yet. The phone format (ASTC) was only checked with a separate decoder, not on a phone.

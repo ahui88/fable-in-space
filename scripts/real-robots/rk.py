@@ -46,9 +46,11 @@ from PIL import Image
 SRC='/home/claude/humans/src/'
 def image(a,name,data=False): p=f'{OUT}{name}.png'; Image.fromarray((np.clip(a,0,1)*255).astype(np.uint8)).save(p); i=bpy.data.images.load(p,check_existing=False); i.colorspace_settings.name='Non-Color' if data else 'sRGB'; return i
 def picture(av,k): return np.asarray(Image.open(glob.glob(f'{SRC}{av}/*{k}*.tga')[0]).convert('RGB')).astype(np.float32)/255
-def clothmat(name,col,nrm,rough=.8,sheen=.25):
-    m=bpy.data.materials.new(name); m.use_nodes=True; t=m.node_tree; b=next(n for n in t.nodes if n.type=='BSDF_PRINCIPLED'); L=t.links.new; a=t.nodes.new('ShaderNodeTexImage'); a.image=col; L(a.outputs[0],b.inputs['Base Color']); n=t.nodes.new('ShaderNodeTexImage'); n.image=nrm; s=t.nodes.new('ShaderNodeSeparateColor'); c=t.nodes.new('ShaderNodeCombineColor'); i=t.nodes.new('ShaderNodeMath'); i.operation='SUBTRACT'; i.inputs[0].default_value=1; q=t.nodes.new('ShaderNodeNormalMap'); L(n.outputs[0],s.inputs[0]); L(s.outputs[0],c.inputs[0]); L(s.outputs[1],i.inputs[1]); L(i.outputs[0],c.inputs[1]); L(s.outputs[2],c.inputs[2]); L(c.outputs[0],q.inputs[1]); L(q.outputs[0],b.inputs['Normal']); b.inputs['Roughness'].default_value=rough; b.inputs['Sheen Weight'].default_value=sheen; return m
-def clothes(av,kind,paint=None,drop=('Head','Hand','Finger','Foot','Toe'),wide=1.,deep=1.,limb=1.,rough=.8,keep=None,neck=.5,cuff=None):
+def clothmat(name,col,nrm,rough=.8,sheen=.25,emit=None):
+    m=bpy.data.materials.new(name); m.use_nodes=True; t=m.node_tree; b=next(n for n in t.nodes if n.type=='BSDF_PRINCIPLED'); L=t.links.new; a=t.nodes.new('ShaderNodeTexImage'); a.image=col; L(a.outputs[0],b.inputs['Base Color']); n=t.nodes.new('ShaderNodeTexImage'); n.image=nrm; s=t.nodes.new('ShaderNodeSeparateColor'); c=t.nodes.new('ShaderNodeCombineColor'); i=t.nodes.new('ShaderNodeMath'); i.operation='SUBTRACT'; i.inputs[0].default_value=1; q=t.nodes.new('ShaderNodeNormalMap'); L(n.outputs[0],s.inputs[0]); L(s.outputs[0],c.inputs[0]); L(s.outputs[1],i.inputs[1]); L(i.outputs[0],c.inputs[1]); L(s.outputs[2],c.inputs[2]); L(c.outputs[0],q.inputs[1]); L(q.outputs[0],b.inputs['Normal']); b.inputs['Roughness'].default_value=rough; b.inputs['Sheen Weight'].default_value=sheen
+    if emit is not None: e=t.nodes.new('ShaderNodeTexImage'); e.image=emit; L(e.outputs[0],b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value=1.5
+    return m
+def clothes(av,kind,paint=None,emit=None,sheen=.25,drop=('Head','Hand','Finger','Foot','Toe'),wide=1.,deep=1.,limb=1.,rough=.8,keep=None,neck=.5,cuff=None):
     """Takes somebody's clothes, without the somebody, and fits them to a robot's joints. Returns the object, unposed."""
     arm,ob=load(av); me=ob.data; bi=next(i for i,m in enumerate(me.materials) if 'body' in m.name.lower())
     if me.shape_keys:
@@ -77,7 +79,7 @@ def clothes(av,kind,paint=None,drop=('Head','Hand','Finger','Foot','Toe'),wide=1
         v.co=q/max(tot,1e-6); W.append({k:w/max(tot,1e-6) for k,w in ws.items()})
     ob.vertex_groups.clear()
     for m in list(ob.modifiers): ob.modifiers.remove(m)
-    ob.parent=None; bpy.data.objects.remove(arm); c=picture(av,'body_color'); c=paint(c) if paint else c; nm=picture(av,'body_normal'); me.materials.clear(); me.materials.append(clothmat('cloth '+kind,image(c,f'{kind}-{av}-c'),image(nm,f'{kind}-{av}-n',True),rough)); 
+    ob.parent=None; bpy.data.objects.remove(arm); c=picture(av,'body_color'); c=paint(c) if paint else c; nm=picture(av,'body_normal'); me.materials.clear(); me.materials.append(clothmat('cloth '+kind,image(c,f'{kind}-{av}-c'),image(nm,f'{kind}-{av}-n',True),rough,sheen,image(emit(c),f'{kind}-{av}-e') if emit else None)); 
     for p in me.polygons: p.use_smooth=True; p.material_index=0
     ob['weights']=1; ob['part']='cloth'; CL[ob.name]=W; OBS.append(ob); return ob
 CL={}
@@ -104,3 +106,8 @@ def studio(res=(900,1000),samples=40,size=1.,floor='#5a4636'):
     bpy.ops.mesh.primitive_plane_add(size=6000); bpy.context.object.data.materials.append(m); bpy.ops.mesh.primitive_plane_add(size=6000,location=(0,900,0),rotation=(pi/2,0,0)); bpy.context.object.data.materials.append(m)
 def snap(name,at,to,mm):
     c=bpy.data.cameras.new('c'); c.lens=mm; c.clip_end=1e5; o=bpy.data.objects.new('c',c); sc.collection.objects.link(o); o.location=at; o.rotation_euler=(Vector(to)-Vector(at)).to_track_quat('-Z','Y').to_euler(); sc.camera=o; sc.render.filepath=f'{OUT}{name}.png'; quiet(lambda:bpy.ops.render.render(write_still=True)); print(name,flush=True)
+
+import cv2
+def bloom(name,k=.5,thr=.70):
+    """The glow the game adds around lights."""
+    a=np.asarray(Image.open(f'{OUT}{name}.png').convert('RGB')).astype(np.float32)/255; m=a.max(2); w=(np.clip(m-thr,0,1)/(1-thr)*np.clip((m-a.min(2))*2.4,0,1))[...,None]; hot=(a-a.min(2)[...,None]*.7)*w; z=a.shape[0]/900; g=sum(cv2.GaussianBlur(hot,(0,0),s*z)*q for s,q in((3,.8),(9,.8),(26,.9))); a=1-(1-a)*(1-np.clip(g*k,0,1)); Image.fromarray((a.clip(0,1)*255).astype(np.uint8)).save(f'{OUT}{name}.png')

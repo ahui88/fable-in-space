@@ -1,5 +1,5 @@
 import sys; A=sys.argv[1:]; sys.argv=sys.argv[:1]
-from designs import *
+from neon import *
 import json
 mode,st,smp=A[0],A[1],int(A[2]); paints(); ALL={}
 FLOOR=0
@@ -14,11 +14,11 @@ if mode=='line':
     bot('drone',at=(-70,-75),turn=.15,up=118,lean=.08)
     bot('shield',at=(75,-45),turn=.10,left=(.75,.9,.22),right=(.35,1.0,.18),legs=(.12,.1,-.1,.1))
     bot('boss',at=(290,70),turn=-.28,left=(.25,.7,.16),right=(.45,1.0,.18),legs=(.14,.08,-.12,.12),nod=.10)
-    studio((1880,900),smp,1.7); snap(f'{st}-line',(45,-1300,190),(62,0,143),52)
+    studio((1880,900),smp,1.7); sc.world.node_tree.nodes['Background'].inputs[1].default_value=.5 if st=='N' else 1; snap(f'{st}-line',(45,-1300,190),(62,0,143),52); bloom(f'{st}-line') if st=='N' else None
     # closer: faces
     sc.render.resolution_x,sc.render.resolution_y=620,620
     for kind,z,d,h in(('rusher',128,300,74),('drone',45,300,76),('shield',150,330,74),('boss',272,560,150)):
-        c=ALL[kind]('head' if kind!='drone' else 'body').to_translation(); c.z+={'rusher':-2,'drone':0,'shield':4,'boss':16}[kind]; dx={'rusher':60,'drone':70,'shield':-70,'boss':-120}[kind]; n=V((dx,-d,12)); t=(c-V((0,0,h*.04))); L=n.length; snap(f'{st}-close-{kind}',t+n,t,36/2/(h*.62/L))
+        c=ALL[kind]('head' if kind!='drone' else 'body').to_translation(); c.z+={'rusher':-2,'drone':0,'shield':4,'boss':16}[kind]; dx={'rusher':60,'drone':70,'shield':-70,'boss':-120}[kind]; n=V((dx,-d,12)); t=(c-V((0,0,h*.04))); L=n.length; snap(f'{st}-close-{kind}',t+n,t,36/2/(h*.62/L)); bloom(f'{st}-close-{kind}') if st=='N' else None
 else:
     FLOOR=-5; J_=json.load(open(f'/tmp/hc/out/{A[3]}.txt')); m=J_['world']; if_=lambda v:V((v[0],v[2],v[1])); hx_,_,hz=J_['hero']; place=lambda x,z:(x*100,z*100)
     bot('rusher',at=place(4.0,-12.9),turn=pi+.32,left=(.5,1.1,.25),right=(1.3,1.6,.35),legs=(.45,.35,-.35,.35),lean=.22,twist=-.3)
@@ -31,4 +31,4 @@ else:
     bpy.ops.mesh.primitive_plane_add(size=20000,location=(0,0,-5)); p=bpy.context.object; p.is_shadow_catcher=True
     R_,U_,F_,P_=[if_(m[i*4:i*4+3]) for i in range(4)]; c=bpy.data.cameras.new('c'); c.sensor_fit='VERTICAL'; c.angle_y=J_['fov']; c.clip_end=1e5; o=bpy.data.objects.new('c',c); sc.collection.objects.link(o); M=Matrix((R_,U_,-F_)).transposed().to_4x4(); M.translation=P_*100; o.matrix_world=M; sc.camera=o; sc.render.filepath=f'{OUT}{st}-street.png'; quiet(lambda:bpy.ops.render.render(write_still=True))
     from PIL import Image as I
-    b=I.open(f'/tmp/hc/out/{A[3]}.png').convert('RGB').resize((1920,1080),3); f=I.open(f'{OUT}{st}-street.png'); hero=b.copy(); b.paste(f,(0,0),f); b.save(f'{OUT}{st}-street-on.png'); print('street',st)
+    b=I.open(f'/tmp/hc/out/{A[3]}.png').convert('RGB').resize((1920,1080),3); f=I.open(f'{OUT}{st}-street.png'); hero=b.copy(); b.paste(f,(0,0),f); b.save(f'{OUT}{st}-street-on.png'); bloom(f'{st}-street-on',.35,.8) if st=='N' else None; print('street',st)

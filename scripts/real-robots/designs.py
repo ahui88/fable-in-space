@@ -143,10 +143,10 @@ def bossA():
         P(f'arm_{s}'); rbox((36,38,40),(97*q,0,206),'char',5); P(f'fore_{s}'); x=98*q; rbox((42,44,46),(x,0,142),'char',5); rbox((47,48,10),(x,0,116),'cream',2); lathe([(0,2.6),(2,2)],(x,-24,116),'brass',(pi/2,0,0)); hand('boss',s,q,x,104,3.0,'dark','steel')
         P(f'leg_{s}'); rbox((36,40,34),(28*q,0,100),'char',5); P(f'shin_{s}'); rbox((36,40,30),(28*q,0,46),'char',5)
 # ═══ B: IN REAL CLOTHES ═══
-def recolor(rgb,tie,gain=1.):
+def recolor(rgb,tie,gain=1.,deep=.7):
     C=lambda h: np.array([int(h[i:i+2],16)/255 for i in(1,3,5)],np.float32)
     def f(a):
-        H,Wd=a.shape[:2]; l=a.mean(2); yy,xx=np.mgrid[0:H,0:Wd]; u,v=xx/Wd*500,yy/H*500; d=l<.13; s=np.median(l[(l>.03)&d]); out=a.copy(); out[d]=np.clip(C(rgb)[None]*((l[d]/s)**.7)[:,None]*gain,0,1)
+        H,Wd=a.shape[:2]; l=a.mean(2); yy,xx=np.mgrid[0:H,0:Wd]; u,v=xx/Wd*500,yy/H*500; d=l<.13; s=np.median(l[(l>.03)&d]); out=a.copy(); out[d]=np.clip(C(rgb)[None]*((l[d]/s)**deep).clip(.45,2.2)[:,None]*gain,0,1)
         k=(v>412)&(u>172)&(u<308); m=l[k&(l>.03)].mean(); out[k]=np.clip(C(tie)[None]*((l[k]/m)**.8)[:,None],0,1)
         t=((abs(u-250)<28)&(v>205)&(v<300)|((v>60)&(v<165)&((abs(u-161)<20)|(abs(u-338)<20))))&~d; out[t]=np.clip((l[t]/.62)**.6*.86,0,1)[:,None]*np.array([1,.985,.95],np.float32); return out
     return f

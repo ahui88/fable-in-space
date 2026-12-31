@@ -27,6 +27,8 @@ import { buildParts, type Shape } from "../people/parts";
 import type { EnemyModels } from "./enemyModels";
 import type { Stickers } from "./stickers";
 import { enemyPose, type EnemyMood, type Pose } from "./enemyPose";
+import { realLook } from "../real/look";
+import { RealRobot } from "../real/robots";
 
 /** What the last boss sits in, stands in, and is. */
 const LEATHER = "#7a2230", WOODEN = "#4a2c1c", BRASS = "#d9a441";
@@ -83,6 +85,12 @@ export class EnemyView {
   private time = Math.random() * 10;
   private step = Math.random();
   private ownMaterials: Material[] = [];
+  /** The lifelike body over this one, once it has arrived. */
+  private real: RealRobot | null = null;
+  private bones: TransformNode | null = null;
+  private wearsPaint: Color3 | null = null;
+  /** What the lifelike body replaces. The last boss keeps his chair. */
+  private covered = new Set<Mesh>();
 
   private skinOf(kind: Kind): PBRMaterial {
     const m = surface("skin", this.scene, { kind, scale: 1.4 });
@@ -94,6 +102,8 @@ export class EnemyView {
   /** Another coat of paint, over the model's own colors. */
   repaint(color: Color3): void {
     this.skin.albedoColor = color;
+    this.wearsPaint = color;
+    this.real?.dye(color);
   }
 
   constructor(
@@ -119,10 +129,12 @@ export class EnemyView {
     if (models.has(model)) {
       const copy = models.copy(model);
       copy.root.parent = this.turner;
+      this.bones = copy.root;
       this.parts = copy.parts;
       for (const [name, part] of this.parts) {
         this.rest.set(name, part.position.clone());
         if (!(part instanceof Mesh)) continue;
+        this.covered.add(part);
         if (name === "eye") {
           part.useVertexColors = false;
           part.material = this.eye;
@@ -169,10 +181,23 @@ export class EnemyView {
       }
     }
 
+    this.dress();
     this.barBack = this.barMesh("barBack", new Color3(0.08, 0.08, 0.12), 0.94, 0.12, false);
     this.bar = this.barMesh("bar", new Color3(1, 0.35, 0.25), 0.9, 0.08, true);
     glow.addExcludedMesh(this.barBack);
     glow.addExcludedMesh(this.bar);
+  }
+
+  /** Puts the lifelike body on, if it is here. */
+  private dress(): void {
+    if (this.real || !this.bones || this.kind === "dummy") return;
+    this.real = RealRobot.dress(this.kind === "chair" ? "boss" : this.kind, this.kind === "chair", this.bones, this.parts, this.eye, this.scene, this.shadows, this.glow);
+    if (this.real && this.wearsPaint) this.real.dye(this.wearsPaint);
+  }
+
+  /** Everything you see of it right now that a hit turns white. */
+  private get skins(): { mesh: Mesh; paint: Material }[] {
+    return this.real ? [...this.body, ...this.real.body] : this.body;
   }
 
   /** Finds where the shot touches the robot, and sticks a label there. The oldest make room. */
@@ -182,7 +207,8 @@ export class EnemyView {
     for (const way of [velocity, center.subtract(start), belly.subtract(start)]) { // a near miss still counts as a hit: then look at the middle, or below
       const ray = new Ray(start, way.normalizeToNew(), 8);
       let best: PickingInfo | null = null;
-      for (const { mesh } of this.body) {
+      const solid = this.real?.isShown ? [...this.real.hits, ...this.body.map((b) => b.mesh).filter((m) => !this.covered.has(m))] : this.body.map((b) => b.mesh);
+      for (const mesh of solid) {
         const hit = mesh.isEnabled() ? ray.intersectsMesh(mesh) : null;
         if (hit?.hit && (!best || hit.distance < best.distance)) best = hit;
       }
@@ -196,7 +222,7 @@ export class EnemyView {
   }
 
   private isByTheEyes(at: Vector3): boolean {
-    const eye = this.parts.get("eye");
+    const eye = this.real?.isShown ? this.real.eyes : this.parts.get("eye");
     if (!(eye instanceof Mesh)) return false;
     const { minimumWorld: a, maximumWorld: b } = eye.getBoundingInfo().boundingBox;
     return Vector3.Distance(at, Vector3.Clamp(at, a, b)) < EYE_ROOM;
@@ -211,6 +237,11 @@ export class EnemyView {
     this.root.position.copyFrom(feet);
     this.tumble(dt, facing, m.tumbles);
     this.move(dt, m);
+    this.dress();
+    if (this.real) {
+      this.real.update(dt, { isShown: realLook.on, health: m.health, isStaggered: m.state === "stagger" });
+      for (const old of this.covered) old.isVisible = !this.real.isShown;
+    }
 
     const heat = m.state === "windup" ? 0.4 + 0.6 * m.windup : m.state === "attack" ? 1 : 0;
     this.eye.emissiveColor = Color3.Lerp(m.raging ? HOT_EYE.scale(0.55) : CALM_EYE, m.attack?.canParry === false ? DANGER_EYE : HOT_EYE, heat);
@@ -225,7 +256,7 @@ export class EnemyView {
     const white = this.flashLeft > 0;
     if (white !== this.isWhite) {
       this.isWhite = white;
-      for (const { mesh, paint } of this.body) {
+      for (const { mesh, paint } of this.skins) {
         mesh.useVertexColors = !white;
         mesh.material = white ? this.flashSkin : paint;
       }
@@ -254,6 +285,7 @@ export class EnemyView {
   }
 
   dispose(): void {
+    this.real?.dispose();
     for (const { mesh } of this.body) {
       this.shadows.removeShadowCaster(mesh);
       this.glow.removeExcludedMesh(mesh);
