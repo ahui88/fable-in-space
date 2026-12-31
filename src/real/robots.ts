@@ -342,7 +342,9 @@ export class RealRobot {
     const shell = this.body[0];
     if (!shell) return;
     const paint = another(this.kit.mats.hard);
-    paint.albedoColor = color.scale(2.4); // it is nearly black without
+    paint.albedoColor = color.scale(2.4);
+    paint.emissiveColor = color.scale(0.2); // the shell is nearly black: paint alone wouldn't show
+    paint.metallic = 0.3;
     this.own.push(paint);
     shell.paint = paint;
     shell.mesh.material = paint;

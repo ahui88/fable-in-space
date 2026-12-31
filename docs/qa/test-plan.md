@@ -816,6 +816,46 @@ Known and accepted: with the casino empty after the "open" ending, its gift shop
 - Lie to customs, then bribe them next time. Which one do you want to do again?
 - Is waiting for payday exciting at all?
 
+### Lifelike robots: machines in real clothes (lifelike preview only) · 2026-12-31 · **first pass failed on the warnings, fixed the same day, second pass: pass with notes, awaiting playtest**
+
+Separate QA pass in two rounds (9d27769, then b43e431), mostly robots held in a pose. No page errors.
+
+Found in round 1 and fixed: the warning eyes were half as large as today's; the officer's eyes sat behind the word COMPLIANCE; a red share price, a red hologram and a yellow triangle looked like warnings; the boss's tie stayed lit while stunned; the Chair looked black, not brown.
+
+How much of the picture changes when an attack is coming, in pixels at 960x540 (hero's camera, 4.4 m behind him):
+
+| | Today | Round 1, day | Round 2, day | Round 2, night |
+|---|---|---|---|---|
+| Boss sweep, red, 6 m | 78 | 32 | 631 | 835 |
+| Boss slam, purple, 6 m | 76 | 31 | 631 | 867 |
+| Officer, 3 m | 31 | 16 | 240 | 510 |
+| Rusher, 3 m | 123 | 46 | 204 | 465 |
+| Drone, 9 m | 229 | 189 | 303 | 511 |
+
+| Check | Result |
+|---|---|
+| Six robots at once (four of them warning), casino, head office | Pass: each warning belongs to one robot, the calm ones stay calm |
+| Key B during a warning, a white flash, a stun | Pass: never two bodies, never none, the warning goes along |
+| New robots in town, ship, casino, head office, painted planet | Pass: drawn from the first frame |
+| Graphics reset | Pass with a note: the old bodies fill in; for more than a minute on the test machine, and it was busy |
+| Bounties, labels, tumbling, flicker | Pass, except the color of drones (below) |
+| 20 waves of eight | Nothing left behind |
+| Eight robots, new against today's | 0.056 ms against 0.028 per frame for their updates; about 95 more draws against 180; 162,000 triangles against 49,000 |
+
+Known:
+- Fixed after this pass: painted drones stayed nearly black. Lucky Seven is pink now.
+- **Low, maybe good:** the warning shows through the back of the head. Today you see nothing from behind.
+- A tab crashed once in the fourth place on Full: the test machine (8 GB, no graphics card) ran out of memory. The next time all places loaded, at half resolution. Not compared with the version before the robots.
+
+Not covered: real frame rate and feel, a whole fight played with a mouse, aiming with the streak in view, the very first robot of a session, how they look when they are destroyed. Run afterwards on the final build, all passed: `robots-test.py` (12), `combat-test.py` (117), `story-test.py` (27), `reset-test.py` (19), unit tests (340).
+
+**Playtest questions for Anthony**
+- Boss: do you know in time whether to parry (red) or get away (purple), without looking at the floor?
+- Is the streak of light a warning, or too much of a laser show with four robots around you?
+- Aim at a robot's head while it warns you. Is the light in the way?
+- A robot behind you, between you and the camera: does the light through its head help, or look wrong?
+- Take the Lucky Seven bounty. Is the pink right?
+
 ### The hero changes with you (lifelike preview only) · 2026-12-30 · **passed with notes, awaiting playtest**
 
 `hero-change-test.py` (14 checks), `combat-test.py` (117), `story-test.py`, `reset-test.py` pass. `touch-test.py` ran out of time on the test machine after two checks; the layout was looked at in pictures. Two checks of `look-test.py` fail in the lifelike version since the light changes with the hour (not new).
