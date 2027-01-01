@@ -22,7 +22,8 @@ export default defineConfig({
   build: {
     outDir: "dist-preview",
     chunkSizeWarningLimit: 20000,
-    assetsInlineLimit: (file, content) => (/\.(glb|hdr)$/.test(file) ? true : /\.bin$/.test(file) ? false : content.length < 7000),
+    // An artifact holds 512 files at most, so small pictures travel inside game.js.
+    assetsInlineLimit: (file, content) => (/\.(glb|hdr)$/.test(file) ? true : /\.bin$/.test(file) ? false : content.length < 30000),
     rolldownOptions: { input: ["index.html"], output: { codeSplitting: false, entryFileNames: "a/game.js", assetFileNames: "a/[name].[ext]" } },
   },
 });
