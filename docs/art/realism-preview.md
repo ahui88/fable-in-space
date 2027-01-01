@@ -154,6 +154,7 @@ Replaces the first set (machines in real clothes, cyberpunk, 2026-12-30; still i
 `scripts/real-people/`: `cast.py` (who plays whom), `build.py` (Blender), `pack.mjs`, `moves.py`, `ground.py`. Publish build: `npx vite build -c vite.preview.config.ts`.
 
 ## Missing before it could go live
-- The dog and the training dummy are today's. Other places have the new people, but not the new light or ground.
+- **The dog stays a cartoon** (Anthony, 2027-01-01: "I like the dog staying cartoonish"). Not missing: decided.
+- The training dummy is today's. Other places have the new people, but not the new light or ground.
 - Passers-by can't be bumped into. Smiles are mild while speaking.
 - About 38 MB more files. Speed on real computers and phones not measured yet. The phone format (ASTC) was only checked with a separate decoder, not on a phone.
