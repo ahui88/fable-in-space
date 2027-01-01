@@ -856,6 +856,59 @@ Not covered: real frame rate and feel, a whole fight played with a mouse, aiming
 - A robot behind you, between you and the camera: does the light through its head help, or look wrong?
 - Take the Lucky Seven bounty. Is the pink right?
 
+### The office cast: robots and aliens (lifelike preview only) · 2026-12-31 · **pass with notes, awaiting playtest**
+
+Separate QA pass (c300a0a). All 12 looks from four sides, at rest, walking, warning, striking and stunned. All six posters with a look of their own taken from the board and fought with real sword swings until paid (by a script, and the hero couldn't be hurt). No page errors.
+
+How much of the picture changes when an attack is coming, in pixels at 960x540. Same pose with and without the warning. Town, hero's camera 4.4 m behind him, robot 6 m in front of him:
+
+| | Red, day | Red, night | Purple, day | Purple, night |
+|---|---|---|---|---|
+| Salesman | 105 | 260 | | |
+| Intern | 144 | 253 | | |
+| HR drone | 441 | 724 | | |
+| Gate | 217 | 398 | | |
+| Crab | 236 | 472 | | |
+| Tortoise | 441 | 744 | | |
+| Beetle | 561 | 874 | | |
+| Deep one | 817 | 1072 | 846 | 1088 |
+| Angler | 557 | 1056 | 611 | 1078 |
+| Toad | 772 | 1073 | 876 | 1110 |
+| Committee | 786 | 1530 | 1040 | 1614 |
+| Chair | 468 | 711 | 544 | 759 |
+
+In the casino, where the walls are purple, with the game's own closer camera: Committee 2730 (purple), today's boss 167.
+
+| Check | Result |
+|---|---|
+| Holes, inside-out or black parts, loose props | Pass, except the sleeves and hems below. The Chair's cushion is whole from the front and from behind |
+| Anything else that shines red, purple or yellow | Pass. The ties (Angler red, Toad yellow, Committee pink) are painted, not lit |
+| What you see against what you can hit | Pass: trunk and head stay inside the radius (the HR drone's lens sticks out 0.1 m). On top, the Beetle's horn is 0.4 m above what you can hit, the Salesman's head 0.2 m. The Crab and the Tortoise were only measured with their shield |
+| Kevins fought right after loading | Pass: two old robots, then two crabs in the middle of the fight, never both and never nobody |
+| Pay | Pass: 90, 120, 60, 120, 220, 240. The Committee again: 120 |
+| Save with the Committee job, load, fight | Pass |
+| The board at 390x844, 844x390, 360x640 | Pass: it scrolls, nothing is cut off, buttons are 42 pixels high |
+| Key B six times in a fight, and during a warning | Pass: the warning goes along |
+| The real graphics crash with the toad present | Pass with a note: the old robot fills in, for almost 5 minutes on the test machine (drawn by hand, 4 frames a second at most) |
+
+Known:
+- **Fixed after this pass** (checked with pictures and `robots-test.py` by the builder): sleeves, trouser hems, and everybody standing 5 cm above the sand. The art doc now describes the Salesman he is.
+- **Low:** the sleeves of all four bosses (Deep one, Toad, Angler, Committee) run on into the left palm and end in white shards. You see it up close.
+- **Low:** the backs of their trouser legs, and the Chair's, end in jagged points.
+- **Low, as today:** from behind, the back of the Chair hides his warning. Everybody else's shows through. A slam has its ring on the floor; a sweep and a charge have nothing.
+- **Low:** everybody stands about 5 cm above the sand. Only seen with the camera near the ground.
+- **Low:** in a small window the preview panel covers the boss's name and part of his health.
+- **Words:** "I heard he only hunts robots" (casino rumor) isn't true anymore. The art doc promises the Salesman a blazer and a hologram with -70%; he has neither.
+
+Not covered: frame rate, feel, a phone with a touch screen, a boss's last moment on screen, the new looks on the office floor and the painted planet.
+
+**Playtest questions for Anthony**
+- Take the Committee's poster. Purple heads, purple hall: do you see the purple warning in time, above all when it charges?
+- The Salesman is red and so are the rocks. At noon, do you see his leap coming?
+- Run around the Chair. Is it fair that his back hides the warning?
+- Land on Overtime, take the Kevins and run to the yard. Do you ever see old robots turn into crabs?
+- The Unpaid Intern cries while you hit him. Funny, or too sad?
+
 ### The hero changes with you (lifelike preview only) · 2026-12-30 · **passed with notes, awaiting playtest**
 
 `hero-change-test.py` (14 checks), `combat-test.py` (117), `story-test.py`, `reset-test.py` pass. `touch-test.py` ran out of time on the test machine after two checks; the layout was looked at in pictures. Two checks of `look-test.py` fail in the lifelike version since the light changes with the hour (not new).

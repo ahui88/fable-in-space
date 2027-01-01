@@ -121,11 +121,11 @@ Replaces the first set (machines in real clothes, cyberpunk, 2026-12-30; still i
 
 | Who | Fights as | Looks like | Joke |
 |---|---|---|---|
-| **The Salesman** | Rusher | Bare android, red blazer, a face that is a screen | The hologram says -70% |
+| **The Salesman** | Rusher | Bare android with a red shell; his face is a card terminal | The receipt keeps coming |
 | **HR drone** | HR drone | Three lenses, rotors, collar and tie | "HR CARES. this is being recorded" |
 | **The gate** | Compliance officer | A walking security scanner: a conveyor for a chest, a shield of light | "have your forms ready" |
 | **The deep one** | Regional Manager | A tentacled alien in pinstripes, headset on, four arms' worth of meetings | Coffee in one of the small hands, a falling chart in the other |
-| **The Chair** | The Chair | Mirror face, no features, a cane, a briefcase of light | He still hasn't got out of his chair |
+| **The Chair** | The Chair | Mirror face, no features, a cane, a briefcase of light | His chair follows him everywhere |
 | **The Intern** | Bounty | Small, two worn tracks, a sad face on a screen | Carries everybody's coffee and files |
 
 | Bounty | Comes as |
@@ -144,6 +144,9 @@ Replaces the first set (machines in real clothes, cyberpunk, 2026-12-30; still i
 - **Paint:** bounties keep the colors they were modeled in. In today's look they are still painted.
 - **Key B** switches to today's robots.
 - **Where:** `src/real/robots.ts`; who plays whom, lights and sizes in `src/config/realRobotData.ts`; models in `scripts/office-cast/`. **Test:** `scripts/robots-test.py`.
+
+- **Tailoring:** `scripts/office-cast/trim.py` cuts sleeves inside the cuff and straightens hems after every export.
+- **Known:** the Chair's tall back hides his warning from behind, as in today's game. Open question: fair, or not?
 
 **Learned:** give a body its own skeleton and let it *copy* the movement. The first set had to fit the old joints to the centimeter. Now a crab and a two-legged security gate can share one set of attacks.
 

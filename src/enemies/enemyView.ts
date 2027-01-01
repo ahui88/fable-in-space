@@ -54,6 +54,8 @@ const CALM_EYE = new Color3(1, 0.75, 0.2);
 const HOT_EYE = new Color3(1, 0.08, 0.04);
 const DANGER_EYE = new Color3(0.75, 0.25, 1);
 const FLASH_TIME = 0.09;
+/** Physics keeps everybody this far above the floor. */
+const HOVER = 0.05;
 /** A label's middle stays this far from the eyes: they are the warning. */
 const EYE_ROOM = 0.13;
 /** Labels on one robot. */
@@ -248,7 +250,10 @@ export class EnemyView {
     if (this.real) {
       this.real.update(dt, { isShown: realLook.on, health: m.health, isStaggered: m.state === "stagger", eyes: this.eye.emissiveColor, warning: heat });
       // The lifelike street isn't flat: feet on the sand, not above it.
-      if (this.real.isShown && this.kind !== "drone" && Math.abs(feet.y) < 0.07) this.root.position.y += ground.height(feet.x, feet.z);
+      if (this.real.isShown && this.kind !== "drone") {
+        this.root.position.y -= HOVER; // these shoes touch the floor
+        if (Math.abs(feet.y) < 0.07) this.root.position.y += ground.height(feet.x, feet.z);
+      }
       for (const old of this.covered) old.isVisible = !this.real.isShown;
     }
     if (this.charge) this.charge.scaling.setAll(m.state === "windup" ? 0.1 + m.windup : 0.001);
