@@ -63,9 +63,9 @@ for i in range(4):
     if i==0: d.ellipse((x+82,y+250,x+118,y+290),fill=(70,40,30)); d.polygon([(x+62,y+380),(x+72,y+300),(x+128,y+300),(x+138,y+380)],fill=(70,40,30)) # somebody looks out
     if i==1: d.rectangle((x+88,y+330,x+112,y+380),fill=(120,60,36)); [d.ellipse((x+70+a,y+282+b,x+98+a,y+310+b),fill=(90,110,50)) for a,b in((0,10),(20,0),(34,14),(14,24))]
     if i==2: d.rectangle((x+94,y+300,x+106,y+380),fill=(110,60,34)); d.polygon([(x+62,y+304),(x+80,y+250),(x+120,y+250),(x+138,y+304)],fill=(255,240,200))
-x,y,w,h=cell('reels',0,400,600,340); d.rectangle((x,y,x+w,y+h),fill=(180,164,134))
+x,y,w,h=cell('reels',0,400,600,340); d.rectangle((x,y,x+w,y+h),fill=(132,118,94))
 for i in range(3):
-    X=x+30+i*188; d.rectangle((X,y+8,X+164,y+h-8),fill=(206,192,160),outline=(60,40,40),width=5); cy=y+h/2; cx=X+82
+    X=x+30+i*188; d.rectangle((X,y+8,X+164,y+h-8),fill=(150,138,112),outline=(60,40,40),width=5); cy=y+h/2; cx=X+82
     for j in(-1,0,1):
         c_=cy+j*148
         if c_<y+40 and j<0 or c_>y+h-40 and j>0: pass

@@ -13,7 +13,7 @@ import { MirrorTexture } from "../core/babylonModels";
 import type { Film } from "../look/film";
 import { cloudy, film as shared } from "../look/skies";
 import { loadBuilt, type Built, type Shine } from "../world/built";
-import type { Casino } from "../world/casino";
+import { CASINO_AT, type Casino } from "../world/casino";
 import type { Lighting, Place } from "../world/place";
 import { realLook } from "./look";
 import { setPeopleDetail } from "./skin";
@@ -33,8 +33,13 @@ export class GoldenExit {
   private readonly mirrored: Mirrored = { texture: null, strength: 0 };
   private readonly shine: Shine;
   private readonly lamps: PointLight[] = [];
+  private readonly arena: PointLight;
   private dice: Mesh[] = [];
   private detail: Film["graphics"] | null = null;
+  /** What the floor does now, for the panel. */
+  get floor(): "reflects" | "doesn't reflect" | "can't reflect on Light graphics" {
+    return this.film.graphics === "light" ? "can't reflect on Light graphics" : this.mirror ? "reflects" : "doesn't reflect";
+  }
   /** The switch in the preview's panel. */
   wantsMirror = true;
 
@@ -49,6 +54,14 @@ export class GoldenExit {
       l.setEnabled(false); // elsewhere they'd take the place of lights that matter
       this.lamps.push(l);
     }
+    const { at, color, range } = LAKE_LIGHT.arena;
+    const l = (this.arena = new PointLight("casino arena", new Vector3(CASINO_AT.x + at[0], at[1], at[2]), scene));
+    l.diffuse = new Color3(...color);
+    l.specular = l.diffuse.scale(0.5);
+    l.range = range;
+    l.intensity = 0;
+    l.renderPriority = 8;
+    l.setEnabled(false);
   }
 
   get isReady(): boolean {
@@ -61,11 +74,11 @@ export class GoldenExit {
   /** @param here where you are, or null on your way */
   update(dt: number, here: Place | null, hero: Vector3, isFighting: boolean): void {
     const isHere = here?.id === "casino";
-    if (isHere) {
-      this.casino = here as Casino;
-      void this.load();
-    }
-    const on = isHere && realLook.on && this.isReady;
+    if (isHere) this.casino = here as Casino;
+    // Already on the ship: or you'd land in today's casino, and see it change
+    if (isHere || here?.id === "ship") void this.load();
+    if (this.isReady && this.casino && this.dice.length === 0) this.dressDice(this.casino);
+    const on = isHere && realLook.on && this.isReady && this.casino !== null;
     if (on !== this.isOn) this.turn(on, isHere);
     if (!on || !this.built) return;
     if (this.detail !== this.film.graphics) this.setDetail();
@@ -74,19 +87,18 @@ export class GoldenExit {
     this.decorate(dt);
   }
 
-  private async load(): Promise<void> {
-    if (this.isAsked || !this.casino) return;
+  /** Start fetching it. Early is good: behind the title screen, if that's where the saved game is, or on the ship. */
+  async load(): Promise<void> {
+    if (this.isAsked) return;
     this.isAsked = true;
     const { scene } = this;
-    const { lake } = this.casino;
     try {
-      const built = await loadBuilt(scene, "casino", lake.origin, LAKE_LIGHT.lamp, () => false, this.film.graphics === "light", this.tint, {
+      const built = await loadBuilt(scene, "casino", CASINO_AT, LAKE_LIGHT.lamp, () => false, this.film.graphics === "light", this.tint, {
         set: "casino", isThin: (p) => p === "leaves", isLamp: (p) => p === "lit", shine: this.shine,
       });
       built.glow.outside.lamps = LAKE_LIGHT.lamps;
       built.glow.outside.sky = LAKE_LIGHT.sky;
-      const water = new Water(scene, lake.origin, this.mirrored);
-      const die = built.parts.get("die") as Mesh;
+      const water = new Water(scene, CASINO_AT, this.mirrored);
       for (const [name, m] of built.parts) {
         if (name.startsWith("bills")) {
           m.computeWorldMatrix(true);
@@ -94,22 +106,32 @@ export class GoldenExit {
         }
         if (name !== "gate" && name !== "die") m.freezeWorldMatrix();
       }
-      this.dice = lake.dice.map((d) => {
-        const copy = die.clone("lifelike die", d);
-        copy.position.setAll(0);
-        copy.setEnabled(false);
-        this.lighting.shadows.addShadowCaster(copy);
-        return copy;
-      });
-      die.setEnabled(false);
+      built.parts.get("die")?.setEnabled(false);
       // Walls and tables have their lamplight in the baked pictures. Only the moon falls on them for real.
-      const mine: AbstractMesh[] = [...built.parts.values(), ...this.dice];
-      for (const l of scene.lights) if (l.name !== "sun") l.excludedMeshes = [...l.excludedMeshes, ...mine];
+      this.keepDark([...built.parts.values()]);
       this.water = water;
       this.built = built;
     } catch (e) {
       console.warn("The lifelike casino didn't load", e);
     }
+  }
+
+  private keepDark(meshes: AbstractMesh[]): void {
+    for (const l of this.scene.lights) if (l.name !== "sun") l.excludedMeshes = [...l.excludedMeshes, ...meshes];
+  }
+
+  /** Today's dice roll; ours only ride along. */
+  private dressDice(casino: Casino): void {
+    const die = this.built?.parts.get("die");
+    if (!die) return;
+    this.dice = casino.lake.dice.map((d) => {
+      const copy = die.clone("lifelike die", d);
+      copy.position.setAll(0);
+      copy.setEnabled(false);
+      this.lighting.shadows.addShadowCaster(copy);
+      return copy;
+    });
+    this.keepDark(this.dice);
   }
 
   private turn(on: boolean, isHere: boolean): void {
@@ -120,7 +142,7 @@ export class GoldenExit {
     built.root.setEnabled(on);
     water?.show(on);
     for (const d of this.dice) d.setEnabled(on);
-    for (const l of this.lamps) l.setEnabled(on);
+    for (const l of [...this.lamps, this.arena]) l.setEnabled(on);
     if (on) {
       this.film.setHalo(LAKE_LIGHT.halo);
       this.lighting.set(LAKE_AIR);
@@ -129,7 +151,7 @@ export class GoldenExit {
       this.setDetail();
       return;
     }
-    for (const l of this.lamps) l.intensity = 0;
+    for (const l of [...this.lamps, this.arena]) l.intensity = 0;
     this.dropMirror();
     this.detail = null;
     this.film.setHalo();
@@ -184,7 +206,9 @@ const isFar = (name: string) => name === "sky" || name.startsWith("violet moon")
     if (Math.abs(ip.exposure - bright) > 0.001) ip.exposure = shared.exposure = bright;
     if (Math.abs(ip.contrast - contrast) > 0.001) ip.contrast = shared.contrast = contrast;
     if (ip.colorCurves) ip.colorCurves.globalSaturation = LAKE_LIGHT.saturation + v.saturation - plain.saturation;
-    const { origin } = (this.casino as Casino).lake;
+    const origin = CASINO_AT;
+    // Comes up as you walk through the gate
+    this.arena.intensity = LAKE_LIGHT.arena.power * Math.min(1, Math.max(0, (hero.z - 17) / 8));
     const near = LAKE_LIGHT.spots.map((p) => ({ p, d: Math.hypot(p[0] + origin.x - hero.x, p[2] + origin.z - hero.z) })).sort((a, b) => a.d - b.d);
     this.lamps.forEach((l, i) => {
       const { p, d } = near[i];

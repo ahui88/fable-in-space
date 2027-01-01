@@ -816,6 +816,51 @@ Known and accepted: with the casino empty after the "open" ending, its gift shop
 - Lie to customs, then bribe them next time. Which one do you want to do again?
 - Is waiting for payday exciting at all?
 
+### The Golden Exit by the lake (lifelike preview only) · 2027-01-01 · **pass with notes, findings fixed, awaiting playtest**
+
+Separate QA pass (2d67d10): about 80 pictures, walks by script, a comparison of what you see with what stops you on a 25 cm grid. The arch does what Anthony asked for: both sides cross over the carpet, and all four steps (tunnel, chase, answer, fish) read as an arch or as water in the air. Everything you use is where it was. No page errors.
+
+| # | Severity | Finding | How to see it | State |
+|---|---|---|---|---|
+| 1 | Medium | On the cliff side of the Pit, robots are hard to see: dark clothes before dark chips and dark rock. A rusher's red warning there covers 60 pixels (today 212), before The House 136 (today 386), at 960x540. Purple warnings are as strong as today's | Stand at (0, 32), robot at (7, 30) | Fixed: a light high over the Pit shows cliffs and robots |
+| 2 | Medium | One jump puts you on top of a pool: you stand in the air 1.6 m up, above 7.7 x 13.5 m of open water. The same above the flower bed (4.9 x 4.9 m, with empty corners). Today only the two small fountains and the middle one do this | Sprint and jump from the carpet to (12, -24.5); from (0, -7) to (0, 1) | Fixed: low rims, and water you wade in |
+| 3 | Medium | A cliff rock pokes through both walls in the north-east corner of the hall, a dark hole from about 2 m up. Today's look has it too, but on a lit wall you notice it | (13.5, 18.5), look at (17, 22) | Fixed: a tower in each far corner |
+| 4 | Medium | A column stands in front of both signs on the gate wall: "YOU ARE A MOST WINNING" and the photograph of the shrimp | (10.5, 19) and (-9, 19), look north | Fixed: the signs hang in front |
+| 5 | Medium | The dice have holes: all eight cut corners are missing, you look through to the floor. Six dice, all in the Pit. Single corners of flower boxes, too | Any die | Fixed |
+| 6 | Medium | The lake look only starts to load once you stand there. First visit, and "Continue" in the casino: today's pink casino, then it changes before your eyes. 236 s here; how long on a real computer isn't known | Save in the casino, reload, Continue | Fixed: it loads on the ship, or behind the title screen |
+| 7 | Low | In the Former Employee's dark, the jets round the Pit stay bright white and compete with his lamps. The House, wheel and gate go dark as they should | K until the Former Employee | Fixed: drawn before the darkness |
+| 8 | Low | One jet (12.3, 39.1) stands inside the pile of red chips, and another (13.1, 37.6) touches it | (9.5, 36), look at the pile | Fixed: two jets less |
+| 9 | Low | Flower boxes and columns on both sides of the gate wall aren't solid: you walk about 0.4 m into them | (-9, 18), walk north | Fixed: solid |
+| 10 | Low | On Light the button says "Floor reflects". It doesn't there, and L does nothing you can see | Settings: Light | Fixed: says "can't reflect on Light graphics" |
+| 11 | Low | The House looks like a blue screen from more than about 10 m; the falling water only shows up close. The red pointer covers part of the HOUSE RULES sign | From the gate | Fixed: wider bands of falling water, sign moved up |
+| 12 | Low | One suitcase of the "open" ending lies in the flower bed. The dog walks through corners (a cypress pot, the covered machines) | (-0.7, -1.3) | Suitcase fixed. The dog: open |
+
+**What it costs** per picture, everything drawn counted (shadows and mirror, too):
+
+| Place and graphics | Lake, mirror on | Lake, mirror off | Today's casino | Town, lifelike |
+|---|---|---|---|---|
+| Full, carpet | 328 draws, 1.36 M triangles | 203, 0.82 M | 314, 1.13 M | 222, 1.48 M |
+| Full, Pit | 316, 1.26 M | 191, 0.72 M | 268, 1.00 M | |
+| Medium, carpet | 253, 1.25 M | 193, 0.82 M | 304, 1.13 M | 216, 1.48 M |
+| Light, carpet | no mirror | 234, 0.99 M | 303, 1.13 M | 215, 1.48 M |
+
+With the mirror it draws fewer triangles than the town, without it fewer than today's casino. Light only saves the mirror here, hardly any triangles. Pictures, worked out and not measured: about 42 MB packed, about 170 MB if a graphics card can't unpack them.
+
+**Checked and fine**
+- Key B 60 times in six places and 8 times in the Former Employee's dark: no leftovers. B in the middle of a pool: you can walk out. Five trips to town and back: same number of textures, meshes and render targets every time. L and Full, Medium, Light: the mirror comes and goes. Save and Continue: the ending, banner and statue are right.
+- Endings: banner, desk sign, guests and luggage for all four. Statue and three billboards: no water or pool rim cuts through them.
+- No spot found where you get stuck (pools, tent, cypresses, desk, shop, machines, behind The House). Nobody stands inside something solid. The rest of what you see and what stops you agrees.
+- Phone-sized view (390x700, Light): looks right without the mirror, and the Pit is easier to read there than on Full.
+
+**Not tested here:** feel, frame rate, flicker while moving (only still pictures), loading time on a real computer, a real phone, a whole fight played by hand in the Pit, the arch in motion. After a crash of the test machine's graphics process (out of memory) the place came back whole, but robots still had their old bodies ten minutes later; the game wasn't running normally then, so this may be the test.
+
+**Regression checks:** jump at a pool and at the flower bed · both gate wall signs · a die up close · a robot on the cliff side of the Pit · Continue in the casino.
+
+**Playtest questions for Anthony**
+- Walk in from the ship and stop halfway: do the crossing jets feel like a gate, and do they make the sign hard to read?
+- Fight in the Pit with your back to The House: do you see the robots in time? Try L on and off.
+- Fly there fresh: do you see the old casino first, and for how long?
+
 ### Lifelike robots: machines in real clothes (lifelike preview only) · 2026-12-31 · **first pass failed on the warnings, fixed the same day, second pass: pass with notes, awaiting playtest**
 
 Separate QA pass in two rounds (9d27769, then b43e431), mostly robots held in a pose. No page errors.

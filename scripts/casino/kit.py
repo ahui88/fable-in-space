@@ -53,6 +53,10 @@ def box(s,p,mat,rot=(0,0,0),cut=.015,step=.9,skip=()):
                         z0,z1=-1+2*t/n,-1+2*(t+1)/n; ps=[q(z0,1),q(z1,1),q(z1,0),q(z0,0)]; ns=[n1,n1,n2,n2]
                         if (Vector(ps[1])-Vector(ps[0])).cross(Vector(ps[2])-Vector(ps[0])).dot(Vector(n1)+Vector(n2))<0: ps=ps[::-1];ns=ns[::-1]
                         emit(ps,ns,mat)
+        if c>.01: # the corners
+            for a in(-1,1):
+                for b in(-1,1):
+                    for d in(-1,1): any(k+'-+'[v>0] in skip for k,v in zip('xyz',(a,b,d))) or emit([(a*h[0],b*(h[1]-c),d*(h[2]-c)),(a*(h[0]-c),b*h[1],d*(h[2]-c)),(a*(h[0]-c),b*(h[1]-c),d*h[2])],[(a,0,0),(0,b,0),(0,0,d)],mat)
 def lathe(prof,p,mat,n=20,rot=(0,0,0),scale=(1,1,1),crease=.7,a0=0,a1=TAU,glow=None,cap=True):
     """Turned on a lathe: prof = [(radius, height)...], from the bottom up."""
     T=Matrix.LocRotScale(Vector(p),Euler(rot),Vector(scale)); M.append(M[-1]@T); k=len(prof); seg=[]

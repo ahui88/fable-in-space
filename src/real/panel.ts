@@ -30,7 +30,7 @@ export class PreviewPanel {
    * @param onTrial he looks different now: show it
    * @param floor the casino's mirror floor: costly, so it has a switch
    */
-  constructor(private readonly day: Day, onRobots: () => void, onBounty: () => void, onStanding: () => void, private readonly standing: () => string, onTrial: () => void, private readonly floor: { isHere: () => boolean; isOn: () => boolean; flip: () => void }) {
+  constructor(private readonly day: Day, onRobots: () => void, onBounty: () => void, onStanding: () => void, private readonly standing: () => string, onTrial: () => void, private readonly floor: { isHere: () => boolean; says: () => string; flip: () => void }) {
     this.pace = day.pace;
     const style = document.createElement("style");
     style.textContent = `#real-panel.fight{max-width:280px}#real-panel.fight>*:not(.bounty):not(.look){display:none}#real-panel{position:fixed;left:50%;top:calc(3px + env(safe-area-inset-top));transform:translateX(-50%);z-index:9;display:flex;gap:10px;align-items:center;padding:3px 10px;border-radius:10px;background:#14100ed0;color:#f3e6d2;font:500 13px/1.2 system-ui,sans-serif;white-space:nowrap}@media (max-width:1640px){#real-panel{left:auto;right:8px;transform:none;flex-wrap:wrap;justify-content:flex-end;gap:5px 8px;max-width:min(620px,calc(100vw - 390px))}}
@@ -97,7 +97,7 @@ export class PreviewPanel {
     if (this.clock.textContent !== text) this.clock.textContent = text;
     if (document.activeElement !== this.slider) this.slider.value = String(this.day.hour);
     const [run, look] = [`<kbd>T</kbd>${this.isRunning ? "Stop the clock" : "Run the clock"}`, `<kbd>B</kbd>${realLook.on ? "Show today's look" : "Show lifelike look"}`];
-    const mirror = this.floor.isHere() ? `<kbd>L</kbd>${this.floor.isOn() ? "Floor reflects" : "Floor doesn't reflect"}` : "";
+    const mirror = this.floor.isHere() ? `<kbd>L</kbd>Floor ${this.floor.says()}` : "";
     if (this.mirror.innerHTML !== mirror) this.mirror.innerHTML = mirror;
     this.mirror.hidden = mirror === "";
     const who = `<kbd>G</kbd>You're ${{ nobody: "a nobody", loved: "loved", feared: "feared" }[this.standing()]}`;

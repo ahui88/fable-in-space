@@ -23,7 +23,9 @@ import { billboard, buildCliffs, buildGate, jobBoard, plinth } from "./miningTow
 import { parkedShip } from "./parkedShip";
 import { random, type Lighting, type Place } from "./place";
 
-const ORIGIN = new Vector3(-600, 0, 0);
+/** Where in the one big world this place is. */
+export const CASINO_AT = new Vector3(-600, 0, 0);
+const ORIGIN = CASINO_AT;
 const GOLD = "#e0b03a", WINE = "#5a1a3a", DARK = "#33224a", CREAM = "#f0e2c8", FELT = "#1f6a4c", PINK = "#ff5fa2", CYAN = "#5fd8ff", LILAC = "#b98cff", BULB = "#ffe2a0";
 const KINDS = { [GOLD]: "metal", [WINE]: "leather", [DARK]: "smooth", [CREAM]: "smooth", [FELT]: "cloth", "#a3213f": "carpet" } as const;
 const NEON: SignStyle = { ink: "#ffe9b0", paper: "#4a1030" };
@@ -45,7 +47,6 @@ export interface Casino extends Place {
   crowd: Extra[];
   /** For the lifelike look (real/goldenExit.ts), which has shapes of its own. */
   lake: {
-    origin: Vector3;
     /** Put today's look away, or bring it back. What you bump into stays, plus the pools. */
     veil: (on: boolean) => void;
     /** How it ended here: which banner hangs. */
@@ -69,7 +70,7 @@ export function buildCasino(scene: Scene, lighting: Lighting): Casino {
       buildFloor(kit);
       buildPit(kit);
     });
-    kit.only("lake", () => LAKE.solids.forEach((s) => kit.solid([...s.size], [...s.at])));
+    kit.only("lake", () => lakeSolids(kit));
     buildDecor(kit);
     buildFame(kit);
   });
@@ -143,7 +144,6 @@ export function buildCasino(scene: Scene, lighting: Lighting): Casino {
       if (visible && ENDINGS.includes(group)) ending = group;
     },
     lake: {
-      origin: ORIGIN,
       ending: () => ending,
       isGateOpen: () => isOpen,
       dice,
@@ -151,6 +151,7 @@ export function buildCasino(scene: Scene, lighting: Lighting): Casino {
         isVeiled = on;
         kit.veil(["today", ...ENDINGS], on);
         kit.show("lake", on);
+        kit.show("ponds", !on);
         for (const m of [...floors, ...features]) m.setEnabled(!on);
         for (const b of bars) b.setEnabled(!on && !isOpen);
         for (const d of dice) d.isVisible = !on;
@@ -175,6 +176,33 @@ export function buildCasino(scene: Scene, lighting: Lighting): Casino {
   };
 }
 
+/** What the lifelike look adds to bump into: rims, flower beds and planters. All of it low enough to hop onto. */
+function lakeSolids(kit: LevelKit): void {
+  const { pools, rim, middle } = LAKE;
+  for (const s of [-1, 1]) {
+    const [w, l] = [pools.width, pools.length];
+    for (const e of [-1, 1]) {
+      kit.solid([w + 0.53, rim, 0.55], [s * pools.x, rim / 2, pools.z + (e * l) / 2]);
+      kit.solid([0.55, rim, l + 0.5], [s * pools.x + (e * w) / 2, rim / 2, pools.z]);
+    }
+    for (const z of [21.45, 22.55]) kit.solid([15.4, 0.44, 0.42], [s * 11.75, 0.22, z]); // along the gate wall
+    for (const z of [21.55, 22.45]) for (let i = 0; i < 6; i++) kit.solid([0.42, 4, 0.42], [s * 11.75 - 7.55 + i * 3.02, 2, z]); // and its columns
+    kit.solid([2.6, 6, 2.6], [s * 16.45, 3, 20.95]); // the corner towers
+    for (let i = 0; i < 3; i++) kit.solid([2, 0.44, 0.44], [s * (7.95 + i * 3.3), 0.22, -15.3]);
+    for (let i = 0; i < 7; i++) kit.solid([0.5, 0.48, 2.4], [s * 16.58, 0.24, -12.9 + i * 5.25]);
+  }
+  // The fountain with the coin: a post, a rim of twelve pieces, four beds
+  kit.solid([0.9, 3.4, 0.9], [0, 1.7, middle.z]);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    kit.solid([0.3, 0.57, 1.1], [Math.cos(a) * middle.basin, 0.285, middle.z + Math.sin(a) * middle.basin], [0, -a, 0]);
+  }
+  for (let k = 0; k < 4; k++) for (let i = 0; i < 3; i++) {
+    const a = (k * Math.PI) / 2 + 0.35 + ((i + 0.5) * 0.87) / 3;
+    kit.solid([0.44, 0.36, 0.78], [Math.cos(a) * middle.beds, 0.18, middle.z + Math.sin(a) * middle.beds], [0, -a, 0]);
+  }
+}
+
 // ── The way in ──────────────────────────────────────────────────────────────
 
 function buildWay(kit: LevelKit): void {
@@ -189,7 +217,7 @@ function buildWay(kit: LevelKit): void {
     for (const [a, b] of [[-29, -25], [-25, -21], [-21, -18]]) kit.box([0.06, 0.08, b - a], [s * 2.6, 0.82, (a + b) / 2], "#a3213f");
     for (const z of [-28, -20.5]) palm(kit, s * 7.6, z);
     // A fountain each side. The water is decorative, the coins are the point.
-    kit.at(s * 11.5, 0, -24.5, 0, () => fountain(kit, 2.4));
+    kit.only("ponds", () => kit.at(s * 11.5, 0, -24.5, 0, () => fountain(kit, 2.4)));
   }
   kit.at(-5.6, 0, -23.4, -0.3, () => jobBoard(kit, NEON));
   kit.at(6.6, 0, -18.8, 0, () => {
@@ -309,12 +337,12 @@ function buildFloor(kit: LevelKit): void {
   table(kit, -4.8, -7.9, false);
   table(kit, 5, -8.6, false);
   // In the middle: the fountain that people throw their last coin into
-  kit.at(0, 0, 1, 0, () => {
+  kit.only("ponds", () => kit.at(0, 0, 1, 0, () => {
     fountain(kit, 2.1);
     kit.tube([1.5, 0.22, 1.5], [0, 2.75, 0], GOLD, [Math.PI / 2, 0.4, 0], 24);
     kit.sign("9", 0.8, 0.8, [-0.045, 2.75, -0.13], POSH, [0, 0.4, 0]);
     kit.tube([0.12, 0.7, 0.12], [0, 1.95, 0], GOLD);
-  });
+  }));
   // Chandeliers hang from nothing. It's cheaper.
   for (const [x, z] of [[-8, 0], [8, 3], [0, 13]]) {
     kit.ring(3.4, 0.1, [x, 6.2, z], GOLD);

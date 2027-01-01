@@ -106,13 +106,15 @@ const FACE_F = `${COMMON}${END} varying vec3 vP; varying vec2 vUV; varying vec3 
       float n = rough(vec2(own * 7.3, fall * 0.42)).r, m = rough(vec2(own * 3.1 + 0.5, fall * 1.9)).g, off = (fract(x) - 0.5) * 2.0 + n * 0.5; float far = smoothstep(0.35, 0.9, fwidth(p.x) * dense), s_ = mix(smoothstep(0.55 + 0.3 * n, 0.0, abs(off)), 0.3, far); // too fine to see: an even gray, or it would shimmer
       strand += s_ * (0.45 + 0.75 * max(0.0, n + 0.35)) * 0.55; thread += n * 0.33; drop += s_ * pow(max(0.0, m * 1.15), 2.0);
     }
+    // From far away you don't see threads, but where more water comes down
+    float veil = rough(vec2(p.x * 0.55, p.y * 0.045 + time * 0.42)).r, clump = max(0.0, rough(vec2(p.x * 0.8 + 0.4, p.y * 0.10 + time * 0.75)).g);
     thread = 0.5 + 0.5 * thread; float sheet = 0.5 + 0.5 * rough(vec2(p.x * 0.09, p.y * 0.05 + time * 0.11)).b;
     vec2 q = p + vec2(rough(vec2(p.y * 0.12 + time * 0.16, time * 0.03)).r * 0.08, (drop - 0.25) * 0.10); float blink = mod(time, 5.3) < 0.16 ? 0.08 : 1.0, look = sin(time * 0.6) * 0.25, talk = 1.0 + max(0.0, sin(time * 2.1)) * 0.25;
     float eyes = box_(q, vec2(-2.0 + look, 5.4), vec2(0.55, 0.75 * blink), 0.05) + box_(q, vec2(2.0 + look, 5.4), vec2(0.55, 0.75 * blink), 0.05);
     float up = max(0.0, abs(q.x) - 1.45); float mouth = smoothstep(0.05, -0.05, abs(q.y - 3.08 - up * 0.62) - 0.17 * talk) * smoothstep(2.48, 2.38, abs(q.x));
     float on = clamp(eyes + mouth, 0.0, 1.0); float glow = exp(-length(vec2(max(0.0, abs(abs(p.x - look) - 2.0) - 0.5), max(0.0, abs(p.y - 5.4) - 0.7))) * 1.5) + 0.8 * exp(-length(vec2(max(0.0, abs(p.x) - 2.2), p.y - 3.15)) * 1.6);
-    float wet = clamp(strand * (0.35 + 0.65 * thread) + 0.5 * drop, 0.0, 1.6); vec3 dark = vec3(0.018, 0.05, 0.13) * (0.5 + 0.9 * sheet) + vec3(0.10, 0.22, 0.5) * wet * (0.18 + 0.34 * sheet);
-    vec3 c = dark + vec3(1.0, 0.56, 0.18) * glow * (0.05 + 0.22 * wet) + vec3(1.0, 0.56, 0.14) * on * (0.42 + 1.9 * wet); c += vec3(0.7, 0.8, 1.0) * drop * (0.25 + 0.5 * sheet);
+    float wet = clamp(strand * (0.35 + 0.65 * thread) + 0.5 * drop, 0.0, 1.6); vec3 dark = vec3(0.018, 0.05, 0.13) * (0.5 + 0.9 * sheet) + vec3(0.10, 0.22, 0.5) * wet * (0.18 + 0.34 * sheet); dark = dark * (0.62 + 0.85 * (0.5 + 0.5 * veil)) + vec3(0.16, 0.26, 0.5) * clump * clump * 1.5;
+    vec3 c = dark + vec3(1.0, 0.56, 0.18) * glow * (0.05 + 0.22 * wet) + vec3(1.0, 0.56, 0.14) * on * (0.42 + 1.9 * wet) * (0.8 + 0.45 * veil + 0.7 * clump); c += vec3(0.7, 0.8, 1.0) * drop * (0.25 + 0.5 * sheet);
     c *= smoothstep(0.0, 0.25, 7.75 - p.y) * 0.6 + 0.4; c += vec3(0.75, 0.8, 1.0) * smoothstep(0.55, 0.0, p.y - 0.5) * (0.12 + 0.35 * max(0.0, drop + 0.3)); // where it splashes
     gl_FragColor = develop(fogged(c, vP), 1.0); }`;
 
@@ -238,7 +240,10 @@ export class Water {
       const mat = new ShaderMaterial(name, scene, { vertexSource, fragmentSource }, { attributes, uniforms: ["world", "viewProjection", "film", "time", "fog", "eye", ...uniforms], samplers: ["cloudy", "mirror"], needAlphaBlending: !isSolid });
       mat.setTexture("cloudy", cloudy(scene));
       mat.backFaceCulling = false;
-      if (!isSolid) mat.disableDepthWrite = true;
+      if (!isSolid) {
+        mat.disableDepthWrite = true;
+        m.alphaIndex = 0; // before the Former Employee's darkness, which has to cover it
+      }
       mat.onBindObservable.add(() => this.bind(mat, uniforms));
       m.material = mat;
       m.position.copyFrom(at);

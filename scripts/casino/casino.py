@@ -43,6 +43,13 @@ def villa(s):
     arch(s*4.7,-16.76,1.2,.62,2.4,(s>0)*3,rim=.06,bars=False); arch(s*4.7,-16.76,4.5,.62,2.0,1,rim=.06,bars=False); lamp((s*4.7,-18.1,.6),'#ffb868',150); lamp((s*3.3,-16,1.2),'#ffb868',40)
 def front():
     for s in(-1,1): villa(s)
+    with part('hall'): # a tower in each far corner, where the cliffs lean in
+        for s in(-1,1):
+            x,y=s*16.45,20.95; box((2.6,2.6,5.7),(x,y,2.85),'stucco',skip=('z-',)); box((2.9,2.9,.28),(x,y,5.75),'stone',cut=.05); box((2.75,2.75,.3),(x,y,.15),'stone',cut=.03,skip=('z-',)); box((2.7,2.7,.14),(x,y,3.9),'stone',cut=.02); lathe([(1.95,0),(1.3,.5),(.6,.95),(.12,1.2),(0,1.5)],(x,y,5.88),'tiles',4,rot=(0,0,PI/4),crease=.2,cap=False); arch(x,y-1.32,1.1,.95,2.2,int(s>0),rim=.07); arch(x-s*1.32,y,1.1,.95,2.2,2,yaw=-s*PI/2,rim=.07); arch(x,y-1.32,4.3,.7,1.1,1,rim=.06,bars=False); arch(x-s*1.32,y,4.3,.7,1.1,0,yaw=-s*PI/2,rim=.06,bars=False); lamp((x-s*2.0,y-2.0,2.4),'#ffb868',60)
+    with part('hall'): # the same wall from inside
+        for s in(-1,1):
+            for i in range(4): column(s*(6.3+i*3.3),-15.38,3.3,.17,10)
+            for i in range(3): x=s*(7.95+i*3.3); arch(x,-15.58,.9,1.5,2.3,(i+(s>0)*2)%4,yaw=PI); [box((.6,.06,1.9),(x+k*1.15,-15.54,1.85),'shutter',cut=.01) for k in(-1,1)]; box((2.0,.42,.42),(x,-15.3,.22),'stone',cut=.03); flowers([(x+u_(-.85,.85),-15.3+u_(-.14,.14),.47+R.random()*.3) for _ in range(20)],i); lamp((x+1.65*s,-14.7,2.6),'#ffb868',44)
     box((8.4,1.2,.6),(0,-16,6.4),'stone',cut=.03); sign('NO REFUNDS  ·  NO CLOCKS  ·  NO WINDOWS',6.6,.5,0,-16.72,5.75); box((6.7,.5,.5),(0,-16.35,5.75),'stone')
     with at(0,-16.3,9.2):
         box((10.9,.36,2.0),(0,.2,0),'clay',cut=.03); [box((11.2,.6,.16),(0,.2,q*1.04),'stone',cut=.03) for q in(-1,1)]; box((11.5,.9,.1),(0,.2,1.17),'tiles',cut=0); [box((.3,.5,.5),(q*4.7,.2,-1.3),'stone') for q in(-1,1)]
@@ -185,7 +192,7 @@ def inside():
         cyl(.26,.03,(1.1,-.75,1.03),'dark',n=16); cyl(.16,.3,(1.1,-.75,1.17),'dark',n=16); ball(.15,(1.75,-.75,1.17),'glass4',12); lamp((0,-1.1,2.6),'#ffb060',70); sign('EXIT THROUGH THE GIFT SHOP',5.2,.7,0,-.12,3.65)
     for p in((-14.8,14.5),(-14.8,.6),(14.8,6),(6.4,19.4),(-6.4,19.4)): plant(*p)
     for s in(-1,1): box((.14,.14,5.4),(s*5,16.6,2.7),'gold'); ball(.13,(s*5,16.6,5.48),'gold',10)
-    sign('COMPLIMENTARY SHRIMP\n(PHOTOGRAPH)',3,.9,-10.5,21.5,2.75); sign('YOU ARE ALMOST WINNING',3.6,.6,10.5,21.5,2.75); lamp((-10.5,20.3,3.4),'#ffd090',30); lamp((10.5,20.3,3.4),'#ffd090',30); lamp((0,15,5.4),'#ffd8a8',60)
+    sign('COMPLIMENTARY SHRIMP\n(PHOTOGRAPH)',3,.9,-10.5,21.16,2.75); sign('YOU ARE ALMOST WINNING',3.6,.6,10.5,21.16,2.75); lamp((-10.5,20.3,3.4),'#ffd090',30); lamp((10.5,20.3,3.4),'#ffd090',30); lamp((0,15,5.4),'#ffd8a8',60)
     for x in(-10,10): lamp((x,-4,5.2),'#ffd8a8',170)
     lamp((0,-9,7.5),'#ffe0b8',420); lamp((-9,14,5),'#ffd8a8',140); lamp((9,16,5),'#ffd8a8',140)
 def endings():
@@ -195,7 +202,7 @@ def endings():
             sign(b,9.4,1.0,0,16.55,4.85,back='deep' if e=='open' else 'wine'); sign(desk,2.6,.5,-16.40,6,2.75,PI/2,back='deep' if e=='open' else 'wine')
             if e=='open':
                 q=random.Random(8)
-                for i in range(14): x,y,a=-9+q.random()*18,-14+q.random()*28,q.random()*3; c=('leather','shutter','red')[i%3]; box((.5,.2,.36),(x,y,.19),c,(0,0,a),cut=.03); box((.16,.03,.05),(x,y,.4),'dark',(0,0,a),cut=.005)
+                for i in range(14): x,y,a=-9+q.random()*18,-14+q.random()*28,q.random()*3; y=y if math.hypot(x,y-1)>3.3 else y-5; c=('leather','shutter','red')[i%3]; box((.5,.2,.36),(x,y,.19),c,(0,0,a),cut=.03); box((.16,.03,.05),(x,y,.4),'dark',(0,0,a),cut=.005)
 # ── the gate and the pit ──
 def gatewall():
     for s in(-1,1):
@@ -234,15 +241,15 @@ def pit():
     box((11.2,.22,.55),(0,45.55,.27),'stone',cut=.04,skip=('z-',)); [box((.22,1.0,.55),(s*5.5,46.1,.27),'stone',cut=.04,skip=('z-',)) for s in(-1,1)]; box((11.0,1.0,.04),(0,46.1,.06),'deep',cut=0); sign('THE HOUSE',4.4,.8,0,46.1,8.52); lamp((0,45.6,1.4),'#70a8ff',60)
     for x,z in((-2,5.4),(2,5.4),(0,3.1)): lamp((x,45.3,z),'#ffbf60',130)
     with at(-11,45.4):
-        box((.4,.4,2.1),(0,.3,1.05),'stone'); box((3.2,1.2,.3),(0,.2,.15),'wine',skip=('z-',)); cyl(2.6,.16,(0,-.2,4.5),'gold',(PI/2,0,0),56,cut=.03); tube([(2.55*math.cos(i/48*TAU),-.33,4.5+2.55*math.sin(i/48*TAU)) for i in range(48)],.05,'gold',True,5); cyl(.24,.2,(0,-.42,4.5),'gold',(PI/2,0,0),20); box((.22,.1,.5),(0,-.45,7.05),'red'); bulbs([(2.55*math.cos(i/32*TAU),-.39,4.5+2.55*math.sin(i/32*TAU)) for i in range(32)],.055); sign('HOUSE RULES',2.6,.5,0,-.2,7.6); lamp((0,-2.4,5),'#ffd090',110)
+        box((.4,.4,2.1),(0,.3,1.05),'stone'); box((3.2,1.2,.3),(0,.2,.15),'wine',skip=('z-',)); cyl(2.6,.16,(0,-.2,4.5),'gold',(PI/2,0,0),56,cut=.03); tube([(2.55*math.cos(i/48*TAU),-.33,4.5+2.55*math.sin(i/48*TAU)) for i in range(48)],.05,'gold',True,5); cyl(.24,.2,(0,-.42,4.5),'gold',(PI/2,0,0),20); box((.22,.1,.5),(0,-.45,7.05),'red'); bulbs([(2.55*math.cos(i/32*TAU),-.39,4.5+2.55*math.sin(i/32*TAU)) for i in range(32)],.055); sign('HOUSE RULES',2.6,.5,0,-.2,7.95); lamp((0,-2.4,5),'#ffd090',110)
     ring(11.65,.05,(0,34,.03),'gold',96,5); ring(4.0,.03,(0,34,.03),'gold',64,5); ring(9.15,.02,(0,34,.03),'gold',80,4)
     for a in range(24): an=a/24*TAU; box((7.6,.03,.02),(7.85*math.cos(an),34+7.85*math.sin(an),.03),'gold',(0,0,an),cut=0,skip=('z-',))
     for a in range(24): an=(a+.5)/24*TAU; 
     for i in range(23): # jets along the edge: the game makes them leap
         a=PI*(.04+.92*i/22); x,y=14.2*math.cos(a),33+12.2*math.sin(a)
-        if abs(x)<6.3 or -13.7<x<-8 or 7<x<15 and y>42: continue
+        if abs(x)<6.3 or -13.7<x<-8 or 7<x<15 and y>42 or math.dist((x,y),(12.8,38.6))<1.7: continue
         cyl(.1,.06,(x,y,.04),'gold',n=12); JETS.append((round(x,2),round(y,2))); lamp((x,y,.9),('#ffc890','#ffa0b8','#a8c8ff')[i%3],60)
-    for a in range(6): an=a/6*TAU+.5; lamp((13.5*math.cos(an),34+11*math.sin(an),5.5),'#ffca88',430)
+    for a in range(6): an=a/6*TAU+.5; lamp((13.5*math.cos(an),34+11*math.sin(an),5.5),'#ffca88',680)
 JETS=[]
 def numbers():
     """Every number on the wheel is 9. In gold, set into the floor."""

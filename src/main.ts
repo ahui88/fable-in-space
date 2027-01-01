@@ -149,7 +149,7 @@ async function start(): Promise<void> {
     director.story.good = { nobody: 75, loved: -75, feared: 0 }[standingOf(director.story.good)];
     viewpoint.settle(director.story.good);
     showBody();
-  }, () => standingOf(director?.story.good ?? 0), () => showBody(), { isHere: () => casino?.isShown ?? false, isOn: () => casino?.wantsMirror ?? false, flip: () => casino?.setMirror(!casino.wantsMirror) });
+  }, () => standingOf(director?.story.good ?? 0), () => showBody(), { isHere: () => casino?.isShown ?? false, says: () => casino?.floor ?? "", flip: () => casino?.setMirror(!casino.wantsMirror) });
   const viewpointColor = () => viewAt(viewpoint.mood).color;
   const casino = places && new GoldenExit(scene, places.lighting, film, viewpointColor);
   const houses = places ? OPEN_HOUSES.map((h) => new House(h, scene, level.shadows, people, viewpointColor, () => {
@@ -775,6 +775,7 @@ async function start(): Promise<void> {
     input.isAtTitle = true;
     hud.setPlaying(true, false);
     const saved = readSave();
+    if ((saved?.story as { planet?: string } | undefined)?.planet === "casino") void casino?.load();
     const old = (saved && StoryState.from(saved.story)) || (playtest && tester());
     menus.showTitle({
       saved: old && { name: old.name, detail: playtest ? "Playtest: your real adventure isn't touched" : `${old.final !== "none" ? FINAL_OBJECTIVES[old.final] : old.trip === "none" ? OBJECTIVES[old.stage].text : TRIP_OBJECTIVES[old.trip]} · ${Math.max(1, Math.round((saved?.played ?? 0) / 60))} min` },

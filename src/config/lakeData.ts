@@ -3,8 +3,6 @@
 // "make the fountains on both sides be an arch shooting over to each other".
 // Meters, from the casino's own middle: x right, y up, z north. Shapes and baked light: scripts/casino/.
 
-type Three = readonly [number, number, number];
-
 export const LAKE = {
   /** The two long pools beside the red carpet. Middle, width and length of the water. */
   pools: { x: 12.2, z: -24, width: 7.2, length: 13, level: 0.46 },
@@ -24,15 +22,14 @@ export const LAKE = {
   /** What the water does, one after the other. Each lasts this long. */
   dance: { seconds: 11, steps: ["tunnel", "chase", "tunnel", "answer", "fish"] as const },
   /** Round the Pit: (x, z), written by scripts/casino/light.py. They leap higher while you fight. */
-  pitJets: [[14.09, 34.53], [13.73, 36.1], [13.14, 37.62], [12.32, 39.06], [11.29, 40.39], [10.07, 41.6], [-7.12, 43.55], [-13.73, 36.1], [-14.09, 34.53]] as const,
+  pitJets: [[14.09, 34.53], [13.73, 36.1], [11.29, 40.39], [10.07, 41.6], [-7.12, 43.55], [-13.73, 36.1], [-14.09, 34.53]] as const,
   pitHeight: { calm: 1.5, fight: 4.2 },
   /** The House is a face in falling water. */
   face: { z: 46.5, width: 10.6, bottom: 0.5, top: 7.75 },
-  /** What the lifelike look adds to bump into: middle and size. */
-  solids: [
-    { at: [12.2, 0.8, -24], size: [7.7, 1.6, 13.5] }, { at: [-12.2, 0.8, -24], size: [7.7, 1.6, 13.5] },
-    { at: [0, 0.8, 1], size: [4.9, 1.6, 4.9] },
-  ] as readonly { at: Three; size: Three }[],
+  /** The rims you can hop over. Inside, the water comes to your knees. */
+  rim: 0.62,
+  /** The fountain in the middle of the casino: its basin, and the flower beds around it. */
+  middle: { z: 1, basin: 1.98, beds: 2.5 },
 };
 
 /** The air by the lake: a violet night, and warm light from every window. */
@@ -63,4 +60,6 @@ export const LAKE_LIGHT = {
     [-3.8, 4.6, 20.6, 24], [3.8, 4.6, 23.4, 24], [-9, 5, 30, 34], [9, 5, 30, 34], [0, 5, 34, 30], [-10, 5, 40, 34], [10, 5, 40, 34], [0, 4.4, 43.5, 46],
   ] as readonly (readonly [number, number, number, number])[],
   range: 10,
+  /** High over the Pit: it shows the cliffs, and whoever stands in front of them. */
+  arena: { at: [0, 11, 33], power: 1400, range: 46, color: [1, 0.8, 0.62] } as const,
 };
