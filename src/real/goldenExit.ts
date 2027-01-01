@@ -46,6 +46,7 @@ export class GoldenExit {
       l.range = LAKE_LIGHT.range;
       l.intensity = 0;
       l.renderPriority = 9;
+      l.setEnabled(false); // elsewhere they'd take the place of lights that matter
       this.lamps.push(l);
     }
   }
@@ -119,6 +120,7 @@ export class GoldenExit {
     built.root.setEnabled(on);
     water?.show(on);
     for (const d of this.dice) d.setEnabled(on);
+    for (const l of this.lamps) l.setEnabled(on);
     if (on) {
       this.film.setHalo(LAKE_LIGHT.halo);
       this.lighting.set(LAKE_AIR);
