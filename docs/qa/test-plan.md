@@ -856,6 +856,41 @@ Not covered: real frame rate and feel, a whole fight played with a mouse, aiming
 - A robot behind you, between you and the camera: does the light through its head help, or look wrong?
 - Take the Lucky Seven bounty. Is the pink right?
 
+### Six bounties with a trick each (lifelike preview only) · 2026-12-31 · **pass with notes: 1 high and 3 medium findings open, awaiting playtest**
+
+Separate QA pass (ab6a0ff). A bot with real key and mouse events, 270 ms reaction time and shaky aim played every fight with the starting kit and 100 health. It knew the trick.
+
+| Who | Time to win | Damage taken | Openings | If you don't do the trick |
+|---|---|---|---|---|
+| Kevins | 21-31 s | 0-12 | 3-4 | Standing still: knocked out after 47 s. Running in circles: 61 s, 108 s, not in 180 s |
+| Gary | 54-83 s waiting, 39-43 s feeding him receipts | 0-64 | 3-4 | Parrying only once he moves: not in 180 s |
+| Tiny | 34-57 s | 0-20 | 3-5 | |
+| Former Employee | 45-65 s | 0-48 | 4-5 | Hitting lamps at random: 59-66 s |
+| Pit Boss | 68-127 s | 0-148 | 6-9 | Walking aside without a roll: not in 180 s |
+| Committee | 41-69 s | 0-44 | 4 | Aiming at the body: not in 180 s |
+
+| # | Severity | Finding | State |
+|---|---|---|---|
+| 1 | High | In the dark, the orange "where are they" marker with the distance hangs over the real Former Employee for 40 of 45 dark seconds (`lostFoes` in `director.ts`: 7 s without health changing). It also covers the Committee's heads | Open in ab6a0ff |
+| 2 | Medium | The Kevins do nothing at all while you stand in a yard corner or behind the north-west container (10 of 153 spots, 50 s without a charge or a bash). Breaks "within 12 s" | Open in ab6a0ff |
+| 3 | Medium | Gary's spin: his red eyes go into the shell with him, so the warning can't be seen, worst at night | Open in ab6a0ff |
+| 4 | Medium | The Pit Boss takes 6-9 openings instead of 3-4: half of each 3.5 s goes into walking to him | Open in ab6a0ff |
+| 5 | Low | The Kevins are over in 21-31 s | Open in ab6a0ff |
+| 6 | Low | A Gravity Well on the Kevins while they lie open opens them again when it lets go: `heldTogether` is checked before `isOpen` in `kevins.ts` | Open in ab6a0ff |
+| 7 | Low | Words: the poster says the other Kevin never signs, the label says APPROVED. Nan's first hint for Gary advises the slower way | Open in ab6a0ff |
+
+Fixes for most of these appeared in the working tree while this pass was running. **Nothing in this section was tested with them:** the build under test was ab6a0ff.
+
+**Checked and fine:** nothing hurts a closed one (60 s of all upgrades, five blasters, Gravity Well, interns, plunge blast, parachute blast and two house rules, each of the six three times). Knocked out, K, or won in 17 different phases: no dark, lamps, wings, ring or tongue left, gate open, the next fight at full health. Tiny shot down beside eight piles of chips gets off by himself. Committee from the poster to the pay, save and load. Key B in all six. Page errors: none.
+
+**Regression checks:** marker in the dark · Kevins with the hero in all four corners · Gary's warning at 23:00 · a well on opened Kevins.
+
+**Changed after this pass** (by the builder, rechecked with the tester's own bot and `trick-test.py`, not by a second separate pass): bugs 1 to 8.
+- The marker stays away. The Kevins charge within 7 s in the corners that failed before, have 200 health each and take 23 to 38 s with the trick known. A Gravity Well no longer opens them twice.
+- Gary spins slower, with a red ring that flashes before he arrives: a bot that only reacts to the flash won 5 of 5 (67 to 87 s, 20 to 46 damage). Before: never.
+- Pit Boss 60 to 72 s, 5 to 6 openings (before 6 to 9). Former Employee: looking 43 to 66 s, guessing 60 to 79 s. Committee 44 to 50 s.
+- Wrong lamps are replaced, heads and wings no longer flash the whole body, and during a fight the preview panel shrinks to two buttons.
+
 ### The office cast: robots and aliens (lifelike preview only) · 2026-12-31 · **pass with notes, awaiting playtest**
 
 Separate QA pass (c300a0a). All 12 looks from four sides, at rest, walking, warning, striking and stunned. All six posters with a look of their own taken from the board and fought with real sword swings until paid (by a script, and the hero couldn't be hurt). No page errors.

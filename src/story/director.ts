@@ -1236,7 +1236,7 @@ export class Director {
 
   private get lostFoes(): StoryInfo["marks"] {
     const { world, hero } = this.s;
-    if (this.sinceContact < 7 || world.foesLeft > 2) return [];
+    if (this.sinceContact < 7 || world.foesLeft > 2 || world.trick) return []; // somebody with a trick isn't lost, only hard to hurt
     return world.enemies.map((e) => ({ at: e.center.add(new Vector3(0, 1, 0)), meters: Vector3.Distance(e.position, hero.position) }));
   }
 

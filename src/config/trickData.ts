@@ -54,14 +54,14 @@ const NOTHING: Pick<EnemyData, "phaseTwo" | "shield"> = { phaseTwo: undefined, s
 
 export const TRICKS: Record<TrickId, TrickData> = {
   kevins: {
-    enemy: { ...NOTHING, health: 150, speed: 5, turnSpeed: 9, attacks: [{ ...MELEE, name: "bash", to: 2.3, windup: 0.7, active: 0.2, recovery: 0.9, cooldown: 2.5, damage: 12, lungeSpeed: 6, reach: 1.6, arc: 100, leadTime: 0.1 }] },
+    enemy: { ...NOTHING, health: 200, speed: 5, turnSpeed: 9, attacks: [{ ...MELEE, name: "bash", to: 2.3, windup: 0.7, active: 0.2, recovery: 0.9, cooldown: 2.5, damage: 12, lungeSpeed: 6, reach: 1.6, arc: 100, leadTime: 0.1 }] },
     open: 4, closed: "APPROVED", opened: "APPEAL GRANTED",
     hints: ["They only hold up because each one signs for the other, love. Two people that busy never look where they're going.", "Stand between the crabs. When they both come at you, step aside. Let them meet."],
   },
   gary: {
     enemy: { ...NOTHING, health: 330, heavyweight: true, speed: 2.8, turnSpeed: 2.6, attacks: [{ ...MELEE, name: "bash", to: 2.9, windup: 0.8, active: 0.2, recovery: 1, cooldown: 1.6, damage: 20, lungeSpeed: 5, reach: 2.4, arc: 110, leadTime: 0.1 }] },
     open: 5, closed: "FILED", opened: "AUDITED",
-    hints: ["Every time you hit that shell he writes it down. I'd stop giving him things to write.", "Wait until he spins at you with red eyes, and parry him. A tortoise on his back is just a bowl."],
+    hints: ["He writes down everything you do to that shell. Sooner or later he'll want to settle the bill in person, and he'll be dizzy.", "Wait until he spins at you with red eyes, and parry him. A tortoise on his back is just a bowl."],
   },
   tiny: {
     enemy: { ...NOTHING, health: 300, heavyweight: true, speed: 4.6, turnSpeed: 6, attacks: [{ ...MELEE, name: "leap", to: 3.4, windup: 0.65, active: 0.2, recovery: 0.9, cooldown: 1, damage: 20, lungeSpeed: 9, reach: 2, arc: 100 }] },
@@ -75,7 +75,7 @@ export const TRICKS: Record<TrickId, TrickData> = {
   },
   toad: {
     enemy: { ...NOTHING, health: 340, speed: 3.2, attacks: [{ ...PURPLE, name: "slam", to: 4.4, windup: 1.05, active: 0.1, recovery: 1.3, cooldown: 2.2, damage: 26, lungeSpeed: 0, reach: 0, arc: 0, leadTime: 0, shockwave: 5 }] },
-    open: 3.5, closed: "BOUNCED", opened: "SPEECHLESS",
+    open: 4.5, closed: "BOUNCED", opened: "SPEECHLESS",
     hints: ["Nothing gets through that belly. But he does like to stick his tongue out at people.", "Roll out of the way of his tongue. It sticks to the floor. Then cut it, love. I'll look away."],
   },
   committee: {
@@ -99,9 +99,13 @@ export const GARY = {
   /** He spins after this long, even without a single receipt. */
   patience: 10,
   /** Speed of the spin, and how much each receipt adds to it and to the damage. */
-  speed: 9, faster: 1.1, harder: 2, homing: 1.1,
+  speed: 7.5, faster: 0.7, harder: 2, homing: 1.1,
+  /** This long before he arrives, his eyes flash and it ticks: now. */
+  cue: 0.4,
 };
 export const TINY = { ground: 4.5, rise: 0.9, hover: 2.8, shadow: 1.1, height: 3.3, keep: 6.5, shots: 4, diveSpeed: 26, rest: 1.1 };
-export const EMPLOYEE = { light: 4, dark: 13, lamps: 3, lampsLate: 5, ring: 6, drift: 0.16, biteEvery: 5.2, lampSize: 0.55 };
-export const TOAD = { every: 5.5, reach: 9, width: 0.6, stuck: 1.6, pull: 15, back: 6, belch: 0.9, appetite: 5.5 };
+export const EMPLOYEE = { light: 4, dark: 13, lamps: 3, lampsLate: 5, ring: 6, drift: 0.16, biteEvery: 5.2, lampSize: 0.55,
+  /** He bites harder when you've just broken one of his lamps, and hangs up another. */
+  wrong: 6, again: 1.6 };
+export const TOAD = { every: 5.5, reach: 9, width: 0.6, stuck: 1.9, pull: 15, back: 6, belch: 0.9, appetite: 5.5 };
 export const COMMITTEE = { shots: 3, sleep: 10, sleepLate: 8, majority: 3, headSize: 0.3 };

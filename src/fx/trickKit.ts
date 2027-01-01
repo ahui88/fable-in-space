@@ -145,6 +145,33 @@ export class Receipts {
   }
 }
 
+/** Around a spinning shell: red, because you can parry it. His eyes are inside. */
+export class SpinRim {
+  private readonly rims: Mesh[];
+  private readonly paint: StandardMaterial;
+  constructor(kit: TrickKit) {
+    this.paint = kit.keep(new StandardMaterial("spin rim", kit.scene));
+    this.paint.disableLighting = true;
+    this.rims = [1, 1.28].map((size) => {
+      const r = kit.keep(MeshBuilder.CreateTorus("spin rim", { diameter: 2.1 * size, thickness: size === 1 ? 0.09 : 0.035, tessellation: 44 }, kit.scene));
+      r.material = this.paint;
+      r.setEnabled(false);
+      return r;
+    });
+  }
+  /** @param heat 0: none. 1: here he comes. 2: now! */
+  update(at: Vector3, heat: number, time: number): void {
+    const now = heat >= 1.5;
+    this.paint.emissiveColor.set(now ? 1.7 : 0.95, now ? 0.2 : 0.07, now ? 0.12 : 0.04);
+    this.rims.forEach((r, i) => {
+      r.setEnabled(heat > 0.05 && (i === 0 || heat >= 1));
+      r.position.copyFrom(at);
+      r.scaling.setAll(Math.min(1, heat) * (now ? 1.12 : 1) * (1 + 0.04 * Math.sin(time * 24)));
+      r.rotation.set(0.12 * Math.sin(time * 9 + i), 0, 0.12 * Math.cos(time * 9 + i));
+    });
+  }
+}
+
 /** Four thin wings, and the two lids they live under. */
 export class Wings {
   private readonly all: TransformNode;
@@ -286,7 +313,7 @@ export function softLight(kit: TrickKit): PaintedTexture {
   const t = new PaintedTexture("lamplight", 64, kit.scene, false);
   const c = t.getContext() as CanvasRenderingContext2D;
   const g = c.createRadialGradient(32, 32, 1, 32, 32, 31);
-  for (const [at, a] of [[0, 1], [0.1, 0.5], [0.25, 0.16], [0.5, 0.035], [0.8, 0.004], [1, 0]]) g.addColorStop(at, `rgba(255,255,255,${a})`);
+  for (const [at, a] of [[0, 1], [0.12, 0.62], [0.3, 0.26], [0.55, 0.075], [0.85, 0.008], [1, 0]]) g.addColorStop(at, `rgba(255,255,255,${a})`);
   c.fillStyle = g;
   c.fillRect(0, 0, 64, 64);
   t.update();
@@ -325,7 +352,7 @@ export class Lamp {
     through(MeshBuilder.CreateSphere("bulb", { diameter: 0.17, segments: 10 }, scene), this.bulb).position.y = -0.06;
     const arm = through(MeshBuilder.CreateTube("arm", { path: [[0, 0.16, 0], [0, 0.34, -0.1], [0, 0.3, -0.36], [0, 0.02, -0.52]].map(([x, y, z]) => new Vector3(x, y, z)), radius: 0.018, tessellation: 6 }, scene), green);
     arm.metadata = { dark: true };
-    this.glow = through(MeshBuilder.CreatePlane("lamplight", { size: 1.5 }, scene), late(new Color3(0.9, 0.68, 0.32)));
+    this.glow = through(MeshBuilder.CreatePlane("lamplight", { size: 2 }, scene), late(new Color3(0.9, 0.68, 0.32)));
     const g = this.glow.material as StandardMaterial;
     g.opacityTexture = halo;
     g.forceDepthWrite = false;
@@ -333,6 +360,7 @@ export class Lamp {
     g.alphaMode = 1;
     this.glow.billboardMode = 7;
     this.glow.metadata = { dark: true };
+    this.root.scaling.setAll(1.25);
     this.show(false);
   }
   show(on: boolean): void {

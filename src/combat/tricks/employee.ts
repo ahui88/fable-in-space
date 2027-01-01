@@ -27,6 +27,9 @@ export class Employee extends Trick {
   private turn = 0;
   private way = 1;
   private nervous = 0;
+  /** Seconds his own lamp has been out of sight. That wouldn't be fair. */
+  private unseen = 0;
+  private untilNew = 0;
   private readonly dark: Dark;
   private readonly mine: Lamp;
   private readonly decoys: Decoy[];
@@ -56,6 +59,14 @@ export class Employee extends Trick {
     }
     if (this.left <= 0 && state === "chase") return this.lightsOn();
     this.turn += this.way * EMPLOYEE.drift * dt;
+    const sees = this.w.rays.isClear(this.w.heroFeet.add(new Vector3(0, 1.5, 0)), e.spot("head", ...LURE), LAYER.world);
+    this.unseen = sees ? 0 : this.unseen + dt;
+    if (this.unseen > 1) {
+      this.unseen = -1.5;
+      this.turn += Math.PI / 3;
+    }
+    // There's always another lamp where that one came from.
+    if (this.untilNew > 0 && (this.untilNew -= dt) <= 0) this.hangUp(1);
     // He and the lamps share one circle around the hero, evenly spread.
     const lit = this.decoys.filter((d) => d.on);
     const spots = this.decoys.length + 1;
@@ -88,14 +99,19 @@ export class Employee extends Trick {
     this.untilBite = EMPLOYEE.biteEvery;
     this.way = Math.random() < 0.5 ? 1 : -1;
     this.turn = yawTo(this.w.heroFeet, e.position);
-    // Never the same lamps on the same sides of him.
-    const order = this.decoys.map((_, i) => i).sort(() => Math.random() - 0.5);
-    const many = (this.isLate(e) ? EMPLOYEE.lampsLate : EMPLOYEE.lamps) - 1;
-    this.decoys.forEach((d, i) => {
-      d.on = order.indexOf(i) < many;
-      d.at.copyFrom(this.place(i + 1, this.decoys.length + 1));
-    });
+    this.unseen = this.untilNew = 0;
+    for (const d of this.decoys) d.on = false;
+    this.hangUp((this.isLate(e) ? EMPLOYEE.lampsLate : EMPLOYEE.lamps) - 1);
     this.w.sound("well");
+  }
+
+  /** Never the same lamps on the same sides of him. */
+  private hangUp(many: number): void {
+    const free = this.decoys.filter((d) => !d.on).sort(() => Math.random() - 0.5);
+    for (const d of free.slice(0, many)) {
+      d.on = true;
+      d.at.copyFrom(this.place(this.decoys.indexOf(d) + 1, this.decoys.length + 1));
+    }
   }
 
   private lightsOn(): void {
@@ -105,9 +121,9 @@ export class Employee extends Trick {
     this.w.sound("wellReady");
   }
 
-  private bite(e: Enemy, windup = MOVES.bite.windup): void {
+  private bite(e: Enemy, windup = MOVES.bite.windup, extra = 0): void {
     this.untilBite = EMPLOYEE.biteEvery;
-    e.orders = { attack: { ...MOVES.bite, windup } };
+    e.orders = { attack: { ...MOVES.bite, windup, damage: MOVES.bite.damage + extra } };
     this.w.sound("bark");
   }
 
@@ -134,7 +150,8 @@ export class Employee extends Trick {
     this.w.fx.burst(at, WARM, 14, 7);
     this.w.sound("clang");
     this.w.word(at, "JUST A LAMP");
-    if (e && e.brain.state === "chase") this.bite(e, 0.7);
+    if (e && e.brain.state === "chase") this.bite(e, 0.7, EMPLOYEE.wrong);
+    this.untilNew = EMPLOYEE.again;
   }
 
   private bulbOf(d: Decoy): Vector3 {

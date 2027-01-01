@@ -124,7 +124,6 @@ export class Tiny extends Trick {
     this.shots += hit.how === "blade" ? 2 : hit.worth;
     this.w.sound("hit");
     this.w.fx.burst(e.center.addInPlaceFromFloats(0, 0.5, 0), new Color3(0.62, 0.8, 0.72), 6, 5);
-    e.flash();
     if (this.shots < TINY.shots - 1e-6) {
       this.w.word(e.center.addInPlaceFromFloats(0, e.data.height / 2 + 0.2, 0), "OW, MY WINGS");
       return false;

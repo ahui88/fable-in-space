@@ -5,7 +5,7 @@ import type { AttackData } from "../../config/combatData";
 import { GARY, MOVES } from "../../config/trickData";
 import { Color3, Vector3 } from "../../core/babylon";
 import type { Enemy } from "../../enemies/enemy";
-import { Receipts } from "../../fx/trickKit";
+import { Receipts, SpinRim } from "../../fx/trickKit";
 import { angleBetween, flatDistance, yawTo } from "../targeting";
 import { heading, Trick, type TrickHit, type TrickWorld } from "./trick";
 
@@ -13,13 +13,16 @@ export class Gary extends Trick {
   private receipts = 0;
   private since = 0;
   private lastFiled = -1;
-  private spin: { yaw: number; bounces: number; last: Vector3; stuck: number } | null = null;
+  private spin: { yaw: number; bounces: number; last: Vector3; stuck: number; cued: boolean } | null = null;
   private asked = false;
+  private cuedEarly = false;
   private readonly papers: Receipts;
+  private readonly rim: SpinRim;
 
   constructor(w: TrickWorld, ones: Enemy[]) {
     super("gary", w, ones);
     this.papers = new Receipts(this.kit, ones[0].anchor, GARY.receipts);
+    this.rim = new SpinRim(this.kit);
   }
 
   protected think(dt: number): void {
@@ -29,6 +32,11 @@ export class Gary extends Trick {
     if (this.asked) {
       if (state === "windup") e.orders = { attack: null };
       if (state === "windup" && e.brain.seconds > 0.25) e.act = "spin";
+      // Right in front of him there's no way to travel: then the end of the windup is the sign.
+      if (state === "windup" && !this.cuedEarly && flatDistance(e.position, this.w.heroFeet) < 4 && e.brain.seconds > MOVES.spin.windup - GARY.cue + 0.06) {
+        this.cuedEarly = true;
+        this.cue(e);
+      }
       if (state === "attack" && this.spin) this.roll(e, dt);
       if (state === "recover" || (state === "chase" && e.orders.attack === null)) this.stop(e);
       return;
@@ -38,12 +46,13 @@ export class Gary extends Trick {
     const due = this.receipts >= GARY.receipts || this.since > GARY.patience;
     if (!due || state !== "chase" || this.w.heroIsDown || flatDistance(e.position, this.w.heroFeet) > 14) return;
     this.asked = true;
+    if (this.receipts < GARY.receipts) this.w.word(e.center.addInPlaceFromFloats(0, e.data.height / 2 + 0.2, 0), "PAYBACK TIME");
     e.orders = { attack: { ...MOVES.spin, damage: MOVES.spin.damage + this.receipts * GARY.harder } };
   }
 
   attackBegan(e: Enemy, a: AttackData): boolean {
     if (a.name !== "spin") return false;
-    this.spin = { yaw: yawTo(e.position, this.w.heroFeet), bounces: this.isLate(e) ? 1 : 0, last: e.position.clone(), stuck: 0 };
+    this.spin = { yaw: yawTo(e.position, this.w.heroFeet), bounces: this.isLate(e) ? 1 : 0, last: e.position.clone(), stuck: 0, cued: this.cuedEarly };
     return true;
   }
 
@@ -61,7 +70,10 @@ export class Gary extends Trick {
       if (s.bounces-- <= 0) return e.brain.finish();
       s.yaw = yawTo(e.position, this.w.heroFeet);
       s.stuck = -0.15;
+      s.cued = false;
     }
+    const arrives = (flatDistance(e.position, this.w.heroFeet) - MOVES.spin.reach - 0.4) / speed;
+    if (!s.cued && arrives < GARY.cue) this.cue(e);
     const goal = yawTo(e.position, this.w.heroFeet);
     const off = angleBetween(s.yaw, goal);
     const left = Math.sin(goal - s.yaw) > 0 ? 1 : -1;
@@ -69,8 +81,15 @@ export class Gary extends Trick {
     e.orders = { attack: null, drive: heading(s.yaw).scale(speed).addInPlaceFromFloats(0, -1, 0) };
   }
 
+  /** Now! */
+  private cue(e: Enemy): void {
+    if (this.spin) this.spin.cued = true;
+    this.w.sound("warning");
+    this.w.fx.blast(e.center, 1.5, new Color3(1, 0.15, 0.08));
+  }
+
   private stop(e: Enemy): void {
-    this.asked = false;
+    this.asked = this.cuedEarly = false;
     this.spin = null;
     this.since = 0;
     this.receipts = 0;
@@ -106,5 +125,9 @@ export class Gary extends Trick {
 
   protected draw(): void {
     this.papers.show(this.receipts);
+    const e = this.ones[0];
+    if (!e) return this.rim.update(Vector3.Zero(), 0, 0);
+    const coming = this.asked && e.act === "spin" ? (this.spin?.cued || this.cuedEarly ? 2 : this.spin ? 1 : Math.min(1, e.brain.seconds / MOVES.spin.windup)) : 0;
+    this.rim.update(e.position.add(new Vector3(0, 0.95, 0)), coming, this.time);
   }
 }

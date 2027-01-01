@@ -39,9 +39,10 @@ export class Kevins extends Trick {
       return;
     }
     const held = a.caughtTicks > 0 && b.caughtTicks > 0;
+    if (this.isOpen(a) || this.isOpen(b)) return void (this.heldTogether = false);
     if (this.heldTogether && !held) this.crash(a, b);
     this.heldTogether = held;
-    if (held || this.isOpen(a) || this.isOpen(b)) return;
+    if (held) return;
 
     if (this.charging) {
       const [x, y] = [a.brain, b.brain];
@@ -68,13 +69,15 @@ export class Kevins extends Trick {
     this.ones.forEach((k, i) => {
       k.orders.goTo = spots?.[i];
       // Too close to ignore: a little paperwork first.
-      k.orders.attack = flatDistance(k.position, this.w.heroFeet) < 2.3 && this.rest <= 0 && this.waited < 3 ? undefined : null;
+      k.orders.attack = flatDistance(k.position, this.w.heroFeet) < 2.3 && this.rest <= 0 && (this.waited < 3 || (this.waited > 12 && this.waited % 6 < 3)) ? undefined : null;
     });
     if (this.rest > 0 || this.w.heroIsDown || a.brain.state !== "chase" || b.brain.state !== "chase") return;
     const feet = this.w.heroFeet;
     const apart = angleBetween(yawTo(feet, a.position), yawTo(feet, b.position));
-    const near = this.ones.every((k) => flatDistance(k.position, feet) < 9 && flatDistance(k.position, feet) > 4);
-    const enough = this.waited > KEVINS.waitAtMost ? 0.9 : 2.5;
+    // In a corner there's no room for both sides. Then they make do with what there is.
+    const late = this.waited > KEVINS.waitAtMost;
+    const near = this.ones.every((k) => flatDistance(k.position, feet) < 9 && flatDistance(k.position, feet) > (late ? 2.4 : 4));
+    const enough = late ? 0.5 : 2.5;
     if (!near || apart < enough) return;
     this.charging = true;
     this.began = this.time;
@@ -94,11 +97,11 @@ export class Kevins extends Trick {
     };
     let best: [Vector3, Vector3] | null = null;
     let least = Infinity;
-    for (let i = 0; i < 16; i++) {
-      const yaw = (i * Math.PI) / 8;
-      const [p, q] = [room(yaw), room(yaw + Math.PI)];
-      const short = KEVINS.stand * 2 - flatDistance(p, q);
-      const cost = flatDistance(a.position, p) + flatDistance(b.position, q) + short * 4;
+    const all = Array.from({ length: 16 }, (_, i) => room((i * Math.PI) / 8));
+    for (let i = 0; i < 16; i++) for (const apart of [8, 7, 9, 5, 11, 3, 13]) {
+      const [p, q] = [all[i], all[(i + apart) % 16]];
+      const short = [p, q].reduce((n, x) => n + KEVINS.stand - flatDistance(feet, x), 0);
+      const cost = flatDistance(a.position, p) + flatDistance(b.position, q) + short * 4 + Math.abs(8 - apart) * 3;
       if (cost < least) [least, best] = [cost, [p, q]];
     }
     return best;

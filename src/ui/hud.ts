@@ -106,7 +106,7 @@ export class Hud {
         #hud .announce span { font-size: 15px; display: block; max-width: min(560px, 84vw); margin: 0 auto; line-height: 1.4; }
         #hud .hurt { inset: 0; opacity: 0; box-shadow: inset 0 0 140px 30px #ff2a18; }
         #hud .number { left: 0; top: 0; font-size: 18px; font-weight: 700; color: #fff; text-shadow: 0 0 3px #000, 0 1px 4px #000; will-change: transform; }
-        #hud .number.word { font-size: 15px; letter-spacing: .1em; color: #dff1ff; }
+        #hud .number.word { white-space: nowrap; font-size: 15px; letter-spacing: .1em; color: #dff1ff; }
         #hud .number.strong { font-size: 27px; color: #ffcf5a; }
         #hud .prompt { inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(3,4,12,.45); font-size: 16px; letter-spacing: .08em; }
         #hud .prompt div { padding: 14px 22px; border: 1px solid #3fc8ff88; background: #060a18cc; border-radius: 6px; }

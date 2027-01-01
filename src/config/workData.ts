@@ -39,7 +39,7 @@ export interface Bounty {
 
 export const BOUNTIES = {
   intern: { planet: "overtime", name: "The Unpaid Intern", wanted: "Does three jobs at once, all of them running. Very fast. Very tired.", pay: 60, robots: ["rusher"], mod: { speed: 1.4, health: 2.4, size: 0.8, look: "intern" }, paint: "#8fd0e8" },
-  kevins: { planet: "overtime", name: "The Kevins", wanted: "Two compliance officers with one name. Nothing can happen to one of them unless the other one signs for it. He never does.", pay: 90, robots: ["shield", "shield"], mod: { look: "crab" }, all: true, paint: "#e8c24a" },
+  kevins: { planet: "overtime", name: "The Kevins", wanted: "Two compliance officers with one name. Whatever happens to one of them, the other one signs it off. So far nothing has ever happened to either.", pay: 90, robots: ["shield", "shield"], mod: { look: "crab" }, all: true, paint: "#e8c24a" },
   gary: { planet: "overtime", name: "Gary from Accounting", wanted: "Large. Patient. Has kept every receipt since the planet formed. Whatever you do to him, he pays back. With interest. Spinning.", pay: 120, robots: ["shield"], mod: { size: 1.45, look: "tortoise" }, paint: "#7a5ac0" },
   seven: { planet: "casino", name: "Lucky Seven", wanted: "Seven drones who share one brain cell. It's somebody else's turn with it.", pay: 130, robots: ["drone", "drone", "drone", "drone", "drone", "drone", "drone"], mod: { health: 0.35, size: 0.75, damage: 0.5 }, all: true, paint: "#ff8ac0" },
   bouncer: { planet: "casino", name: "Tiny", wanted: "Bouncer. Armored all over. The name is a joke nobody has explained to him. Can fly. Nobody has explained that to him, either.", pay: 120, robots: ["rusher"], mod: { size: 1.6, look: "beetle" }, paint: "#2f9a5a" },

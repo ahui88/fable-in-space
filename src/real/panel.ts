@@ -31,7 +31,7 @@ export class PreviewPanel {
   constructor(private readonly day: Day, onRobots: () => void, onBounty: () => void, onStanding: () => void, private readonly standing: () => string, onTrial: () => void) {
     this.pace = day.pace;
     const style = document.createElement("style");
-    style.textContent = `#real-panel{position:fixed;left:50%;top:calc(3px + env(safe-area-inset-top));transform:translateX(-50%);z-index:9;display:flex;gap:10px;align-items:center;padding:3px 10px;border-radius:10px;background:#14100ed0;color:#f3e6d2;font:500 13px/1.2 system-ui,sans-serif;white-space:nowrap}@media (max-width:1640px){#real-panel{left:auto;right:8px;transform:none;flex-wrap:wrap;justify-content:flex-end;gap:5px 8px;max-width:min(620px,calc(100vw - 390px))}}
+    style.textContent = `#real-panel.fight{max-width:280px}#real-panel.fight>*:not(.bounty):not(.look){display:none}#real-panel{position:fixed;left:50%;top:calc(3px + env(safe-area-inset-top));transform:translateX(-50%);z-index:9;display:flex;gap:10px;align-items:center;padding:3px 10px;border-radius:10px;background:#14100ed0;color:#f3e6d2;font:500 13px/1.2 system-ui,sans-serif;white-space:nowrap}@media (max-width:1640px){#real-panel{left:auto;right:8px;transform:none;flex-wrap:wrap;justify-content:flex-end;gap:5px 8px;max-width:min(620px,calc(100vw - 390px))}}
       #real-panel button{font:inherit;color:inherit;background:#ffffff1c;border:0;border-radius:7px;padding:5px 10px;cursor:pointer}#real-panel button:focus-visible,#real-panel input:focus-visible{outline:2px solid #ffb070}#real-panel input{width:150px;accent-color:#e8853a}#real-panel b{font-variant-numeric:tabular-nums;min-width:42px}
       #real-panel kbd{font:600 11px system-ui;border:1px solid #ffffff55;border-radius:4px;padding:1px 5px;margin-right:5px}@media (pointer:coarse),(max-width:700px){#real-panel{right:auto;max-width:none;flex-wrap:nowrap;left:calc(12px + env(safe-area-inset-left));top:calc(84px + env(safe-area-inset-top));transform:none;flex-direction:column;align-items:stretch;gap:5px;padding:6px 8px;width:126px;font-size:12px}#real-panel input{width:100%;height:22px;margin:0}#real-panel button{padding:7px 4px}#real-panel kbd{display:none}}@media (pointer:coarse) and (orientation:landscape){#real-panel{gap:3px;padding:4px 8px}#real-panel input{height:18px}#real-panel .trial{display:none}#real-panel button{padding:4px}#real-panel.talk{top:8px}}@media (pointer:coarse) and (orientation:portrait),(max-width:700px) and (orientation:portrait){#real-panel{top:calc(170px + env(safe-area-inset-top))}}`;
     document.head.append(style);
@@ -40,6 +40,7 @@ export class PreviewPanel {
     this.clock = this.box.querySelector("b") as HTMLElement;
     this.slider = this.box.querySelector("input") as HTMLInputElement;
     [this.run, this.look] = [...this.box.querySelectorAll("button")];
+    this.look.classList.add("look");
     this.slider.addEventListener("input", () => {
       day.hour = Number(this.slider.value) % 24;
       day.refresh();
@@ -76,7 +77,9 @@ export class PreviewPanel {
     this.isRunning = !this.isRunning;
   }
 
-  update(isHidden: boolean, isTalking: boolean): void {
+  /** In a fight only two buttons stay: the top of the screen belongs to whoever you're fighting. */
+  update(isHidden: boolean, isTalking: boolean, isFighting: boolean): void {
+    this.box.classList.toggle("fight", isFighting);
     this.box.style.display = isHidden ? "none" : "flex";
     this.box.classList.toggle("talk", isTalking);
     // Hold T: an hour in half a second

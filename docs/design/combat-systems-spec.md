@@ -304,16 +304,16 @@ Anthony, 2026-12-31: *"The ones not picked should have different abilities, thin
 | **The Kevins** (crabs) | Where you stand | Each signs off the other's damage: a line of light joins them, hits say APPROVED | Stand between them and step aside: they charge sideways and crash into each other. A Gravity Well does it too | 4 s, both on their backs |
 | **Gary** (tortoise) | Patience and the parry | He's in his shell. Every hit is FILED as a receipt on it | At 5 receipts, or after 10 s, he spins at you, faster the more receipts there are. **Parry** it and he lands on his back | 5 s |
 | **Tiny** (beetle) | Aiming | Armor all round | He opens his wing cases, takes off and dives at his own shadow on the floor. **Shoot his wings** while he hovers (4 bolts) and he falls | 4.5 s |
-| **Former Employee** (deep-sea fish) | Looking closely | He turns off the lights. In the dark, all you see is desk lamps | One lamp is his: it sways with his steps and flickers before he bites. **Hit that one.** A wrong one pops, and he bites | 4 s, lights on |
-| **The Pit Boss** (toad) | The roll and the blade | His belly throws everything back, bolts too | His tongue shoots out. **Roll aside** and it sticks to the floor for 1.5 s: **cut it**. Or let him swallow a Gravity Well | 3.5 s |
+| **Former Employee** (deep-sea fish) | Looking closely | He turns off the lights. In the dark, all you see is desk lamps | One lamp is his: it sways with his steps and flickers before he bites. **Hit that one.** A wrong one pops, he bites harder, and hangs up another | 4 s, lights on |
+| **The Pit Boss** (toad) | The roll and the blade | His belly throws everything back, bolts too | His tongue shoots out. **Roll aside** and it sticks to the floor for 1.9 s: **cut it**. Or let him swallow a Gravity Well | 4.5 s |
 | **The Committee** (five heads) | Going for parts | Nothing happens to them without a majority: OVERRULED, 5 to 0 | **Put three heads to sleep**: 3 bolts to a head, or parry their sweep (two at once). With no majority they can't even attack | 6 s |
 
 **Numbers** (all first guesses, to tune by playing)
 
 | Who | Health | Their attacks | Changes at half health |
 |---|---|---|---|
-| The Kevins | 150 each | Sideways charge 14 (purple, 0.85 s warning). It ends if it hits you: TEAMWORK, bash 12 (red) | When one is gone nobody signs for the other: he stays open, and panics |
-| Gary | 330 | Spin 14 + 2 per receipt (red), bash 20 (red) | The spin bounces off one wall first |
+| The Kevins | 200 each | Sideways charge 14 (purple, 0.85 s warning). It ends if it hits you: TEAMWORK, bash 12 (red) | When one is gone nobody signs for the other: he stays open, and panics |
+| Gary | 330 | Spin 14 + 2 per receipt (red ring around the shell; it flashes and ticks 0.4 s before he arrives: parry now), bash 20 (red) | The spin bounces off one wall first |
 | Tiny | 300 | Dive 24 (purple, shadow for 1.1 s), horn 20 (red) | Two dives in a row |
 | Former Employee | 330 | Bite 22 (red), sweep 16 (red) | Five lamps instead of three |
 | The Pit Boss | 340 | Tongue 18 and pulls you in (purple, 0.9 s), belly flop 26 (purple ring), bolts bounce back for 6 | Tongue twice, the second one quicker |
@@ -329,6 +329,8 @@ Anthony, 2026-12-31: *"The ones not picked should have different abilities, thin
 - Openings can't be chained: they get up safely, and the trick is needed again.
 - Delegation: the interns' hits count while open, and never open anybody themselves.
 - Strong upgrades shorten the fight (bigger openings used better), they never skip the trick.
+- With your back in a corner there's no room for a Kevin on each side. After 7 s they charge anyway, from wherever they can.
+- No "here he is" marker in these fights: it gave away the right lamp.
 - No aim needed on phones beyond today's aim help: it goes to wings, lamps and heads.
 - Knocked out: the fight starts over, and Nan's hints stay known.
 - Pay stays as it is. First wins count toward the Formal Complaint as before.

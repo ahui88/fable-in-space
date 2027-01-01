@@ -105,7 +105,6 @@ export class Committee extends Trick {
     const at = this.spotOf(e, i);
     this.w.fx.burst(at, VIOLET, 6, 5);
     this.w.sound("hit");
-    e.flash();
     h.hits += worth;
     if (h.hits < COMMITTEE.shots - 1e-6) return;
     this.putToSleep(h, this.isLate(e) ? COMMITTEE.sleepLate : COMMITTEE.sleep);

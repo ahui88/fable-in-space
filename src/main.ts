@@ -574,7 +574,7 @@ async function start(): Promise<void> {
       hero: hero.position, camera: cam.at, ahead: cam.lookDirection, isFighting: world.isFighting, foes: world.enemies, heat: fighter.heat.heat,
       good: director?.story.good ?? 0, folk: director?.folk.values() ?? [],
     });
-    panel?.update(menus.isTitleOpen, director?.box.isOpen ?? false);
+    panel?.update(menus.isTitleOpen, director?.box.isOpen ?? false, world.isFighting);
     places?.lighting.follow(center);
     director?.box.setPaused(isWaiting);
     if (director?.isBusyTalking) {
