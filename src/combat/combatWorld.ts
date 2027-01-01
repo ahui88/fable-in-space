@@ -30,6 +30,8 @@ import type { Level } from "../world/levelKit";
 import type { HeroFighter } from "./heroFighter";
 import { flatDistance, inSweep, lineHitsCapsule, yawTo } from "./targeting";
 import { Interns, type Intern } from "./interns";
+import { trickFor } from "./tricks";
+import type { BladeTarget, Trick, TrickWorld } from "./tricks/trick";
 import { turnSlots, whirlVelocity, withinReach } from "./whirl";
 import type { Style } from "./xp";
 
@@ -97,6 +99,9 @@ interface Hit {
   sound: SoundName | null;
   /** Bolts: how much this wears down a shield. */
   wear?: number;
+  /** What struck him, and whether an intern did it. A bounty with a trick wants to know. */
+  how: "blade" | "bolt" | "well";
+  byIntern?: boolean;
   /** One of many drops: add it up instead of showing a number each. */
   tally?: boolean;
 }
@@ -146,6 +151,10 @@ export class CombatWorld {
   }
   private houseRule: HouseRule | null = null;
   private wanted: Wanted | null = null;
+  /** This one can't be hurt until you've found out how. */
+  trick: Trick | null = null;
+  /** Nan is on the radio. */
+  onCall: (words: string) => void = () => {};
   private wantedOnes: Enemy[] = [];
   /** What the boss is called this time. */
   bossName = ENEMIES.boss.name;
@@ -227,6 +236,7 @@ export class CombatWorld {
     this.heroOnGround = heroOnGround;
     this.tickInterns(dt);
     this.tickWells(dt);
+    if (this.isFighting) this.trick?.tick(dt * (this.rule?.speed ?? 1));
     this.tickEnemies(dt);
     this.tickBolts(dt);
     const result = this.practice.tick(dt);
@@ -240,6 +250,7 @@ export class CombatWorld {
         this.onCleared = null;
         this.rule = null;
         this.wanted = null;
+        this.endTrick();
         return done();
       }
       this.wave++;
@@ -286,9 +297,10 @@ export class CombatWorld {
   }
 
   /** Enemies the blade assist may pick: in reach by height, and not behind a wall. */
-  targets(feet: Vector3): Enemy[] {
+  targets(feet: Vector3): BladeTarget[] {
     const chest = feet.add(new Vector3(0, 1.1, 0));
-    return this.enemies.filter((e) => Math.abs(e.center.y - chest.y) < 2 && this.rays.isClear(chest, e.center));
+    const seen = this.trick?.hides ? [] : this.enemies.filter((e) => Math.abs(e.center.y - chest.y) < 2 && this.rays.isClear(chest, e.center));
+    return this.trick ? [...this.trick.bladeTargets, ...seen] : seen;
   }
 
   startNextWave(): void {
@@ -314,6 +326,7 @@ export class CombatWorld {
   }
 
   private enter(kinds: EnemyKind[], paint?: Color3, bossLook?: RealLook): void {
+    const tricky: Enemy[] = [];
     // Appear at the spots farthest from the hero.
     const spots = [...this.level.enemySpawns].sort((a, b) => flatDistance(b, this.heroFeet) - flatDistance(a, this.heroFeet));
     kinds.forEach((kind, i) => {
@@ -321,14 +334,46 @@ export class CombatWorld {
       const isTarget = this.wanted !== null && (this.wanted.all || i === 0);
       const e = this.spawn(kind, spot, isTarget ? this.wanted?.mod : kind === "boss" && bossLook ? { look: bossLook } : undefined);
       if (isTarget) this.wantedOnes.push(e);
+      if (isTarget || (kind === "boss" && bossLook)) tricky.push(e);
       e.brain.wake();
       if (paint) e.repaint(paint);
       this.fx.burst(spot.add(new Vector3(0, 1, 0)), ORANGE, 8, 5);
     });
+    this.endTrick();
+    this.trick = trickFor(this.wanted?.mod.look ?? bossLook, this.trickWorld(), tricky);
+  }
+
+  private endTrick(): void {
+    this.trick?.dispose();
+    this.trick = null;
+  }
+
+  /** What a trick may do to the fight. */
+  private trickWorld(): TrickWorld {
+    const w = this;
+    return {
+      scene: w.scene, fx: w.fx,
+      get rays() { return w.rays; },
+      get heroFeet() { return w.heroFeet; },
+      get heroOnGround() { return w.heroOnGround; },
+      get heroIsDown() { return w.hero.isDown; },
+      word: (at, word) => w.hud.showWord(at, word),
+      sound: (name) => w.sounds.play(name),
+      shake: (amount) => w.cam.addShake(amount),
+      call: (words) => w.onCall(words),
+      hurtHero: (damage, from, canParry) => w.hurtHero(damage, from, canParry),
+      shoveHero: (from, speed) => w.hero.shoveAway(from, w.heroFeet, speed),
+      slam: (e, a, radius) => w.enemySlams(e, a, radius),
+      throwBack: (e, from, damage) => {
+        const way = w.heroFeet.add(new Vector3(0, 1.1, 0)).subtract(from).normalize();
+        w.addBolt(from.add(way.scale(0.3)), way.scale(14), 30, damage, e);
+      },
+    };
   }
 
   /** Remove the current wave (after a knockout). The same wave can then be tried again. */
   clearWave(): void {
+    this.endTrick();
     for (const e of [...this.enemies]) if (e.kind !== "dummy") this.remove(e);
     for (const b of this.bolts) b.mesh.dispose();
     this.bolts = [];
@@ -352,6 +397,7 @@ export class CombatWorld {
       this.fx.slash(feet, facing, swing.reach, swing.arc, swing.name === "light 2", strong);
       if (strong) this.sounds.play("heavySwing");
     }
+    this.trick?.bladeMeets(swing, swingId, feet, facing);
     for (const e of [...this.enemies]) {
       if (e.lastSwingHit[0] === swingId || !this.enemies.includes(e)) continue; // the boss takes his helpers with him
       if (e.position.y > feet.y + 2.4 || e.position.y + e.data.height < feet.y - 0.3) continue;
@@ -368,6 +414,7 @@ export class CombatWorld {
         hitStop: swing.hitStop,
         shake: swing.shake,
         sound: swing.staggers ? "heavyHit" : "hit",
+        how: "blade",
       });
     }
     this.internsSweep(swing, swingId, isNew);
@@ -397,7 +444,9 @@ export class CombatWorld {
       if (e.position.y > feet.y + 2.4 || e.position.y + e.data.height < feet.y - 0.3) continue;
       if (!inSweep(feet, yaw, swing.reach, swing.arc, e.position, e.data.radius) || !this.rays.isClear(chest, e.center)) continue;
       e.lastSwingHit[who] = swingId;
-      this.damageEnemy(e, { damage: swing.damage * DELEGATION.share, style: "will", from: feet, knockback: swing.knockback * DELEGATION.share, staggers: false, hitStop: 0, shake: 0, sound: "hit", bladeShare: DELEGATION.share });
+      this.damageEnemy(e, { damage: swing.damage * DELEGATION.share, style: "will", from: feet, knockback: swing.knockback * DELEGATION.share, staggers: false, hitStop: 0, shake: 0, sound: "hit", how: "blade",
+        byIntern: true,
+        bladeShare: DELEGATION.share });
     }
   }
 
@@ -459,7 +508,7 @@ export class CombatWorld {
     const from = eye.add(look.scale(skip));
     const to = eye.add(look.scale(BLASTER.range));
     const wall = this.rays.cast(from, to);
-    const first = this.firstEnemyHit(from, wall ? wall.point : to);
+    const first = this.trick?.hides ? null : this.firstEnemyHit(from, wall ? wall.point : to); // the crosshair gives nobody away
     return first ?? { point: wall ? wall.point : to, enemy: null };
   }
 
@@ -468,14 +517,13 @@ export class CombatWorld {
     const eye = this.cam.camera.position;
     let best: Vector3 | null = null;
     let bestScore = Infinity;
-    for (const e of this.enemies) {
-      if (e.kind === "dummy") continue;
-      const to = e.center.subtract(eye);
+    for (const at of this.trick?.aimSpots ?? this.enemies.filter((e) => e.kind !== "dummy").map((e) => e.center)) {
+      const to = at.subtract(eye);
       const distance = to.length();
       const angle = (Math.acos(Math.min(1, Vector3.Dot(to, this.cam.lookDirection) / distance)) * 180) / Math.PI;
-      if (distance > range || angle > degrees || !this.rays.isClear(eye, e.center, LAYER.world)) continue;
+      if (distance > range || angle > degrees || !this.rays.isClear(eye, at, LAYER.world)) continue;
       const score = angle + distance;
-      if (score < bestScore) [best, bestScore] = [e.center, score];
+      if (score < bestScore) [best, bestScore] = [at, score];
     }
     return best;
   }
@@ -584,7 +632,7 @@ export class CombatWorld {
     for (const e of [...this.enemies]) {
       if (flatDistance(e.position, feet) > p.radius + e.data.radius || Math.abs(e.position.y - feet.y) > 2.2) continue;
       if (!this.rays.isClear(feet.add(new Vector3(0, 1, 0)), e.center, LAYER.world)) continue;
-      this.damageEnemy(e, { damage: p.damage, style: "strength", from: feet, knockback: p.knockback, staggers: true, shield: "ignores", hitStop: p.hitStop, shake: 0, sound: null });
+      this.damageEnemy(e, { damage: p.damage, style: "strength", from: feet, knockback: p.knockback, staggers: true, shield: "ignores", hitStop: p.hitStop, shake: 0, sound: null, how: "blade" });
     }
     for (const crate of this.level.crates) {
       const at = crate.transformNode.position;
@@ -635,6 +683,7 @@ export class CombatWorld {
 
   render(alpha: number, dt: number): void {
     for (const e of this.enemies) e.renderInterpolated(alpha, this.isFrozen ? 0 : dt);
+    this.trick?.render(this.isFrozen ? 0 : dt);
     const back = this.isFrozen ? 0 : (1 - alpha) / TUNING.loop.tickRate; // draw between ticks, like the hero
     for (const b of this.bolts) {
       b.mesh.position = b.position.subtract(b.velocity.scale(back));
@@ -686,7 +735,9 @@ export class CombatWorld {
         this.sounds.play(attack.canParry ? "warning" : "danger");
       }
       if (attack && e.brain.attackStarted) {
-        if (attack.boltSpeed > 0) this.enemyShoots(e, attack);
+        if (this.trick?.has(e) && this.trick.attackBegan(e, attack)) {
+          // the trick does it
+        } else if (attack.boltSpeed > 0) this.enemyShoots(e, attack);
         else if (attack.shockwave) this.enemySlams(e, attack, attack.shockwave);
       }
       if (attack && attack.reach > 0 && e.brain.state === "attack" && !e.attackLanded) this.enemyStrikes(e, attack);
@@ -705,8 +756,11 @@ export class CombatWorld {
     if (!inSweep(e.position, e.facing, a.reach, a.arc, this.heroFeet, TUNING.hero.radius)) return;
     if (!this.rays.isClear(e.center, this.heroFeet.add(new Vector3(0, 1.2, 0)), LAYER.world)) return;
     const result = this.hurtHero(a.damage, e.position, a.canParry);
-    if (result !== "missed") e.attackLanded = true;
-    if (result === "parried") {
+    if (result !== "missed") {
+      e.attackLanded = true;
+      if (this.trick?.has(e)) this.trick.struck(e, a, result);
+    }
+    if (result === "parried" && !this.trick?.isOpen(e)) {
       e.brain.stagger(e.data.parriedTime);
       e.push(heading(yawTo(this.heroFeet, e.position)).scale(5));
     }
@@ -767,6 +821,8 @@ export class CombatWorld {
       const to = b.position.add(b.velocity.scale(dt));
       const wall = this.rays.cast(b.position, to);
       const end = wall ? wall.point : to;
+      const caught = b.enemyDamage === null ? this.trick?.boltMeets(b.position, end, b.gun?.shieldWear ?? 1, b.style === "will") : null;
+      if (caught) return this.endBolt(b, caught);
       if (b.enemyDamage === null) {
         for (let hit = this.firstEnemyHit(b.position, end, b.hit); hit; hit = this.firstEnemyHit(b.position, end, b.hit)) {
           b.hit.add(hit.enemy);
@@ -781,6 +837,8 @@ export class CombatWorld {
             hitStop: 0,
             shake: 0,
             sound: "hit",
+            how: "bolt",
+            byIntern: b.style === "will",
           });
           if (b.gun) this.label(b.gun, hit.enemy, b.position, b.velocity, b.label?.kind);
           if (result === "hit" && b.jump > 0) {
@@ -861,6 +919,10 @@ export class CombatWorld {
       const wasOpen = w.open >= 0;
       w.open += dt;
       if (w.open < 0) return true;
+      if (!wasOpen && this.trick?.wellOpens(w.ground)) {
+        w.look.dispose();
+        return false;
+      }
       if (!wasOpen) this.sounds.play("well");
 
       for (const e of w.caught.keys()) if (!this.enemies.includes(e)) w.caught.delete(e);
@@ -910,6 +972,7 @@ export class CombatWorld {
         hitStop: g.hitStop,
         shake: g.shake,
         sound: null,
+        how: "well",
       });
       e.launch(g.popLift);
     }
@@ -930,6 +993,8 @@ export class CombatWorld {
       this.hud.showWord(top, "IN A MEETING"); // can't be hurt while changing tactics
       return "blocked";
     }
+    const trick = this.trick?.has(e) ? this.trick : null;
+    if (trick && !trick.hit(e, { how: hit.how, byIntern: hit.byIntern ?? false, staggers: hit.staggers, worth: hit.wear ?? 1, from: hit.from })) return "blocked";
     let share = 1;
     if (hit.shield !== "ignores" && e.blocks(hit.from)) {
       const spot = e.center.add(heading(e.facing).scale(e.data.radius + 0.3));
@@ -961,7 +1026,7 @@ export class CombatWorld {
     else e.brain.hurt(hit.staggers);
     // Enemies standing exactly on the center still need a direction to fly in.
     const away = flatDistance(hit.from, e.position) > 0.05 ? yawTo(hit.from, e.position) : Math.random() * Math.PI * 2;
-    e.push(heading(away).scale(hit.knockback * (this.rule?.knockback ?? 1)));
+    e.push(heading(away).scale(hit.knockback * (this.rule?.knockback ?? 1) * (trick ? 0.35 : 1))); // whoever lies there stays there
     e.flash();
 
     if (hit.tally) this.tally.set(e, { damage: (this.tally.get(e)?.damage ?? 0) + dealt, top });
@@ -1119,6 +1184,7 @@ export class CombatWorld {
     const i = this.enemies.indexOf(e);
     if (i < 0) return;
     this.enemies.splice(i, 1);
+    if (this.trick?.has(e)) this.trick.gone(e);
     e.dispose();
   }
 

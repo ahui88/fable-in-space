@@ -24,10 +24,11 @@ export class PreviewPanel {
 
   /**
    * @param onRobots send some in, to try the weapons and powers
+   * @param onBounty fight the next of the six with a trick
    * @param onStanding be somebody else: a nobody, loved, feared
    * @param onTrial he looks different now: show it
    */
-  constructor(private readonly day: Day, onRobots: () => void, onStanding: () => void, private readonly standing: () => string, onTrial: () => void) {
+  constructor(private readonly day: Day, onRobots: () => void, onBounty: () => void, onStanding: () => void, private readonly standing: () => string, onTrial: () => void) {
     this.pace = day.pace;
     const style = document.createElement("style");
     style.textContent = `#real-panel{position:fixed;left:50%;top:calc(3px + env(safe-area-inset-top));transform:translateX(-50%);z-index:9;display:flex;gap:10px;align-items:center;padding:3px 10px;border-radius:10px;background:#14100ed0;color:#f3e6d2;font:500 13px/1.2 system-ui,sans-serif;white-space:nowrap}@media (max-width:1640px){#real-panel{left:auto;right:8px;transform:none;flex-wrap:wrap;justify-content:flex-end;gap:5px 8px;max-width:min(620px,calc(100vw - 390px))}}
@@ -35,7 +36,7 @@ export class PreviewPanel {
       #real-panel kbd{font:600 11px system-ui;border:1px solid #ffffff55;border-radius:4px;padding:1px 5px;margin-right:5px}@media (pointer:coarse),(max-width:700px){#real-panel{right:auto;max-width:none;flex-wrap:nowrap;left:calc(12px + env(safe-area-inset-left));top:calc(84px + env(safe-area-inset-top));transform:none;flex-direction:column;align-items:stretch;gap:5px;padding:6px 8px;width:126px;font-size:12px}#real-panel input{width:100%;height:22px;margin:0}#real-panel button{padding:7px 4px}#real-panel kbd{display:none}}@media (pointer:coarse) and (orientation:landscape){#real-panel{gap:3px;padding:4px 8px}#real-panel input{height:18px}#real-panel .trial{display:none}#real-panel button{padding:4px}#real-panel.talk{top:8px}}@media (pointer:coarse) and (orientation:portrait),(max-width:700px) and (orientation:portrait){#real-panel{top:calc(170px + env(safe-area-inset-top))}}`;
     document.head.append(style);
     this.box.id = "real-panel";
-    this.box.innerHTML = `<b></b><input type="range" min="0" max="24" step="0.05" aria-label="Time of day"><button type="button"></button><button type="button"></button><button type="button"><kbd>N</kbd>Send in robots</button><button type="button"></button>${TRIALS.map(() => `<button type="button" class="trial"></button>`).join("")}`;
+    this.box.innerHTML = `<b></b><input type="range" min="0" max="24" step="0.05" aria-label="Time of day"><button type="button"></button><button type="button"></button><button type="button"><kbd>N</kbd>Send in robots</button><button type="button" class="bounty"><kbd>K</kbd>Fight a bounty</button><button type="button"></button>${TRIALS.map(() => `<button type="button" class="trial"></button>`).join("")}`;
     this.clock = this.box.querySelector("b") as HTMLElement;
     this.slider = this.box.querySelector("input") as HTMLInputElement;
     [this.run, this.look] = [...this.box.querySelectorAll("button")];
@@ -45,7 +46,8 @@ export class PreviewPanel {
     });
     this.run.addEventListener("click", () => this.toggleClock());
     this.box.querySelectorAll("button")[2].addEventListener("click", onRobots);
-    this.who = this.box.querySelectorAll("button")[3];
+    this.box.querySelector(".bounty")?.addEventListener("click", onBounty);
+    this.who = this.box.querySelectorAll("button")[4];
     this.who.addEventListener("click", onStanding);
     const change = (what: (typeof TRIALS)[number]["what"]) => {
       trial.next(what);
@@ -58,6 +60,7 @@ export class PreviewPanel {
     addEventListener("keydown", (e) => {
       if (e.repeat || e.target instanceof HTMLInputElement) return;
       if (e.code === "KeyN") onRobots();
+      if (e.code === "KeyK") onBounty();
       if (e.code === "KeyG") onStanding();
       for (const t of TRIALS) if (e.code === t.key) change(t.what);
       if (e.code === "KeyB") setRealLook(!realLook.on);

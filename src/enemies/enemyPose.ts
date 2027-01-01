@@ -12,6 +12,9 @@
 import type { AttackData, EnemyKind } from "../config/combatData";
 import type { BrainState } from "./brain";
 
+/** Lying on his back, spinning as a disc, up in the air, tongue out, or nodding off. */
+export type Act = "onBack" | "spin" | "fly" | "tongue" | "swallow" | "asleep";
+
 export interface EnemyMood {
   state: BrainState;
   attack: AttackData | null;
@@ -25,6 +28,7 @@ export interface EnemyMood {
   speed: number;
   /** Off the ground against its will: tumbles around its middle. */
   tumbles: boolean;
+  act?: Act | null;
 }
 
 interface Arm {
@@ -50,7 +54,18 @@ export interface Pose {
 const arm = (raise: number, elbow = 0.3, out = 0.12): Arm => ({ raise, elbow, out });
 const base = (over: Partial<Pose>): Pose => ({ lean: 0, twist: 0, crouch: 0, nod: 0, left: arm(0), right: arm(0), walk: 1, snap: 14, ...over });
 
+function acting(act: Act, time: number): Pose {
+  const s = Math.sin(time * 9);
+  if (act === "onBack") return base({ nod: 0.4 + s * 0.15, left: arm(1.3 + s * 0.5, 0.5, 0.7), right: arm(1.3 - s * 0.5, 0.5, 0.7), snap: 12 });
+  if (act === "spin") return base({ left: arm(0.1, 0), right: arm(0.1, 0), walk: 0, snap: 20 });
+  if (act === "fly") return base({ lean: 0.35, nod: -0.3, left: arm(0.5, 0.5, 0.5), right: arm(0.5, 0.5, 0.5), walk: 0, snap: 8 });
+  if (act === "tongue") return base({ lean: 0.5 + s * 0.05, crouch: 0.3, nod: -0.35, left: arm(-0.6, 0.3, 0.5), right: arm(-0.6, 0.3, 0.5), walk: 0, snap: 24 });
+  if (act === "swallow") return base({ lean: -0.3, nod: -0.5, left: arm(0.9, 1.4), right: arm(0.9, 1.4), walk: 0, snap: 14 });
+  return base({ lean: 0.5, crouch: 0.25, nod: 0.5 + Math.sin(time * 1.6) * 0.08, left: arm(0.35, 0.1), right: arm(0.35, 0.1), walk: 0, snap: 5 });
+}
+
 export function enemyPose(kind: EnemyKind, m: EnemyMood, time: number): Pose {
+  if (m.act) return acting(m.act, time);
   if (m.state === "stagger") return staggered(kind, m, time);
   if (kind === "boss" || kind === "chair") return boss(m, time);
   if (kind === "shield") return shield(m);
@@ -99,6 +114,8 @@ function boss(m: EnemyMood, time: number): Pose {
     // Sweep: the right arm goes far out. Slam: both fists overhead. Volley: chest out, cannons level. Charge: down like a bull.
     if (name === "sweep") return base({ twist: -0.75 * w, lean: 0.05, crouch: 0.1 * w, left: arm(0.5, 0.7), right: arm(1.2 * w, 0.2, 1.15 * w), walk: 0 });
     if (name === "slam") return base({ lean: -0.25 * w, nod: -0.25 * w, left: arm(2.9 * w, 0.35, 0.2), right: arm(2.9 * w, 0.35, 0.2), walk: 0 });
+    if (name === "tongue") return base({ lean: -0.3 * w, nod: -0.3 * w, crouch: 0.2 * w, left: arm(-0.5 * w, 0.4, 0.3), right: arm(-0.5 * w, 0.4, 0.3), walk: 0 });
+    if (name === "bite") return base({ lean: -0.15 * w, nod: -0.3 * w, crouch: 0.25 * w, left: arm(1.4 * w, 1.2, 0.5), right: arm(1.4 * w, 1.2, 0.5), walk: 0 });
     if (name === "volley") return base({ lean: 0.12, crouch: 0.15 * w, nod: -0.1, left: arm(-0.3, 1.3, 0.5), right: arm(-0.3, 1.3, 0.5), walk: 0 });
     return base({ lean: 0.6 * w, crouch: 0.3 * w, nod: -0.55 * w + Math.sin(time * 38) * 0.04 * w, left: arm(-0.7 * w, 0.9), right: arm(-0.7 * w, 0.9), walk: 0 });
   }

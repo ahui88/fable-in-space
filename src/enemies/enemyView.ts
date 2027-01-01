@@ -65,9 +65,12 @@ const STRIDE = 1.5;
 
 export class EnemyView {
   private root: TransformNode;
-  private turner: TransformNode;
+  readonly turner: TransformNode;
   /** 0..1: how much it's tumbling. */
   private tumbling = 0;
+  /** 1: flat on his back. -1: flat on his belly, as a disc. */
+  private lying = 0;
+  private spun = 0;
   private readonly ownTime = Math.random() * 20;
   private parts: Map<string, TransformNode>;
   private rest = new Map<string, Vector3>();
@@ -241,7 +244,7 @@ export class EnemyView {
   update(dt: number, feet: Vector3, facing: number, m: EnemyMood): void {
     this.time += dt;
     this.root.position.copyFrom(feet);
-    this.tumble(dt, facing, m.tumbles);
+    this.tumble(dt, facing, m);
     this.move(dt, m);
 
     const heat = m.state === "windup" ? 0.4 + 0.6 * m.windup : m.state === "attack" ? 1 : 0;
@@ -281,18 +284,33 @@ export class EnemyView {
   }
 
   /** Helpless in the air. It turns around its middle, not around its feet. */
-  private tumble(dt: number, facing: number, isOn: boolean): void {
-    this.tumbling += ((isOn ? 1 : 0) - this.tumbling) * (1 - Math.exp(-(isOn ? 7 : 14) * dt));
+  private tumble(dt: number, facing: number, { tumbles, act }: EnemyMood): void {
+    this.tumbling += ((tumbles ? 1 : 0) - this.tumbling) * (1 - Math.exp(-(tumbles ? 7 : 14) * dt));
     if (this.tumbling < 0.002) this.tumbling = 0;
+    const flat = act === "onBack" ? 1 : act === "spin" ? -1 : 0;
+    this.lying += (flat - this.lying) * (1 - Math.exp(-11 * dt));
+    if (Math.abs(this.lying) < 0.004 && flat === 0) this.lying = 0;
+    this.spun = act === "spin" ? this.spun + dt * 17 * Math.min(1, -this.lying) : this.lying === 0 ? 0 : this.spun * Math.exp(-4 * dt);
+    if (this.real) this.real.tuck = Math.max(0, -this.lying);
     const t = this.time + this.ownTime;
-    this.turner.rotation.set(Math.sin(t * 3.1) * 1.15 * this.tumbling, facing + Math.sin(t * 1.7) * 0.8 * this.tumbling, Math.cos(t * 2.3) * 0.95 * this.tumbling);
-    if (this.tumbling === 0) {
+    const rock = act === "onBack" ? Math.sin(t * 5) * 0.14 : 0;
+    this.turner.rotation.set(Math.sin(t * 3.1) * 1.15 * this.tumbling - (this.lying * Math.PI) / 2, facing + this.spun + Math.sin(t * 1.7) * 0.8 * this.tumbling, Math.cos(t * 2.3) * 0.95 * this.tumbling + rock);
+    if (this.tumbling === 0 && this.lying === 0) {
       this.turner.position.setAll(0);
       return;
     }
     const middle = new Vector3(0, this.data.height / 2, 0);
     const turned = middle.applyRotationQuaternion(this.turner.rotation.toQuaternion());
     this.turner.position.copyFrom(middle).subtractInPlace(turned);
+    this.turner.position.y -= Math.abs(this.lying) * (this.data.height / 2 - this.data.radius * 0.75); // and down to the floor
+  }
+
+  /** See Enemy.spot. */
+  spot(part: string, x: number, y: number, z: number): Vector3 {
+    const own = this.real?.spot(part, x, y, z);
+    if (own) return own;
+    this.root.computeWorldMatrix(true);
+    return Vector3.TransformCoordinates(new Vector3(x, y, z), this.turner.computeWorldMatrix(true));
   }
 
   dispose(): void {

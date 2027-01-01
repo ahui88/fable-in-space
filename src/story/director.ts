@@ -120,6 +120,9 @@ function portrait(p: Townsperson, yaw: number, side: number): Shot {
   return { from: p.at.add(new Vector3(x * 1.45 + z * 0.55 * side, up - 0.03, z * 1.45 - x * 0.55 * side)), to: p.at.add(new Vector3(0, up - 0.23, 0)), fov: 0.68 };
 }
 
+/** In the order of the tricks they teach. */
+const TRY = ["kevins", "gary", "bouncer", "pit boss", "employee", "committee"] as const;
+
 export class Director {
   /** Everyone who is where you are. */
   readonly folk = new Map<PersonId, Townsperson>();
@@ -293,6 +296,34 @@ export class Director {
     save();
     return true;
   }
+
+  /** For the preview: the next of the six bounties with a trick, right now, for no pay and no consequences. */
+  tryBounty(): void {
+    const { world, fighter, hero, cam, hud, sounds } = this.s;
+    if (this.isMoving || this.isBusyTalking || fighter.isDown || this.place.id === "ship" || this.isPracticing || (this.fightsLeft > 0 && world.isFighting && !this.isTrying)) return;
+    const id = TRY[this.tried++ % TRY.length];
+    const b = id === "pit boss" ? null : BOUNTIES[id];
+    const planet = b?.planet ?? "casino";
+    if (this.place.id !== planet && !this.jump(planet)) return void this.tried--;
+    world.clearWave();
+    this.isTrying = true;
+    hero.placeAt(this.place.gateSpot.add(new Vector3(0, 0, 3)), 0);
+    cam.jump(0);
+    fighter.health.refill();
+    this.sinceContact = 0;
+    this.fightsLeft = 1;
+    this.closeGate(true);
+    const name = b?.name ?? "The Pit Boss";
+    world.startFight(b?.robots ?? ["boss"], name.toUpperCase(), b?.wanted ?? "Nothing gets past his belly. Everything gets on his nerves.", () => {
+      this.fightsLeft = 0;
+      this.isTrying = false;
+      this.closeGate(false);
+      hud.toast(`${name}: done`, "That was for practice. Press K for the next one.", "#ffd166");
+      sounds.play("coins");
+    }, b ? Color3.FromHexString(b.paint) : undefined, name, null, b ? { name, mod: b.mod, all: "all" in b } : null, b ? undefined : "toad");
+  }
+  private isTrying = false;
+  private tried = 0;
 
   /** Puts people where they live. */
   private cast(): void {
@@ -1193,7 +1224,7 @@ export class Director {
     if (this.fights.length > 0) {
       for (const e of world.enemies) {
         const { attack, state } = e.brain;
-        if (e.kind === "shield") teach("shield", isTouch() ? "That one has a shield: hold BLADE for a heavy swing, or get behind it" : `That one has a shield: keep holding ${b.label("attack").toLowerCase()} for a heavy swing, or get behind it`);
+        if (e.kind === "shield" && !world.trick) teach("shield", isTouch() ? "That one has a shield: hold BLADE for a heavy swing, or get behind it" : `That one has a shield: keep holding ${b.label("attack").toLowerCase()} for a heavy swing, or get behind it`);
         if (state === "windup" && attack?.canParry && attack.reach > 0) teach("red", isTouch() ? "Red eyes: tap PARRY just before it hits!" : `Red eyes: press ${b.label("parry")} just before it hits!`);
         if (state === "windup" && attack && !attack.canParry) teach("purple", isTouch() ? "Purple eyes: DODGE, you can't parry that!" : `Purple eyes: get away with ${b.label("dodge")}, you can't parry that!`);
       }
@@ -1251,6 +1282,7 @@ export class Director {
     const { hero, world, hud, save } = this.s;
     const { place } = this;
     world.clearWave();
+    this.isTrying = false;
     this.fightsLeft = 0;
     this.wheelLeft = 0;
     this.isPracticing = false;

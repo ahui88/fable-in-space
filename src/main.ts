@@ -141,6 +141,8 @@ async function start(): Promise<void> {
     ground.height = here && realLook.on ? townHeight : () => 0;
   };
   const panel = day && new PreviewPanel(day, () => sendRobots(), () => {
+    if (!flight?.isOn && !isPanelOpen() && input.hasMouse) director?.tryBounty();
+  }, () => {
     // The next thing they think of you: a nobody, loved, feared
     if (!director || director.isBusyTalking) return;
     director.story.good = { nobody: 75, loved: -75, feared: 0 }[standingOf(director.story.good)];
@@ -227,6 +229,7 @@ async function start(): Promise<void> {
   // ── Story ────────────────────────────────────────────────────────────────
   const storyHud = new StoryHud();
   storyHud.setVisible(false);
+  world.onCall = (words) => storyHud.toast("Nan, on the radio", words, "#8ff0a4");
   let director: Director | null = null;
   let played = 0;
   let untilSave = SAVE_EVERY;

@@ -177,3 +177,30 @@ describe("Brain", () => {
     expect(run(b, 2)).toEqual(["idle"]);
   });
 });
+
+describe("under orders", () => {
+  const [first] = ENEMIES.rusher.attacks;
+  it("starts the ordered attack at once, from any distance, and none when told to wait", () => {
+    const b = new Brain(ENEMIES.rusher, () => 0);
+    b.wake();
+    expect(run(b, 3, { order: null })).toEqual(["chase"]);
+    b.tick(DT, { ...NEAR, distance: 25, order: { ...first, name: "special" } });
+    expect([b.state, b.attack?.name]).toEqual(["windup", "special"]);
+  });
+  it("goes where it's sent, and stays there", () => {
+    const b = new Brain(ENEMIES.rusher, () => 0);
+    b.wake();
+    expect(b.tick(DT, { ...NEAR, order: null, atGoal: false })).toBe("approach");
+    expect(b.tick(DT, { ...NEAR, order: null, atGoal: true })).toBe("stay");
+  });
+  it("an attack can be over early, and a stagger too", () => {
+    const b = new Brain(ENEMIES.boss, () => 0);
+    b.wake();
+    b.tick(DT, { ...NEAR, order: first });
+    b.finish();
+    expect(b.state).toBe("recover");
+    b.stagger(5);
+    b.getUp();
+    expect(b.state).toBe("chase");
+  });
+});

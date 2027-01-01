@@ -4,6 +4,17 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2026-12-31, night — Six bounties with a trick each (lifelike version only)
+
+**Built** (Anthony: "different abilities, things that need to be done to beat them"; all six at once; mode: Just build it)
+- None of the six can be hurt until you do their trick: make the Kevins crash into each other, parry Gary's spin, shoot Tiny out of the air, find the right lamp in the dark, cut the toad's tongue, put three of five heads to sleep.
+- Nan calls with a hint when you're stuck. K in the preview starts the next one for practice.
+
+**Learned (concepts)**
+- *A lock and a key, not a bigger number.* A harder enemy usually has more health. These have a lock instead: the fight isn't about how much you hit, but when. It's the difference between a longer spreadsheet and a better question.
+- *State machines.* Each trick is a small list of states (walking, flying, aiming, lying on his back) with rules for what leads from one to the next. Once it's written like that, you can read the whole fight like a flowchart.
+- *Darkness is a balloon.* Instead of dimming every lamp in the place, we put dark balloons around the camera. Everything beyond the hero disappears, and the desk lamps are simply drawn after them.
+
 ## 2026-12-31, evening — The office cast: robots and aliens (lifelike version only)
 
 **Built** (Anthony sent a reference picture; chose all six, the deep one as Manager and the gate as Compliance officer; mode: Just build it)

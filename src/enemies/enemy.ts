@@ -4,6 +4,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { EnemyMod } from "../config/workData";
+import { TRICK_OF, TRICKS } from "../config/trickData";
 import {
   CharacterSupportedState,
   PhysicsCharacterController,
@@ -12,14 +13,16 @@ import {
   type GlowLayer,
   type Scene,
   type ShadowGenerator,
+  type TransformNode,
 } from "../core/babylon";
-import { ENEMIES, type EnemyData, type EnemyKind } from "../config/combatData";
+import { ENEMIES, type AttackData, type EnemyData, type EnemyKind } from "../config/combatData";
 import { Health } from "../combat/health";
 import { angleBetween, flatDistance, yawTo } from "../combat/targeting";
 import { TUNING } from "../config/tuning";
 import { lerpAngle, moveToward } from "../core/math";
 import { LAYER, type WorldRays } from "../core/physics";
 import { Brain, type Move } from "./brain";
+import type { Act } from "./enemyPose";
 import type { EnemyModels } from "./enemyModels";
 import { EnemyView } from "./enemyView";
 import type { Navigation } from "./nav";
@@ -40,6 +43,16 @@ export interface EnemyContext {
   rays: WorldRays;
 }
 
+/** What a trick (combat/tricks/) tells him to do. Without any, he decides for himself. */
+export interface Orders {
+  /** Go and stand here. */
+  goTo?: Vector3;
+  /** This attack, now. Null: no attacks. */
+  attack?: AttackData | null;
+  /** Moved like this, in m/s, whatever his legs say. Gravity doesn't count. */
+  drive?: Vector3;
+}
+
 export class Enemy {
   readonly data: EnemyData;
   readonly health: Health;
@@ -57,6 +70,9 @@ export class Enemy {
   caughtBy: Vector3 | null = null;
   /** Above 0 while in a well's grip. */
   caughtTicks = 0;
+  orders: Orders = {};
+  /** Something a robot usually doesn't do. */
+  act: Act | null = null;
 
   private controller: PhysicsCharacterController;
   private view: EnemyView;
@@ -83,6 +99,16 @@ export class Enemy {
   /** Seconds a charge has been stuck against something. */
   private blockedFor = 0;
 
+  /** Where a point of his body is now. Measured on the model from the floor, in meters, moving along with this part. */
+  spot(part: string, x: number, y: number, z: number): Vector3 {
+    return this.view.spot(part, x, y, z);
+  }
+
+  /** What he wears on top of everything turns with this. */
+  get anchor(): TransformNode {
+    return this.view.turner;
+  }
+
   /** A shot leaves a label. */
   stick(stickers: Stickers, from: Vector3, velocity: Vector3, kind?: number): void {
     this.view.stick(stickers, from, velocity, this.center, kind);
@@ -105,7 +131,7 @@ export class Enemy {
     this.controller.shape.filterCollideMask = LAYER.world | LAYER.crate;
     this.controller.maxCharacterSpeedForSolver = 30;
     this.controller.characterStrength = this.data.heavyweight ? 4000 : 300;
-    this.view = new EnemyView(kind, ENEMIES[kind], scene, models, shadows, glow, mod.size, mod.look);
+    this.view = new EnemyView(kind, { ...ENEMIES[kind], attacks: this.data.attacks, heavyweight: this.data.heavyweight }, scene, models, shadows, glow, mod.size, mod.look);
     this.readPosition();
     this.prev.copyFrom(this.position);
   }
@@ -153,6 +179,8 @@ export class Enemy {
         sameLevel: this.reachesHeight(ctx.heroFeet.y, ctx.heroOnGround),
         mayAttack: ctx.mayAttack,
         heroIsDown: ctx.heroIsDown,
+        order: this.orders.attack,
+        atGoal: this.orders.goTo && flatDistance(this.position, this.orders.goTo) < 0.6,
       });
       if (this.brain.attackStarted) this.attackLanded = false;
     }
@@ -180,8 +208,9 @@ export class Enemy {
     }
     // Even a charging boss looks where he's going: no floor ahead counts as a wall.
     const edge = move === "leap" && this.data.heavyweight === true && !this.hasFloorAhead(ctx.rays);
-    const want = edge ? Vector3.Zero() : this.caughtBy ? this.caughtBy : this.wantedVelocity(move, distance, ctx);
-    const snap = this.caughtBy || move === "leap" ? 1 : 1 - Math.exp(-9 * dt);
+    const { drive } = this.orders;
+    const want = this.caughtBy ?? drive ?? (edge ? Vector3.Zero() : this.wantedVelocity(move, distance, ctx));
+    const snap = this.caughtBy || drive || move === "leap" ? 1 : 1 - Math.exp(-9 * dt);
     this.walk.x += (want.x - this.walk.x) * snap;
     this.walk.z += (want.z - this.walk.z) * snap;
     this.knock.scaleInPlace(Math.exp(-7 * dt));
@@ -237,7 +266,8 @@ export class Enemy {
       windup: this.brain.windupProgress,
       raging: this.brain.phase === 2,
       health: this.health.fraction,
-      speed: this.caughtTicks > 0 ? 0 : Math.hypot(this.walk.x, this.walk.z),
+      speed: this.act === "onBack" ? 5 : this.caughtTicks > 0 || this.act ? 0 : Math.hypot(this.walk.x, this.walk.z), // on his back, his legs go on walking
+      act: this.act,
       tumbles: this.caughtTicks > 0 || this.isAirborne,
     });
   }
@@ -275,7 +305,7 @@ export class Enemy {
         break;
     }
     // Keep a little space from each other, and from the hero. Nobody pushes the boss, or a charge, aside.
-    if (this.isRooted || this.data.heavyweight) return want;
+    if (this.isRooted || this.data.heavyweight || (move === "leap" && this.brain.attack?.wallStun)) return want;
     for (const o of ctx.others) {
       if (o !== this) want.addInPlace(this.keepApart(o.position, this.data.radius + o.data.radius + 0.4));
     }
@@ -296,6 +326,7 @@ export class Enemy {
 
   /** Direction to go to get to the hero. */
   private approach(ctx: EnemyContext): Vector3 {
+    const goal = this.orders.goTo ?? ctx.heroFeet;
     let from = this.position;
     if (this.data.hover > 0) {
       const sees = ctx.rays.isClear(this.center, ctx.heroFeet.add(new Vector3(0, 1.2, 0)), LAYER.world);
@@ -308,7 +339,7 @@ export class Enemy {
     const arrived = this.waypoint !== null && flatDistance(this.position, this.waypoint) < 0.5;
     if (this.untilReplan <= 0 || arrived || !this.waypoint) {
       const big = this.data.heavyweight === true;
-      this.waypoint = ctx.nav.next(from, ctx.heroFeet, big) ?? (big ? ctx.nav.next(from, ctx.heroFeet) : null) ?? ctx.heroFeet;
+      this.waypoint = ctx.nav.next(from, goal, big) ?? (big ? ctx.nav.next(from, goal) : null) ?? goal;
       this.untilReplan = 0.3;
     }
     return heading(yawTo(this.position, this.waypoint));
@@ -347,7 +378,12 @@ export class Enemy {
   private moveBody(dt: number, ctx: EnemyContext): void {
     const v = this.walk.add(this.knock);
     const support = this.controller.checkSupport(dt, DOWN);
-    if (this.data.hover > 0) {
+    if (this.orders.drive && !this.caughtBy) {
+      v.y = this.orders.drive.y;
+      this.fallSpeed = 0;
+      this.controller.setVelocity(v);
+      this.controller.integrate(dt, support, NO_GRAVITY);
+    } else if (this.data.hover > 0) {
       const lifted = this.caughtBy ? this.caughtBy.y : null;
       const floor = ctx.rays.cast(this.center, this.center.add(new Vector3(0, -30, 0)));
       const ground = floor ? floor.point.y : 0;
@@ -378,7 +414,9 @@ function heading(yaw: number): Vector3 {
 }
 
 /** The same robot, but bigger, faster, tougher... for bounties. */
-export function modified(d: EnemyData, { health = 1, size = 1, speed = 1, damage = 1 }: EnemyMod): EnemyData {
+export function modified(d: EnemyData, { health = 1, size = 1, speed = 1, damage = 1, look }: EnemyMod): EnemyData {
+  const trick = look && TRICK_OF[look];
+  if (trick) return { ...d, radius: d.radius * size, height: d.height * size, ...TRICKS[trick].enemy };
   if (health === 1 && size === 1 && speed === 1 && damage === 1) return d;
   return {
     ...d,

@@ -12,7 +12,7 @@
 
 import { LOOKS, PLAYED_BY, VISITORS, type LookData, type RealLook } from "../config/realRobotData";
 import type { PlaceId } from "../config/storyData";
-import { Color3, Matrix, Mesh, MeshBuilder, StandardMaterial, type Texture, type Vector3, type GlowLayer, type Scene, TransformNode, type ShadowGenerator } from "../core/babylon";
+import { Color3, Matrix, Mesh, MeshBuilder, StandardMaterial, type Texture, Vector3, type GlowLayer, type Scene, TransformNode, type ShadowGenerator } from "../core/babylon";
 import { Bone, PBRMaterial, RawTexture, Skeleton, VertexData, type Material } from "../core/babylonModels";
 import { unpack } from "../core/packed";
 import type { Graphics } from "../look/film";
@@ -227,6 +227,9 @@ function halo(scene: Scene): RawTexture {
   return picture;
 }
 
+/** What a tortoise pulls in. */
+const LIMBS = ["head", "arm_l", "arm_r", "leg_l", "leg_r"];
+
 export interface RobotNews {
   isShown: boolean;
   /** 0..1 */
@@ -260,6 +263,8 @@ export class RealRobot {
   /** How much longer its legs are than the old robot's. */
   private legs = 1;
   private cloth: PBRMaterial | null = null;
+  /** 0..1: arms, legs and head pulled in, like a tortoise. */
+  tuck = 0;
   private time = Math.random() * 10;
   private power = 1;
   private holo: Mesh | null = null;
@@ -340,6 +345,17 @@ export class RealRobot {
     glow.addExcludedMesh(this.alarm);
   }
 
+  /** Where a point of this part is now. Given as on the model: meters from the floor. */
+  spot(part: string, x: number, y: number, z: number): Vector3 | null {
+    const own = this.kit.bones.find((b) => b.name === part);
+    const node = this.bones.get(part);
+    if (!own || !node) return null;
+    const line: TransformNode[] = [];
+    for (let n: TransformNode | null = node; n; n = n.parent as TransformNode | null) line.unshift(n);
+    for (const n of line) n.computeWorldMatrix(true);
+    return Vector3.TransformCoordinates(new Vector3(x - own.at[0], y - own.at[1], z - own.at[2]), node.getWorldMatrix());
+  }
+
   /** The new bones turn like the old parts. */
   private follow(): void {
     for (const [name, node] of this.bones) {
@@ -350,6 +366,7 @@ export class RealRobot {
       const own = this.kit.bones.find((b) => b.name === name);
       if (was && own && !own.parent) node.position.y = own.at[1] + (part.position.y - was.y) * this.legs; // bobs, and goes down on its knees
     }
+    for (const name of LIMBS) this.bones.get(name)?.scaling.setAll(1 - 0.85 * this.tuck);
     this.carry();
   }
 

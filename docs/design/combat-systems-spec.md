@@ -291,7 +291,7 @@ All numbers live in `src/config/combatData.ts`. One brain runs every enemy: idle
 - He never uses the same attack three times in a row.
 - Beating him sends his helpers home. Knocked out: the wave starts over with a fresh boss.
 
-## Six bounties with a trick each · **proposed 2026-12-31, waiting for Anthony's approval** (lifelike version only)
+## Six bounties with a trick each · **approved and built 2026-12-31**, awaiting playtest (lifelike version only, mode: Just build it, all six at once)
 
 Anthony, 2026-12-31: *"The ones not picked should have different abilities, things that need to be done to beat them. Unique."*
 
@@ -312,15 +312,15 @@ Anthony, 2026-12-31: *"The ones not picked should have different abilities, thin
 
 | Who | Health | Their attacks | Changes at half health |
 |---|---|---|---|
-| The Kevins | 110 each | Sideways charge 18 (purple, 0.8 s warning), bash 12 (red) | When one is gone nobody signs for the other: he stays open, and panics |
+| The Kevins | 150 each | Sideways charge 14 (purple, 0.85 s warning). It ends if it hits you: TEAMWORK, bash 12 (red) | When one is gone nobody signs for the other: he stays open, and panics |
 | Gary | 330 | Spin 14 + 2 per receipt (red), bash 20 (red) | The spin bounces off one wall first |
 | Tiny | 300 | Dive 24 (purple, shadow for 1.1 s), horn 20 (red) | Two dives in a row |
 | Former Employee | 330 | Bite 22 (red), sweep 16 (red) | Five lamps instead of three |
-| The Pit Boss | 400 | Tongue 18 and pulls you in (purple, 0.9 s), belly flop 26 (purple ring) | Tongue twice, the second one quicker |
-| The Committee | 420 | Every attack is put to the vote: you see the heads light up red or purple for 1 s, the majority wins | Sleeping heads wake after 7 s instead of 10 |
+| The Pit Boss | 340 | Tongue 18 and pulls you in (purple, 0.9 s), belly flop 26 (purple ring), bolts bounce back for 6 | Tongue twice, the second one quicker |
+| The Committee | 420 | Every attack is put to the vote: you see the heads light up red or purple for 1 s, the majority wins | Sleeping heads wake after 8 s instead of 10 |
 
 **How you find out**
-- A hit on somebody closed shows a word instead of a number (APPROVED, FILED, DENIED, WHO'S THERE?, RETURNED TO SENDER, OVERRULED) and a dull sound. Opening them has its own bright sound and color, the same for all six.
+- A hit on somebody closed shows a word instead of a number (APPROVED, FILED 2/5, NOT ON THE LIST, WHO'S ASKING?, BOUNCED, OVERRULED) and a dull sound. Opening them has its own sound, and a **gold ring** on the floor around them that shrinks as the time runs out. The same for all six.
 - The poster holds the hint already. After 25 s without an opening, Nan calls with a plainer one; after 50 s she just says it.
 - Red and purple keep their meaning everywhere, also in the dark.
 
@@ -334,14 +334,16 @@ Anthony, 2026-12-31: *"The ones not picked should have different abilities, thin
 - Pay stays as it is. First wins count toward the Formal Complaint as before.
 - Key B (today's robots): the tricks still work, shown by words and lights only.
 
+- More ways in, for whoever finds them: parrying the Former Employee's bite in the dark finds him, too. A heavy on the Committee while they're bent over from a slam puts one head to sleep. Parrying Gary's stamp files three receipts at once.
+- **Where:** numbers and words in `src/config/trickData.ts`, rules in `src/combat/tricks/` (one file each), looks in `src/fx/trickKit.ts`. **Tests:** `tricks.test.ts`, `scripts/trick-test.py`. In the preview, **K** starts the next of the six for practice.
+
 **Done when**
 1. Each of the six can't be hurt while closed, by anything the player owns, and can be beaten with the starting kit alone.
 2. Each trick works on a phone.
 3. Nobody can get stuck: a closed enemy always offers his opening again within 12 s.
 4. A tester who wasn't told finds each trick with Nan's second hint at the latest.
 
-**Open questions**
-1. All six at once, or two first? *Recommended: the Kevins and the Pit Boss first. They need no new models, and show whether "no damage until you do the trick" is fun or annoying.*
+**Decided:** all six at once (Anthony, 2026-12-31). Claude had suggested two first.
 
 ## Gravity Well (#7, #56) · *built 2026-12-23, new casting and look 2026-12-28, awaiting playtest*
 
