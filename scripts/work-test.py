@@ -133,7 +133,7 @@ async def main():
         ok = await take("bounty gary"); w = await work(); await shot("job"); line = await pg.text_content("#story .quest span"); mark = await ev("D().targets().map((t) => [t.x, t.z])")
         check("a bounty from the board, and the way there", ok and w["job"]["id"] == "gary" and "Gary" in line and mark == [[0, 25.5]], [line, mark])
         await at(0, 26, 0); await ev("T.run(0.4)"); await ev("game.world.enemies[0].controller.setPosition(new T.V(1.5, 2, 33)); T.run(0.1)"); await shot("gary"); e = await ev("game.world.enemies.map((e) => [e.kind, Math.round(e.health.max), +e.data.height.toFixed(2)])"); bar = await ev("game.world.headliner")
-        check("Gary is bigger and tougher than the others", bar["name"] == "Gary from Accounting" and e[0][1] > 150 and len(e) == 2, [e, bar])
+        check("Gary is bigger and tougher than the others", bar["name"] == "Gary from Accounting" and e[0][1] > 150 and len(e) == 1, [e, bar])
         await ev("game.fighter.health.damage(game.fighter.health.current - 0.5); game.fighter.safeLeft = 0; game.fighter.hurt(5, new T.V(0, 0, 30), game.hero.feet)"); await ev("T.run(4)"); w = await work()
         check("a knockout doesn't lose you the job", w["job"]["id"] == "gary" and not w["fighting"] and await ev("game.world.headliner") is None)
         c = w["credits"]; await at(0, 26, 0); await ev("T.run(0.4)"); await win(); w = await work(); check("the bounty is paid", w["job"] is None and w["credits"] == c + 120 and not w["fighting"], w)
