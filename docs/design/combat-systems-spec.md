@@ -291,6 +291,58 @@ All numbers live in `src/config/combatData.ts`. One brain runs every enemy: idle
 - He never uses the same attack three times in a row.
 - Beating him sends his helpers home. Knocked out: the wave starts over with a fresh boss.
 
+## Six bounties with a trick each · **proposed 2026-12-31, waiting for Anthony's approval** (lifelike version only)
+
+Anthony, 2026-12-31: *"The ones not picked should have different abilities, things that need to be done to beat them. Unique."*
+
+**Player fantasy:** you don't beat these by hitting harder. You work out how their job works, and use it against them.
+
+**The rule for all six:** closed, they take no damage at all. One thing opens them, for a few seconds. Three or four openings finish the fight, about a minute and a half once you know the trick. Every trick uses moves everybody has from the start, and no two use the same one.
+
+| Who | Tests | Closed because | What opens them | Open for |
+|---|---|---|---|---|
+| **The Kevins** (crabs) | Where you stand | Each signs off the other's damage: a line of light joins them, hits say APPROVED | Stand between them and step aside: they charge sideways and crash into each other. A Gravity Well does it too | 4 s, both on their backs |
+| **Gary** (tortoise) | Patience and the parry | He's in his shell. Every hit is FILED as a receipt on it | At 5 receipts, or after 10 s, he spins at you, faster the more receipts there are. **Parry** it and he lands on his back | 5 s |
+| **Tiny** (beetle) | Aiming | Armor all round | He opens his wing cases, takes off and dives at his own shadow on the floor. **Shoot his wings** while he hovers (4 bolts) and he falls | 4.5 s |
+| **Former Employee** (deep-sea fish) | Looking closely | He turns off the lights. In the dark, all you see is desk lamps | One lamp is his: it sways with his steps and flickers before he bites. **Hit that one.** A wrong one pops, and he bites | 4 s, lights on |
+| **The Pit Boss** (toad) | The roll and the blade | His belly throws everything back, bolts too | His tongue shoots out. **Roll aside** and it sticks to the floor for 1.5 s: **cut it**. Or let him swallow a Gravity Well | 3.5 s |
+| **The Committee** (five heads) | Going for parts | Nothing happens to them without a majority: OVERRULED, 5 to 0 | **Put three heads to sleep**: 3 bolts to a head, or parry their sweep (two at once). With no majority they can't even attack | 6 s |
+
+**Numbers** (all first guesses, to tune by playing)
+
+| Who | Health | Their attacks | Changes at half health |
+|---|---|---|---|
+| The Kevins | 110 each | Sideways charge 18 (purple, 0.8 s warning), bash 12 (red) | When one is gone nobody signs for the other: he stays open, and panics |
+| Gary | 330 | Spin 14 + 2 per receipt (red), bash 20 (red) | The spin bounces off one wall first |
+| Tiny | 300 | Dive 24 (purple, shadow for 1.1 s), horn 20 (red) | Two dives in a row |
+| Former Employee | 330 | Bite 22 (red), sweep 16 (red) | Five lamps instead of three |
+| The Pit Boss | 400 | Tongue 18 and pulls you in (purple, 0.9 s), belly flop 26 (purple ring) | Tongue twice, the second one quicker |
+| The Committee | 420 | Every attack is put to the vote: you see the heads light up red or purple for 1 s, the majority wins | Sleeping heads wake after 7 s instead of 10 |
+
+**How you find out**
+- A hit on somebody closed shows a word instead of a number (APPROVED, FILED, DENIED, WHO'S THERE?, RETURNED TO SENDER, OVERRULED) and a dull sound. Opening them has its own bright sound and color, the same for all six.
+- The poster holds the hint already. After 25 s without an opening, Nan calls with a plainer one; after 50 s she just says it.
+- Red and purple keep their meaning everywhere, also in the dark.
+
+**Rules and edge cases**
+- They fight alone. Gary's drone, Tiny's two helpers and the managers' contractors stay home; RESTRUCTURING is for the Regional Manager.
+- Openings can't be chained: they get up safely, and the trick is needed again.
+- Delegation: the interns' hits count while open, and never open anybody themselves.
+- Strong upgrades shorten the fight (bigger openings used better), they never skip the trick.
+- No aim needed on phones beyond today's aim help: it goes to wings, lamps and heads.
+- Knocked out: the fight starts over, and Nan's hints stay known.
+- Pay stays as it is. First wins count toward the Formal Complaint as before.
+- Key B (today's robots): the tricks still work, shown by words and lights only.
+
+**Done when**
+1. Each of the six can't be hurt while closed, by anything the player owns, and can be beaten with the starting kit alone.
+2. Each trick works on a phone.
+3. Nobody can get stuck: a closed enemy always offers his opening again within 12 s.
+4. A tester who wasn't told finds each trick with Nan's second hint at the latest.
+
+**Open questions**
+1. All six at once, or two first? *Recommended: the Kevins and the Pit Boss first. They need no new models, and show whether "no damage until you do the trick" is fun or annoying.*
+
 ## Gravity Well (#7, #56) · *built 2026-12-23, new casting and look 2026-12-28, awaiting playtest*
 
 **Player fantasy:** gather everyone in one spot, then decide what to do about it.
