@@ -248,8 +248,20 @@ export class LevelKit {
     glue(this.signs, this.signMat, false);
   }
 
+  /** Groups you don't see for now, whatever the story says. You still bump into what's shown. */
+  private readonly veiled = new Set<string>();
+  private readonly shown = new Map<string, boolean>();
+  veil(groups: readonly string[], on: boolean): void {
+    for (const g of groups) {
+      if (on) this.veiled.add(g);
+      else this.veiled.delete(g);
+      this.node(g).setEnabled(!on && (this.shown.get(g) ?? true));
+    }
+  }
+
   show(group: string, visible: boolean): void {
-    this.node(group).setEnabled(visible);
+    this.shown.set(group, visible);
+    this.node(group).setEnabled(visible && !this.veiled.has(group));
     // What you can't see, you can't bump into.
     for (const s of this.solids.get(group) ?? []) s.shape.filterMembershipMask = visible ? LAYER.world : 0;
   }

@@ -8,7 +8,7 @@ import type { Clip } from "./clips";
 import type { PeopleModels, Person } from "./peopleModels";
 import type { Watched } from "./gaze";
 import type { Performer } from "./performer";
-import { isReal } from "../real/cast";
+import { bodyOf, isReal } from "../real/cast";
 import { RealBody } from "../real/body";
 import { PoseLayer } from "./pose";
 import { Wander } from "./random";
@@ -46,7 +46,8 @@ export class Figure {
 
   constructor(private readonly people: PeopleModels, look: Look, name: string) {
     this.person = people.create(look, name);
-    if (isReal(name)) this.real = new RealBody(this.person, name, people.scene, people.shadows);
+    const body = bodyOf(name);
+    if (isReal(body)) this.real = new RealBody(this.person, body, people.scene, people.shadows);
     this.turns = this.person.bones.map((b) => b.rotationQuaternion?.clone() ?? new Quaternion());
     this.layer = new PoseLayer(this.person.bones.map((b, i) => ({ name: b.name, turn: this.turns[i].clone() })));
     this.late = this.person.bones.map((b) => (LATE.find(([name]) => name.test(b.name)) as [RegExp, number])[1]);

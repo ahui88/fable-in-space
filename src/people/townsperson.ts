@@ -257,12 +257,12 @@ const EYES_UP = new Vector3(0, 1.66, 0);
 
 /** Somebody in the background: no name, no opinions, no way out. */
 export class Bystander {
-  private figure: Figure;
+  readonly figure: Figure;
   readonly at: Vector3;
   private untilMove = 3 + Math.random() * 8;
 
-  constructor(people: PeopleModels, look: Look, home: { at: Vector3; yaw: number }, private readonly dances = false) {
-    this.figure = new Figure(people, look, "bystander");
+  constructor(people: PeopleModels, id: string, look: Look, home: { at: Vector3; yaw: number }, private readonly dances = false) {
+    this.figure = new Figure(people, look, id);
     this.at = home.at;
     this.figure.root.position.copyFrom(home.at);
     this.figure.root.rotation.y = home.yaw;

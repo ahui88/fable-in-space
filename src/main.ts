@@ -81,6 +81,7 @@ import { buildShipInterior } from "./world/shipInterior";
 import { isPlaytest, Playtest, tester } from "./playtest/playtest";
 import { Day } from "./real/day";
 import { ground } from "./real/body";
+import { GoldenExit } from "./real/goldenExit";
 import { realLook } from "./real/look";
 import { OPEN_HOUSES, toTown, turnOf } from "./config/townData";
 import { House, type Lit } from "./world/house";
@@ -148,8 +149,9 @@ async function start(): Promise<void> {
     director.story.good = { nobody: 75, loved: -75, feared: 0 }[standingOf(director.story.good)];
     viewpoint.settle(director.story.good);
     showBody();
-  }, () => standingOf(director?.story.good ?? 0), () => showBody());
+  }, () => standingOf(director?.story.good ?? 0), () => showBody(), { isHere: () => casino?.isShown ?? false, isOn: () => casino?.wantsMirror ?? false, flip: () => casino?.setMirror(!casino.wantsMirror) });
   const viewpointColor = () => viewAt(viewpoint.mood).color;
+  const casino = places && new GoldenExit(scene, places.lighting, film, viewpointColor);
   const houses = places ? OPEN_HOUSES.map((h) => new House(h, scene, level.shadows, people, viewpointColor, () => {
     const near = Math.min(1, 4 / Math.max(4, Math.hypot(hero.feet.x - h.at[0], hero.feet.z - h.at[2])));
     if (near > 0.15) sounds.play(({ swing: "hinge", slide: "slide", shop: "bell" } as const)[h.door.kind], near * near);
@@ -569,6 +571,7 @@ async function start(): Promise<void> {
     day?.update(isWaiting ? 0 : step, places?.here.id === "overtime" && !places.isAsleep, center);
     showLand();
     showHouses(isWaiting ? 0 : step);
+    casino?.update(isWaiting ? 0 : step, places && !places.isAsleep ? places.here : null, center, world.isFighting);
     if (day) town?.update(isWaiting ? 0 : step, {
       isHere: places?.here.id === "overtime" && !places.isAsleep, isTalking: director?.isBusyTalking ?? false, hour: day.hour,
       hero: hero.position, camera: cam.at, ahead: cam.lookDirection, isFighting: world.isFighting, foes: world.enemies, heat: fighter.heat.heat,
@@ -796,7 +799,7 @@ async function start(): Promise<void> {
   }
 
   // Handy for poking at things from the browser console: `game.hero`, `game.scene`, ...
-  const game: Record<string, unknown> = { day, houses, town, passersby: town?.passersby, viewpoint, film, brush, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director, playtest };
+  const game: Record<string, unknown> = { casino, day, houses, town, passersby: town?.passersby, viewpoint, film, brush, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director, playtest };
   (window as unknown as { game: unknown }).game = game;
 
   engine.runRenderLoop(() => scene.render());

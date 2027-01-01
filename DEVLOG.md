@@ -4,6 +4,19 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2027-01-01 — The Golden Exit gets a lake (lifelike version only)
+
+**Built** (Anthony: "take some influence from the Bellagio", then "make the fountains on both sides be an arch shooting over to each other"; mode: Just build it)
+- The whole casino, lifelike: a lakeside villa, two pools whose jets cross over the red carpet, a mosaic floor that mirrors, silk awnings, clouds of blown glass that turn out to be unpaid bills, and The House as a face in falling water.
+- The queue has lifelike guests. The dog stays a cartoon (decided).
+- Key L switches the floor's reflections, B still shows today's look.
+
+**Learned (concepts)**
+- *Water without simulating water.* No drop remembers anything. Each one knows when it leaves and how fast, and the clock says where it is. Like a cell with a formula instead of a typed-in number: nothing to store, nothing to get out of step.
+- *Delay makes it real.* A point halfway along the arch shows what the nozzle did a second ago. That one subtraction turns a switched-off tap into a gap that flies over your head.
+- *A mirror is a second camera.* It stands upside down under the floor and draws everything again. That's why reflections are expensive, and why they have a switch.
+- *Borrow ideas, not things.* We wrote down what the famous place does to you (water outside, glass above, flowers inside), then gave every item our own joke.
+
 ## 2026-12-31, night — Six bounties with a trick each (lifelike version only)
 
 **Built** (Anthony: "different abilities, things that need to be done to beat them"; all six at once; mode: Just build it)

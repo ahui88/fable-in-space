@@ -150,6 +150,21 @@ Replaces the first set (machines in real clothes, cyberpunk, 2026-12-30; still i
 
 **Learned:** give a body its own skeleton and let it *copy* the movement. The first set had to fit the old joints to the centimeter. Now a crab and a two-legged security gate can share one set of attacks.
 
+## The Golden Exit by the lake (2027-01-01)
+Anthony: "Let's start on the casino." Of three looks (neon after rain, faded glory, the palace) he asked: "Can you take some influence from the bellagio in Las Vegas?" That became a fourth, the lake. Then: "Make the fountains on both sides be an arch shooting over to each other." Mode: Just build it.
+
+**What we took, and what we made of it.** Ideas only, no copies: a lake with dancing fountains, an Italian lakeside village, a ceiling of blown glass, an indoor garden. Ours: two long pools whose jets **cross over the red carpet as an arch you walk in through**; a villa with arches, shutters and flower boxes; three clouds of glass that hang from nothing, where **every piece is an unpaid bill**; flower beds around the "9" coin; silk awnings over the tables; and **The House as a face in falling water**. Don't drift toward the real place: no glass flowers, no logo, no copy of its buildings.
+
+- **Everything you use, bump into or fight around is where it was.** `src/world/casino.ts` still says where things are. The lifelike look lays itself over it (`src/real/goldenExit.ts`) and adds only the pools and the flower beds to bump into.
+- **Shapes and light:** `scripts/casino/`: `layers.py` (15 surfaces: mosaic, four marbles, stucco, gold...), `kit.py` (shapes), `casino.py` (the plan), then `light.py 40` (half an hour: how much sky and lamplight reaches every corner) and `pack.py`. About 300,000 triangles in parts you can see one at a time. `scripts/casino/ideas/` drew the four looks.
+- **Water** (`src/real/water.ts`, numbers in `src/config/lakeData.ts`): the graphics card does all of it. What you see halfway along a jet left the nozzle a second ago, so a gap travels over your head the way water would. The program: a steady tunnel, a chase down the carpet, both sides answering each other, short leaps. The jets round the Pit leap higher while you fight.
+- **A floor that mirrors:** everything is drawn a second time, from under the floor. Full graphics: people too. Medium: only the building and the water. Light: none. **Key L** in the preview switches it, because it's the costliest thing here.
+- **The gate** sinks into the ground. **Banners** change with how the story ended. The six guests in the queue have lifelike bodies now, borrowed from passers-by on other planets (`cast.ts`).
+- **The night** is quieter than today's: a real moon, a muted planet, a darker sky, so that the lamps are the stars.
+- **Test:** `scripts/casino-test.py`.
+
+**Not yet:** the statue, the billboard with your face and the parked ship are still today's. No sound of water. People and the dog don't get wet.
+
 ## Rebuild the people
 `scripts/real-people/`: `cast.py` (who plays whom), `build.py` (Blender), `pack.mjs`, `moves.py`, `ground.py`. Publish build: `npx vite build -c vite.preview.config.ts`.
 

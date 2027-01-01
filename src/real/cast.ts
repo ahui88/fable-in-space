@@ -3,6 +3,9 @@ import type { Move } from "../people/crowd";
 
 export const REAL_WOMEN = new Set(["dot", "doc", "nessa", "tilly", "nan", "lou", "odette", "flo", "wren", "ottoline", "ida", "walker2", "walker4", "patron3", "shopper1", "clerk2"]);
 export const REAL_MEN = new Set(["hero", "pip", "gus", "marl", "bo", "vesper", "ferris", "moss", "barnaby", "hollis", "bertram", "walker1", "walker3", "walker5", "patron1", "patron2", "patient1", "patient2", "shopper2", "sleeper1", "sleeper2", "clerk1", "clerk3"]);
+/** Guests of the Golden Exit. Nobody there has a name either, so they borrow the bodies of passers-by from other planets. */
+const BORROWED: Record<string, string> = { guest1: "walker5", guest2: "walker2", guest3: "patron1", guest4: "walker4", guest5: "shopper2", guest6: "patron3" };
+export const bodyOf = (id: string): string => BORROWED[id] ?? id;
 export const isReal = (id: string): boolean => REAL_MEN.has(id) || REAL_WOMEN.has(id);
 
 /** From this second to that one, back and forth, at this speed. */

@@ -129,7 +129,7 @@ export class Director {
   readonly dog: Dog;
   /** Everyone you've met so far, wherever they are now. */
   private everyone = new Map<PersonId, Townsperson>();
-  private crowd: Bystander[] | null = null;
+  crowd: Bystander[] | null = null;
   private statue: Statue;
   /** Who came to dinner, and is standing by the window. */
   private guest: SuitorId | null = null;
@@ -342,7 +342,7 @@ export class Director {
       this.folk.set(id, p);
     }
     for (const [id, p] of this.everyone) if (!this.folk.has(id)) p.moveTo(null);
-    if (place.id === "casino") this.crowd ??= (place as Casino).crowd.map((x) => new Bystander(people, x.look, x, x.dances));
+    if (place.id === "casino") this.crowd ??= (place as Casino).crowd.map((x) => new Bystander(people, x.id, x.look, x, x.dances));
   }
 
   /** Somebody's spot has changed: go there. */

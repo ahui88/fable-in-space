@@ -42,3 +42,4 @@ export { SSAO2RenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipe
 import "@babylonjs/core/Rendering/prePassRendererSceneComponent"; // soft shadows in corners
 import "@babylonjs/core/Rendering/geometryBufferRendererSceneComponent";
 import "@babylonjs/core/PostProcesses/RenderPipeline/postProcessRenderPipelineManagerSceneComponent";
+export { MirrorTexture } from "@babylonjs/core/Materials/Textures/mirrorTexture";
