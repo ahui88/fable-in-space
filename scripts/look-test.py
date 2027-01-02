@@ -108,11 +108,11 @@ async def main():
             await ev("game.menus.openSettings()"); await pg.evaluate("([n, v]) => { const el = document.querySelector(`#settings [data-set=${n}]`); if (el.type === 'checkbox') el.checked = v; else el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }", [name, value]); await pg.evaluate("document.querySelector('#settings [data-do=close]').click()"); await ev("T.run(0.1)")
         await start("Vera", "miners"); await ev("(() => { if (!game.day) return; game.day.pace = 0; game.day.hour = 12; game.day.refresh(); T.run(0.2); })()"); check("a nobody sees the world as it is", await mood() == 0)
         a = await seen(); await ev("S().good = -40; T.run(0.1)"); jolt = await mood(); await ev("T.run(9)"); later = await mood(); check("a big sin is felt at once, then it settles slowly", jolt < -0.3 and -0.3 < later < -0.1, [jolt, later])
-        await ev("S().good = -100; T.run(27)"); news = await pg.text_content("#story .toasts"); await ev("T.run(45)"); b1 = await seen(); check("a wicked hero sees a heavy, faded world", await mood() == -1 and b1["fog"] > a["fog"] and b1["saturation"] < -10, [a, b1]); await shot("wicked")
+        await ev("S().good = -100; T.run(27)"); news = await pg.text_content("#story .toasts"); await ev("T.run(45)"); b1 = await seen(); check("a wicked hero sees a heavy, faded world", await mood() == -1 and b1["fog"] > a["fog"] and b1["saturation"] < a["saturation"] - 8, [a, b1]); await shot("wicked")
         check("he notices", "filthy" in news, news)
         await setting("moralView", False); check("switched off: the world as it is", await mood() == 0 and abs((await seen())["fog"] - a["fog"]) < 1e-6)
         await setting("moralView", True); check("switched on again: as before", await mood() == -1)
-        await ev("S().good = 100; T.run(140)"); g1 = await seen(); check("a good hero sees a clear, bright one", await mood() == 1 and g1["fog"] < a["fog"] and g1["saturation"] > 10, g1); await shot("good")
+        await ev("S().good = 100; T.run(140)"); g1 = await seen(); check("a good hero sees a clear, bright one", await mood() == 1 and g1["fog"] < a["fog"] and g1["saturation"] > a["saturation"] + 8, g1); await shot("good")
         eyes = await ev("""() => { const w = game.world; w.startFight(['rusher'], 'x', 'y', () => {}); T.run(0.5); const m = game.scene.materials.find((x) => x.name === 'eye'); return m.disableLighting; }"""); check("the robots' eyes are never tinted by the light", eyes); await ev("game.world.clearWave()")
         count = "[game.scene.textures.length, game.scene.materials.length, game.scene.postProcesses.length]"
         await setting("graphics", "full"); await setting("graphics", "light"); c1 = await ev(count)

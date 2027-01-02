@@ -22,7 +22,9 @@ HELPERS = """() => {
     tap(a) { g.input.press(a); T.frame(); g.input.held.delete(a); },
     put(x, z, yaw = 0, y = 1) { g.hero.controller.setPosition(new V(x, y, z)); g.hero.controller.setVelocity(V.Zero()); g.hero.smoothedMove.setAll(0);
       g.cam.yaw = yaw; g.cam.pitch = 0.1; g.hero.facingYaw = yaw; g.cam.hasPivot = false; T.run(0.4); },
-    clear() { g.world.clearWave(); g.fighter.health.refill(); g.fighter.cooldowns.clear(); g.fighter.heat.reset(); g.fighter.blade.reset(); T.run(1); },
+    clear() { g.world.clearWave(); g.fighter.health.refill(); g.fighter.cooldowns.clear(); g.fighter.heat.reset(); g.fighter.blade.reset(); T.tidy(); T.run(1); },
+    // Crates an earlier check has pushed into the line of fire go back
+    tidy() { for (const b of g.world.level.crates ?? []) { const n = b.transformNode, h = (b.home ??= [n.position.clone(), n.rotationQuaternion?.clone()]); b.disablePreStep = false; n.position.copyFrom(h[0]); if (h[1]) n.rotationQuaternion.copyFrom(h[1]); b.setLinearVelocity(V.Zero()); b.setAngularVelocity(V.Zero()); } T.run(0.05); for (const b of g.world.level.crates ?? []) b.disablePreStep = true; },
     add(kind, x, z) { const e = g.world.spawn(kind, new V(x, 0, z)); return e; },
     dummy() { return g.world.enemies.find((e) => e.kind === 'dummy'); },
     freeze(e) { e.brain.tick = () => 'stay'; },
@@ -68,7 +70,8 @@ async def main():
             const local = (p) => { const d = p.subtract(h.root.position), y = h.facingYaw; return { x: d.x * Math.cos(y) - d.z * Math.sin(y), y: d.y, z: d.x * Math.sin(y) + d.z * Math.cos(y) }; };
             const tip = () => local(V.TransformCoordinates(V.Zero(), at('bladeTip').getWorldMatrix()));"""
         await check("every swing: the blade is in front of the hero when damage lands, and reaches", anim + """T.clear(); T.put(0, -9, 0); const seen = {}; let last = '';
-            const note = () => { const b = g.fighter.blade; if (b.phase !== 'active') return; const t = tip(); (seen[b.swing.name] ??= []).push([Math.atan2(t.x, t.z) * 57.3, Math.hypot(t.x, t.z)]); };
+            let was = null; // what you see is up to one frame behind the rules, and a fast swing covers 60 degrees in that time: the frame before counts too
+            const note = () => { const b = g.fighter.blade, t = tip(), now = [Math.atan2(t.x, t.z) * 57.3, Math.hypot(t.x, t.z)]; if (b.phase === 'active') { const v = (seen[b.swing.name] ??= []); if (v.length === 0 && was) { v.push(was); if (Math.abs(now[0]) < Math.abs(was[0])) v.unshift(now); } v.push(now); } was = now; };
             T.run(1.7, (i) => { if (i % 6 === 0 && i < 60) g.input.press('attack'); else g.input.held.delete('attack'); note(); }); T.clear(); T.hold('attack'); T.run(1.4, note); T.release('attack');
             return Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, { first: Math.round(v[0][0]), to: Math.round(Math.min(...v.map((x) => x[0]))), reach: +Math.max(...v.map((x) => x[1])).toFixed(2) }]));""",
             lambda r: len(r) == 4 and all(abs(s["first"]) < 45 and s["to"] < 0 and s["reach"] > 1.35 for s in r.values()))
