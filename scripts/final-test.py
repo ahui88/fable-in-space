@@ -29,7 +29,7 @@ async def main():
         pg.on("console", lambda m: errors.append(m.text) if m.type == "error" and "404" not in m.text else None)
         ev = pg.evaluate
         async def shot(name):
-            await ev("game.scene.render()"); await pg.screenshot(path=f"{OUT}/final-{name}.png", timeout=240000)
+            await ev("game.scene.render()"); await pg.screenshot(timeout=240000, path=f"{OUT}/final-{name}.png")
         async def key(code):
             await pg.keyboard.press(code); await ev("T.run(0.05)")
         async def open_title():

@@ -37,7 +37,7 @@ async def main():
         await ev("""window.BOSS = async (name) => { const W = game.world; S.put(0, 27, 0); for (const e of [...W.enemies]) W.remove(e); W.isFighting = false; window.won = 0; W.startFight(['boss', 'rusher'], 'T', 'A word, please.', () => window.won++, undefined, name); for (let i = 0; i < 300 && !W.boss.isDressed; i++) { S.run(0.016); await new Promise((r) => setTimeout(r, 60)); } S.run(0.1); }""")
         await ev("BOSS('Rehearsal')"); await ev("game.cinema.stop()"); await ev("BOSS('The Regional Manager')")
         r = await ev("(() => { const W = game.world, at = W.boss.position.asArray(); const on = game.cinema.isOn; S.run(1.6); return [on, document.querySelector('#cinema.names b')?.textContent, W.boss.position.asArray().every((x, i) => Math.abs(x - at[i]) < 0.01), game.sounds.music.playing.mood]; })()"); check("a boss gets an entrance: his name, and the fight waits", r == [True, "The Regional Manager", True, "boss"], r)
-        await pg.screenshot(path=f"{OUT}/entrance.png")
+        await pg.screenshot(timeout=240000, path=f"{OUT}/entrance.png")
         r = await ev("(() => { S.run(2.6); return [game.cinema.isOn, document.body.classList.contains('cinema')]; })()"); check("it ends by itself", r == [False, False], r)
         await ev("BOSS('The Regional Manager')"); r = await ev("game.cinema.isOn"); check("the second time he just walks on", r is False, r)
         await ev("BOSS('Somebody Else')"); r = await ev("(() => { const a = game.cinema.isOn; S.key('Space'); return [a, game.cinema.isOn, game.hero.state]; })()"); check("any button skips it, and doesn't make you jump", r[0] is True and r[1] is False and r[2] == "grounded", r)

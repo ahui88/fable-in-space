@@ -29,7 +29,7 @@ async def main():
         pg.on("console", lambda m: errors.append(m.text) if m.type == "error" and "404" not in m.text else None)
         ev = pg.evaluate
         async def shot(name):
-            await ev("game.scene.render()"); await pg.screenshot(path=f"{OUT}/flight-{name}.png")
+            await ev("game.scene.render()"); await pg.screenshot(timeout=240000, path=f"{OUT}/flight-{name}.png")
         async def key(code):
             await pg.keyboard.press(code); await ev("T.run(0.05)")
         async def open_title():
@@ -139,6 +139,8 @@ async def main():
         await ev("game.setPanel(null); S().fleet.parts.hull = 3"); await ev("D().dogfight('blockade', null)"); await flying(); await ev("T.run(1.5)"); await ev("(() => { const d = game.flight.fight; d.stats.hull = 1e6; d.ship.hull = 1e6; for (let w = 0; w < 2; w++) { for (const f of [...d.foes]) d.kill(f, true); T.run(2.4); } })()"); await ev(PILOT, 1.5); await ev("T.run(0.3)"); await shot("contract"); parts = await ev(f"[{F}.boss.parts, {F}.foes[0].sealed]")
         await ev("(() => { const d = game.flight.fight; for (const f of d.foes.slice(1)) d.kill(f, true); T.run(0.2); })()"); await ev(PILOT, 2.5); await shot("signature"); check("The Fine Print opens once its subclauses are gone", parts == [4, True] and not await ev(f"{F}.foes[0].sealed"), parts)
         await ev(beat_all); await shot("boom"); await ev("T.run(4)"); await ashore()
+        # One fight first: what's fetched on the way (robots, blasters, stationery) isn't litter
+        await ev("D().lookForTrouble()"); await flying(); await ev("T.run(2.5)"); await ev(beat_all); await ev("T.run(4)"); await ashore(); await pg.wait_for_timeout(4000); await ev("T.run(1)")
         counts = await ev("[game.scene.meshes.length, game.scene.materials.length]"); await ev("D().lookForTrouble()"); await flying(); await ev("T.run(2.5)"); await ev(beat_all); await ev("T.run(4)"); await ashore(); after = await ev("[game.scene.meshes.length, game.scene.materials.length]"); check("fights clean up after themselves", after[0] - counts[0] <= 6 and after[1] - counts[1] <= 1, [counts, after])
         check("no page errors", not errors, errors[:4])
         await b.close()

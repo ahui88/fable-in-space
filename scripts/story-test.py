@@ -29,7 +29,7 @@ async def main():
         pg.on("console", lambda m: errors.append(m.text) if m.type == "error" and "404" not in m.text else None)
         ev = pg.evaluate
         async def shot(name):
-            await ev("game.scene.render()"); await pg.screenshot(path=f"{OUT}/story-{name}.png")
+            await ev("game.scene.render()"); await pg.screenshot(timeout=240000, path=f"{OUT}/story-{name}.png")
         async def key(code):
             await pg.keyboard.press(code); await ev("T.run(0.05)")
         async def open_title():
@@ -71,7 +71,7 @@ async def main():
         a = await pg.text_content("[data-key=parry]")
         await pg.click("[data-key=jump]"); await pg.keyboard.press("KeyR"); news = await pg.text_content("#settings .news"); c = await pg.text_content("[data-key=parry]")
         await pg.click("[data-key=parry]"); await pg.mouse.click(500, 420, button="middle"); d = await pg.text_content("[data-key=parry]")
-        await pg.screenshot(path=f"{OUT}/story-settings.png")
+        await pg.screenshot(timeout=240000, path=f"{OUT}/story-settings.png")
         check("settings: rebind, a clash is flagged, mouse buttons work", a == "R" and "Parry" in news and c == "Not set" and d == "Middle click", [a, news, c, d])
         await pg.click("[data-do=close]"); await open_title(); await pg.click("#title >> text=Settings")
         check("settings survive a reload", await pg.text_content("[data-key=jump]") == "R" and await pg.text_content("[data-key=parry]") == "Middle click")

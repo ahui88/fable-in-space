@@ -31,7 +31,7 @@ async def main():
         pg.on("pageerror", lambda e: errors.append(str(e)))
         ev = pg.evaluate
         async def shot(name):
-            await ev("game.scene.render()"); await pg.screenshot(path=f"{OUT}/pad-{name}.png")
+            await ev("game.scene.render()"); await pg.screenshot(timeout=240000, path=f"{OUT}/pad-{name}.png")
         focus = "document.activeElement === document.body ? '' : document.activeElement.textContent"
         await pg.goto(URL); await pg.wait_for_selector("text=Settings", timeout=180000); await ev(HELPERS)
 

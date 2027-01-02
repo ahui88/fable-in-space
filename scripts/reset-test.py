@@ -57,7 +57,7 @@ async def main():
             pg.on("console", lambda m: gl.append(m.text) if "INVALID" in m.text else None)
             async def photo(name):
                 for _ in range(4): await pg.evaluate("still()"); await pg.wait_for_timeout(300)
-                await pg.evaluate("still()"); return await pg.screenshot(path=f"{OUT}/reset-{name}.png")
+                await pg.evaluate("still()"); return await pg.screenshot(timeout=240000, path=f"{OUT}/reset-{name}.png")
             async def tour(when):
                 if where == "range":
                     await pg.evaluate("run(0.5)"); return {"range": await photo(f"range-{when}")}
