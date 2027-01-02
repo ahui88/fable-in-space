@@ -60,6 +60,7 @@ export class LevelKit {
   private atlas: DynamicTexture;
   /** Signs go into the picture side by side, like books on shelves. */
   private shelf = { x: 0, y: 0 };
+  private gallery: { x: number; y: number } | null = null;
   protected paint: PBRMaterial;
   private signMat: StandardMaterial;
 
@@ -185,6 +186,37 @@ export class LevelKit {
     this.at(0, 0, 0, 0, () => this.box([width + 0.12, height + 0.12, 0.08], [at[0] + Math.sin(turn?.[1] ?? 0) * 0.055, at[1], at[2] + Math.cos(turn?.[1] ?? 0) * 0.055], "#2a2624", turn));
   }
 
+  /** A picture on a wall, facing -z. `paint` draws it into a box of this many pixels. */
+  poster(width: number, height: number, at: Three, paint: (c: CanvasRenderingContext2D, w: number, h: number) => void, turn?: Three): void {
+    const c = this.atlas.getContext() as CanvasRenderingContext2D;
+    // Two shelves high: a face needs more room than a word
+    const [h, tall] = [ROW * 2, this.rows * ROW];
+    const w = Math.round((h * width) / height);
+    if (!this.gallery || this.gallery.x + w > ATLAS) {
+      this.gallery = { x: 0, y: this.shelf.y + (this.shelf.x > 0 ? ROW : 0) };
+      this.shelf = { x: 0, y: this.gallery.y + h };
+    }
+    const { x, y } = this.gallery;
+    if (y + h > tall) throw new Error("No room left for posters");
+    this.gallery.x += w;
+    c.save();
+    c.translate(x, y);
+    c.beginPath();
+    c.rect(0, 0, w, h);
+    c.clip();
+    paint(c, w, h);
+    c.restore();
+    const plane = MeshBuilder.CreatePlane("poster", { width, height }, this.scene);
+    const uv = plane.getVerticesData(VertexBuffer.UVKind) as Float32Array;
+    for (let i = 0; i < uv.length; i += 2) {
+      uv[i] = (uv[i] < 0.5 ? x + 1 : x + w - 1) / ATLAS;
+      uv[i + 1] = 1 - (uv[i + 1] < 0.5 ? y + h - 1 : y + 1) / tall;
+    }
+    plane.setVerticesData(VertexBuffer.UVKind, uv);
+    this.place(plane, at, turn);
+    this.keep(this.signs, plane);
+  }
+
   /** A finished model, standing among the rest. */
   guest(model: { root: TransformNode; meshes: Mesh[] } | null, at: Three): void {
     if (!model) return;
@@ -221,6 +253,12 @@ export class LevelKit {
   }
 
   /** Glue it all together. Call once, at the end. */
+  private readonly after: (() => void)[] = [];
+  /** Once everything is built. */
+  onFinish(f: () => void): void {
+    this.after.push(f);
+  }
+
   finish(): void {
     this.atlas.update();
     const glue = (from: Map<string, Mesh[]>, mat: StandardMaterial | PBRMaterial, casts: boolean) => {
@@ -246,10 +284,23 @@ export class LevelKit {
       glue(meshes, lamp, false);
     }
     glue(this.signs, this.signMat, false);
+    for (const f of this.after) f();
+  }
+
+  /** Groups you don't see for now, whatever the story says. You still bump into what's shown. */
+  private readonly veiled = new Set<string>();
+  private readonly shown = new Map<string, boolean>();
+  veil(groups: readonly string[], on: boolean): void {
+    for (const g of groups) {
+      if (on) this.veiled.add(g);
+      else this.veiled.delete(g);
+      this.node(g).setEnabled(!on && (this.shown.get(g) ?? true));
+    }
   }
 
   show(group: string, visible: boolean): void {
-    this.node(group).setEnabled(visible);
+    this.shown.set(group, visible);
+    this.node(group).setEnabled(visible && !this.veiled.has(group));
     // What you can't see, you can't bump into.
     for (const s of this.solids.get(group) ?? []) s.shape.filterMembershipMask = visible ? LAYER.world : 0;
   }

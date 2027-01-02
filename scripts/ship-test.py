@@ -29,7 +29,7 @@ async def main():
         pg.on("console", lambda m: errors.append(m.text) if m.type == "error" and "404" not in m.text else None)
         ev = pg.evaluate
         async def shot(name):
-            await ev("game.scene.render()"); await pg.screenshot(path=f"{OUT}/ship-{name}.png")
+            await ev("game.scene.render()"); await pg.screenshot(timeout=240000, path=f"{OUT}/ship-{name}.png")
         async def key(code):
             await pg.keyboard.press(code); await ev("T.run(0.05)")
         async def open_title():
@@ -158,7 +158,16 @@ async def main():
         await talk("vesper", "Count it again"); await pg.wait_for_timeout(420); await key("Enter"); await talk("vesper", "fit right in"); s = await state()
         check("Vesper joins a partner", s["trip"] == "done" and sorted(s["crew"]) == ["pip", "vesper"], s)
         await board(); await at(0, -2, 0); await ev("T.run(1.5)"); await shot("crew-evil"); await talk("nan"); s = await ev("[...D().folk.keys()].sort().join()"); check("a different ship", s == "nan,pip,vesper", s)
-        n = await ev("game.scene.meshes.length"); await step_out("casino"); await board(); await step_out("casino"); await board(); m = await ev("game.scene.meshes.length"); check("coming and going leaves nothing behind", abs(m - n) <= 3, [n, m])
+        # Lifelike people arrive when their pictures have: count when everybody is there
+        everybody = "[...D().folk.values()].every((p) => !p.figure.real || p.figure.real.isReady)"
+        await step_out("casino"); await pg.wait_for_function(everybody, timeout=200000); await board(); await pg.wait_for_function(everybody, timeout=200000)
+        # Guests indoors, robots and bounties arrive one after another, each once, and trips here take no time. Something left behind would grow forever
+        seen = [await ev("game.scene.meshes.length")]
+        for _ in range(16):
+            await step_out("casino"); await board(); seen.append(await ev("game.scene.meshes.length"))
+            if seen[-1] == seen[-2]: break
+            await pg.wait_for_timeout(4000)
+        check("coming and going leaves nothing behind", seen[-1] == seen[-2], seen)
 
         # ── The cheeky way ──
         await start("Moe", "both", "s.trip = 'choose'; s.heardHouse = true; s.planet = 'casino'"); await board(); await step_out("casino")

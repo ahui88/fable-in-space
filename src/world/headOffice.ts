@@ -8,6 +8,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Color3, MeshBuilder, StandardMaterial, Vector3, type InstancedMesh, type Scene } from "../core/babylon";
+import { CAMPUS_AIR, CAMPUS_SKY } from "../config/campusData";
+import { Sky } from "../look/skies";
 import { LevelKit, type SignStyle } from "./levelKit";
 import { buildGate } from "./miningTown";
 import { parkedShip } from "./parkedShip";
@@ -21,22 +23,47 @@ const NOTE: SignStyle = { ink: "#2c3550", paper: "#f4f1e6" };
 const PLAQUE: SignStyle = { ink: "#3b2f1c", paper: "#e0a63a" };
 const HAPPY: SignStyle = { ink: "#ffffff", paper: "#ff5fa2" };
 
-export function buildHeadOffice(scene: Scene, { shadows, glow }: Lighting): Place {
+export const OFFICE_AT = ORIGIN;
+const ENDINGS = ["close", "chair", "loop", "nan"];
+
+export interface HeadOffice extends Place {
+  /** For the lifelike look (real/campus.ts), which has shapes of its own. */
+  campus: {
+    /** Put today's look away, or bring it back. What you bump into stays. */
+    veil: (on: boolean) => void;
+    /** What the story shows now: the founder's chair, the bought view, an ending. */
+    isShown: (group: string) => boolean;
+  };
+}
+
+export function buildHeadOffice(scene: Scene, lighting: Lighting): HeadOffice {
+  const { shadows, glow } = lighting;
   const kit = new LevelKit(scene, shadows, 24, KINDS);
   const w = (x: number, z: number, y = 0) => ORIGIN.add(new Vector3(x, y, z));
   kit.at(ORIGIN.x, 0, ORIGIN.z, 0, () => {
     kit.solid([140, 1, 140], [0, -0.5, 0]);
-    buildShell(kit);
-    parkedShip(kit, -39, "#6d7785", "#5a6472");
-    buildReception(kit);
-    buildFloor(kit);
-    buildBoardroom(kit);
+    parkedShip(kit, -39, "#6d7785", "#5a6472", "no pad");
+    kit.only("today", () => {
+      buildShell(kit);
+      buildReception(kit);
+      buildFloor(kit);
+      buildBoardroom(kit);
+    });
     buildEndings(kit);
     kit.only("view", () => buildView(kit));
   });
   kit.finish();
-  for (const g of ["close", "chair", "loop", "nan"]) kit.show(g, false);
+  for (const g of ENDINGS) kit.show(g, false);
+  const shown = new Set(["emptyChair", "view"]);
+  const today = new Set(scene.meshes);
   const gate = buildGate(scene, glow, ORIGIN.x, 22, new Color3(0.4, 0.75, 1));
+  const bars = scene.meshes.find((m) => m.name === "gateBar" && !today.has(m))?.material as StandardMaterial;
+  const blue = bars.emissiveColor;
+  // A very good day, every day: only for the lifelike look
+  const sky = new Sky(scene, CAMPUS_SKY, new Vector3(...CAMPUS_AIR.sun.direction).normalize());
+  sky.dome.setEnabled(false);
+  lighting.watch(sky);
+  glow.addExcludedMesh(sky.dome);
   const memos = buildMemos(scene);
   let time = 0;
   const west = -Math.PI / 2, east = Math.PI / 2;
@@ -72,8 +99,18 @@ export function buildHeadOffice(scene: Scene, { shadows, glow }: Lighting): Plac
     isInYard: (p) => p.z > 24.2 && p.z < 47 && Math.abs(p.x - ORIGIN.x) < 18,
     setGate: gate,
     show: (group, visible) => {
+      if (visible) shown.add(group);
+      else shown.delete(group);
       if (group === "memos") for (const m of memos.all) m.setEnabled(visible);
       else kit.show(group, visible);
+    },
+    campus: {
+      isShown: (group) => shown.has(group),
+      veil: (on) => {
+        kit.veil(["today", "view", "emptyChair", ...ENDINGS], on);
+        sky.dome.setEnabled(on);
+        bars.emissiveColor = on ? new Color3(1, 0.3, 0.62) : blue;
+      },
     },
     update: (dt) => {
       time += dt;

@@ -12,6 +12,7 @@ import { Color3, Matrix, Mesh, MeshBuilder, Quaternion, StandardMaterial, Vector
 import { PBRMaterial, type Material } from "../core/babylonModels";
 import { lerpAngle } from "../core/math";
 import { PaintedTexture } from "../look/painted";
+import { ground } from "../real/body";
 
 const LIGHT = 0.8;
 /** Seconds: how fast they appear, and how long they flicker before they go. */
@@ -112,7 +113,7 @@ export class InternView {
       }
       ring.setEnabled(isVisible);
       tag.setEnabled(isVisible);
-      ring.position.copyFrom(feet).addInPlaceFromFloats(0, 0.05, 0);
+      ring.position.copyFrom(feet).addInPlaceFromFloats(0, 0.05 + (Math.abs(feet.y) < 0.07 ? ground.height(feet.x, feet.z) : 0), 0);
       tag.position.copyFrom(feet).addInPlaceFromFloats(0, 2.12, 0);
       if (camera) tag.scaling.setAll(Math.max(0.7, Math.min(2, Vector3.Distance(camera.globalPosition, feet) * 0.16)));
     });

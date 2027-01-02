@@ -42,8 +42,8 @@ export interface Place extends Level {
   usables: Usable[];
   /** Where you stand after coming through the ship's door. */
   door: Spot;
-  /** Where the hero wakes up after a knockout. */
-  wake: Spot;
+  /** Where the hero wakes up after a knockout: standing, or on the edge of a bed. `view`: where the camera looks. */
+  wake: Spot & { sits?: boolean; view?: number };
   /** On the ship: the pilot's seat, where you stand after a sleep, and who stands where at a dinner. */
   seat?: Spot;
   bedside?: Spot;
@@ -89,6 +89,8 @@ export class Lighting {
   readonly glow: GlowLayer;
   private sky: HemisphericLight;
   readonly sun: DirectionalLight;
+  /** How strong the sun is here, before anything else changes it. */
+  sunSet = 0;
   private air: Air | null = null;
   private view: View = viewAt(0);
   private seen: Seen[] = [];
@@ -142,7 +144,7 @@ export class Lighting {
     this.sky.intensity = a.sky.strength * SKY;
     this.sky.diffuse = new Color3(...a.sky.color);
     this.sky.groundColor = new Color3(...a.sky.ground);
-    this.sun.intensity = a.sun.strength * SUN;
+    this.sun.intensity = this.sunSet = a.sun.strength * SUN;
     this.sun.diffuse = new Color3(...a.sun.color);
     this.sun.direction = new Vector3(...a.sun.direction).normalize();
     this.reflect(a);
@@ -164,6 +166,19 @@ export class Lighting {
       if (m._texture) scene.getEngine().getLoadedTexturesCache().push(m._texture);
     }
     scene.environmentIntensity = 0.55 * (a.look?.mirror ?? 1) * (0.75 + 0.6 * this.view.shine);
+  }
+
+  /** Back to how this place looks by itself. */
+  again(): void {
+    for (const s of this.seen) s.see(this.view);
+    this.apply();
+  }
+
+  /** The day moved on: the skies again, and what polished things mirror. */
+  repaint(pictures: Uint8Array[], strength: number): void {
+    for (const s of this.seen) s.see(this.view);
+    this.mirror?.update(pictures, 5, 0, false);
+    this.scene.environmentIntensity = strength;
   }
 
   follow(hero: Vector3): void {
@@ -199,6 +214,10 @@ export class Places {
   }
 
   /** Switches off where you are, without going anywhere. enter() with the same place wakes it up. */
+  get isAsleep(): boolean {
+    return this.asleep.has(this.here.id);
+  }
+
   sleep(): void {
     this.leave(this.here.id);
   }

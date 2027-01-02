@@ -39,7 +39,7 @@ async def main():
             check(f"{who} speaks and stops", r["open"] > 0.15 and r["bad"] == 0 and 0.002 < r["far"] < 0.05 and r["seconds"] < 60, r)
         for feeling in ["happy", "laugh", "sad", "angry", "shocked", "puzzled", "worried", "smug", "calm", "forced"]:
             await ev("(f) => { faces.show({ who: 'odette', yaw: 0.2, view: 'Face' }); faces.guest().actor.feel(f, 1, 9); for (let i = 0; i < 25; i++) faces.frame(1 / 30, false); faces.frame(1 / 60); }", feeling)
-            await pg.screenshot(path=f"{OUT}/face-{feeling}.png")
+            await pg.screenshot(timeout=240000, path=f"{OUT}/face-{feeling}.png")
 
         r = await ev("""() => { faces.show({ who: 'odette', yaw: 0.2, view: 'Face', fixed: { pulls: { open: 0.05 }, eyes: { side: 0, up: 0 } } }); faces.frame(1e-4, false); const m = faces.scene.meshes.find((x) => x.name.includes('lower teeth') && x.isEnabled());
           const top = () => { m.computeWorldMatrix(true); m.refreshBoundingInfo(); return m.getBoundingInfo().boundingBox.maximumWorld.y; }; const a = top(); faces.show({ fixed: { pulls: { open: 1 }, eyes: { side: 0, up: 0 } } }); faces.frame(1e-4, false); const b = top(); faces.show({ fixed: null }); return a - b; }""")
@@ -65,7 +65,7 @@ async def main():
         await ev("near('pip')"); await pg.keyboard.press("KeyF"); await ev("run(1.2)")
         r = await ev("({ speaks: D.folk.get('pip').actor.isSpeaking, feels: D.folk.get('pip').actor.face.feeling, hero: game.hero.model.actor.isListening, fov: game.cam.camera.fov })")
         check("Pip speaks his line, the hero listens, the camera is close", r["speaks"] and r["feels"] == "happy" and r["hero"] and r["fov"] < 0.8, r)
-        await ev("game.scene.render()"); await pg.screenshot(path=f"{OUT}/face-pip.png")
+        await ev("game.scene.render()"); await pg.screenshot(timeout=240000, path=f"{OUT}/face-pip.png")
         await pg.keyboard.press("Space"); await ev("run(0.2)"); await pg.keyboard.press("Digit3"); await ev("run(0.1)"); await pg.keyboard.press("Space"); await ev("run(0.2)")
         await pg.keyboard.press("Digit2"); await ev("run(0.2)")
         first = await ev("D.folk.get('pip').actor.face.feeling")

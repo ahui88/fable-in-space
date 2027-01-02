@@ -11,6 +11,7 @@ import { Color3, MeshBuilder, StandardMaterial, Vector3, type Mesh, type Scene }
 import { PBRMaterial } from "../core/babylonModels";
 import type { Effects } from "../fx/effects";
 import type { MarkStrength } from "../people/peopleModels";
+import { realLook } from "../real/look";
 import { mixColor, type Transformation } from "../story/transformation";
 import type { HeroModel } from "./heroModel";
 
@@ -49,6 +50,7 @@ export class HeroLook {
    * @param hat there's no room for horns
    */
   apply(t: Transformation, outfit: Outfit | null, hat: boolean): void {
+    this.model.real.soon(() => this.model.real.change?.apply(t, outfit));
     // Coarse steps, so a small good deed doesn't rebuild the whole body.
     const steps = (n: number) => Math.round(n * 10) / 10;
     const key = JSON.stringify([steps(t.build), t.years, steps(t.good), steps(t.evil), t.good > 0.25, t.evil > 0.25, t.evil > 0.4, steps(t.trees.will), steps(t.trees.skill), outfit, hat]);
@@ -82,19 +84,22 @@ export class HeroLook {
     this.model.wear("bowTie", outfit !== null);
     this.model.wear("pouches", outfit === null);
     this.lightEyes(t);
-    this.halo.setEnabled(t.good > 0.25);
+    this.hasHalo = t.good > 0.25;
   }
+  private hasHalo = false;
 
   /** Every frame: the halo flickers, the corruption sparks. */
   update(dt: number): void {
     if (!this.now) return;
     this.time += dt;
+    const isLifelike = realLook.on && this.model.real.isReady; // stars instead of a halo, cracks instead of sparks
+    this.halo.setEnabled(this.hasHalo && !isLifelike);
     if (this.now.good > 0.25) {
       // Cheap hologram: steady, with a hiccup now and then.
       const hiccup = Math.sin(this.time * 1.7) * Math.sin(this.time * 0.63) > 0.86 && Math.sin(this.time * 55) > 0;
       this.haloMat.alpha = hiccup ? 0.15 : 0.55 + 0.3 * this.now.good + 0.06 * Math.sin(this.time * 9);
     }
-    if (this.now.evil > 0.4) {
+    if (this.now.evil > 0.4 && !isLifelike) {
       this.untilSpark -= dt;
       if (this.untilSpark <= 0) {
         this.untilSpark = 0.5 + Math.random() * 2.2;

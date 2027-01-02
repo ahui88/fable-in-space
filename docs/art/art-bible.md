@@ -114,6 +114,8 @@
 
 ### The robots (2026-12-24)
 
+**Lifelike version (2026-12-30, Anthony):** machines in real clothes, cyberpunk. See `realism-preview.md`.
+
 Everyone who attacks you works for someone. All are modeled in Blender by `scripts/build-enemies.py`; change a size or color there, run it, and the game has the new robot.
 
 | Robot | Idea | Colors |

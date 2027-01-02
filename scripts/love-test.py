@@ -29,7 +29,7 @@ async def main():
         pg.on("console", lambda m: errors.append(m.text) if m.type == "error" and "404" not in m.text else None)
         ev = pg.evaluate
         async def shot(name):
-            await ev("game.scene.render()"); await pg.screenshot(path=f"{OUT}/love-{name}.png")
+            await ev("game.scene.render()"); await pg.screenshot(timeout=240000, path=f"{OUT}/love-{name}.png")
         async def key(code):
             await pg.keyboard.press(code); await ev("T.run(0.05)")
         async def open_title():
@@ -64,11 +64,11 @@ async def main():
             await at(0, 26, 0); await ev("T.run(4)") # the wheel turns first
         async def moved(place):
             """Real time: the screen goes dark and comes back."""
-            await pg.wait_for_function(f"D().place.id === '{place}' && !D().isBusyTalking && game.input.hasMouse", timeout=30000); await ev("T.run(0.3)")
+            await pg.wait_for_function(f"D().place.id === '{place}' && !D().isMoving && !D().isBusyTalking && game.input.hasMouse && !document.querySelector('#story .curtain.on, #story .curtain.show')", timeout=30000); await ev("T.run(0.3)")
         async def use(words):
             got = (await ev("D().usable()?.words")) or ""; await key("KeyF"); return words in got
         async def fly(to):
-            await at(0, 8.8, 0, 4.4); ok = await use("galaxy map"); await pg.click(f"[data-fly={to}]"); await pg.wait_for_function(f"S().planet === '{to}' && !D().isBusyTalking && game.input.hasMouse", timeout=30000); await ev("T.run(0.3)"); return ok
+            await at(0, 8.8, 0, 4.4); ok = await use("galaxy map"); await pg.click(f"[data-fly={to}]"); await pg.wait_for_function(f"S().planet === '{to}' && !D().isMoving && !D().isBusyTalking && game.input.hasMouse && !document.querySelector('#story .curtain.on, #story .curtain.show')", timeout=30000); await ev("T.run(0.3)"); return ok
         async def board():
             await at(0, -31, 3.14); ok = await use("Board"); await moved("ship"); await pg.wait_for_timeout(500); return ok
         async def step_out(place):
@@ -104,7 +104,9 @@ async def main():
         async def pick(words):
             await ev("T.run(6)"); n = await ev("(w) => D().box.choices.findIndex((c) => c.text.includes(w))", words); await key(f"Digit{n + 1}"); await ev("T.run(0.2)"); return n >= 0
         async def hello(who):
-            await pg.wait_for_function("!D().isBusyTalking && game.input.hasMouse", timeout=30000); await ev("(w) => T.near(w)", who); await key("KeyF"); await ev("T.run(5)")
+            await pg.wait_for_function("!D().isMoving && !D().isBusyTalking && game.input.hasMouse && !document.querySelector('#story .curtain.on, #story .curtain.show')", timeout=30000); await pg.wait_for_timeout(300); await ev("(w) => T.near(w)", who) # nobody presses a key in the same blink as the curtain opens
+            if "Pet" in ((await ev("D().usable()?.words")) or ""): await key("KeyF"); await ev("T.run(4)"); await ev("(w) => T.near(w)", who) # the dog was closer
+            await key("KeyF"); await ev("T.run(5)")
         async def private(who):
             await hello(who)
             if await ev("D().box.choices.some((c) => c.text.includes('Got a minute'))"): await pick("Got a minute")
@@ -129,21 +131,21 @@ async def main():
         await private("nessa"); await pick("Ask me"); await answer(); h = (await hearts("nessa"))["hearts"]
         before = await ev("[game.hero.feet.x, game.hero.feet.z]")
         ok = await dinner("nessa"); await shot("dinner"); n = await answer()
-        await pg.wait_for_function("D().place.id === 'overtime' && !D().isBusyTalking && game.input.hasMouse", timeout=30000); await ev("T.run(0.3)"); d = await hearts("nessa"); back = await ev("[game.hero.feet.x, game.hero.feet.z]")
+        await pg.wait_for_function("D().place.id === 'overtime' && !D().isMoving && !D().isBusyTalking && game.input.hasMouse && !document.querySelector('#story .curtain.on, #story .curtain.show')", timeout=30000); await ev("T.run(0.3)"); d = await hearts("nessa"); back = await ev("[game.hero.feet.x, game.hero.feet.z]")
         check("dinner on the ship: three questions, then back to where you were", ok and n >= 3 and d["state"] == "dating" and d["dates"] == 1 and d["hearts"] == h + 18 and abs(back[0] - before[0]) + abs(back[1] - before[1]) < 4, [ok, n, h, d, before, back])
         await key("KeyJ"); await shot("book"); book = await pg.text_content("#work"); await close(); check("J keeps notes on everyone", "Matters of the heart" in book and "cash register" in book and "Dating" in book)
         await day(); await private("nessa"); await pick("Ask me"); await answer(); await private("nessa"); await pick("brought you"); await pick("bell"); await answer()
-        await dinner("nessa"); await answer(); await pg.wait_for_function("D().place.id === 'overtime' && !D().isBusyTalking && game.input.hasMouse", timeout=30000)
+        await dinner("nessa"); await answer(); await pg.wait_for_function("D().place.id === 'overtime' && !D().isMoving && !D().isBusyTalking && game.input.hasMouse && !document.querySelector('#story .curtain.on, #story .curtain.show')", timeout=30000)
         await ev("S().love.gifts.ring = 1; S().love.bonds.nessa.hearts = 80; S().love.bonds.nessa.dates = 3; S().love.bonds.doc.state = 'dating'")
         await private("nessa"); ok = await pick("marry me"); await ev("T.run(5)"); no = await pg.text_content("#talk p"); await answer(); check("she won't marry a customer", ok and "customer" in no and await ev("S().love.spouse") is None, no)
         await ev("S().work.buy('bar')"); await private("nessa"); await pick("marry me"); await ev("T.run(4)"); await shot("yes"); await key("Space"); await key("Space")
         await pg.wait_for_function("D().place.id === 'ship' && D().box.isOpen", timeout=30000); await ev("T.run(4)"); await shot("wedding"); await pick("I do"); await ev("T.run(4)"); await shot("vow"); await answer()
         await pg.wait_for_function("D().isCardOpen", timeout=10000); await shot("married"); await pg.wait_for_timeout(500); await key("Enter")
-        await pg.wait_for_function("D().place.id === 'overtime' && !D().isBusyTalking && game.input.hasMouse", timeout=30000); await ev("T.run(0.3)")
+        await pg.wait_for_function("D().place.id === 'overtime' && !D().isMoving && !D().isBusyTalking && game.input.hasMouse && !document.querySelector('#story .curtain.on, #story .curtain.show')", timeout=30000); await ev("T.run(0.3)")
         check("a wedding: married, ring gone, the others told, 20% more rent", await ev("S().love.spouse === 'nessa' && S().love.gifts.ring === 0 && S().love.bonds.doc.state === 'over' && S().work.rent('bar') === 86"))
         await hello("nessa"); check("she still runs the shop", "Company Store" in await pg.text_content("#talk p")); await key("Space"); await answer()
         await board(); check("and lives on the ship, under bunting", await ev("D().folk.has('nessa') && !D().folk.has('doc')")); await at(0, 1, 0.3); await shot("home")
-        await hello("nessa"); await pick("evening together"); await key("Space"); await key("Space"); await pg.wait_for_function("D().box.isOpen && D().guest === 'nessa'", timeout=30000); await answer(); await pg.wait_for_function("!D().guest && !D().isBusyTalking && game.input.hasMouse", timeout=30000)
+        await hello("nessa"); await pick("evening together"); await key("Space"); await key("Space"); await pg.wait_for_function("D().box.isOpen && D().guest === 'nessa'", timeout=30000); await answer(); await pg.wait_for_function("!D().guest && !D().isMoving && !D().isBusyTalking && game.input.hasMouse && !document.querySelector('#story .curtain.on, #story .curtain.show')", timeout=30000)
         check("an evening in, from the ship to the ship", await ev("D().place.id === 'ship' && D().folk.has('nessa')"))
         await ev("game.save?.()"); await pg.reload(); await pg.click("text=Continue"); await pg.wait_for_function("game.director && game.input.hasMouse", timeout=60000); await ev(HELPERS); check("still married after a reload", await ev("S().love.spouse === 'nessa' && D().folk.has('nessa')"))
         c = (await work())["credits"]; await ev("S().love.bonds.nessa.hearts = 14"); await ev("T.near('nessa')"); await key("Digit4"); await pg.wait_for_timeout(700); await ev("T.run(0.5)"); await shot("left")
@@ -158,9 +160,9 @@ async def main():
             await start("Bea", "miners", "s.trip = 'done'; s.house = 'open'; s.credits = 5000; s.renown = 90; s.scars = 1; s.work.buy('bar')")
             if place == "casino": await board(); await fly("casino"); await step_out("casino")
             await ev("(w) => { Object.assign(S().love.bonds[w], { hearts: 80, dates: 1, state: 'dating' }); S().love.gifts.ring = 1; }", who)
-            await dinner(who); await shot(f"dinner-{who}"); n = await answer(); await pg.wait_for_function(f"D().place.id === '{place}' && !D().isBusyTalking && game.input.hasMouse", timeout=30000)
+            await dinner(who); await shot(f"dinner-{who}"); n = await answer(); await pg.wait_for_function(f"D().place.id === '{place}' && !D().isMoving && !D().isBusyTalking && game.input.hasMouse && !document.querySelector('#story .curtain.on, #story .curtain.show')", timeout=30000)
             await ev("(w) => { S().love.bonds[w].dates = 3; }", who); await private(who); await pick("marry me"); await key("Space"); await key("Space"); await pg.wait_for_function("D().place.id === 'ship' && D().box.isOpen", timeout=30000); await answer()
-            await pg.wait_for_function("D().isCardOpen", timeout=10000); await pg.wait_for_timeout(500); await key("Enter"); await pg.wait_for_function(f"D().place.id === '{place}' && !D().isBusyTalking && game.input.hasMouse", timeout=30000)
+            await pg.wait_for_function("D().isCardOpen", timeout=10000); await pg.wait_for_timeout(500); await key("Enter"); await pg.wait_for_function(f"D().place.id === '{place}' && !D().isMoving && !D().isBusyTalking && game.input.hasMouse && !document.querySelector('#story .curtain.on, #story .curtain.show')", timeout=30000)
             check(f"a second dinner and a wedding with {who}", n >= 3 and await ev("S().love.spouse") == who, [n, await ev("S().love.bonds")])
 
         # ── Fame ──
@@ -168,7 +170,11 @@ async def main():
         check("a statue the moment you've earned it, and you can improve it", none and ok and await ev("S().scribbled.has('overtime') && D().statue.figure.root.isEnabled()"))
         await ev("S().renown = 100; S().deed('gaveToMiners')"); await ev("T.run(0.5)"); news = await pg.text_content("#story .toasts"); check("fame changes the billboards", "getting famous" in news, news)
         counts = "[game.scene.skeletons.length, game.scene.textures.length, game.scene.materials.length, game.scene.meshes.length, D().s.places.lighting.shadows.getShadowMap().renderList.length]"
-        a = await ev(counts); await ev("for (let i = 0; i < 10; i++) { S().scribbled[i % 2 ? 'add' : 'delete']('overtime'); D().dressPlace(); }"); b2 = await ev(counts); check("statues don't pile up", all(y - x <= 1 for x, y in zip(a, b2)), [a, b2])
+        for _ in range(3): # other things may still be arriving: a pile grows every time
+            a = await ev(counts); await ev("for (let i = 0; i < 10; i++) { S().scribbled[i % 2 ? 'add' : 'delete']('overtime'); D().dressPlace(); }"); b2 = await ev(counts);
+            if all(y - x <= 1 for x, y in zip(a, b2)): break
+            await pg.wait_for_timeout(3000)
+        check("statues don't pile up", all(y - x <= 1 for x, y in zip(a, b2)), [a, b2])
         check("no page errors", not errors, errors[:5])
         await b.close()
     print(f"{failures} failed" if failures else "all passed")

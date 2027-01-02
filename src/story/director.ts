@@ -6,8 +6,13 @@
 // and lets the town look the way your choices made it.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { FLOORS, type AmbienceId } from "../config/ambienceData";
+import { callVisitors } from "../real/robots";
 import { gunOf, type GunId } from "../config/gunData";
 import { gunKeys } from "../core/bindings";
+import type { Cinema } from "./cinema";
+import { CASINO_AT } from "../world/casino";
+import { OFFICE_AT } from "../world/headOffice";
 import type { ChaseCamera, Shot } from "../camera/chaseCamera";
 import type { CombatWorld } from "../combat/combatWorld";
 import type { HeroFighter } from "../combat/heroFighter";
@@ -119,13 +124,16 @@ function portrait(p: Townsperson, yaw: number, side: number): Shot {
   return { from: p.at.add(new Vector3(x * 1.45 + z * 0.55 * side, up - 0.03, z * 1.45 - x * 0.55 * side)), to: p.at.add(new Vector3(0, up - 0.23, 0)), fov: 0.68 };
 }
 
+/** In the order of the tricks they teach. */
+const TRY = ["kevins", "gary", "bouncer", "pit boss", "employee", "committee"] as const;
+
 export class Director {
   /** Everyone who is where you are. */
   readonly folk = new Map<PersonId, Townsperson>();
   readonly dog: Dog;
   /** Everyone you've met so far, wherever they are now. */
   private everyone = new Map<PersonId, Townsperson>();
-  private crowd: Bystander[] | null = null;
+  crowd: Bystander[] | null = null;
   private statue: Statue;
   /** Who came to dinner, and is standing by the window. */
   private guest: SuitorId | null = null;
@@ -152,6 +160,11 @@ export class Director {
   private isCardOpen = false;
   private cardShownAt = 0;
   private walked = 0;
+  /** Set by the game: are you in one of the town's houses? */
+  isIndoors: () => boolean = () => false;
+  private get air(): AmbienceId {
+    return this.place.id === "overtime" ? "town" : this.place.id;
+  }
   private lastFeet = new Vector3();
   private sinceFight = Infinity;
   private emoteCooldown = 0;
@@ -226,6 +239,7 @@ export class Director {
       this.story.hasLanded = true;
     }
     world.setLevel(place);
+    callVisitors(id);
     this.fightsLeft = 0;
     this.wheelLeft = 0;
     this.isPracticing = false;
@@ -262,6 +276,7 @@ export class Director {
   jump(to: PlaceId | "boss"): boolean {
     const { hud, input, hero, cam, world, fighter, save } = this.s;
     if (this.isMoving || fighter.isDown) return false;
+    this.cinema?.stop();
     this.afterTalk = this.afterCard = this.heading = this.guest = null;
     this.cards = [];
     this.isCardOpen = this.isOut = this.customsTalk = false;
@@ -292,6 +307,34 @@ export class Director {
     return true;
   }
 
+  /** For the preview: the next of the six bounties with a trick, right now, for no pay and no consequences. */
+  tryBounty(): void {
+    const { world, fighter, hero, cam, hud, sounds } = this.s;
+    if (this.isMoving || this.isBusyTalking || fighter.isDown || this.place.id === "ship" || this.isPracticing || (this.fightsLeft > 0 && world.isFighting && !this.isTrying)) return;
+    const id = TRY[this.tried++ % TRY.length];
+    const b = id === "pit boss" ? null : BOUNTIES[id];
+    const planet = b?.planet ?? "casino";
+    if (this.place.id !== planet && !this.jump(planet)) return void this.tried--;
+    world.clearWave();
+    this.isTrying = true;
+    hero.placeAt(this.place.gateSpot.add(new Vector3(0, 0, 3)), 0);
+    cam.jump(0);
+    fighter.health.refill();
+    this.sinceContact = 0;
+    this.fightsLeft = 1;
+    this.closeGate(true);
+    const name = b?.name ?? "The Pit Boss";
+    world.startFight(b?.robots ?? ["boss"], name.toUpperCase(), b?.wanted ?? "Nothing gets past his belly. Everything gets on his nerves.", () => {
+      this.fightsLeft = 0;
+      this.isTrying = false;
+      this.closeGate(false);
+      hud.toast(`${name}: done`, "That was for practice. Press K for the next one.", "#ffd166");
+      sounds.play("coins");
+    }, b ? Color3.FromHexString(b.paint) : undefined, name, null, b ? { name, mod: b.mod, all: "all" in b } : null, b ? undefined : "toad");
+  }
+  private isTrying = false;
+  private tried = 0;
+
   /** Puts people where they live. */
   private cast(): void {
     const { scene, people } = this.s;
@@ -309,7 +352,13 @@ export class Director {
       this.folk.set(id, p);
     }
     for (const [id, p] of this.everyone) if (!this.folk.has(id)) p.moveTo(null);
-    if (place.id === "casino") this.crowd ??= (place as Casino).crowd.map((x) => new Bystander(people, x.look, x, x.dances));
+    if (place.id === "casino") this.crowd ??= (place as Casino).crowd.map((x) => new Bystander(people, x.id, x.look, x, x.dances));
+  }
+
+  /** Somebody's spot has changed: go there. */
+  resettle(id: PersonId): void {
+    const spot = this.place.people[id];
+    if (spot) this.folk.get(id)?.moveTo(spot);
   }
 
   /** Through a door, or across the galaxy. */
@@ -334,7 +383,7 @@ export class Director {
 
   /** Waits for the ship's rooms, but not forever. */
   private rooms(ready: Promise<unknown>): Promise<unknown> {
-    return Promise.race([ready, new Promise((done) => setTimeout(done, 15000))]);
+    return Promise.race([ready, new Promise((done) => setTimeout(done, 40000))]);
   }
 
   /** The game goes on aboard: nobody should see the furniture before the ship. */
@@ -505,7 +554,8 @@ export class Director {
     this.passTime(dt);
     this.box.update(dt);
     this.customs.update(dt);
-    sounds.music.play(world.isFighting || this.wheelLeft > 0 ? "fight" : this.mood);
+    sounds.ambience(this.air, world.isFighting || this.isBusyTalking || this.isIndoors());
+    sounds.music.play(world.isFighting && world.headliner ? "boss" : world.isFighting || this.wheelLeft > 0 ? "fight" : this.mood);
     this.untilBark -= dt;
     if (this.untilBark <= 0 && !this.isBusyTalking && !world.isFighting) {
       this.untilBark = 5 + Math.random() * 6;
@@ -728,7 +778,7 @@ export class Director {
       hero.lookYaw = Math.atan2(p.at.x - hero.feet.x, p.at.z - hero.feet.z);
     }
     input.listen((code) => this.box.key(code, input.bindings.codes("interact")));
-    this.box.open(new Conversation(line, this.story), isTouch() ? "tap to go on" : `${input.bindings.label("interact")} or click`);
+    this.box.open(new Conversation(line, this.story), isTouch() ? "tap to go on" : input.isPad ? input.bindings.label("jump") : `${input.bindings.label("interact")} or click`);
   }
 
   /** The hero looks at whoever he talks to, or glances at someone close. */
@@ -1170,7 +1220,7 @@ export class Director {
       else if (this.place.id === "casino") this.story.wonRound();
       else this.story.wonFight();
       if (isFirst) this.voiceIn = 2;
-    }, f.paint && PAINT[f.paint], f.boss, rule === null ? null : HOUSE_RULES[rule]);
+    }, f.paint && PAINT[f.paint], f.boss, rule === null ? null : HOUSE_RULES[rule], null, f.look);
   }
 
   /** Shows what to do at the moment it matters, once each. And points to robots nobody has seen for a while. */
@@ -1185,7 +1235,7 @@ export class Director {
     if (this.fights.length > 0) {
       for (const e of world.enemies) {
         const { attack, state } = e.brain;
-        if (e.kind === "shield") teach("shield", isTouch() ? "That one has a shield: hold BLADE for a heavy swing, or get behind it" : `That one has a shield: keep holding ${b.label("attack").toLowerCase()} for a heavy swing, or get behind it`);
+        if (e.kind === "shield" && !world.trick) teach("shield", isTouch() ? "That one has a shield: hold BLADE for a heavy swing, or get behind it" : `That one has a shield: keep holding ${b.label("attack").toLowerCase()} for a heavy swing, or get behind it`);
         if (state === "windup" && attack?.canParry && attack.reach > 0) teach("red", isTouch() ? "Red eyes: tap PARRY just before it hits!" : `Red eyes: press ${b.label("parry")} just before it hits!`);
         if (state === "windup" && attack && !attack.canParry) teach("purple", isTouch() ? "Purple eyes: DODGE, you can't parry that!" : `Purple eyes: get away with ${b.label("dodge")}, you can't parry that!`);
       }
@@ -1197,7 +1247,7 @@ export class Director {
 
   private get lostFoes(): StoryInfo["marks"] {
     const { world, hero } = this.s;
-    if (this.sinceContact < 7 || world.foesLeft > 2) return [];
+    if (this.sinceContact < 7 || world.foesLeft > 2 || world.trick) return []; // somebody with a trick isn't lost, only hard to hurt
     return world.enemies.map((e) => ({ at: e.center.add(new Vector3(0, 1, 0)), meters: Vector3.Distance(e.position, hero.position) }));
   }
 
@@ -1243,6 +1293,7 @@ export class Director {
     const { hero, world, hud, save } = this.s;
     const { place } = this;
     world.clearWave();
+    this.isTrying = false;
     this.fightsLeft = 0;
     this.wheelLeft = 0;
     this.isPracticing = false;
@@ -1252,9 +1303,10 @@ export class Director {
     const scar = SCARS[this.story.scars - 1];
     if (scar) hero.model.addScar(scar);
     place.setGate(this.gateIsOpen);
-    hero.placeAt(place.wake.at, place.wake.yaw);
-    this.s.cam.yaw = place.wake.yaw;
-    this.dog.come(hero.feet, place.wake.yaw);
+    if (place.wake.sits) hero.sit(place.wake.at, place.wake.yaw);
+    else hero.placeAt(place.wake.at, place.wake.yaw);
+    this.s.cam.yaw = place.wake.view ?? place.wake.yaw;
+    this.dog.come(hero.feet, place.wake.yaw + (place.wake.sits ? 3.5 : 0)); // in front of the bed, not in it
     this.s.fighter.health.setMax(100 + this.story.extraHealth);
     hud.toast(CLINICS[place.id], `${scar ? SCAR_NEWS[scar] : "Dr. Maybe has run out of spare parts. She gave you a sticker."} ${this.story.crew.has("pip") ? "Pip has disputed the bill." : `The bill: ${bill} credits.`}`, "#ff6a5a");
     this.consolation();
@@ -1270,7 +1322,7 @@ export class Director {
     this.dressPlace();
     if (stage === "done" && this.story.ending) {
       const end = ENDINGS[this.story.ending];
-      this.cards.push(() => this.showCards([[end.title, end.text]], () => this.unveil()));
+      this.cards.push(() => this.showEnding([[end.title, end.text]], () => this.unveil()));
     }
     if (stage === "yard") hud.hint(this.fightHint, 10);
     this.s.save();
@@ -1283,7 +1335,7 @@ export class Director {
     this.dressPlace();
     if (trip === "done" && this.story.house) {
       const end = HOUSE_CARDS[this.story.house];
-      this.cards.push(() => this.showCards([[end.title, end.text]], () => this.unveil()));
+      this.cards.push(() => this.showEnding([[end.title, end.text]], () => this.unveil()));
     }
     this.s.save();
   }
@@ -1301,7 +1353,7 @@ export class Director {
     if (stage === "done") {
       this.cards.push(() => {
         this.s.sounds.music.play("home");
-        this.showCards([...epilogue(this.story), ...CREDITS]);
+        this.showEnding([...epilogue(this.story), ...CREDITS]);
       });
     }
     this.s.save();
@@ -1504,11 +1556,25 @@ export class Director {
   // ── Cards: a page of text before we go on ─────────────────────────────────
 
   intro(): void {
-    this.showCards(INTRO.map((text) => ["", text] as [string, string]), () => {
+    this.showEnding(INTRO.map((text) => ["", text] as [string, string]), () => {
       const { input, isTouch, hud } = this.s;
       const b = input.bindings;
-      hud.hint(isTouch() ? "Left thumb to walk, right thumb to look around. Follow the orange marker" : `${b.label("moveForward")} ${b.label("moveLeft")} ${b.label("moveBack")} ${b.label("moveRight")} to walk, mouse to look, ${b.label("sprint")} to run. Follow the orange marker`, 12);
+      hud.hint(input.isPad ? `Left stick to walk, right stick to look, ${b.label("sprint")} to run. Follow the orange marker` : isTouch() ? "Left thumb to walk, right thumb to look around. Follow the orange marker" : `${b.label("moveForward")} ${b.label("moveLeft")} ${b.label("moveBack")} ${b.label("moveRight")} to walk, mouse to look, ${b.label("sprint")} to run. Follow the orange marker`, 12);
     });
+  }
+
+  /** Set by the game. */
+  cinema: Cinema | null = null;
+  /** The same cards, in front of the place they're about. */
+  private showEnding(pages: [string, string][], then: () => void = () => {}): void {
+    this.cinema?.tour(this.place.id, this.middle);
+    this.showCards(pages, () => {
+      this.cinema?.stop();
+      then();
+    });
+  }
+  private get middle(): Vector3 {
+    return this.place.id === "casino" ? CASINO_AT : this.place.id === "office" ? OFFICE_AT : Vector3.Zero();
   }
 
   private showCards(pages: [string, string][], then: () => void = () => {}): void {
@@ -1517,13 +1583,16 @@ export class Director {
     this.isCardOpen = true;
     this.cardShownAt = performance.now();
     this.afterCard = () => {
-      if (rest.length > 0) return this.showCards(rest, then);
+      if (rest.length > 0) {
+        this.cinema?.next();
+        return this.showCards(rest, then);
+      }
       this.isCardOpen = false;
       hud.closeCard();
       input.listen(null);
       then();
     };
-    hud.card(page[0], page[1], isTouch() ? "Tap to go on" : "Click or press any key");
+    hud.card(page[0], page[1], isTouch() ? "Tap to go on" : this.s.input.isPad ? "Press a button" : "Click or press any key", this.cinema?.isTour);
     input.listen(() => this.nextCard());
   }
   private afterCard: (() => void) | null = null;
@@ -1542,7 +1611,7 @@ export class Director {
     this.lastFeet.copyFrom(hero.feet);
     if (this.walked > (hero.isSprinting ? 2.6 : 2.1)) {
       this.walked = 0;
-      if (dt > 0) sounds.play("step");
+      if (dt > 0) sounds.play(this.isIndoors() ? "stepWood" : FLOORS[this.air]);
     }
   }
 

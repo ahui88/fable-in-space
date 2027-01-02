@@ -12,8 +12,9 @@ import {
 } from "../core/babylon";
 import { LAYER } from "../core/physics";
 import { softBox } from "../look/shapes";
-import { Planet, Sky } from "../look/skies";
+import { Planet, Sky, type SkyLook } from "../look/skies";
 import { sharedSurface, surface, tint } from "../look/surface";
+import { paintCourier } from "./courierPoster";
 import { LevelKit, makeCrate, makeStatic, type SignStyle } from "./levelKit";
 import { parkedShip } from "./parkedShip";
 import { random, type Lighting, type Place } from "./place";
@@ -31,7 +32,7 @@ const HAPPY: SignStyle = { ink: "#ffffff", paper: "#ff5fa2" };
 
 export function buildMiningTown(scene: Scene, lighting: Lighting): Place {
   const { shadows, glow } = lighting;
-  const kit = new LevelKit(scene, shadows, 16, KINDS);
+  const kit = new LevelKit(scene, shadows, 19, KINDS);
   buildGround(scene);
   kit.solid([140, 1, 140], [0, -0.5, 0]);
   buildCliffs(kit);
@@ -42,7 +43,7 @@ export function buildMiningTown(scene: Scene, lighting: Lighting): Place {
   // On the clinic's roof, where nobody can miss it
   kit.at(-12.2, 7.1, -15.2, 0, () => {
     const ad = (group: string, lines: [string, string], style: SignStyle, mood: "plain" | "good" | "evil") => kit.only(group, () => {
-      for (const s of [-1, 1]) kit.box([0.2, 3.6, 0.2], [s * 2.6, -2.2, 0.35], WOOD, [0.12, 0, 0]);
+      for (const s of [-1, 1]) kit.box([0.2, 3.0, 0.2], [s * 2.6, -1.9, 0.35], WOOD, [0.12, 0, 0]);
       billboard(kit, lines, style, mood);
     });
     ad("ad0", ["SEEN THIS COURIER?", "HE HAS OUR PARCEL"], SHOP, "plain");
@@ -161,6 +162,10 @@ export function buildCliffs(kit: LevelKit, light = ROCK, dark = ROCK_DARK, north
     const side = rand() < 0.5 ? -1 : 1;
     const s = 0.5 + rand() * 1.3;
     const at = [side * (18.5 + rand() * 4), s * 0.25, -43 + rand() * 62] as const;
+    if (side < 0 ? at[2] > -20 && at[2] < 5 : at[2] > -17 && at[2] < -4) {
+      rand(); // the others stay where they are
+      continue; // there's a building you can walk into in the way
+    }
     kit.rock([s * 1.5, s, s * 1.3], [...at], light, rand() * 50);
     kit.solid([s * 1.1, s * 1.3, s * 0.95], [...at]);
   }
@@ -219,30 +224,31 @@ function house(kit: LevelKit, o: House): void {
 function buildStreet(kit: LevelKit): void {
   const west = (z: number, work: () => void) => kit.at(-12.5, 0, z, -Math.PI / 2, work);
   const east = (z: number, work: () => void) => kit.at(12.5, 0, z, Math.PI / 2, work);
-  west(-14, () => {
+  // The clinic, The Last Straw and the store as they were before you could walk in (world/house.ts). Press B in the preview.
+  west(-14, () => kit.only("old clinic", () => {
     house(kit, { w: 8.5, d: 7, h: 3.7, wall: "#d9d0bb", roof: RUST, trim: "#b04a3f", name: "WALK-IT-OFF CLINIC", style: { ink: "#b03a30", paper: "#f6f0e2" } });
     kit.light([0.28, 0.9, 0.1], [3.3, 2.45, -3.62], "#ff5648");
     kit.light([0.9, 0.28, 0.1], [3.3, 2.45, -3.62], "#ff5648");
-  });
-  west(-2, () => {
+  }));
+  west(-2, () => kit.only("old straw", () => {
     house(kit, { w: 9.5, d: 7, h: 3.5, wall: RUST, roof: WOOD, trim: "#5a3626", name: "THE LAST STRAW", style: { ink: "#ffd27a", paper: "#4a2a1e" } });
     kit.at(2.7, 0, -5.9, 0.3, () => table(kit));
     kit.at(-3.6, 0, -5.6, 0, () => barrels(kit));
-  });
-  west(9.5, () => house(kit, { w: 8, d: 7, h: 3.3, wall: PLUM, roof: RUST, trim: "#3f2c42", name: "BUNKHOUSE\n(SLEEP IS A PRIVILEGE)", style: SHOP }));
-  east(-10.5, () => {
+  }));
+  west(9.5, () => kit.only("old bunkhouse", () => house(kit, { w: 8, d: 7, h: 3.3, wall: PLUM, roof: RUST, trim: "#3f2c42", name: "BUNKHOUSE\n(SLEEP IS A PRIVILEGE)", style: SHOP })));
+  east(-10.5, () => kit.only("old store", () => {
     house(kit, { w: 9.5, d: 7, h: 3.9, wall: TEAL, roof: "#7a4a34", trim: "#21403f", name: "COMPANY STORE", style: SHOP });
     kit.sign("SALE! WAS 10, NOW 12", 2, 0.5, [-3.1, 0.75, -3.72], ANGRY);
     kit.at(3.4, 0, -5.4, 0.2, () => crateStack(kit));
-  });
+  }));
   // The office: bigger and shinier than anything else, naturally.
-  east(5, () => {
+  east(5, () => kit.only("old office", () => {
     house(kit, { w: 12, d: 7.5, h: 5.2, wall: "#8fa3b5", roof: "#3b4658", trim: "#24507a", name: "CONSOLIDATED EVERYTHING", style: COMPANY });
     kit.sign("REGIONAL OFFICE", 3, 0.5, [0, 3.7, -3.85], COMPANY);
     for (const s of [-1, 1]) kit.light([1.6, 1.2, 0.08], [s * 3.9, 4.0, -3.78], "#7fa9c4");
     kit.tube([0.18, 4, 0.08], [4.3, 7.2, 1], STEEL);
     kit.light([0.22, 0.22, 0.22], [4.3, 9.25, 1], "#ff4a3a");
-  });
+  }));
   east(-22, () => {
     // Water tower
     for (const [x, z] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) kit.box([0.25, 5, 0.25], [x, 2.5, z], WOOD);
@@ -293,23 +299,7 @@ export function billboard(kit: LevelKit, lines: [string, string], style: SignSty
   for (const s of [-1, 1]) kit.box([7.76, 0.14, 0.26], [0, s * 1.5, 0.1], DARK);
   kit.sign(lines[0], 4.9, 1.05, [1.2, 0.62, -0.02], style);
   kit.sign(lines[1], 4.9, 0.72, [1.2, -0.62, -0.02], style);
-  kit.at(-2.55, -0.1, 0, 0, () => {
-    kit.box([1.5, 0.7, 0.06], [0, -1.0, 0], "#e1e4ec");
-    kit.box([0.5, 0.3, 0.08], [0, -0.62, -0.01], "#c98f6b");
-    kit.box([0.95, 1.15, 0.08], [0, 0.05, -0.03], "#c98f6b");
-    kit.box([1.05, 0.34, 0.1], [0, 0.62, -0.04], "#5c3a28");
-    for (const s of [-1, 1]) {
-      kit.box([0.12, 0.5, 0.1], [s * 0.5, 0.36, -0.03], "#5c3a28");
-      kit.box([0.22, 0.13, 0.04], [s * 0.22, 0.12, -0.08], "#ffffff");
-      if (mood === "evil") kit.light([0.12, 0.12, 0.04], [s * 0.2, 0.12, -0.11], "#ff2a1a");
-      else kit.box([0.09, 0.11, 0.04], [s * 0.2, 0.12, -0.11], "#2a1a14");
-      kit.box([0.28, 0.06, 0.04], [s * 0.22, 0.3, -0.09], "#4a2c1c", [0, 0, s * (mood === "evil" ? 0.35 : -0.08)]);
-      if (mood === "evil") kit.tube([0.2, 0.42, 0.02], [s * 0.36, 0.93, -0.02], "#3a1a1a", [0, 0, s * -0.35], 6);
-    }
-    kit.box([0.14, 0.26, 0.08], [0, -0.06, -0.1], "#b97e5b");
-    kit.box([0.44, 0.07, 0.04], [0.03, -0.32, -0.08], "#7a3a30", [0, 0, mood === "plain" ? 0 : 0.12]);
-    if (mood === "good") kit.ring(0.8, 0.07, [0.05, 0.98, -0.05], "#ffe28a", [-0.35, 0, 0.12]);
-  });
+  kit.poster(2.36, 2.76, [-2.55, 0, -0.01], (c, w, h) => paintCourier(c, w, h, mood));
 }
 
 function buildDecor(kit: LevelKit): void {
@@ -320,7 +310,7 @@ function buildDecor(kit: LevelKit): void {
       kit.light([0.42, 0.3, 0.42], [0, 1.02, 0], "#ff9a3a", [0.2, 0.5, 0.1]);
       kit.light([0.24, 0.5, 0.24], [0.04, 1.2, 0], "#ffd05a", [0.1, 0.2, 0.25]);
     });
-    const signs: [string, number, number, number][] = [["26 HOURS IS\nNOT A DAY", -7.2, 7, 0.5], ["SOUP SHOULD\nBE HOT", 3, 12.2, -0.3], ["WE DIG. YOU\nDON'T.", -2.8, 12.6, 0.1], ["FAIR PAY\nNOW", -4.9, 10.5, -0.12]];
+    const signs: [string, number, number, number][] = [["26 HOURS IS\nNOT A DAY", -5.9, 5.3, 0.5], ["SOUP SHOULD\nBE HOT", 3, 12.2, -0.3], ["WE DIG. YOU\nDON'T.", -2.8, 12.6, 0.1], ["FAIR PAY\nNOW", -4.9, 10.5, -0.12]];
     for (const [words, x, z, r] of signs) kit.at(x, 0, z, r, () => {
       kit.box([0.08, 1.9, 0.08], [0, 0.95, 0.06], WOOD);
       kit.sign(words, 1.25, 0.8, [0, 1.65, 0], ANGRY, [0, 0, r * 0.15]);
@@ -357,7 +347,7 @@ function buildDecor(kit: LevelKit): void {
     });
   });
   kit.only("joking", () => {
-    kit.at(8.6, 5.95, 5, Math.PI / 2, () => {
+    kit.at(8.78, 5.95, 5, Math.PI / 2, () => {
       kit.box([0.7, 0.55, 0.55], [0, 1.1, 0], "#f0e6d2");
       kit.box([0.74, 0.1, 0.59], [0, 1.1, 0], "#ff5fa2");
       kit.light([0.4, 0.1, 0.05], [0, 1.2, -0.3], "#ffd05a");
@@ -365,7 +355,7 @@ function buildDecor(kit: LevelKit): void {
       kit.ball([0.14, 0.14, 0.14], [0.65, 1.68, -0.3], DARK);
     });
     const rand = random(3);
-    for (let i = 0; i < 9; i++) kit.rock([0.35, 0.3, 0.35], [5 + rand() * 3.5, 0.1, 1 + rand() * 7], ROCK, i);
+    for (let i = 0; i < 9; i++) kit.rock([0.35, 0.3, 0.35], [4.9 + rand() * 1.5, 0.1, 1 + rand() * 7], ROCK, i);
   });
 }
 
@@ -620,10 +610,16 @@ function buildDust(scene: Scene): Mesh {
 }
 
 /** Late afternoon on a dry planet, with a striped neighbor. */
+/** Changed as the day goes by (real/day.ts). */
+export const TOWN_SKY: { look: SkyLook; sun: Vector3; planets: Vector3 } = {
+  look: { top: "#1f5f92", middle: "#5f9fb4", horizon: "#f3cfa2", below: "#a5694a", glow: "#ffb070", reach: 0.8, clouds: 0.42, cloudColor: "#fff0dc", cloudShade: "#b98a86", stars: 0.12 },
+  sun: new Vector3(0.62, -0.42, -0.5), // where it hangs in the sky, not exactly where the light comes from
+  planets: new Vector3(0.75, -0.35, 0.55),
+};
+
 function buildSky(scene: Scene, lighting: Lighting): Mesh[] {
-  const sun = new Vector3(0.62, -0.42, -0.5); // where it hangs in the sky, not exactly where the light comes from
-  const sky = new Sky(scene, { top: "#1f5f92", middle: "#5f9fb4", horizon: "#f3cfa2", below: "#a5694a", glow: "#ffb070", reach: 0.8, clouds: 0.42, cloudColor: "#fff0dc", cloudShade: "#b98a86", stars: 0.12 }, sun);
-  const front = new Vector3(0.75, -0.35, 0.55);
+  const { sun, planets: front } = TOWN_SKY;
+  const sky = new Sky(scene, TOWN_SKY.look, sun);
   const neighbor = new Planet(scene, "moon", { kind: "stripes", colors: ["#a9786f", "#d6a48f", "#f0d3bb"], air: "#ffe0c4", ring: "#f5d9bd" }, new Vector3(-70, 150, 340), 118, front, 0.3, "#a9bcbc");
   const small = new Planet(scene, "small moon", { kind: "rock", colors: ["#7f8f96", "#a9b9bb", "#dfe6e2"], air: "#e8f2f2" }, new Vector3(150, 175, 320), 24, front, 0.3, "#a9bcbc");
   lighting.watch(sky, neighbor, small);

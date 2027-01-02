@@ -13,6 +13,9 @@ LOG = """() => { window.seen = []; const g = game, old = g.hero.onCombatIntent;
 STATE = """() => { const g = game, c = g.cam.camera, p = g.hero.position; return { aiming: g.hero.isAiming, sprint: g.hero.isSprinting,
   speed: g.hero.speed, fov: c.fov, yaw: g.cam.yaw, facing: g.hero.facingYaw, dist: Math.hypot(c.position.x-p.x, c.position.y-p.y-1.55, c.position.z-p.z),
   locked: g.input.isPointerLocked, free: g.input.freeLookMode, held: [...g.input.held] }; }"""
+# The game runs in real time here, but doesn't draw: a slow machine without a graphics card would skip half of every press.
+FAST = """() => { const g = game; let last = performance.now(), dt = 16; g.engine.stopRenderLoop(); g.engine.getDeltaTime = () => dt;
+  setInterval(() => { const n = performance.now(); dt = Math.min(50, n - last); last = n; g.scene.onBeforeRenderObservable.notifyObservers(g.scene); g.scene.onAfterRenderObservable.notifyObservers(g.scene); }, 12); }"""
 failures = 0
 
 def check(name, ok, detail=""):
@@ -28,6 +31,7 @@ async def open_game(browser, block_lock=False):
     await page.goto(URL + "?range")
     await page.wait_for_selector("text=Click to play", timeout=60000)
     await page.evaluate(LOG)
+    await page.evaluate(FAST)
     await page.mouse.click(640, 360)
     await page.wait_for_timeout(1200)
     return page
@@ -42,7 +46,7 @@ async def main():
         s = await pg.evaluate(STATE)
         check("first click captures the mouse", s["locked"])
         check("capturing click doesn't attack", await seen(pg) == [])
-        await pg.screenshot(path=f"{OUT}/ready.png")
+        await pg.evaluate("game.scene.render()"); await pg.screenshot(timeout=240000, path=f"{OUT}/ready.png")
 
         await pg.mouse.down(); await pg.mouse.up(); await pg.wait_for_timeout(700)
         a = await seen(pg); check("tap = one light", a == ["lightAttack"], a)
@@ -63,7 +67,7 @@ async def main():
         check("aim stance and zoom", s["aiming"] and abs(s["fov"] - 0.75) < 0.01, round(s["fov"], 3))
         check("aim camera is closer", s["dist"] < 3.0, round(s["dist"], 2))
         check("hero faces the crosshair", abs(s["facing"] - s["yaw"]) < 0.02, round(s["facing"] - s["yaw"], 3))
-        await pg.screenshot(path=f"{OUT}/aim.png")
+        await pg.evaluate("game.scene.render()"); await pg.screenshot(timeout=240000, path=f"{OUT}/aim.png")
         await pg.keyboard.down("Shift"); await pg.keyboard.down("d"); await pg.wait_for_timeout(1800)
         s = await pg.evaluate(STATE)
         check("strafe at 3 m/s, no sprint", abs(s["speed"] - 3) < 0.1 and not s["sprint"], round(s["speed"], 2))
@@ -100,7 +104,7 @@ async def main():
             await pg.wait_for_timeout(1500)
             w = await pg.evaluate(side)
             check(f"aim {gap} m from a wall: view clear, camera not in wall", w["side"] > 0.55 and w["z"] > -15.4, {k: round(v, 2) for k, v in w.items()})
-            await pg.screenshot(path=f"{OUT}/wall_{gap}.png")
+            await pg.evaluate("game.scene.render()"); await pg.screenshot(timeout=240000, path=f"{OUT}/wall_{gap}.png")
         await pg.mouse.up(button="right")
         await pg.close()
 

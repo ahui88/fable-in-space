@@ -57,7 +57,11 @@ Anthony can switch modes mid-task. Small changes that skip the pipeline don't ne
 - `src/look/`: materials, skies, light and how good and evil change the view (numbers in `src/config/viewData.ts`). New shapes get their color and surface with `tint()` or the level kit; never make a plain `StandardMaterial` for something solid. A picture the game paints itself (a sign, a label) is a `PaintedTexture` (`painted.ts`), or it turns black when the graphics card resets.
 - `src/enemies/enemyPose.ts`: how the robots move. `scripts/build-enemies.py`: their models (needs `pip install bpy`). `scripts/build-ship.py` (the ship), `build-surfaces.py` (surfaces), `build-suit.py` (the hero's suit). `scripts/sword/` (the sword; how it folds: `src/hero/swordFold.ts`). `scripts/guns/` (the five blasters; numbers, looks and how you get them: `src/config/gunData.ts`, balance kept by `src/combat/guns.test.ts`).
 - Gravity Well: numbers in `combatData.ts`, math in `src/combat/whirl.ts`, look in `src/fx/drain.ts`.
+- Game controller: buttons, names and vibration in `src/config/padData.ts`, logic in `src/core/pad.ts`, menus in `src/ui/padControls.ts`. How fast it runs: `src/core/speedLog.ts` (Settings, "Speed report").
 - Delegation (the interns): numbers and words in `src/config/internData.ts`, rules in `src/combat/interns.ts`, look in `src/hero/internView.ts`.
+- Lifelike Head Office: `src/real/campus.ts`, `scripts/campus/`. Lifelike space: `src/real/space.ts`, `src/config/spaceData.ts`, `scripts/planets/`, `scripts/build-stationery.py`. All decisions: `docs/art/realism-preview.md`.
+- Big moments (entrances, last blows, endings): `src/story/cinema.ts`, `src/config/cinemaData.ts`.
+- Sound: `src/fx/music.ts` (scores in layers, `src/config/musicData.ts`), `src/fx/soundSheet.ts` (effects from one file), `src/config/ambienceData.ts` (places, floors). Everything is made in `scripts/sounds/`. `src/fx/synth.ts` and the recipes in `sounds.ts` only play when a recording is missing.
 - `DEVLOG.md`: session log. `CREDITS.md`: asset licenses.
 
 ## Design pillars (priority order; cut from the bottom)
@@ -75,7 +79,7 @@ npm run typecheck    # TypeScript check
 npm test             # unit tests (also run before every deploy)
 npm run build        # production build (dist/)
 npm run build:single # one shareable HTML file (dist-single/)
-# Browser tests, after `npm run preview`: smoke-test (movement), combat-input-test (mouse and keys), combat-test (the fight), story-test (first quest, all endings), ship-test (ship, casino quest, crew), work-test (jobs, shops, small games), love-test (courting, marriage, statues), flight-test (space combat, workbench), final-test (the last chapter, all four endings), full-test (one whole game), look-test (good and evil change the view), playtest-test (the `?playtest` panel), touch-test (phones), face-test (everybody's face, eyes and speech), paint-test (the painted planet), home-test (both floors of the ship and everything to do there), reset-test (the graphics card resets while you play)
+# Browser tests, after `npm run preview`: smoke-test (movement), combat-input-test (mouse and keys), combat-test (the fight), story-test (first quest, all endings), ship-test (ship, casino quest, crew), work-test (jobs, shops, small games), love-test (courting, marriage, statues), flight-test (space combat, workbench), final-test (the last chapter, all four endings), full-test (one whole game), look-test (good and evil change the view), playtest-test (the `?playtest` panel), touch-test (phones), face-test (everybody's face, eyes and speech), paint-test (the painted planet), home-test (both floors of the ship and everything to do there), reset-test (the graphics card resets while you play), campus-test (lifelike Head Office), moments-test (entrances, last blows, endings, recorded sound), pad-test (game controller, text size, warning signs, speed report), robots-test (the lifelike enemies), trick-test (the six bounties with a trick)
 python3 scripts/combat-test.py http://localhost:4173/ /tmp/shots
 ```
 

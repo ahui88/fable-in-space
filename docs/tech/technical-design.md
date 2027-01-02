@@ -43,6 +43,7 @@
 | `src/world/casino.ts`, `src/world/shipInterior.ts` | The Golden Exit; the inside of the ship |
 | `src/look/` | How everything looks: `surface.ts` (the one material), `skies.ts`, `film.ts` (developing the picture), `viewpoint.ts` (good and evil, pure rules), `shapes.ts`, `shipModel.ts` |
 | `src/world/shipKit.ts`, `shipFurniture.ts`, `shipInterior.ts` | The ship inside. The furniture. The kit sorts everything into hold, below, above and cockpit by itself, and each lamp lights only its own part. Two lights follow the hero and copy the nearest lamps, so people never need more than four lights. `low()` stops feet but not the camera |
+| `src/look/squeeze/` | Lifelike preview: packs pictures for the graphics card in the background (BC7, ASTC; the packing is tested) |
 | `src/world/bakedShip.ts`, `shipPlan.ts`, `shipScreens.ts`, `src/assets/ship/` | Walls, floors, stairs and cockpit, modeled and lit beforehand (`scripts/ship-interior/`). The loader keeps one of three conditions in memory and swaps it after the workbench. The plan holds the numbers that models and collisions share |
 | `src/config/homeData.ts`, `src/combat/practice.ts` | Meals, sleep, and what the training dummy adds up (tested) |
 | `src/config/paintData.ts`, `src/world/paintedPlanet.ts`, `canvasArt.ts`, `src/look/brush.ts` | Still Life: words and rules (tested); the place; its painted sky and ground; the paint over the whole picture |
@@ -151,6 +152,9 @@ See `CLAUDE.md` and GDD §5. Not built yet: Deed event bus, save system, zone lo
 | 2026-12-28 | The interns share the hero's skeleton instead of having their own | Same pose at the same moment for free: no second set of animations, nothing to keep in step. The price: they can't be a beat late |
 | 2026-12-28 | `enemy.lastSwingHit` has one place per attacker | With a single number, two people hitting the same robot would each hit it again on every tick |
 | 2026-12-28 | A new action whose default key is already taken in an older save gets a spare key | Otherwise a player who uses V for something else would buy the power and have no way to call it |
+| 2027-01-01 | A controller presses the same actions as keys (`core/pad.ts`, no browser inside, tested) and clicks the same HTML buttons (`ui/padControls.ts`) | No screen or system had to learn what a controller is |
+| 2027-01-01 | Text size is CSS `zoom` on boxes of text, never on things that follow a spot in the world | Zoom would also move those |
+| 2027-01-01 | The speed report counts frames in buckets and shows the slowest 1 in 100 | An average hides the hitches you feel |
 
 ## Known technical debt
 

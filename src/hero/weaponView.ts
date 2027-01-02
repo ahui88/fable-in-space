@@ -25,6 +25,8 @@ const HOLSTER = { at: new Vector3(-0.24, 0.93, -0.035), turn: new Vector3(Math.P
 /** Where the blaster's grip sits in the fist, and how it lines up with the crosshair. */
 const GUN_TURN = Quaternion.FromEulerAngles(-Math.PI / 2 - 0.186, 0, Math.PI);
 const GUN_GRIP = GRIP.add(new Vector3(0.026, -0.012, -0.03).applyRotationQuaternion(GUN_TURN)); // seen from the gun: aside, up, forward
+/** The lifelike hand is slimmer, and holds it a little lower. */
+const REAL_GUN_GRIP = GRIP.add(new Vector3(0.026, -0.045, -0.022).applyRotationQuaternion(GUN_TURN));
 const GUN_SIZE = 0.9;
 /** Seconds from the hip to the hand, and back. */
 const GUN_DRAW = 0.13;
@@ -35,18 +37,23 @@ const BULKY_HIP = 0.05;
 const TRAIL_FROM = 0.42;
 
 export class WeaponView {
+  /** Whose hand it is: the lifelike one holds a gun a little differently. */
+  isLifelike = false;
+  private get gunGrip(): Vector3 {
+    return this.isLifelike ? REAL_GUN_GRIP : GUN_GRIP;
+  }
   private sword: TransformNode;
   private hip: TransformNode;
   private tip: TransformNode;
   private holster: TransformNode;
   private gun: GunModel | null = null;
   /** 0 = the blaster is on his hip, 1 = in his hand. */
-  private gunInHand = 0;
+  gunInHand = 0;
   private trail: Trail;
   /** 0 = only the hilt, 1 = a sword. */
   private open = 0;
   /** 0 = on the hip, 1 = in the hand. */
-  private inHand = 0;
+  inHand = 0;
   /** 1 = between swings, 0 = swinging. */
   private rest = 1;
   private heat = 0;
@@ -170,7 +177,7 @@ export class WeaponView {
     if (this.gunInHand >= 1) {
       root.parent = this.hand;
       root.scaling.x = GUN_SIZE;
-      root.position.copyFrom(GUN_GRIP);
+      root.position.copyFrom(this.gunGrip);
       turn.copyFrom(GUN_TURN);
       return;
     }
@@ -178,7 +185,7 @@ export class WeaponView {
     root.scaling.x = -GUN_SIZE;
     root.position.set(BULKY_HIP * Math.max(0, this.build), 0, 0);
     turn.copyFromFloats(0, 0, 0, 1);
-    if (this.gunInHand > 0) this.between(root, this.holster, GUN_GRIP, GUN_TURN, this.gunInHand);
+    if (this.gunInHand > 0) this.between(root, this.holster, this.gunGrip, GUN_TURN, this.gunInHand);
   }
 
   /** On its way from the hip (where it is now) to a place in the hand. */

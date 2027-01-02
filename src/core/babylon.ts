@@ -52,3 +52,4 @@ export type { PhysicsEngine } from "@babylonjs/core/Physics/v2/physicsEngine";
 import "@babylonjs/core/Physics/joinedPhysicsEngineComponent"; // scene.enablePhysics + physics observables
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent"; // shadows
 import "@babylonjs/core/Layers/effectLayerSceneComponent"; // glow layer
+export { Plane } from "@babylonjs/core/Maths/math.plane"; // for floors that mirror

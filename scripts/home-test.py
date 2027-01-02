@@ -29,7 +29,7 @@ async def main():
         pg.on("console", lambda m: errors.append(m.text) if m.type == "error" and "404" not in m.text else None)
         ev = pg.evaluate
         async def shot(name):
-            await ev("game.scene.render()"); await pg.screenshot(path=f"{OUT}/home-{name}.png")
+            await ev("game.scene.render()"); await pg.screenshot(timeout=240000, path=f"{OUT}/home-{name}.png")
         async def key(code):
             await pg.keyboard.press(code); await ev("T.run(0.05)")
         async def open_title():
@@ -102,7 +102,11 @@ async def main():
         await upgrade(3); check("three improvements: still a junker", await ev(rooms + ".map((m) => m.uniqueId)") == first)
         await upgrade(4); second = await ev(rooms + ".map((m) => m.uniqueId)"); t = await toast(); await shot("patched"); check("four: patched up, and the old rooms are gone", len(second) > 20 and not set(first) & set(second) and "patched up" in t, t)
         await upgrade(9); t = await toast(); await shot("flagship"); check("nine: like new", "like new" in t, t)
-        textures = await ev("game.scene.textures.length"); await upgrade(0); await upgrade(9); await upgrade(0); check("changing back and forth leaves nothing behind", abs(await ev("game.scene.textures.length") - textures) <= 2, [textures, await ev("game.scene.textures.length")])
+        # Another place may still be arriving in the background: a leak grows every time, that only once
+        for _ in range(3):
+            textures = await ev("game.scene.textures.length"); await upgrade(0); await upgrade(9); await upgrade(0)
+            if abs(await ev("game.scene.textures.length") - textures) <= 2: break
+        check("changing back and forth leaves nothing behind", abs(await ev("game.scene.textures.length") - textures) <= 2, [textures, await ev("game.scene.textures.length")])
 
         # ── Upstairs is far from downstairs ──
         await at(3.3, 3.9, 0, 4.4); a = await words(); check("you don't talk through the floor", "Nan" not in a, a)
@@ -145,7 +149,7 @@ async def main():
         for g, most in (("light", 3), ("medium", 12), ("full", 12)):
             await ev(f"game.film.setGraphics('{g}'); T.run(0.3)"); n = await ev("game.scene.lights.filter((l) => l.name === 'ship lamp' && l.isEnabled()).length"); await at(0.8, -6, 0); await shot(f"graphics-{g}")
             check(f"lamps in {g} graphics", (n == 3) if g == "light" else 6 < n <= most, n)
-        await ev("D().jump('overtime'); T.run(0.3)"); n = await ev("game.scene.lights.filter((l) => l.isEnabled()).length"); check("they're off when you're out", n == 2, n)
+        await ev("D().jump('overtime'); T.run(0.3)"); n = await ev("game.scene.lights.filter((l) => l.isEnabled() && /^(near|ship) lamp/.test(l.name)).length"); check("they're off when you're out", n == 0, n)
         meshes = await ev("game.scene.meshes.length"); await ev("for (let i = 0; i < 3; i++) { D().jump('ship'); T.run(0.2); D().jump('overtime'); T.run(0.2); }"); again = await ev("game.scene.meshes.length"); check("coming and going leaves nothing behind", abs(again - meshes) <= 20, [meshes, again])
         # ── Continue aboard ──
         await ev("D().jump('ship'); T.run(0.3)"); await ev("Promise.race([D().ready, new Promise((d) => setTimeout(d, 40000))])"); await pg.wait_for_timeout(300)

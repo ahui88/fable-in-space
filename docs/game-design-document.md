@@ -27,12 +27,12 @@ When scope gets tight, cut from the bottom of this list first.
 | Time model | Real-time |
 | Players | Single-player only (no server) |
 | Platform | Desktop browser (primary). Phones and tablets: playable with touch controls, for testing (2026-12-24) |
-| Visuals | Rich materials and movie light. Good and evil change how the hero sees the world: gritty used future to sleek retro sci-fi (2026-12-25). See the art bible |
+| Visuals | Lifelike (Anthony, 2026-12-27 to 2027-01-01): photographed surfaces, light worked out beforehand, scanned-looking people, a clock that moves the sun. The dog stays a cartoon and Still Life stays painted. Good and evil change how the hero sees the world. Before that: Good and evil change how the hero sees the world: gritty used future to sleek retro sci-fi (2026-12-25). See the art bible |
 | Camera | Third-person chase cam |
 | World structure | Ship hub + hopping between self-contained planets/stations |
 | Combat | Full Fable trio: energy blade (Strength), blasters (Skill), psionics/tech powers (Will) |
 | Targeting | Free aim (see note in §4.1) |
-| Controls | Keyboard + mouse now; gamepad later via input abstraction |
+| Controls | Keyboard and mouse, controller (2026-12-31), touch |
 | Morality | Both: personal good/evil axis + per-faction reputation |
 | Hero arc | Aging + renown (titles, fame, NPC recognition) |
 | Progression | Fable XP pools: using melee/ranged/powers earns that pool's XP |
@@ -40,7 +40,7 @@ When scope gets tight, cut from the bottom of this list first.
 | NPC interaction | Both: emotes/expressions for ambient play, dialogue choices for quests |
 | Ship | Walkable home base + full space combat (space combat is a late milestone) |
 | Death | Lasting scars: you survive, but defeats leave permanent marks or consequences |
-| Audio | Sounds and music made live by the browser, no files: hit sounds (M1), music for calm, fight and one uneasy ending (M3) |
+| Audio | Our own recorded files (2027-01-01): a caper score that adds instruments as trouble grows, designed effects, a background for every place. The old sounds made live by the browser stand in until the files have arrived |
 | Hero | One set hero, the player picks a name. Every character's look is data, so new people (also from photos) can be added (2026-12-24) |
 | Premise | The Cargo Hauler, first planet: a mining town on strike (2026-12-24). See the story bible |
 
@@ -169,6 +169,8 @@ Audio Designer and Level Designer join around M3. **Feature pipeline:** spec →
 | M11 | **Faces that act**, built 2026-12-26, awaiting playtest | 23 face muscles, 18 feelings, real eye movement, lips that match the words, breath and posture for everyone |
 | M12 | **The painted planet** (idea: Anthony), built 2026-12-26, awaiting playtest | Still Life: a side trip where everything is a painting and you fill in what's missing. Three endings |
 | M13 | **One thing at a time** (Anthony, 2026-12-26: story on hold, first mechanics, look and skills). The ship inside, then weapons one by one, starting with the sword (#51) and the starter blaster (#52), built 2026-12-26 and 27, awaiting playtest. Four more blasters to buy or earn, each with its own way of shooting (#53), built 2026-12-28 | Two levels, real furniture and light, and things to do at home: sleep, eat, sit down to fly, train. A smaller, hotter sword that folds into its hilt |
+| M14 | **Lifelike** (Anthony, 2026-12-27 on), built 2026-12-27 to 2027-01-01, awaiting playtest | Every place, person and robot redone; buildings you can walk into; the casino as a lakeside villa; Head Office as a happy campus; space as it looks; six bosses with their own trick |
+| M15 | **Big moments and sound** (Anthony, 2027-01-01), built 2027-01-01, awaiting playtest | Camera work for boss entrances, last blows and the endings (can be switched off); the caper score; new effects; controller, vibration, text size, color-blind help, speed report |
 | M9 | **The final chapter**, built 2026-12-25, awaiting playtest | Head Office, four endings, an epilogue from your choices, credits |
 | Next | **Full playthrough and review** (Anthony, 2026-12-25: review when the whole game is ready) | Feel, balance and story notes from one complete game |
 

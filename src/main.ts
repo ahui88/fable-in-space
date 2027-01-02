@@ -20,7 +20,7 @@ import { CombatWorld } from "./combat/combatWorld";
 import { Arsenal } from "./combat/arsenal";
 import { DELEGATION_NAME, GRAVITY_WELL_NAME, HeroFighter } from "./combat/heroFighter";
 import type { Style } from "./combat/xp";
-import { BLASTER, GRAVITY_WELL } from "./config/combatData";
+import { BLASTER, GRAVITY_WELL, type EnemyKind } from "./config/combatData";
 import { DELEGATION } from "./config/internData";
 import { InternView } from "./hero/internView";
 import { TRIP_OBJECTIVES } from "./config/casinoData";
@@ -30,7 +30,7 @@ import { TUNING } from "./config/tuning";
 import { Engine, Matrix, Scene, Vector3 } from "./core/babylon";
 import { FixedTickLoop } from "./core/gameLoop";
 import { Input } from "./core/input";
-import { enablePhysics } from "./core/physics";
+import { enablePhysics, LAYER } from "./core/physics";
 import { Quality } from "./core/quality";
 import { Settings } from "./core/settings";
 import { writeNote } from "./core/storage";
@@ -62,10 +62,11 @@ import { UpgradeMenu } from "./ui/upgradeMenu";
 import { WorkBook } from "./ui/workBook";
 import type { Level } from "./world/levelKit";
 import { buildCasino } from "./world/casino";
+import { loadLanding } from "./world/parkedShip";
 import { buildPaintedPlanet } from "./world/paintedPlanet";
 import { buildHeadOffice } from "./world/headOffice";
 import { buildMiningTown } from "./world/miningTown";
-import { Lighting, Places } from "./world/place";
+import { Lighting, Places, type Place } from "./world/place";
 import { Brush } from "./look/brush";
 import { Film } from "./look/film";
 import { ShipModel } from "./look/shipModel";
@@ -79,12 +80,34 @@ import { Garage } from "./ui/garage";
 import { prefetchShip } from "./world/bakedShip";
 import { buildShipInterior } from "./world/shipInterior";
 import { isPlaytest, Playtest, tester } from "./playtest/playtest";
+import { Day } from "./real/day";
+import { ground } from "./real/body";
+import { Campus } from "./real/campus";
+import { Cinema } from "./story/cinema";
+import type { Enemy } from "./enemies/enemy";
+import { GoldenExit } from "./real/goldenExit";
+import { realLook } from "./real/look";
+import { OPEN_HOUSES, toTown, turnOf } from "./config/townData";
+import { House, type Lit } from "./world/house";
+import { buildTownGround, townHeight } from "./real/townGround";
+import { standingOf, Town } from "./real/town";
+import { PadControls } from "./ui/padControls";
+import { PAD } from "./config/padData";
+import { WarningSigns } from "./ui/warningSigns";
+import { TEXT_SIZE_STYLE } from "./ui/textSize";
+import { SpeedLog } from "./core/speedLog";
+import { IS_PREVIEW } from "./core/preview";
+import { PreviewPanel } from "./real/panel";
+import { trial } from "./real/trial";
+import { loadRobots } from "./real/robots";
+import { TOWN_SKY } from "./world/miningTown";
 import { buildTestLevel } from "./world/testLevel";
 
 /** Seconds between automatic saves. Important moments save right away. */
 const SAVE_EVERY = 20;
 
 async function start(): Promise<void> {
+  let loadSeconds = 0;
   const isRange = new URLSearchParams(location.search).has("range");
   if (isPlaytest()) useTestSave();
   const canvas = document.getElementById("game") as HTMLCanvasElement;
@@ -99,7 +122,7 @@ async function start(): Promise<void> {
   scene.preventDefaultOnPointerUp = false;
 
   await enablePhysics(scene);
-  await Promise.all([loadSurfaces(scene), ShipModel.load(scene)]);
+  await Promise.all([loadSurfaces(scene), ShipModel.load(scene), loadLanding(scene)]);
 
   const input = new Input(canvas, settings.bindings);
   const places = isRange ? null : new Places(scene, new Lighting(scene), { overtime: buildMiningTown, casino: buildCasino, office: buildHeadOffice, painted: buildPaintedPlanet, ship: buildShipInterior });
@@ -113,10 +136,95 @@ async function start(): Promise<void> {
   const brush = new Brush(scene, cam.camera);
   const viewpoint = new Viewpoint();
 
+  // ── The lifelike preview ─────────────────────────────────────────────────
+  void loadRobots(scene, level.shadows, level.glow);
+  const day = places && new Day(scene, cam.camera, places.lighting, film, TOWN_SKY.look, TOWN_SKY.sun, TOWN_SKY.planets);
+  const land = places ? buildTownGround(scene, level.shadows) : [];
+  const flat = scene.getMeshByName("ground");
+  const showLand = () => {
+    const here = places?.here.id === "overtime" && !places.isAsleep;
+    for (const m of land) if (m.isEnabled() !== (here && realLook.on)) m.setEnabled(here && realLook.on);
+    const low = realLook.on ? -0.12 : 0;
+    if (flat && here && flat.position.y !== low) {
+      flat.unfreezeWorldMatrix();
+      flat.position.y = low;
+      flat.freezeWorldMatrix();
+    }
+    ground.height = here && realLook.on ? townHeight : () => 0;
+  };
+  const panel = !IS_PREVIEW || !day ? null : new PreviewPanel(day, () => sendRobots(), () => {
+    if (!flight?.isOn && !isPanelOpen() && input.hasMouse) director?.tryBounty();
+  }, () => {
+    // The next thing they think of you: a nobody, loved, feared
+    if (!director || director.isBusyTalking) return;
+    director.story.good = { nobody: 75, loved: -75, feared: 0 }[standingOf(director.story.good)];
+    viewpoint.settle(director.story.good);
+    showBody();
+  }, () => standingOf(director?.story.good ?? 0), () => showBody(), { isHere: () => polished() !== null, says: () => polished()?.floor ?? "", flip: () => polished()?.setMirror(!polished()?.wantsMirror) });
+  const viewpointColor = () => viewAt(viewpoint.mood).color;
+  const casino = places && new GoldenExit(scene, places.lighting, film, viewpointColor);
+  const campus = places && new Campus(scene, places.lighting, film, viewpointColor);
+  const indoors = () => places?.here.id === "overtime" && houses.some((h) => h.isShown && h.holds(hero.position));
+  /** The place with a floor that mirrors, if you're in one. */
+  const polished = () => (campus?.isShown ? campus : casino?.isShown ? casino : null);
+  const houses = places ? OPEN_HOUSES.map((h) => new House(h, scene, level.shadows, people, viewpointColor, () => {
+    const near = Math.min(1, 4 / Math.max(4, Math.hypot(hero.feet.x - h.at[0], hero.feet.z - h.at[2])));
+    if (near > 0.15) sounds.play(({ swing: "hinge", slide: "slide", shop: "bell" } as const)[h.door.kind], near * near);
+  })) : [];
+  /** Where you used to wake up: beside the clinic, in the street. */
+  let oldWake: Place["wake"] | null = null;
+  const lit: Lit[] = [];
+  /** The buildings you can walk into, or the houses that used to stand there. */
+  const showHouses = (dt: number) => {
+    if (!day || !places) return;
+    const { here } = places;
+    const isHere = here.id === "overtime" && !places.isAsleep;
+    if (isHere) void loadHouses();
+    if (director && seenDirector !== director) {
+      seenDirector = director;
+      lit.length = 0;
+      const { dog } = director;
+      lit.push({ at: hero.root.position, meshes: () => hero.root.getChildMeshes() }, { at: dog.at, meshes: () => dog.parts });
+      for (const { figure } of town?.passersby.walkers ?? []) lit.push({ at: figure.root.position, meshes: () => figure.root.getChildMeshes(), isGone: () => !figure.root.isEnabled() });
+    }
+    for (const house of houses) {
+      const { floor, old, keeper, wake } = house.house;
+      const turn = turnOf(house.house);
+      const isIn = isHere && house.isShown && house.holds(hero.feet);
+      const wants = house.isReady && isHere && (realLook.on || isIn);
+      const spot = (p: readonly [number, number], y: number) => {
+        const [x, z] = toTown(house.house, p);
+        return new Vector3(x, y, z);
+      };
+      if (wants !== house.isShown && isHere) {
+        house.show(wants);
+        if (!wants) house.empty();
+        here.show(old, !wants);
+        if (keeper) here.people[keeper.id] = wants ? { at: spot(keeper.at, floor), yaw: keeper.yaw + turn } : { at: new Vector3(keeper.before.at[0], 0, keeper.before.at[1]), yaw: keeper.before.yaw };
+        oldWake ??= here.wake;
+        if (wake) here.wake = wants ? { at: spot(wake.at, floor + 1), yaw: wake.yaw + turn, view: wake.view + turn, sits: true } : oldWake;
+        if (keeper) director?.resettle(keeper.id);
+      } else if (!isHere && house.isShown) house.show(false);
+      const owner = keeper && director?.folk.get(keeper.id);
+      if (owner && !lit.some((l) => l.at === owner.at)) lit.push({ at: owner.at, meshes: () => owner.everything, isGone: () => !house.isShown });
+      house.update(dt, day.hour, day.dark, scene.imageProcessingConfiguration.exposure, lit);
+    }
+  };
+  let isLoadingHouses = false;
+  /** One after the other: the first one brings the pictures that all of them use. */
+  const loadHouses = async () => {
+    if (isLoadingHouses) return;
+    isLoadingHouses = true;
+    for (const h of houses) await h.load(film.graphics === "light").catch((e) => console.warn(`The ${h.house.name} didn't load`, e));
+  };
+  let seenDirector: Director | null = null;
+
   // ── Combat ───────────────────────────────────────────────────────────────
   const fx = new Effects(scene);
   const sounds = new Sounds();
   canvas.addEventListener("click", () => sounds.unlock());
+  /** The street, and what it thinks of you. */
+  const town = places && new Town(people, scene, level.shadows, houses, () => sounds.play("sign"));
   const fighter = new HeroFighter();
   if (isRange) {
     // The test range has one of everything.
@@ -138,6 +246,7 @@ async function start(): Promise<void> {
   // ── Story ────────────────────────────────────────────────────────────────
   const storyHud = new StoryHud();
   storyHud.setVisible(false);
+  world.onCall = (words) => storyHud.toast("Nan, on the radio", words, "#8ff0a4");
   let director: Director | null = null;
   let played = 0;
   let untilSave = SAVE_EVERY;
@@ -157,7 +266,7 @@ async function start(): Promise<void> {
     if (director) director.story.years = t.years;
     const worn = director?.story.worn;
     const hat = worn?.has("hardHat") ?? false;
-    heroLook.apply(t, worn?.has("tuxedo") ? "tuxedo" : worn?.has("goldSuit") ? "goldSuit" : null, hat || (worn?.has("topHat") ?? false));
+    heroLook.apply(trial.aged(t), trial.outfit ?? (worn?.has("tuxedo") ? "tuxedo" : worn?.has("goldSuit") ? "goldSuit" : null), hat || (worn?.has("topHat") ?? false));
     hero.model.wear("hardHat", hat);
     hero.model.wear("topHat", worn?.has("topHat") ?? false);
     hero.model.wear("monocle", worn?.has("monocle") ?? false);
@@ -279,6 +388,7 @@ async function start(): Promise<void> {
     const view = viewAt(seenMood);
     places?.lighting.see(view);
     film.see(view);
+    day?.refresh();
     const side = viewpoint.lasting > SEEN_NEWS.at ? "good" : viewpoint.lasting < -SEEN_NEWS.at ? "evil" : null;
     if (side && director && !told.has(side) && !isPanelOpen()) {
       if (viewpoint.age > 5) storyHud.toast(SEEN_NEWS[side].title, SEEN_NEWS[side].text, side === "good" ? "#8fe6e0" : "#c9a37a");
@@ -289,6 +399,8 @@ async function start(): Promise<void> {
   const applySettings = () => {
     cam.lookSpeed = settings.lookSpeed;
     cam.invertY = settings.invertY;
+    cam.shakiness = settings.shake;
+    document.documentElement.style.setProperty("--text", String(settings.textSize));
     sounds.setLevels(settings.sound, settings.music);
     hud.setKeys(settings.bindings);
     viewpoint.on = settings.moralView;
@@ -325,6 +437,35 @@ async function start(): Promise<void> {
     quality.setTouch(on);
     applySettings();
   };
+  // ── A game controller: same actions, and every hint names its buttons ────
+  document.head.append(Object.assign(document.createElement("style"), { textContent: TEXT_SIZE_STYLE }));
+  const PAGES = ["work", "upgrades", "mirror"] as const;
+  const pageNow = () => PAGES.findIndex((p) => (p === "work" ? book : p === "upgrades" ? menu : mirror).isOpen);
+  const pad = new PadControls(input, settings, {
+    switched: () => {
+      applySettings();
+      refreshPrompt();
+    },
+    resume: () => begin(),
+    paused: () => refreshPrompt(),
+    page: (by) => {
+      const pages = PAGES.filter((p) => p !== "work" || director);
+      setPanel(pages[(pages.indexOf(PAGES[pageNow()]) + by + pages.length) % pages.length]);
+    },
+    snap: () => {
+      const target = world.aimHelp(PAD.snap.range, PAD.snap.angle);
+      if (target) cam.turnTo(target, PAD.snap.seconds);
+    },
+  });
+  sounds.onPlay = (name, near) => pad.feel(name, near);
+  const signs = new WarningSigns();
+  const speed = new SpeedLog();
+  menus.speedReport = () => {
+    const gl = engine.getGlInfo();
+    const rows = speed.report().map((r) => `${r.place.padEnd(14)}${r.graphics.padEnd(9)}${`${r.average.toFixed(0)} fps`.padStart(8)}${`${r.low.toFixed(0)} fps`.padStart(14)}${String(r.hitches).padStart(10)}${`${(r.seconds / 60).toFixed(1)} min`.padStart(11)}`);
+    return [`Fable in Space, speed report`, `Graphics card: ${gl.renderer}`, `Picture: ${engine.getRenderWidth()} x ${engine.getRenderHeight()} (window ${innerWidth} x ${innerHeight}, x${devicePixelRatio})`, `Setting: ${settings.graphics}, now ${quality.graphics}`, `Loaded in ${loadSeconds.toFixed(0)} s`, "",
+      `${"Place".padEnd(14)}${"Graphics".padEnd(9)}${"average".padStart(8)}${"slowest 1%".padStart(14)}${"hitches".padStart(10)}${"played".padStart(11)}`, ...(rows.length ? rows : ["Nothing measured yet. Play a little first."])].join("\n");
+  };
   if (places) hud.setStory();
   setTouch(wantsTouch());
   applySettings();
@@ -333,6 +474,25 @@ async function start(): Promise<void> {
     if (e.pointerType === "touch") setTouch(true);
     else if (e.pointerType === "mouse" && !wantsTouch()) setTouch(false);
   }, true);
+
+  // Only in the private preview: robots on demand, in front of the hero.
+  const PARTIES: EnemyKind[][] = [["rusher", "rusher", "rusher"], ["rusher", "rusher", "shield", "drone"], ["rusher", "rusher", "shield", "shield", "drone", "drone"], ["boss"]];
+  let party = 0;
+  function sendRobots(): void {
+    if (!director || director.isBusyTalking || world.isFighting || fighter.isDown || flight?.isOn || places?.here.id === "ship" || isPanelOpen() || !input.hasMouse) return;
+    const chest = hero.feet.add(new Vector3(0, 1.2, 0));
+    const spots: Vector3[] = [];
+    for (let i = 0; i < 40 && spots.length < 6; i++) {
+      const a = cam.yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.16, far = 9 + (i % 3) * 2;
+      const p = chest.add(new Vector3(Math.sin(a) * far, 0, Math.cos(a) * far));
+      const floor = rays.cast(p, p.add(new Vector3(0, -3, 0)), LAYER.world);
+      if (rays.isClear(chest, p, LAYER.world) && floor && Math.abs(floor.point.y - hero.feet.y) < 0.4 && spots.every((q) => Vector3.Distance(p, q) > 1.8)) spots.push(p);
+    }
+    if (spots.length === 0) return;
+    const kinds = PARTIES[party++ % PARTIES.length];
+    world.startFight([], "ROBOTS, AS ORDERED", `${kinds.length} of them. Press N again when they're gone.`, () => {});
+    kinds.forEach((kind, i) => world.spawn(kind, spots[i % spots.length].add(new Vector3(0, -1.1, 0))).brain.wake());
+  }
 
   // ── Fixed-tick loop (issue #1) ───────────────────────────────────────────
   // Babylon normally steps physics once per rendered frame, by however long
@@ -391,6 +551,28 @@ async function start(): Promise<void> {
 
   const pool = (style: Style) => ({ available: fighter.xp.available(style), next: fighter.upgrades.nextCost(style) });
 
+  const cinema = new Cinema(cam, (a, b) => rays.isClear(a, b));
+  /** Everybody gets one entrance. The second time you know who he is. */
+  const introduced = new Set<string>();
+  world.onEntrance = (e, name, detail) => {
+    sounds.music.sting("boss");
+    if (introduced.has(name)) return;
+    arriving = { e, waited: 0, go: () => {
+      e.facing = Math.atan2(hero.feet.x - e.position.x, hero.feet.z - e.position.z);
+      e.holdStill();
+      if (!cinema.entrance({ name, detail, height: e.data.height, width: e.data.radius, at: () => e.position, yaw: () => e.facing, face: () => e.face, roar: () => {
+        e.flourish = 1.1;
+        sounds.play("rage", 0.7);
+      } }, () => hero.position)) return;
+      introduced.add(name);
+    } };
+  };
+  /** About to walk on, as soon as he's dressed. */
+  let arriving: { e: Enemy; waited: number; go: () => void } | null = null;
+  world.onLastBlow = (e) => {
+    if (cinema.finish(e.position, e.data.height, hero.position, e.drop)) e.flash(0.01); // slowly, one white frame is plenty
+  };
+
   let alpha = 0;
   let wasPlaying = false;
   let titleTime = 0;
@@ -399,17 +581,20 @@ async function start(): Promise<void> {
   scene.onBeforeRenderObservable.add(() => {
     const frameSeconds = engine.getDeltaTime() / 1000;
     const step = Math.min(frameSeconds, 1 / 20);
+    pad.update(frameSeconds, { isFlying: flight?.isOn ?? false, hasPages: pageNow() >= 0 });
     if (flight?.isOn) return flyFrame(frameSeconds, step);
 
     // Input and camera look are per-frame, so the mouse always feels instant.
     const { snap, onEnemy } = TUNING.touch;
     const arms = input.wasPressed("power1") && !fighter.isPlacing && fighter.cooldowns.isReady(GRAVITY_WELL_NAME);
-    if (input.isTouch && (input.wasPressed("aim") || arms)) {
+    const isLoose = input.isTouch || input.isPad; // a thumb is no mouse: it gets a little help
+    if (isLoose && (input.wasPressed("aim") || arms)) {
       const target = world.aimHelp(arms ? GRAVITY_WELL.castRange + Vector3.Distance(cam.camera.position, hero.position) : snap.range, snap.angle);
       if (target) cam.turnTo(target, snap.seconds);
     }
-    const nearEnemy = input.isTouch && world.aim(hero.feet).enemy !== null;
-    cam.handleInput(input, step, nearEnemy ? onEnemy : 1);
+    const nearEnemy = isLoose && world.aim(hero.feet).enemy !== null;
+    if (cinema.isOn) input.consumeMouseDelta(step);
+    else cam.handleInput(input, step, nearEnemy ? onEnemy : 1);
     if (input.wasPressed("toggleDebug")) hud.toggleDebug();
     if (input.wasPressed("upgrades")) setPanel(menu.isOpen ? null : "upgrades");
     if (input.wasPressed("mirror")) setPanel(mirror.isOpen ? null : "mirror");
@@ -425,8 +610,32 @@ async function start(): Promise<void> {
     // Without the mouse (Esc, or another window) the game is paused.
     const isWaiting = isPanelOpen() || (input.started && !input.hasMouse);
     const paused = isWaiting || menus.isTitleOpen;
-    if (!paused) alpha = loop.advance(frameSeconds);
-    if (input.started && !paused) quality.frame(frameSeconds);
+    cinema.isWanted = settings.bigMoments;
+    // Somebody still swinging wants to see his last blow land
+    const skips = cinema.isBlow ? (["jump", "dodge", "interact"] as const) : (["jump", "attack", "dodge", "interact", "parry"] as const);
+    const wasWaiting = cinema.isOn && cinema.pace === 0;
+    if (cinema.isOn && !cinema.isTour && !paused && (skips.some((a) => input.wasPressed(a)) || cinema.isTapped)) {
+      cinema.stop();
+      input.endTick();
+    }
+    if (arriving && !paused && !cinema.isOn) {
+      arriving.waited += step;
+      if (arriving.e.isDressed || arriving.waited > 1) {
+        const { e, go, waited } = arriving;
+        arriving = null;
+        if (e.isDressed && waited < 1.2 && world.enemies.includes(e)) go(); // too late: the fight is on
+      }
+    }
+    cinema.update(paused && !cinema.isTour ? 0 : step);
+    cinema.isHeld = paused && !cinema.isTour;
+    if (wasWaiting && cinema.pace > 0) input.endTick(); // what was pressed during the scene was not meant for the fight
+    const pace = cinema.pace;
+    if (!paused && pace > 0) alpha = loop.advance(frameSeconds * pace);
+    const show = cinema.show;
+    if (input.started && !paused) {
+      quality.frame(frameSeconds);
+      speed.frame(places?.here.id ?? "range", frameSeconds, quality.graphics);
+    }
     if (input.isTouch) {
       if (wasPlaying !== input.hasMouse) refreshPrompt(); // e.g. back from a phone call
     }
@@ -435,11 +644,15 @@ async function start(): Promise<void> {
     // Draw everyone smoothly between ticks.
     hero.renderInterpolated(alpha, cam.pitch);
     if (mirror.isOpen) hero.watches = cam.at.clone(); // he looks himself in the eye
-    hero.perform(paused && !mirror.isOpen ? 0 : step, cam.at);
-    world.render(alpha, paused ? 0 : frameSeconds);
+    if (hero.model.real.change) {
+      const head = hero.position.add(new Vector3(0, 0.9, 0));
+      hero.model.real.change.roof = rays.cast(head, head.add(new Vector3(0, 4, 0)), LAYER.world)?.point.y ?? 99;
+    }
+    hero.perform(paused && !mirror.isOpen ? 0 : step * show, cam.at);
+    world.render(alpha, paused ? 0 : frameSeconds * show);
     if (fighter.upgrades.has("delegation")) internView.prepare();
     internView.update(world.interns, alpha, paused ? 0 : step, !mirror.isOpen);
-    fx.update(paused ? 0 : step);
+    fx.update(paused ? 0 : step * show);
 
     heroLook.update(isWaiting ? 0 : step);
     seeWorld(isWaiting ? 0 : step);
@@ -450,6 +663,18 @@ async function start(): Promise<void> {
     if (menus.isTitleOpen) showTown((titleTime += step));
     const center = menus.isTitleOpen ? new Vector3(0, 0, -8) : hero.position;
     (places?.here ?? level).update?.(isWaiting ? 0 : step, center);
+    day?.update(isWaiting ? 0 : step, places?.here.id === "overtime" && !places.isAsleep, center);
+    showLand();
+    showHouses(isWaiting ? 0 : step);
+    casino?.update(isWaiting ? 0 : step, places && !places.isAsleep ? places.here : null, center, world.isFighting);
+    if (places?.here.id === "ship") flight?.prepare();
+    campus?.update(places && !places.isAsleep ? places.here : null, center);
+    if (day) town?.update(isWaiting ? 0 : step, {
+      isHere: places?.here.id === "overtime" && !places.isAsleep, isTalking: director?.isBusyTalking ?? false, hour: day.hour,
+      hero: hero.position, camera: cam.at, ahead: cam.lookDirection, isFighting: world.isFighting, foes: world.enemies, heat: fighter.heat.heat,
+      good: director?.story.good ?? 0, folk: director?.folk.values() ?? [],
+    });
+    panel?.update(menus.isTitleOpen, director?.box.isOpen ?? false, world.isFighting);
     places?.lighting.follow(center);
     director?.box.setPaused(isWaiting);
     if (director?.isBusyTalking) {
@@ -471,6 +696,7 @@ async function start(): Promise<void> {
     hud.setCrosshair(hero.isAiming, hero.isAiming && world.aim(hero.feet).enemy !== null);
     scene.updateTransformMatrix(true); // the camera just moved: numbers must use its new view
     hud.updateNumbers(frameSeconds, toScreen);
+    signs.update(settings.warningSigns && !isPanelOpen(), world.enemies, settings.bindings, toScreen);
     if (director) {
       const { info } = director;
       storyHud.update({ ...info, hidden: info.hidden || isPanelOpen() }, isWaiting ? 0 : step, toScreen);
@@ -522,7 +748,10 @@ async function start(): Promise<void> {
     input.consumeWheel(); // there's no other blaster out here
     if (!flight?.isOn) return;
     seeWorld(paused ? 0 : step);
-    if (!paused) quality.frame(frameSeconds);
+    if (!paused) {
+      quality.frame(frameSeconds);
+      speed.frame("space", frameSeconds, quality.graphics);
+    }
     if (input.isTouch) {
       if (wasPlaying !== input.hasMouse) refreshPrompt();
       const left = flight.fight?.ship.trashWait ?? 0;
@@ -531,7 +760,8 @@ async function start(): Promise<void> {
     wasPlaying = input.hasMouse;
     fx.update(paused ? 0 : step);
     flight.frame(paused ? 0 : step);
-    sounds.music.play("fight");
+    sounds.ambience(null, false);
+    sounds.music.play(flight.fight?.foes.some((f) => f.kind === "contract") ? "boss" : "fight");
     sounds.music.update();
     if (!paused) played += frameSeconds;
   }
@@ -625,8 +855,18 @@ async function start(): Promise<void> {
         storyHud.setFlying(false);
         hud.setHidden(false);
       } }, story);
+    [director.isIndoors, director.cinema] = [indoors, cinema];
+    cinema.isWanted = settings.bigMoments;
     if (story.aboard) director.wakeAboard();
     else setTimeout(() => void prefetchShip(story.fleet.condition), 6000);
+    if (IS_PREVIEW) { // every blaster and both powers, to try them
+      for (const id of GUN_IDS) {
+        fighter.arsenal.add(id);
+        void guns.load(id);
+      }
+      while (fighter.arsenal.held !== FIRST_GUN) fighter.arsenal.turn(1);
+      fighter.upgrades.gifts.add("delegation");
+    }
     begin();
     showBody();
     if (isNew) director.intro();
@@ -640,6 +880,8 @@ async function start(): Promise<void> {
     input.isAtTitle = true;
     hud.setPlaying(true, false);
     const saved = readSave();
+    if ((saved?.story as { planet?: string } | undefined)?.planet === "casino") void casino?.load();
+    if ((saved?.story as { planet?: string } | undefined)?.planet === "office") void campus?.load();
     const old = (saved && StoryState.from(saved.story)) || (playtest && tester());
     menus.showTitle({
       saved: old && { name: old.name, detail: playtest ? "Playtest: your real adventure isn't touched" : `${old.final !== "none" ? FINAL_OBJECTIVES[old.final] : old.trip === "none" ? OBJECTIVES[old.stage].text : TRIP_OBJECTIVES[old.trip]} · ${Math.max(1, Math.round((saved?.played ?? 0) / 60))} min` },
@@ -663,8 +905,10 @@ async function start(): Promise<void> {
     hud.setReady();
   }
 
+  loadSeconds = performance.now() / 1000;
+
   // Handy for poking at things from the browser console: `game.hero`, `game.scene`, ...
-  const game: Record<string, unknown> = { viewpoint, film, brush, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director, playtest };
+  const game: Record<string, unknown> = { casino, campus, cinema, day, houses, town, passersby: town?.passersby, viewpoint, film, brush, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director, playtest, pad, speed };
   (window as unknown as { game: unknown }).game = game;
 
   engine.runRenderLoop(() => scene.render());

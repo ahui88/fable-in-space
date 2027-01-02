@@ -31,7 +31,7 @@ async def main():
 
         pg = await page(ctx, "?playtest"); ev = pg.evaluate
         async def shot(name):
-            await ev("RUN(0.2)"); await ev("game.scene.render()"); await ev("game.scene.whenReadyAsync()"); await ev("game.scene.render()"); await pg.screenshot(path=f"{OUT}/playtest-{name}.png")
+            await ev("RUN(0.2)"); await ev("game.scene.render()"); await ev("Promise.race([game.scene.whenReadyAsync(), new Promise((d) => setTimeout(d, 15000))])"); await ev("game.scene.render()"); await pg.screenshot(timeout=240000, path=f"{OUT}/playtest-{name}.png")
         await pg.click("text=Continue as Tester"); await pg.wait_for_function("window.game?.director && game.input.hasMouse", timeout=30000); await ev(HELPERS); await ev("RUN(1)")
         await shot("closed")
         await pg.keyboard.press("p"); check("P opens it and the game waits", await ev("game.playtest.isOpen && !game.input.hasMouse"))

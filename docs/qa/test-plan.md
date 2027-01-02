@@ -48,6 +48,72 @@ The five browser scripts need Python Playwright and Chrome. The cloud workspace 
 
 _Add a section per M1 issue as each is built: its "Done when" checks, edge cases, and playtest prompts for Anthony._
 
+### #58 The town reacts, second pass · 2026-12-29 · **Fail, then fixed**
+
+A second, separate QA pass on `realism-preview` (f03dae9), with the pictures packed for the graphics card. The 11 findings of the first pass hold, except that people at the gate had the fault of bug 2 in a new place.
+
+| # | Severity | Finding | State |
+|---|---|---|---|
+| 1 | Major | You become feared while people watch from the gate: they switch between leaving and coming about 60 times a second | Fixed: for this fight they've made up their mind (`shun` in `nerves.ts`), unit test, checked in the real street |
+| 2 | Major | The soup blaster's coil was invisible (came with the packed pictures) | Fixed: both materials share their pictures (`gunModel.ts`), picture checked |
+| 3 | Minor | Passers-by walk through Marl on the way to the gate | Fixed: they steer around people with names. Three yard fights, no contact |
+| 4 | Cosmetic | Hard-edged shadow patches on a neck, on Full only. Older than this change | Open: look at it on a real graphics card |
+| 5 | Cosmetic | A passer-by without a head while pictures load | Fixed: a body shows up when all its pictures are there |
+| 6 | Cosmetic | Passers-by overlap for a moment now and then | Open, mostly under 0.7 s |
+| 7 | Found on the way | The words on three blasters read backwards, in the live game too | Fixed in the models and in `scripts/guns/kit.py` |
+
+**Not checked:** real speed, feel, sound, phones.
+
+### #58 The town reacts · 2026-12-29 · **Fail: 4 medium bugs open, the worst: people walk through walls**
+
+> **Fixed after this pass** (rechecked by the builder: 18 unit tests for the rules, one of them 150 people with random trouble for a minute each; eight stepped fights in the real street with no wall, crate, robot or jump; a real graphics reset; pictures; not by a second QA pass): bugs 1 to 11, and both older ones. Bug 4: passers-by now come to the gate for fights in the yard. The hands-up pose now has the arms up, and the sign stands higher than the hero's head.
+
+Separate QA pass on `realism-preview` (5ea5984), lifelike look, dev server. Scripts stepped the real game in 1/60 s: about 90 fights, 24 of them with working robots and a hero who runs around. No crash, no page errors, nobody stuck except bug 2. `npm run typecheck` and `npm test` (324) pass. The browser tests in `scripts/`, the smoke test too, were not run in this pass.
+
+| Done when | Result |
+|---|---|
+| Flinch, run, hide, look, go on: all three moods, street and yard | **Partly.** Works in all three moods in the street and in the square (z 4 to 14), boss included. Fights in the real yard behind the gate never reach the passers-by (bug 4) |
+| Nobody walks through a wall, a crate, a closed door or a robot, or gets stuck | **Fail**: walls (bug 1), crates (bug 5), hands up for good (bug 2). Doors: open every time somebody went through them |
+| Two never hide in the same place | **Partly.** Never the same place on the list, but two can stand in the same spot (bug 6) |
+| Back to normal after a fight, a knockout, a trip, a conversation, pausing, B, the time | **Partly**: conversation (bug 7) and changing the mood (bug 2). The rest is fine |
+| The sign shows the right time, never stands in your way | Time: pass. In your way: **fail**, you run through it (bug 3) |
+| Still smooth with five people running | Pass as far as this machine can tell: `town.update` takes 0.2 ms calm, 0.5 ms with everybody running, 0.4 ms cheering (median). Real smoothness needs a real graphics card |
+
+**Bugs**
+
+1. **Medium-high:** people indoors walk out through the wall or the window. Four ways, all of them measured, one of them (the second) also seen in a picture:
+   - nobody or loved: start a new fight while somebody is on the way out of a shop (N again, a few seconds after the last robot);
+   - feared, after a fight: walk into the shop up to somebody at the window (hands up), then leave;
+   - the same during the fight;
+   - feared: meet somebody who is on the way to the door.
+
+   `leave()` and `flee()` in `nerves.ts` only add the way to the door if `isIndoors`, and that is only true in "hide" and "look". In "surrender", "back" and "flinch" it's false, and `leave()` has already forgotten the house.
+2. **Medium:** hands stay up when you aren't feared anymore. Feared, stand in front of a passer-by, press G: still hands up after 11 s as a loved hero, and after a change from feared to loved in a fight somebody still wasn't back to normal 60 s after it. "surrender" only ends when you're 5.2 m away; it never asks for the mood.
+3. **Medium:** you run through the sign. It starts to sink at 1.5 m and needs 0.9 s. When you reach it, 67% of the way up is left at 5 m/s and 81% at 9 m/s, so the board goes through your chest. It isn't solid either. About 5 m would be enough for walking, 8 m for sprinting, or make it drop much faster.
+4. **Medium, design:** in the real game no fight reaches the passers-by. They notice robots within 22 m, never walk farther north than z 0.2, and the gate locks every story fight, bounty and practice fight in at z 24.2 or more. A 25 s practice fight: Bo and Marl react 99% of the time, Dot 75%, the five passers-by 0%. Only "Send in robots" (preview), shots in the street and a feared hero move them.
+5. **Low-medium:** through crates. With moving robots about 1 run in 13 and 1 walk in 20 goes through a corner of a stack, for up to 0.9 s. `steer()` turns away too late, and in the last 1.2 m it ignores the stack they hide behind.
+6. **Low-medium:** two people in one spot. In 4 of 24 fights with moving robots two crouched 0.24 to 0.54 m apart, for up to 14 s. Each side of a stack is worked out from where the danger is at that moment. If the robot walks 37 degrees around the stack between the first and the second person, `behind()` gives exactly the same point for both.
+7. **Low-medium:** a named person crouches again after your talk. Right after a fight, talk to Tilly while she crouches: she gets up and talks. 30 s later the talk ends, and she ducks again for 4.6 s with nothing around. `FolkNerves` skips people who are talking, so their clock stands still. Hands up can come back the same way (read in the code).
+8. **Low:** the hatch at (0, -24) is on the outer lane. A passer-by walked through the board. `stroll()` doesn't know about the sign.
+9. **Low:** indoors people walk through each other, for up to 3 s in the store's door. Other walkers are left out while they're on a floor.
+10. **Low:** late in the evening they come out, take a few steps and vanish in the middle of the street (their hour is over). Older than this issue, but hiding makes it more visible.
+11. **Low:** every door sounds equally loud, also from 20 m away. Four door sounds in one fight.
+
+**Older, found on the way, not from #58**
+- After a graphics reset every lifelike person, the hero too, is black and stays black (looked at after 5 s, after 30 s and 25 s of play later). The sign, the houses and the street come back. Seen with software rendering only; try it on a real card.
+- After pressing G (or any big change of good and evil) a frame costs 11 to 34 ms of extra computing for more than 20 s here, against 1 ms before: the changing colors mark every material as new, every frame. Judge the smoothness of this feature a while after pressing G.
+
+**Fine:** the sign's time (400, 361 and 2,520 steps: 7, 6 and 42 SEC; 5.92 s: no sign), 30.5% of 1,000 later fights, up for 24 s, never rises nearer than 2.6 m in 56 tries, comes up at the right moment when you walk back from the yard within 12 s of the end, sinks for B and is gone after a trip, never after a knockout; new time and text the second time; survives a graphics reset. Knockout in all three moods: everybody calm after 14 to 19 s. Pausing while they run: they freeze and go on. B in the middle, also with people indoors: back in the street, nobody left inside. To the ship while three were indoors: back to normal. Light: nobody keeps the room's light outside, nothing twice in the lists. Five more fights leave no mesh, material, texture or node (five phones and one sign are made once). You can talk to people who crouch; faces go back to normal. Dot folds her arms. Sliding feet, walking on the spot, spinning and jumping: none found.
+
+**Not covered:** real frame rate, feel and sound, a phone, the whole first quest played through with this build (only its yard and people), loading a save in the middle of a fight (read in the code: the page reloads, so everything starts fresh).
+
+**Playtest questions for Anthony**
+- Send in robots as a nobody, in the middle of the street. Do you notice anybody running before they're gone?
+- Loved: do you look at the people cheering during the fight, or only afterwards?
+- Feared: walk up and down the street for two minutes. Powerful, or a chore?
+- Win a fight and run straight on. Do you read the sign before you're through it?
+- Press N again right after a fight, and watch the shop doors.
+
 ### #57 Delegation · 2026-12-28 · **Pass with notes, medium bugs fixed the same day, awaiting playtest**
 
 **Fixed after this pass** (rechecked by the builder with `combat-test.py` 116, `reset-test.py` 19, `combat-input-test.py` 26, `story-test.py` 46, and pictures of nine outfits; not by a second QA pass, and the phone tests were not run again): bugs 1 to 7, 9 and 10. Someone who already uses V gets a spare key (X, Z, G, T or B). Bug 8: gifts don't age him anymore; the 82% glow for old saves is left as is. The balance table is from before their close shots hit, so Delegation with a blaster is a little stronger now.
@@ -750,6 +816,207 @@ Known and accepted: with the casino empty after the "open" ending, its gift shop
 - Lie to customs, then bribe them next time. Which one do you want to do again?
 - Is waiting for payday exciting at all?
 
+### The Golden Exit by the lake (lifelike preview only) · 2027-01-01 · **pass with notes, findings fixed, awaiting playtest**
+
+Separate QA pass (2d67d10): about 80 pictures, walks by script, a comparison of what you see with what stops you on a 25 cm grid. The arch does what Anthony asked for: both sides cross over the carpet, and all four steps (tunnel, chase, answer, fish) read as an arch or as water in the air. Everything you use is where it was. No page errors.
+
+| # | Severity | Finding | How to see it | State |
+|---|---|---|---|---|
+| 1 | Medium | On the cliff side of the Pit, robots are hard to see: dark clothes before dark chips and dark rock. A rusher's red warning there covers 60 pixels (today 212), before The House 136 (today 386), at 960x540. Purple warnings are as strong as today's | Stand at (0, 32), robot at (7, 30) | Fixed: a light high over the Pit shows cliffs and robots |
+| 2 | Medium | One jump puts you on top of a pool: you stand in the air 1.6 m up, above 7.7 x 13.5 m of open water. The same above the flower bed (4.9 x 4.9 m, with empty corners). Today only the two small fountains and the middle one do this | Sprint and jump from the carpet to (12, -24.5); from (0, -7) to (0, 1) | Fixed: low rims, and water you wade in |
+| 3 | Medium | A cliff rock pokes through both walls in the north-east corner of the hall, a dark hole from about 2 m up. Today's look has it too, but on a lit wall you notice it | (13.5, 18.5), look at (17, 22) | Fixed: a tower in each far corner |
+| 4 | Medium | A column stands in front of both signs on the gate wall: "YOU ARE A MOST WINNING" and the photograph of the shrimp | (10.5, 19) and (-9, 19), look north | Fixed: the signs hang in front |
+| 5 | Medium | The dice have holes: all eight cut corners are missing, you look through to the floor. Six dice, all in the Pit. Single corners of flower boxes, too | Any die | Fixed |
+| 6 | Medium | The lake look only starts to load once you stand there. First visit, and "Continue" in the casino: today's pink casino, then it changes before your eyes. 236 s here; how long on a real computer isn't known | Save in the casino, reload, Continue | Fixed: it loads on the ship, or behind the title screen |
+| 7 | Low | In the Former Employee's dark, the jets round the Pit stay bright white and compete with his lamps. The House, wheel and gate go dark as they should | K until the Former Employee | Fixed: drawn before the darkness |
+| 8 | Low | One jet (12.3, 39.1) stands inside the pile of red chips, and another (13.1, 37.6) touches it | (9.5, 36), look at the pile | Fixed: two jets less |
+| 9 | Low | Flower boxes and columns on both sides of the gate wall aren't solid: you walk about 0.4 m into them | (-9, 18), walk north | Fixed: solid |
+| 10 | Low | On Light the button says "Floor reflects". It doesn't there, and L does nothing you can see | Settings: Light | Fixed: says "can't reflect on Light graphics" |
+| 11 | Low | The House looks like a blue screen from more than about 10 m; the falling water only shows up close. The red pointer covers part of the HOUSE RULES sign | From the gate | Fixed: wider bands of falling water, sign moved up |
+| 12 | Low | One suitcase of the "open" ending lies in the flower bed. The dog walks through corners (a cypress pot, the covered machines) | (-0.7, -1.3) | Suitcase fixed. The dog: open |
+
+**What it costs** per picture, everything drawn counted (shadows and mirror, too):
+
+| Place and graphics | Lake, mirror on | Lake, mirror off | Today's casino | Town, lifelike |
+|---|---|---|---|---|
+| Full, carpet | 328 draws, 1.36 M triangles | 203, 0.82 M | 314, 1.13 M | 222, 1.48 M |
+| Full, Pit | 316, 1.26 M | 191, 0.72 M | 268, 1.00 M | |
+| Medium, carpet | 253, 1.25 M | 193, 0.82 M | 304, 1.13 M | 216, 1.48 M |
+| Light, carpet | no mirror | 234, 0.99 M | 303, 1.13 M | 215, 1.48 M |
+
+With the mirror it draws fewer triangles than the town, without it fewer than today's casino. Light only saves the mirror here, hardly any triangles. Pictures, worked out and not measured: about 42 MB packed, about 170 MB if a graphics card can't unpack them.
+
+**Checked and fine**
+- Key B 60 times in six places and 8 times in the Former Employee's dark: no leftovers. B in the middle of a pool: you can walk out. Five trips to town and back: same number of textures, meshes and render targets every time. L and Full, Medium, Light: the mirror comes and goes. Save and Continue: the ending, banner and statue are right.
+- Endings: banner, desk sign, guests and luggage for all four. Statue and three billboards: no water or pool rim cuts through them.
+- No spot found where you get stuck (pools, tent, cypresses, desk, shop, machines, behind The House). Nobody stands inside something solid. The rest of what you see and what stops you agrees.
+- Phone-sized view (390x700, Light): looks right without the mirror, and the Pit is easier to read there than on Full.
+
+**Not tested here:** feel, frame rate, flicker while moving (only still pictures), loading time on a real computer, a real phone, a whole fight played by hand in the Pit, the arch in motion. After a crash of the test machine's graphics process (out of memory) the place came back whole, but robots still had their old bodies ten minutes later; the game wasn't running normally then, so this may be the test.
+
+**After the fixes** (aa0a824): 349 unit tests, and casino, story, ship, work, combat, trick and reset tests in the browser all pass. The full last chapter (`final-test`) passed on 2d67d10, before the fixes, and wasn't run again. Finding 1 was only checked by eye on pictures: how many pixels the red warning covers now hasn't been measured. No second separate QA pass.
+
+**Regression checks:** jump at a pool and at the flower bed · both gate wall signs · a die up close · a robot on the cliff side of the Pit · Continue in the casino.
+
+**Playtest questions for Anthony**
+- Walk in from the ship and stop halfway: do the crossing jets feel like a gate, and do they make the sign hard to read?
+- Fight in the Pit with your back to The House: do you see the robots in time? Try L on and off.
+- Fly there fresh: do you see the old casino first, and for how long?
+
+### Lifelike robots: machines in real clothes (lifelike preview only) · 2026-12-31 · **first pass failed on the warnings, fixed the same day, second pass: pass with notes, awaiting playtest**
+
+Separate QA pass in two rounds (9d27769, then b43e431), mostly robots held in a pose. No page errors.
+
+Found in round 1 and fixed: the warning eyes were half as large as today's; the officer's eyes sat behind the word COMPLIANCE; a red share price, a red hologram and a yellow triangle looked like warnings; the boss's tie stayed lit while stunned; the Chair looked black, not brown.
+
+How much of the picture changes when an attack is coming, in pixels at 960x540 (hero's camera, 4.4 m behind him):
+
+| | Today | Round 1, day | Round 2, day | Round 2, night |
+|---|---|---|---|---|
+| Boss sweep, red, 6 m | 78 | 32 | 631 | 835 |
+| Boss slam, purple, 6 m | 76 | 31 | 631 | 867 |
+| Officer, 3 m | 31 | 16 | 240 | 510 |
+| Rusher, 3 m | 123 | 46 | 204 | 465 |
+| Drone, 9 m | 229 | 189 | 303 | 511 |
+
+| Check | Result |
+|---|---|
+| Six robots at once (four of them warning), casino, head office | Pass: each warning belongs to one robot, the calm ones stay calm |
+| Key B during a warning, a white flash, a stun | Pass: never two bodies, never none, the warning goes along |
+| New robots in town, ship, casino, head office, painted planet | Pass: drawn from the first frame |
+| Graphics reset | Pass with a note: the old bodies fill in; for more than a minute on the test machine, and it was busy |
+| Bounties, labels, tumbling, flicker | Pass, except the color of drones (below) |
+| 20 waves of eight | Nothing left behind |
+| Eight robots, new against today's | 0.056 ms against 0.028 per frame for their updates; about 95 more draws against 180; 162,000 triangles against 49,000 |
+
+Known:
+- Fixed after this pass: painted drones stayed nearly black. Lucky Seven is pink now.
+- **Low, maybe good:** the warning shows through the back of the head. Today you see nothing from behind.
+- A tab crashed once in the fourth place on Full: the test machine (8 GB, no graphics card) ran out of memory. The next time all places loaded, at half resolution. Not compared with the version before the robots.
+
+Not covered: real frame rate and feel, a whole fight played with a mouse, aiming with the streak in view, the very first robot of a session, how they look when they are destroyed. Run afterwards on the final build, all passed: `robots-test.py` (12), `combat-test.py` (117), `story-test.py` (27), `reset-test.py` (19), unit tests (340).
+
+**Playtest questions for Anthony**
+- Boss: do you know in time whether to parry (red) or get away (purple), without looking at the floor?
+- Is the streak of light a warning, or too much of a laser show with four robots around you?
+- Aim at a robot's head while it warns you. Is the light in the way?
+- A robot behind you, between you and the camera: does the light through its head help, or look wrong?
+- Take the Lucky Seven bounty. Is the pink right?
+
+### Six bounties with a trick each (lifelike preview only) · 2026-12-31 · **pass with notes: 1 high and 3 medium findings open, awaiting playtest**
+
+Separate QA pass (ab6a0ff). A bot with real key and mouse events, 270 ms reaction time and shaky aim played every fight with the starting kit and 100 health. It knew the trick.
+
+| Who | Time to win | Damage taken | Openings | If you don't do the trick |
+|---|---|---|---|---|
+| Kevins | 21-31 s | 0-12 | 3-4 | Standing still: knocked out after 47 s. Running in circles: 61 s, 108 s, not in 180 s |
+| Gary | 54-83 s waiting, 39-43 s feeding him receipts | 0-64 | 3-4 | Parrying only once he moves: not in 180 s |
+| Tiny | 34-57 s | 0-20 | 3-5 | |
+| Former Employee | 45-65 s | 0-48 | 4-5 | Hitting lamps at random: 59-66 s |
+| Pit Boss | 68-127 s | 0-148 | 6-9 | Walking aside without a roll: not in 180 s |
+| Committee | 41-69 s | 0-44 | 4 | Aiming at the body: not in 180 s |
+
+| # | Severity | Finding | State |
+|---|---|---|---|
+| 1 | High | In the dark, the orange "where are they" marker with the distance hangs over the real Former Employee for 40 of 45 dark seconds (`lostFoes` in `director.ts`: 7 s without health changing). It also covers the Committee's heads | Open in ab6a0ff |
+| 2 | Medium | The Kevins do nothing at all while you stand in a yard corner or behind the north-west container (10 of 153 spots, 50 s without a charge or a bash). Breaks "within 12 s" | Open in ab6a0ff |
+| 3 | Medium | Gary's spin: his red eyes go into the shell with him, so the warning can't be seen, worst at night | Open in ab6a0ff |
+| 4 | Medium | The Pit Boss takes 6-9 openings instead of 3-4: half of each 3.5 s goes into walking to him | Open in ab6a0ff |
+| 5 | Low | The Kevins are over in 21-31 s | Open in ab6a0ff |
+| 6 | Low | A Gravity Well on the Kevins while they lie open opens them again when it lets go: `heldTogether` is checked before `isOpen` in `kevins.ts` | Open in ab6a0ff |
+| 7 | Low | Words: the poster says the other Kevin never signs, the label says APPROVED. Nan's first hint for Gary advises the slower way | Open in ab6a0ff |
+
+Fixes for most of these appeared in the working tree while this pass was running. **Nothing in this section was tested with them:** the build under test was ab6a0ff.
+
+**Checked and fine:** nothing hurts a closed one (60 s of all upgrades, five blasters, Gravity Well, interns, plunge blast, parachute blast and two house rules, each of the six three times). Knocked out, K, or won in 17 different phases: no dark, lamps, wings, ring or tongue left, gate open, the next fight at full health. Tiny shot down beside eight piles of chips gets off by himself. Committee from the poster to the pay, save and load. Key B in all six. Page errors: none.
+
+**Regression checks:** marker in the dark · Kevins with the hero in all four corners · Gary's warning at 23:00 · a well on opened Kevins.
+
+**Changed after this pass** (by the builder, rechecked with the tester's own bot and `trick-test.py`, not by a second separate pass): bugs 1 to 8.
+- The marker stays away. The Kevins charge within 7 s in the corners that failed before, have 200 health each and take 23 to 38 s with the trick known. A Gravity Well no longer opens them twice.
+- Gary spins slower, with a red ring that flashes before he arrives: a bot that only reacts to the flash won 5 of 5 (67 to 87 s, 20 to 46 damage). Before: never.
+- Pit Boss 60 to 72 s, 5 to 6 openings (before 6 to 9). Former Employee: looking 43 to 66 s, guessing 60 to 79 s. Committee 44 to 50 s.
+- Wrong lamps are replaced, heads and wings no longer flash the whole body, and during a fight the preview panel shrinks to two buttons.
+
+### The office cast: robots and aliens (lifelike preview only) · 2026-12-31 · **pass with notes, awaiting playtest**
+
+Separate QA pass (c300a0a). All 12 looks from four sides, at rest, walking, warning, striking and stunned. All six posters with a look of their own taken from the board and fought with real sword swings until paid (by a script, and the hero couldn't be hurt). No page errors.
+
+How much of the picture changes when an attack is coming, in pixels at 960x540. Same pose with and without the warning. Town, hero's camera 4.4 m behind him, robot 6 m in front of him:
+
+| | Red, day | Red, night | Purple, day | Purple, night |
+|---|---|---|---|---|
+| Salesman | 105 | 260 | | |
+| Intern | 144 | 253 | | |
+| HR drone | 441 | 724 | | |
+| Gate | 217 | 398 | | |
+| Crab | 236 | 472 | | |
+| Tortoise | 441 | 744 | | |
+| Beetle | 561 | 874 | | |
+| Deep one | 817 | 1072 | 846 | 1088 |
+| Angler | 557 | 1056 | 611 | 1078 |
+| Toad | 772 | 1073 | 876 | 1110 |
+| Committee | 786 | 1530 | 1040 | 1614 |
+| Chair | 468 | 711 | 544 | 759 |
+
+In the casino, where the walls are purple, with the game's own closer camera: Committee 2730 (purple), today's boss 167.
+
+| Check | Result |
+|---|---|
+| Holes, inside-out or black parts, loose props | Pass, except the sleeves and hems below. The Chair's cushion is whole from the front and from behind |
+| Anything else that shines red, purple or yellow | Pass. The ties (Angler red, Toad yellow, Committee pink) are painted, not lit |
+| What you see against what you can hit | Pass: trunk and head stay inside the radius (the HR drone's lens sticks out 0.1 m). On top, the Beetle's horn is 0.4 m above what you can hit, the Salesman's head 0.2 m. The Crab and the Tortoise were only measured with their shield |
+| Kevins fought right after loading | Pass: two old robots, then two crabs in the middle of the fight, never both and never nobody |
+| Pay | Pass: 90, 120, 60, 120, 220, 240. The Committee again: 120 |
+| Save with the Committee job, load, fight | Pass |
+| The board at 390x844, 844x390, 360x640 | Pass: it scrolls, nothing is cut off, buttons are 42 pixels high |
+| Key B six times in a fight, and during a warning | Pass: the warning goes along |
+| The real graphics crash with the toad present | Pass with a note: the old robot fills in, for almost 5 minutes on the test machine (drawn by hand, 4 frames a second at most) |
+
+Known:
+- **Fixed after this pass** (checked with pictures and `robots-test.py` by the builder): sleeves, trouser hems, and everybody standing 5 cm above the sand. The art doc now describes the Salesman he is.
+- **Low:** the sleeves of all four bosses (Deep one, Toad, Angler, Committee) run on into the left palm and end in white shards. You see it up close.
+- **Low:** the backs of their trouser legs, and the Chair's, end in jagged points.
+- **Low, as today:** from behind, the back of the Chair hides his warning. Everybody else's shows through. A slam has its ring on the floor; a sweep and a charge have nothing.
+- **Low:** everybody stands about 5 cm above the sand. Only seen with the camera near the ground.
+- **Low:** in a small window the preview panel covers the boss's name and part of his health.
+- **Words:** "I heard he only hunts robots" (casino rumor) isn't true anymore. The art doc promises the Salesman a blazer and a hologram with -70%; he has neither.
+
+Not covered: frame rate, feel, a phone with a touch screen, a boss's last moment on screen, the new looks on the office floor and the painted planet.
+
+**Playtest questions for Anthony**
+- Take the Committee's poster. Purple heads, purple hall: do you see the purple warning in time, above all when it charges?
+- The Salesman is red and so are the rocks. At noon, do you see his leap coming?
+- Run around the Chair. Is it fair that his back hides the warning?
+- Land on Overtime, take the Kevins and run to the yard. Do you ever see old robots turn into crabs?
+- The Unpaid Intern cries while you hit him. Funny, or too sad?
+
+### The hero changes with you (lifelike preview only) · 2026-12-30 · **passed with notes, awaiting playtest**
+
+`hero-change-test.py` (14 checks), `combat-test.py` (117), `story-test.py`, `reset-test.py` pass. `touch-test.py` ran out of time on the test machine after two checks; the layout was looked at in pictures. Two checks of `look-test.py` fail in the lifelike version since the light changes with the hour (not new).
+
+Separate QA pass: no blockers. Fixed afterwards: the stars were too small at playing distance and faded whenever he walked; the metal hand could turn back into skin; the short beard looked like scales; cracks merged from afar.
+
+Known: the antenna goes through the brim of hats. After a graphics reset, head and jacket come back a moment later than the rest.
+
+**Playtest questions for Anthony**
+- Do you notice the stars while playing, or do they get in the way?
+- Do you want to know what the next review says?
+- Good or evil: which one would you rather look at for ten hours?
+
+### Bunkhouse and regional office (lifelike preview only) · 2026-12-30 · **passed with notes, awaiting playtest**
+
+Separate QA pass: first errand, all four states of the town, 500 s of random running and 218 bursts in tight corners, fights, sleepers, dialogue. No blockers.
+
+Fixed afterwards: the two clerks sat in front of their chairs; people ran through the man at the water; rocks stuck in the porch; drawer numbers repeated; a dotted bright line along the carpet.
+
+Known: **robots can't reach the office's back corners** beside the glass box. The gap is narrower than they are. You can hide there, and shoot from there.
+
+**Playtest questions for Anthony**
+- Is the back corner a clever spot, or cheating?
+- Does the first errand still feel quick, now that Pip is indoors?
+- Does the edge of the carpet flicker when you turn?
+
 ### Touch controls (phone testing version) · 2026-12-24 · **automated checks pass, awaiting a real phone**
 
 Covered by `touch-test.py`, sideways, upright and on a small phone. Not covered: real frame rate, feel, iOS Safari, sound on a phone.
@@ -759,6 +1026,38 @@ Try on a phone:
 - Move and look at the same time; hold FIRE and drag to aim.
 - Can you reach PARRY and DODGE in time?
 - Switch to another app and back: paused, nothing stuck?
+
+### The rest of it: Head Office, space, sound, big moments · 2027-01-02 · **pass with notes: 2 high and 6 medium findings open, flights not checked by this pass**
+
+Separate QA pass on the live build, cut short by a restart. Code read in full, then the game stepped frame by frame, with pictures.
+
+**Open findings**
+- High: the picture behind the casino's ending is black. The camera starts inside the parked ship.
+- High: M (mute) doesn't silence the background sound of a place.
+- Medium: robots killed in the air fall over in the air and stay there. (Gravity Well, launches.)
+- Medium: the last blow shows a white shape that never falls. The flash and the "last moment on his feet" are slowed down, too.
+- Medium: The Board's last blow is cut off after a moment by The Chair's entrance.
+- Medium: six bunches of leaves float over the office floor. They belong to one ending only.
+- Medium: skipping a scene makes you let go of W. And a power you press during an entrance goes off afterwards.
+- Medium, not sure: a game saved aboard showed the hero in empty space. The ship's rooms weren't there when the curtain opened.
+- Low: see the QA report. Entrance over the shoulder of Gary and The Chair, no "click to continue" when paused in a scene, skipping on a phone, music in a hidden tab, `?playtest` jump during an ending.
+
+**Checked and fine**
+- Head Office: in through the front, round the desk, through the gate, to the founder's desk. All four people, all three digs. All four endings stand where they should.
+- Saved games load on all four planets, with the right light, music and background sound.
+- Entrances: pause, menus, the settings switch, leaving, being knocked out with the last blow. Nothing stays stuck.
+- Five big fights: no leftovers in memory.
+- The private preview isn't in the live build.
+
+**Not checked**
+- Flights, paying and being towed by this pass. Broken or missing sound files. Music over minutes. Every ending picture from start to finish. A phone, a controller, real speed.
+
+**Playtest questions for Anthony**
+- Beat the last robot of a fight while holding W. Do you keep running, and is the slow moment worth it?
+- Finish a fight with a Gravity Well. Where do the robots land?
+- Board the ship, and press M. Is it really quiet?
+- Is 1.5 seconds enough to read a bounty's text?
+- Does Head Office still feel funny after ten minutes, or only bright?
 
 ## Known issues
 

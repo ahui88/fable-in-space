@@ -18,6 +18,8 @@ import { Performer } from "../people/performer";
 import { PoseLayer } from "../people/pose";
 import { Spring } from "../people/random";
 import type { FighterPose, Layer, Shot } from "./heroAnimator";
+import { RealBody } from "../real/body";
+import { realLook } from "../real/look";
 import type { GunRack } from "./gunModel";
 import type { SwordModel } from "./swordModel";
 import { Track } from "./track";
@@ -46,6 +48,8 @@ interface ClipTracks {
   places: (Track | null)[];
 }
 
+/** The lifelike hero has his own answer to these (real/heroChange.ts). */
+const TODAY_ONLY = new Set<Extra>(["horns", "shards", "bowTie", "pouches"]);
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
 
@@ -57,6 +61,8 @@ export class HeroModel {
   private clips = new Map<Clip, ClipTracks>();
   private weapons!: WeaponView;
   person!: Person;
+  real!: RealBody;
+  private shotKey = "";
   /** His face, eyes and posture. */
   readonly actor = new Performer("hero");
   private layer!: PoseLayer;
@@ -66,6 +72,8 @@ export class HeroModel {
   private clock = 0;
   private buffer = new Float32Array(4);
   private lastPose: FighterPose["action"] = null;
+  /** Nobody to fight, nothing to aim at. Walking about is fine. */
+  private isPeaceful = true;
 
   private constructor(scene: Scene) {
     this.root = new TransformNode("heroModel", scene);
@@ -82,12 +90,14 @@ export class HeroModel {
       const tracks = (from: Map<string, Track>) => model.bones.map((b) => from.get(b.node.name) ?? null);
       model.clips.set(name as Clip, { length: clip.length, turns: tracks(clip.turns), places: tracks(clip.places) });
     }
-    model.weapons = new WeaponView(scene, sword, guns, model.bone(BONES.hand).node, model.bone(BONES.hips).node, model.root, shadows);
+    model.real = new RealBody(model.person, "hero", scene, shadows);
+    model.weapons = new WeaponView(scene, sword, guns, model.real.bone(BONES.hand), model.real.bone(BONES.hips), model.root, shadows);
     return model;
   }
 
   addScar(scar: Scar): void {
     this.person.addScar(scar);
+    this.real.soon(() => this.real.change?.addScar(scar));
   }
 
   private worn = new Map<Extra, { hairColor: string; meshes: ReturnType<Person["wear"]> }>();
@@ -101,7 +111,14 @@ export class HeroModel {
       for (const m of old.meshes) this.person.remove(m);
       this.worn.delete(extra);
     }
-    if (on && !this.worn.has(extra)) this.worn.set(extra, { hairColor, meshes: this.person.wear({ ...HERO_LOOK, extras: [extra], hairColor }) });
+    if (on && !this.worn.has(extra)) {
+      const meshes = this.person.wear({ ...HERO_LOOK, extras: [extra], hairColor });
+      this.worn.set(extra, { hairColor, meshes });
+      for (const m of meshes) {
+        if (!TODAY_ONLY.has(extra)) this.real.keep(m);
+        m.parent = this.real.bone(m.name.split(" ").at(-2) ?? "Head");
+      }
+    }
     for (const m of this.worn.get(extra)?.meshes ?? []) m.setEnabled(on);
   }
 
@@ -112,6 +129,7 @@ export class HeroModel {
   /** @param pitch how far down the camera looks, for aiming */
   show(shot: Shot, pitch: number): void {
     this.clock = shot.clock;
+    this.shotKey = shot.key;
     // A new move: remember the pose we're in and blend away from it.
     if (shot.key !== this.key) {
       this.key = shot.key;
@@ -151,18 +169,24 @@ export class HeroModel {
   perform(dt: number, you: Watched | null, atEase: boolean, isSeen: boolean): void {
     this.actor.update(dt, you, this.layer.faces);
     this.layer.bend(this.bones.map((b) => b.node.rotationQuaternion as Quaternion), this.actor.posture, this.atEase.step(atEase ? 1 : 0, atEase ? 0.7 : 0.15, dt));
-    if (isSeen) this.person.face().pose(this.actor.face.now, this.actor.eyes);
+    if (isSeen && !this.real.isReady) this.person.face().pose(this.actor.face.now, this.actor.eyes);
+    this.real.update(dt, { moves: /^(move|calm)$/.test(this.shotKey) ? 1 : 0, isSeen }, this.actor);
+    this.real.change?.update(dt, realLook.on, this.isPeaceful);
   }
 
   /** @param away nobody to fight: the sword is folded up on his hip */
   showWeapons(p: FighterPose, aiming: boolean, away = false): void {
     const a = p.action;
+    this.isPeaceful = away && !aiming && !a;
     const swinging = a?.kind === "swing" && (a.phase === "active" || (a.phase === "windup" && a.progress > HERO_ANIM.trail.fromWindup));
     const hitting = swinging || p.action?.kind === "plunge" || (p.action?.kind === "slam" && p.action.seconds < 0.08);
     if (p.action?.kind !== this.lastPose?.kind) this.weapons.newMove();
     this.lastPose = p.action;
     this.weapons.build = this.person.look.build ?? 0;
+    this.weapons.isLifelike = realLook.on && this.real.isReady;
     this.weapons.show(p, aiming, hitting, !away, this.clock);
+    this.real.holds.gun = this.weapons.gunInHand;
+    this.real.holds.sword = this.weapons.inHand;
   }
 
   /**

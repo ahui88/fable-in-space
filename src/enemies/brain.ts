@@ -27,6 +27,10 @@ export interface Senses {
   mayAttack: boolean;
   /** The hero is down: stop fighting. */
   heroIsDown: boolean;
+  /** Somebody else decides about attacks: start this one now, or (null) none at all. */
+  order?: AttackData | null;
+  /** Sent somewhere: has he arrived? */
+  atGoal?: boolean;
 }
 
 /** What the body should do this tick. */
@@ -84,7 +88,12 @@ export class Brain {
           this.enter("idle");
           return "stay";
         }
-        const fits = this.data.attacks.filter((x) => this.fits(x, s));
+        if (s.order) {
+          this.attack = s.order;
+          this.enter("windup");
+          return "stay";
+        }
+        const fits = s.order === null ? [] : this.data.attacks.filter((x) => this.fits(x, s));
         const allowed = s.mayAttack ? fits : []; // the fight says whose turn it is
         if (allowed.length > 0 && this.cooldown <= ALMOST_ZERO) {
           // Usually something else than last time, sometimes the same again, never three in a row.
@@ -97,6 +106,7 @@ export class Brain {
           this.enter("windup");
           return "stay";
         }
+        if (s.atGoal !== undefined) return s.atGoal ? "stay" : "approach";
         const [near, far] = this.data.keepBetween;
         if (s.distance < near) return "backOff";
         if (fits.length === 0 || s.distance > far) return "approach";
@@ -149,6 +159,16 @@ export class Brain {
     if (this.state === "stagger" && this.staggerFor - this.time > seconds) return;
     this.staggerFor = seconds;
     this.enter("stagger");
+  }
+
+  /** The attack has done what it came for. */
+  finish(): void {
+    if (this.state === "windup" || this.state === "attack") this.enter("recover");
+  }
+
+  /** Back on his feet before the time is up. */
+  getUp(): void {
+    if (this.state === "stagger") this.enter("chase");
   }
 
   /** Ran into something that didn't move. */

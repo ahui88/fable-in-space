@@ -15,6 +15,38 @@ interface Part {
   indices: number;
   wide: boolean;
   uv: boolean;
+  /** Steps in a meter. */
+  unit?: number;
+}
+
+/** Shapes from a file made by scripts/build-ship.py or build-stationery.py: switched off, and without a material. */
+export async function unpackMeshes(scene: Scene, url: string, called: string): Promise<{ name: string; mesh: Mesh }[]> {
+  const b = dataUrlBytes(url)?.buffer ?? (await (await fetch(url)).arrayBuffer());
+  const size = new DataView(b).getUint32(0, true);
+  const parts = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, size))) as Part[];
+  let at = 4 + size;
+  const take = <T>(make: (from: number) => T, length: number): T => {
+    const out = make(at);
+    at += Math.ceil(length / 4) * 4;
+    return out;
+  };
+  return parts.map((p) => {
+    const n = p.corners;
+    const positions = Float32Array.from(take((o) => new Int16Array(b, o, n * 3), n * 6), (v) => v / (p.unit ?? 2000));
+    const normals = Float32Array.from(take((o) => new Int8Array(b, o, n * 3), n * 3), (v) => v / 127);
+    const colors = Float32Array.from(take((o) => new Uint8Array(b, o, n * 4), n * 4), (v, i) => (i % 4 === 3 ? v / 16 : v / 255));
+    const uvs = p.uv ? Float32Array.from(take((o) => new Uint8Array(b, o, n * 2), n * 2), (v) => v / 255) : new Float32Array(n * 2);
+    const indices = take((o) => (p.wide ? new Uint32Array(b, o, p.indices) : new Uint16Array(b, o, p.indices)), p.indices * (p.wide ? 4 : 2));
+    const m = new Mesh(`${called} ${p.name}`, scene);
+    const data = new VertexData();
+    [data.positions, data.normals, data.uvs, data.indices] = [positions, normals, uvs, indices];
+    data.applyToMesh(m);
+    if (p.name.endsWith("solid")) m.setVerticesData(VertexBuffer.ColorKind, colors);
+    m.hasVertexAlpha = false;
+    m.isPickable = false;
+    m.setEnabled(false);
+    return { name: p.name, mesh: m };
+  });
 }
 
 export class ShipModel {
@@ -22,33 +54,9 @@ export class ShipModel {
   private constructor(private readonly patterns: Mesh[]) {}
 
   static async load(scene: Scene): Promise<ShipModel> {
-    const bytes = dataUrlBytes(shipUrl)?.buffer ?? (await (await fetch(shipUrl)).arrayBuffer());
-    const size = new DataView(bytes).getUint32(0, true);
-    const parts = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 4, size))) as Part[];
-    let at = 4 + size;
-    const take = <T>(make: (from: number) => T, length: number): T => {
-      const out = make(at);
-      at += Math.ceil(length / 4) * 4;
-      return out;
-    };
-    const b = bytes;
-    const patterns = parts.map((p) => {
-      const n = p.corners;
-      const positions = Float32Array.from(take((o) => new Int16Array(b, o, n * 3), n * 6), (v) => v / 2000);
-      const normals = Float32Array.from(take((o) => new Int8Array(b, o, n * 3), n * 3), (v) => v / 127);
-      const colors = Float32Array.from(take((o) => new Uint8Array(b, o, n * 4), n * 4), (v, i) => (i % 4 === 3 ? v / 16 : v / 255));
-      const uvs = p.uv ? Float32Array.from(take((o) => new Uint8Array(b, o, n * 2), n * 2), (v) => v / 255) : new Float32Array(n * 2);
-      const indices = take((o) => (p.wide ? new Uint32Array(b, o, p.indices) : new Uint16Array(b, o, p.indices)), p.indices * (p.wide ? 4 : 2));
-      const m = new Mesh(`second notice ${p.name}`, scene);
-      const data = new VertexData();
-      [data.positions, data.normals, data.uvs, data.indices] = [positions, normals, uvs, indices];
-      data.applyToMesh(m);
-      if (p.name === "solid") m.setVerticesData(VertexBuffer.ColorKind, colors);
-      m.hasVertexAlpha = false;
-      m.material = material(scene, p.name);
-      m.isPickable = false;
-      m.setEnabled(false);
-      m.metadata = { dark: !p.name.startsWith("lamp") };
+    const patterns = (await unpackMeshes(scene, shipUrl, "second notice")).map(({ name, mesh: m }) => {
+      m.material = material(scene, name);
+      m.metadata = { dark: !name.startsWith("lamp") };
       return m;
     });
     return (ShipModel.ready = new ShipModel(patterns));

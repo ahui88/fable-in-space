@@ -61,6 +61,7 @@ export class StoryHud {
         #story.hidden .quest, #story.hidden .use, #story.hidden .mark, #story.hidden .hint { visibility: hidden; }
         #story .card { inset: 0; display: none; place-items: center; background: #0d0806d9; pointer-events: auto; cursor: pointer; padding: 24px; text-align: center; }
         #story .card div { max-width: 620px; }
+        #story .card.scenic { place-items: end start; text-align: left; background: linear-gradient(#0000 30%, #080503d9 78%); padding: 24px clamp(20px, 6vw, 90px) calc(max(9vh, 34px) + 3vh); text-shadow: 0 1px 12px #000; }
         #story .card h2 { margin: 0 0 12px; font-size: 34px; color: #ffc880; line-height: 1.15; }
         #story .card p { margin: 0 0 14px; font: 20px/1.5 Georgia, serif; }
         #story .card small { color: #cbb294; }
@@ -204,8 +205,9 @@ export class StoryHud {
   }
 
   /** A page of text over everything. Continues with a click or any key. */
-  card(title: string, text: string, more: string): void {
+  card(title: string, text: string, more: string, isScenic = false): void {
     const box = this.root.querySelector(".card") as HTMLElement;
+    box.classList.toggle("scenic", isScenic);
     const inner = box.firstElementChild as HTMLElement;
     inner.replaceChildren();
     if (title) inner.append(Object.assign(document.createElement("h2"), { textContent: title }));

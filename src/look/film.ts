@@ -29,6 +29,13 @@ export class Film {
     ip.colorCurvesEnabled = true;
   }
 
+  /** How far lamps glow. A night full of lamps wants more. */
+  private halo = 1;
+  setHalo(times = 1): void {
+    this.halo = times;
+    this.again();
+  }
+
   get graphics(): Graphics {
     return this.mode ?? "light";
   }
@@ -66,6 +73,15 @@ export class Film {
     if (this.view) this.see(this.view);
   }
 
+  /** How the hero sees the world just now. */
+  get seen(): View | null {
+    return this.view;
+  }
+
+  again(): void {
+    if (this.view) this.see(this.view);
+  }
+
   see(v: View): void {
     this.view = v;
     const ip = this.scene.imageProcessingConfiguration;
@@ -79,7 +95,7 @@ export class Film {
     if (!p) return;
     ip.vignetteEnabled = v.vignette > 0;
     ip.vignetteWeight = v.vignette;
-    p.bloomWeight = v.bloom;
+    p.bloomWeight = v.bloom * this.halo;
     p.grainEnabled = v.grain > 0.5;
     if (p.grainEnabled) {
       p.grain.intensity = v.grain;

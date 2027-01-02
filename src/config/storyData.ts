@@ -7,6 +7,7 @@
 // Canon and tone: docs/narrative/story-bible.md.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { RealLook } from "./realRobotData";
 import type { GunId } from "./gunData";
 import type { StoryState } from "../story/story";
 import { CASINO_LINES, CASINO_PEOPLE, HOUSE_NAME, type CasinoPersonId, type HouseEnding } from "./casinoData";
@@ -109,6 +110,8 @@ export interface Fight {
   paint?: "union" | "luggage" | "gold";
   /** What this boss is called. */
   boss?: string;
+  /** Lifelike version: who plays him, if it isn't the usual one. */
+  look?: RealLook;
 }
 export const YARD_FIGHTS: Fight[] = [
   { title: "BADGE CHECK", detail: "Your badge has expired. So will you.", robots: ["rusher"] },

@@ -5,6 +5,7 @@
 // forward?" or "did they press jump this frame?". Which key means what is in
 // bindings.ts, and the player can change it.
 // Touch is such a source: ui/touchControls.ts calls the ...Touch methods below.
+// A game controller is another: ui/padControls.ts reads it and calls the same methods.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { Action, Bindings } from "./bindings";
@@ -43,6 +44,8 @@ export class Input {
   isAtTitle = false;
   /** Playing with fingers: there's no mouse to capture. */
   isTouch = false;
+  /** Playing with a game controller: it needs no mouse either. */
+  isPad = false;
   private touchPaused = false;
   private stick = { x: 0, y: 0 };
 
@@ -109,7 +112,7 @@ export class Input {
     // hero doesn't keep running, aiming or firing by itself.
     window.addEventListener("blur", () => this.releaseAll());
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden && this.isTouch) this.pauseTouch(); // a phone call, or another app
+      if (document.hidden && (this.isTouch || this.isPad)) this.pauseTouch(); // a phone call, or another app
     });
     document.addEventListener("pointerlockchange", () => {
       if (this.isPointerLocked) {
@@ -127,7 +130,7 @@ export class Input {
     this.capture = () => {
       this.started = true;
       this.touchPaused = false;
-      if (this.isPointerLocked || this.isTouch) return;
+      if (this.isPointerLocked || this.isTouch || this.isPad) return;
       try {
         const p = canvas.requestPointerLock?.() as unknown as Promise<void> | undefined;
         p?.catch?.(onRefused);
@@ -154,7 +157,7 @@ export class Input {
 
   /** True while mouse movement and buttons belong to the game. */
   get hasMouse(): boolean {
-    if (this.isTouch) return this.started && !this.touchPaused && !this.menuOpen;
+    if (this.isTouch || this.isPad) return this.started && !this.touchPaused && !this.menuOpen;
     return !this.menuOpen && (this.isPointerLocked || (this.freeLookMode && this.started));
   }
 
@@ -202,7 +205,7 @@ export class Input {
     this.mouseDX = 0;
     this.mouseDY = 0;
     if (this.listener) return { dx: 0, dy: 0 };
-    if (this.hasMouse && !this.isPointerLocked && !this.isTouch) {
+    if (this.hasMouse && !this.isPointerLocked && !this.isTouch && !this.isPad) {
       d.dx += this.edgeX * EDGE_SPEED * frameSeconds;
       d.dy += this.edgeY * EDGE_SPEED * frameSeconds;
     }
@@ -265,13 +268,27 @@ export class Input {
   setStick(x: number, y: number, sprint: boolean): void {
     this.stick = this.listener ? { x: 0, y: 0 } : { x, y };
     if (sprint && !this.listener) this.held.add("sprint");
-    else if (this.isTouch) this.held.delete("sprint");
+    else if (this.isTouch || this.isPad) this.held.delete("sprint");
   }
 
   /** Turn the camera, in pixels of mouse movement. */
   lookTouch(dx: number, dy: number): void {
     this.mouseDX += dx;
     this.mouseDY += dy;
+  }
+
+  /** One step of the wheel, from something that isn't one. */
+  turnWheel(by: number): void {
+    this.wheel = by;
+  }
+
+  /** To whoever is listening (a conversation). Nobody: nothing happens. */
+  tell(code: string): void {
+    this.listener?.(code);
+  }
+
+  get isPaused(): boolean {
+    return this.started && !this.hasMouse && !this.menuOpen;
   }
 
   pauseTouch(): void {
@@ -287,7 +304,7 @@ export class Input {
     else this.capture();
   }
 
-  private releaseAll(): void {
+  releaseAll(): void {
     this.held.clear();
     this.pressedForTick.clear();
     this.stick = { x: 0, y: 0 };

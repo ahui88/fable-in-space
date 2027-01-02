@@ -1,12 +1,15 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// SOUNDS (issue #10) — made from scratch by the browser, no audio files.
+// SOUNDS (issue #10). Recorded effects from soundSheet.ts. Until they're here, or where one is
+// missing, the browser makes its own from scratch:
 //
 // Two ingredients: a tone that slides from one pitch to another, and a burst of
 // filtered noise. A short, falling mix of both makes a surprisingly good hit.
 // Music works the same way, see music.ts.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { AMBIENCE, type AmbienceId } from "../config/ambienceData";
 import { Music } from "./music";
+import { readSound, SoundSheet } from "./soundSheet";
 
 interface Layer {
   /** Tone shape, or "noise". */
@@ -123,6 +126,14 @@ const RECIPES = {
     { type: "sawtooth", from: 50, to: 170, length: 2.2, volume: 0.28 },
     { type: "noise", from: 200, to: 2600, length: 2.4, volume: 0.3 },
   ],
+  /** Two dry hinges and a slap of wood. */
+  hinge: [{ type: "triangle", from: 520, to: 340, length: 0.16, volume: 0.05 }, { type: "triangle", from: 360, to: 610, length: 0.2, volume: 0.045, delay: 0.17 }, { type: "noise", from: 900, to: 260, length: 0.09, volume: 0.16, delay: 0.06 }],
+  /** A hatch in the street, a motor, and a cheerful note from the Company. */
+  sign: [{ type: "noise", from: 500, to: 1400, length: 0.16, volume: 0.16 }, { type: "sawtooth", from: 85, to: 150, length: 0.75, volume: 0.07, delay: 0.1 }, { type: "sine", from: 1047, to: 1047, length: 0.5, volume: 0.07, delay: 0.88 }, { type: "sine", from: 1319, to: 1319, length: 0.6, volume: 0.06, delay: 1.0 }],
+  /** A bell over a shop door. */
+  bell: [{ type: "sine", from: 2350, to: 2330, length: 0.7, volume: 0.05 }, { type: "sine", from: 3920, to: 3900, length: 0.4, volume: 0.022 }, { type: "sine", from: 2350, to: 2335, length: 0.8, volume: 0.035, delay: 0.16 }, { type: "triangle", from: 240, to: 170, length: 0.12, volume: 0.05, delay: 0.02 }],
+  /** Doors in a rail: one goes, one thinks about it. */
+  slide: [{ type: "noise", from: 700, to: 1500, length: 0.28, volume: 0.13 }, { type: "triangle", from: 95, to: 60, length: 0.09, volume: 0.2, delay: 0.27 }, { type: "triangle", from: 300, to: 330, length: 0.45, volume: 0.03, delay: 0.3 }, { type: "noise", from: 700, to: 1300, length: 0.16, volume: 0.1, delay: 0.85 }],
   door: [{ type: "noise", from: 2600, to: 500, length: 0.35, volume: 0.25 }, { type: "triangle", from: 180, to: 90, length: 0.2, volume: 0.3, delay: 0.25 }],
   // Two people clear their throats
   interns: [
@@ -190,7 +201,11 @@ const RECIPES = {
   ],
 } satisfies Record<string, Layer[]>;
 
-export type SoundName = keyof typeof RECIPES;
+/** Only recorded: without the recording you hear nothing. */
+const RECORDED_ONLY = ["servo", "stepWood", "stepStone", "stepMetal"] as const;
+/** For tests. */
+export const SOUND_NAMES: string[] = [...Object.keys(RECIPES), ...RECORDED_ONLY];
+export type SoundName = keyof typeof RECIPES | (typeof RECORDED_ONLY)[number];
 
 export class Sounds {
   readonly music = new Music();
@@ -200,6 +215,14 @@ export class Sounds {
   private out!: GainNode;
   private noise!: AudioBuffer;
   private lastPlayed = new Map<SoundName, number>();
+  private readonly sheet = new SoundSheet();
+  private place: { id: AmbienceId; out: GainNode; nextAt: number } | null = null;
+  private tapes = new Map<AmbienceId, AudioBuffer | null>();
+  private wanted: AmbienceId | null = null;
+  private room!: GainNode;
+
+  /** Whoever wants to know: a controller shakes along. */
+  onPlay: (name: SoundName, near: number) => void = () => {};
 
   get muted(): boolean {
     return this.isMuted;
@@ -213,7 +236,7 @@ export class Sounds {
   /** Both 0..1, from the settings. */
   setLevels(sound: number, music: number): void {
     this.levels = { sound, music };
-    if (this.ctx) this.out.gain.value = sound * 0.62;
+    if (this.ctx) this.out.gain.value = this.isMuted ? 0 : sound * 0.62; // the place you're in, too
     this.music.volume = this.isMuted ? 0 : music;
   }
 
@@ -229,22 +252,70 @@ export class Sounds {
       return; // no audio here: the game just stays silent
     }
     this.out = this.ctx.createGain();
+    // Nobody wants a caper from a tab they left, least of all during a phone call
+    document.addEventListener("visibilitychange", () => void (document.hidden ? this.ctx?.suspend() : this.ctx?.resume())?.catch(() => {}));
     const limiter = this.ctx.createDynamicsCompressor(); // keeps big fights from getting harsh
     this.out.connect(limiter).connect(this.ctx.destination);
     this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    this.room = this.ctx.createGain();
+    this.room.connect(this.out);
+    void this.sheet.load(this.ctx);
     this.music.start(this.ctx, this.noise);
     this.setLevels(this.levels.sound, this.levels.music);
   }
 
-  play(name: SoundName): void {
+  /** What you hear behind everything else. Call every frame. @param quiet a fight or a talk: it steps back */
+  ambience(id: AmbienceId | null, quiet: boolean): void {
+    this.wanted = id;
+    const { ctx } = this;
+    if (!ctx || ctx.state !== "running") return;
+    this.room.gain.setTargetAtTime(quiet ? 0.45 : 1, ctx.currentTime, 0.6);
+    if (this.place && this.place.id !== id) {
+      const { out } = this.place;
+      out.gain.setTargetAtTime(0, ctx.currentTime, 0.5);
+      setTimeout(() => out.disconnect(), 4000);
+      this.place = null;
+    }
+    if (!id) return;
+    if (!this.tapes.has(id)) {
+      this.tapes.set(id, null);
+      void readSound(ctx, `place-${id}`).then((t) => t && this.tapes.set(id, t)).catch(() => {});
+    }
+    const tape = this.tapes.get(id);
+    if (!tape) return;
+    if (!this.place) {
+      const out = ctx.createGain();
+      out.gain.value = AMBIENCE[id].loud;
+      out.connect(this.room);
+      this.place = { id, out, nextAt: ctx.currentTime + 0.05 };
+    }
+    const p = this.place;
+    if (p.nextAt > ctx.currentTime + 0.5) return;
+    // Each round fades in while the last one fades out: the fades are in the recording
+    const s = ctx.createBufferSource();
+    s.buffer = tape;
+    s.connect(p.out);
+    s.start(Math.max(ctx.currentTime, p.nextAt));
+    p.nextAt = Math.max(ctx.currentTime, p.nextAt) + tape.duration - AMBIENCE[id].fade;
+  }
+  /** For tests. */
+  get hears(): { place: AmbienceId | null; recorded: boolean } {
+    return { place: this.place?.id ?? this.wanted, recorded: this.sheet.isReady };
+  }
+
+  /** @param near 0 to 1: how loud, for something far away @param pan -1 left .. 1 right */
+  play(name: SoundName, near = 1, pan = 0): void {
+    this.onPlay(name, near);
     if (!this.ctx || this.isMuted || this.ctx.state !== "running") return;
     const now = this.ctx.currentTime;
     if (now - (this.lastPlayed.get(name) ?? -1) < 0.03) return; // two at once is just louder
     this.lastPlayed.set(name, now);
+    if (this.sheet.play(this.ctx, name, this.out, near * 1.5, pan)) return;
+    if (!(name in RECIPES)) return;
     const detune = 0.94 + Math.random() * 0.12; // never quite the same twice
-    for (const layer of RECIPES[name] as Layer[]) this.playLayer(layer, now + (layer.delay ?? 0), detune);
+    for (const layer of RECIPES[name as keyof typeof RECIPES] as Layer[]) this.playLayer(near < 1 ? { ...layer, volume: layer.volume * near } : layer, now + (layer.delay ?? 0), detune);
   }
 
   /** One syllable of nobody's language, at someone's own pitch. */

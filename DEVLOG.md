@@ -4,12 +4,127 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2027-01-01, night — The rest of it, and the lifelike version goes live
+
+**Built** (Anthony: "Finish building out the rest of the game"; all four parts; options first for the big choices; mode: Just build it)
+- A game controller works everywhere: playing, flying, menus. Vibration, bigger text, signs over attacks for whoever can't tell the eye colors apart, and a speed report to paste into the chat.
+- Head Office as a happy campus (he picked C), real space (he picked 1), a bronze statue, painted billboards, proper landing gear.
+- Caper, a big-band score for every place (he picked B), a second batch of effects, and background sound for every place.
+- Entrances for bosses, a slow last blow, robots that fall over, endings with a view.
+- Everything lifelike since 2026-12-27 moves from the private preview to the real game (Anthony: "Yes, once all tests pass"). The preview keeps its panel, its keys and its gifts; the real game has none of them.
+
+**Fixed after the QA pass** (a separate agent, as always)
+- The casino's ending was filmed from inside the parked ship. Mute didn't silence the places. Robots beaten in the air stayed up there. The last blow was so slow that nobody saw the fall, and a flash covered the rest. Six plants without pots floated in Head Office.
+- Explosions are light now instead of a yellow ball, and sparks are streaks.
+
+**Learned (concepts)**
+- *Layers instead of songs.* The rhythm, the brass and the solo are separate recordings of the same bars, all started at the same moment. Turning one up changes the music without ever missing a beat. Like a stacked chart where you show or hide a series: the axis never moves.
+- *Metal is a list of numbers.* A struck plate rings at many pitches at once, each with its own loudness and its own time to fade. Work those out and you get a clang nobody recorded.
+- *One sun.* Space looks real mostly because of what's missing: no haze, no second light, shadows that are really dark.
+- *Pause the rules, not the picture.* During an entrance the fight's clock stands still, but the robot goes on breathing. Two clocks, and a director who decides which one runs.
+
+## 2027-01-01 — The Golden Exit gets a lake (lifelike version only)
+
+**Built** (Anthony: "take some influence from the Bellagio", then "make the fountains on both sides be an arch shooting over to each other"; mode: Just build it)
+- The whole casino, lifelike: a lakeside villa, two pools whose jets cross over the red carpet, a mosaic floor that mirrors, silk awnings, clouds of blown glass that turn out to be unpaid bills, and The House as a face in falling water.
+- The queue has lifelike guests. The dog stays a cartoon (decided).
+- Key L switches the floor's reflections, B still shows today's look.
+
+**Learned (concepts)**
+- *Water without simulating water.* No drop remembers anything. Each one knows when it leaves and how fast, and the clock says where it is. Like a cell with a formula instead of a typed-in number: nothing to store, nothing to get out of step.
+- *Delay makes it real.* A point halfway along the arch shows what the nozzle did a second ago. That one subtraction turns a switched-off tap into a gap that flies over your head.
+- *A mirror is a second camera.* It stands upside down under the floor and draws everything again. That's why reflections are expensive, and why they have a switch.
+- *Borrow ideas, not things.* We wrote down what the famous place does to you (water outside, glass above, flowers inside), then gave every item our own joke.
+
+## 2026-12-31, night — Six bounties with a trick each (lifelike version only)
+
+**Built** (Anthony: "different abilities, things that need to be done to beat them"; all six at once; mode: Just build it)
+- None of the six can be hurt until you do their trick: make the Kevins crash into each other, parry Gary's spin, shoot Tiny out of the air, find the right lamp in the dark, cut the toad's tongue, put three of five heads to sleep.
+- Nan calls with a hint when you're stuck. K in the preview starts the next one for practice.
+
+**Learned (concepts)**
+- *A lock and a key, not a bigger number.* A harder enemy usually has more health. These have a lock instead: the fight isn't about how much you hit, but when. It's the difference between a longer spreadsheet and a better question.
+- *State machines.* Each trick is a small list of states (walking, flying, aiming, lying on his back) with rules for what leads from one to the next. Once it's written like that, you can read the whole fight like a flowchart.
+- *Darkness is a balloon.* Instead of dimming every lamp in the place, we put dark balloons around the camera. Everything beyond the hero disappears, and the desk lamps are simply drawn after them.
+
+## 2026-12-31, evening — The office cast: robots and aliens (lifelike version only)
+
+**Built** (Anthony sent a reference picture; chose all six, the deep one as Manager and the gate as Compliance officer; mode: Just build it)
+- Six new enemies: the Salesman, the HR drone, the gate, the deep one, the Chair in a proper leather chair, and the Intern.
+- The designs he didn't pick are bounties now: crabs, a tortoise, a beetle, a deep-sea fish, a toad as Pit Boss. New on the casino's board: the Committee, five heads in one suit.
+
+**Learned (concepts)**
+- *Copy the movement, not the skeleton.* This morning's robots had to have their joints exactly where the old ones were. Now every body has bones of its own, and each frame they turn the way the old ones turn. Like mapping two charts of accounts: the names and sizes differ, the bookings stay the same.
+- *Load what this place needs.* The bounties' looks come when you land where they live, not at the start.
+
+## 2026-12-31 — Lifelike robots (lifelike version only)
+
+**Built** (Anthony chose machines in real clothes, more cyberpunk; mode: Just build it)
+- All four robots: a salesman with one bare metal arm, a drone that cares, an officer whose shield is made of light, and a manager whose tie shows the falling share price.
+- Their neon flickers when they're badly hurt, and goes out when they're stunned.
+
+**Learned (concepts)**
+- *Keep the bones, change the body.* The new robots have their joints exactly where the old ones had them. So every pose, warning and hit works without touching the fight. Like a new report on the same data model: nothing upstream has to change.
+- *Rehearse before the curtain.* The first time a graphics card draws something, it has to learn how, and that takes a moment. We let it practice where nobody looks. Before that, the first robot was invisible for a second.
+- *Look again in the real light.* In the studio the manager's bronze face was clearly metal. In the desert sun it wasn't.
+
+## 2026-12-30 — The lifelike hero changes with you (lifelike version only)
+
+**Built** (Anthony chose C with B for good and evil, B for ageing; mode: Just build it)
+- He ages into a weathered seventy with a long gray beard, grows muscles, and collects Dr. Maybe's spare parts.
+- Good and evil: a customer rating with reviews floats over his head, gold seams or glowing cracks run through skin and jacket.
+- Tuxedo and gold suit are real photographed suits now.
+
+**Learned (concepts)**
+- *Recipes instead of results.* We don't save what he looks like. We save a few numbers, and the graphics card cooks the skin from them, 60 times a second. Like a formula in a spreadsheet instead of a pasted value: change the input, and everything follows.
+- *Distance pictures.* A picture that says "3 mm to the nearest crack" can draw that crack thin, wide or glowing. A picture of the crack itself can only draw that one crack.
+
+## 2026-12-29 — The bunkhouse and the regional office (lifelike version only)
+
+**Built** (Anthony chose B for both; mode: Just build it)
+- **The bunkhouse:** people sleep in filing drawers. Two are open, with somebody in them.
+- **The regional office:** an open plan with a glass box above it. Pip works in there now, so the first errand ends indoors.
+- With these, all five buildings of the street are open.
+
+**Learned (concepts)**
+- *Light sits in the corners.* To be fast, the light on furniture is only worked out at the corners of each board, and the card fills in between. If something covers a corner, the darkness spreads into what you can see. Like averages in a pivot table: one wrong extreme value, and the whole row looks off.
+- *Tests can starve what they test.* Without a graphics card, drawing took all the time that loading needed, and the test gave up after ten minutes. Now it doesn't draw while it waits: one minute.
+
+## 2026-12-29 — Lighter pictures (lifelike version only)
+
+**Built**
+- The lifelike town takes less than half the graphics memory: 774 MB instead of about 1,850 on Full, 443 instead of about 910 on Light. Same look, same download.
+- Previews to choose from: three bunkhouses, three ConEv offices.
+- A second QA pass on the town: five findings fixed. The best one: the words on three blasters had been backwards since they were built.
+
+**Learned (concepts)**
+- *Small file, big picture.* A webp is small on disk, but a graphics card can't read it: it unpacks it, and one face becomes 21 MB. There are formats a card can read while packed. Like a zipped CSV against a columnar database file: both small, but only one can be queried without unpacking.
+- *Waiting is not working.* The first version packed quickly but asked the game for every next picture, and the game only answers between two frames. Now every worker has the next job on its desk already. That made it more than twice as fast without touching the math.
+- *A copy is a snapshot.* The soup blaster's coil copied its pictures before they had arrived, and so kept copies of nothing. Now it points to the same pictures. Paste as value against paste as link.
+
 ## 2026-12-29 — Words that read backwards
 
 **Fixed:** the lettering on three blasters (Return to Sender, Soup of the Day, Formal Complaint) had been mirrored since they were built. Only the letters were turned around, in the models and in the script that makes them.
 
 **Learned (concepts)**
 - *Left hand, right hand.* Blender and the game disagree on which way is left. Shapes that look the same on both sides don't show it. Words do. So the script now writes them backwards on purpose.
+
+## 2026-12-28 — The town reacts (#58, lifelike version only)
+
+**Built** (a mix of four previews, chosen by Anthony; mode: Just build it)
+- **A nobody's fight:** people run behind crates and into the shops, and watch through the windows.
+- **Loved:** they cheer, clap and film from a safe distance, and applaud afterwards.
+- **Feared:** they run from you. Without a fight, whoever you walk up to puts their hands up.
+- **Fights in the yard** draw a crowd to the gate.
+- **ConEv's lunch sign** comes out of the street after some fights, with the real time on it.
+
+**Learned (concepts)**
+- *States.* A person is always in exactly one: calm, flinch, flee, hide, look, back, or hands up. Each knows what may come next. Like the status column of an order: "shipped" can't become "in the cart", so a whole family of bugs can't happen.
+- *Deciding and walking are two jobs.* One file only says "behind those crates, now". Another knows how legs get there. So the decisions can be tested in a thousandth of a second, without a street.
+- *Ask where you are, not where you were.* People walked through walls because the way out was worked out from what they had been doing ("hiding in the shop"), and that note got lost when something new happened. Now it starts from where they stand. Like calculating a balance from the transactions instead of trusting a field somebody forgot to update.
+- *Measure, then look.* Following five people through six fights showed that one of them had been walking through a crate every two minutes, long before any robot came.
+
+---
 
 ## 2026-12-28 — Delegation (#57)
 

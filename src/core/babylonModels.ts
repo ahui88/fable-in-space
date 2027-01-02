@@ -14,6 +14,7 @@ export type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 export type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 
 import "@babylonjs/core/Animations/animatable"; // playing animations
+import "@babylonjs/loaders/glTF/2.0/Extensions/KHR_mesh_quantization";
 import "@babylonjs/loaders/glTF/2.0/glTFLoader"; // .glb files
 import "@babylonjs/loaders/glTF/2.0/Extensions/EXT_texture_webp"; // small textures
 
@@ -24,6 +25,8 @@ export type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
 export type { Material } from "@babylonjs/core/Materials/material";
 export { RawTexture2DArray } from "@babylonjs/core/Materials/Textures/rawTexture2DArray";
 export type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
+export { InternalTexture, InternalTextureSource } from "@babylonjs/core/Materials/Textures/internalTexture"; // for look/squeeze
+export type { AbstractEngine } from "@babylonjs/core/Engines/abstractEngine";
 export { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 export { HDRCubeTexture } from "@babylonjs/core/Materials/Textures/hdrCubeTexture";
 export { RawCubeTexture } from "@babylonjs/core/Materials/Textures/rawCubeTexture";
@@ -39,3 +42,4 @@ export { SSAO2RenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipe
 import "@babylonjs/core/Rendering/prePassRendererSceneComponent"; // soft shadows in corners
 import "@babylonjs/core/Rendering/geometryBufferRendererSceneComponent";
 import "@babylonjs/core/PostProcesses/RenderPipeline/postProcessRenderPipelineManagerSceneComponent";
+export { MirrorTexture } from "@babylonjs/core/Materials/Textures/mirrorTexture";

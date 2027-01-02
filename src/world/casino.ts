@@ -8,6 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { HOUSE_RULES } from "../config/casinoData";
+import { LAKE, LAKE_LIGHT } from "../config/lakeData";
 import type { Look } from "../config/looks";
 import {
   Color3, Mesh, MeshBuilder, StandardMaterial, Texture, Vector3, Vector4,
@@ -15,14 +16,16 @@ import {
 } from "../core/babylon";
 import { PaintedTexture } from "../look/painted";
 import type { PBRMaterial } from "../core/babylonModels";
-import { Planet, Sky } from "../look/skies";
+import { Planet, Sky, type PlanetLook, type SkyLook } from "../look/skies";
 import { surface, type Kind } from "../look/surface";
 import { LevelKit, makeCrate, type SignStyle } from "./levelKit";
 import { billboard, buildCliffs, buildGate, jobBoard, plinth } from "./miningTown";
 import { parkedShip } from "./parkedShip";
 import { random, type Lighting, type Place } from "./place";
 
-const ORIGIN = new Vector3(-600, 0, 0);
+/** Where in the one big world this place is. */
+export const CASINO_AT = new Vector3(-600, 0, 0);
+const ORIGIN = CASINO_AT;
 const GOLD = "#e0b03a", WINE = "#5a1a3a", DARK = "#33224a", CREAM = "#f0e2c8", FELT = "#1f6a4c", PINK = "#ff5fa2", CYAN = "#5fd8ff", LILAC = "#b98cff", BULB = "#ffe2a0";
 const KINDS = { [GOLD]: "metal", [WINE]: "leather", [DARK]: "smooth", [CREAM]: "smooth", [FELT]: "cloth", "#a3213f": "carpet" } as const;
 const NEON: SignStyle = { ink: "#ffe9b0", paper: "#4a1030" };
@@ -31,6 +34,8 @@ const BLUE: SignStyle = { ink: "#d8f6ff", paper: "#1a2f5a" };
 
 /** People without a name, or a way out. */
 export interface Extra {
+  /** Who plays them in the lifelike look (real/cast.ts). */
+  id: string;
   look: Look;
   at: Vector3;
   yaw: number;
@@ -40,31 +45,52 @@ export interface Extra {
 
 export interface Casino extends Place {
   crowd: Extra[];
+  /** For the lifelike look (real/goldenExit.ts), which has shapes of its own. */
+  lake: {
+    /** Put today's look away, or bring it back. What you bump into stays, plus the pools. */
+    veil: (on: boolean) => void;
+    /** How it ended here: which banner hangs. */
+    ending: () => string;
+    isGateOpen: () => boolean;
+    dice: Mesh[];
+  };
 }
 
 export function buildCasino(scene: Scene, lighting: Lighting): Casino {
   const { shadows, glow } = lighting;
-  const kit = new LevelKit(scene, shadows, 24, KINDS);
+  const kit = new LevelKit(scene, shadows, 27, KINDS);
   const w = (x: number, z: number, y = 0) => ORIGIN.add(new Vector3(x, y, z));
   kit.at(ORIGIN.x, 0, ORIGIN.z, 0, () => {
     kit.solid([140, 1, 140], [0, -0.5, 0]);
     buildCliffs(kit, "#4b3a6b", "#35284f", 7);
     parkedShip(kit, -39, "#4a3a5e", "#5c4872");
-    buildWay(kit);
-    buildFacade(kit);
-    buildFloor(kit);
-    buildPit(kit);
+    kit.only("today", () => {
+      buildWay(kit);
+      buildFacade(kit);
+      buildFloor(kit);
+      buildPit(kit);
+    });
+    kit.only("lake", () => lakeSolids(kit));
     buildDecor(kit);
     buildFame(kit);
   });
   kit.finish();
   for (const g of ["ad0", "ad1", "ad2", "ad2evil", "statue open", "statue partner", "statue swindle"]) kit.show(g, false);
-  buildGrounds(scene);
-  for (const m of buildNight(scene, lighting)) glow.addExcludedMesh(m);
+  kit.show("lake", false);
+  const floors = buildGrounds(scene);
+  const night = buildNight(scene, lighting);
+  for (const m of night.meshes) glow.addExcludedMesh(m);
+  const today = new Set(scene.meshes);
   const gate = buildGate(scene, glow, ORIGIN.x, 22, new Color3(1, 0.78, 0.25));
+  const bars = scene.meshes.filter((m) => m.name === "gateBar" && !today.has(m));
   const wheel = buildWheel(scene);
   const face = buildFace(scene);
-  const crates = buildDice(scene, shadows);
+  const { crates, dice } = buildDice(scene, shadows);
+  const features = scene.meshes.filter((m) => m.name === "house eye" || m.name === "house mouth");
+  const ENDINGS = ["queueing", "open", "partner", "swindle"];
+  let ending = "queueing";
+  let isOpen = false;
+  let isVeiled = false;
   let time = 0;
   let from = 0;
   let to = 0;
@@ -109,8 +135,29 @@ export function buildCasino(scene: Scene, lighting: Lighting): Casino {
     digs: [w(-17.6, -28), w(16, -34), w(14.6, 18.6)],
     gateSpot: w(0, 25.5),
     isInYard: (p) => p.z > 24.2 && p.z < 47 && Math.abs(p.x - ORIGIN.x) < 18,
-    setGate: gate,
-    show: (group, visible) => kit.show(group, visible),
+    setGate: (open) => {
+      gate((isOpen = open));
+      if (isVeiled) for (const b of bars) b.setEnabled(false);
+    },
+    show: (group, visible) => {
+      kit.show(group, visible);
+      if (visible && ENDINGS.includes(group)) ending = group;
+    },
+    lake: {
+      ending: () => ending,
+      isGateOpen: () => isOpen,
+      dice,
+      veil: (on) => {
+        isVeiled = on;
+        kit.veil(["today", ...ENDINGS], on);
+        kit.show("lake", on);
+        kit.show("ponds", !on);
+        for (const m of [...floors, ...features]) m.setEnabled(!on);
+        for (const b of bars) b.setEnabled(!on && !isOpen);
+        for (const d of dice) d.isVisible = !on;
+        night.calm(on);
+      },
+    },
     spinWheel: (rule) => {
       from = wheel.rotation.z;
       const slice = (Math.PI * 2) / HOUSE_RULES.length;
@@ -129,6 +176,33 @@ export function buildCasino(scene: Scene, lighting: Lighting): Casino {
   };
 }
 
+/** What the lifelike look adds to bump into: rims, flower beds and planters. All of it low enough to hop onto. */
+function lakeSolids(kit: LevelKit): void {
+  const { pools, rim, middle } = LAKE;
+  for (const s of [-1, 1]) {
+    const [w, l] = [pools.width, pools.length];
+    for (const e of [-1, 1]) {
+      kit.solid([w + 0.53, rim, 0.55], [s * pools.x, rim / 2, pools.z + (e * l) / 2]);
+      kit.solid([0.55, rim, l + 0.5], [s * pools.x + (e * w) / 2, rim / 2, pools.z]);
+    }
+    for (const z of [21.45, 22.55]) kit.solid([15.4, 0.44, 0.42], [s * 11.75, 0.22, z]); // along the gate wall
+    for (const z of [21.55, 22.45]) for (let i = 0; i < 6; i++) kit.solid([0.42, 4, 0.42], [s * 11.75 - 7.55 + i * 3.02, 2, z]); // and its columns
+    kit.solid([2.6, 6, 2.6], [s * 16.45, 3, 20.95]); // the corner towers
+    for (let i = 0; i < 3; i++) kit.solid([2, 0.44, 0.44], [s * (7.95 + i * 3.3), 0.22, -15.3]);
+    for (let i = 0; i < 7; i++) kit.solid([0.5, 0.48, 2.4], [s * 16.58, 0.24, -12.9 + i * 5.25]);
+  }
+  // The fountain with the coin: a post, a rim of twelve pieces, four beds
+  kit.solid([0.9, 3.4, 0.9], [0, 1.7, middle.z]);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    kit.solid([0.3, 0.57, 1.1], [Math.cos(a) * middle.basin, 0.285, middle.z + Math.sin(a) * middle.basin], [0, -a, 0]);
+  }
+  for (let k = 0; k < 4; k++) for (let i = 0; i < 3; i++) {
+    const a = (k * Math.PI) / 2 + 0.35 + ((i + 0.5) * 0.87) / 3;
+    kit.solid([0.44, 0.36, 0.78], [Math.cos(a) * middle.beds, 0.18, middle.z + Math.sin(a) * middle.beds], [0, -a, 0]);
+  }
+}
+
 // ── The way in ──────────────────────────────────────────────────────────────
 
 function buildWay(kit: LevelKit): void {
@@ -143,7 +217,7 @@ function buildWay(kit: LevelKit): void {
     for (const [a, b] of [[-29, -25], [-25, -21], [-21, -18]]) kit.box([0.06, 0.08, b - a], [s * 2.6, 0.82, (a + b) / 2], "#a3213f");
     for (const z of [-28, -20.5]) palm(kit, s * 7.6, z);
     // A fountain each side. The water is decorative, the coins are the point.
-    kit.at(s * 11.5, 0, -24.5, 0, () => fountain(kit, 2.4));
+    kit.only("ponds", () => kit.at(s * 11.5, 0, -24.5, 0, () => fountain(kit, 2.4)));
   }
   kit.at(-5.6, 0, -23.4, -0.3, () => jobBoard(kit, NEON));
   kit.at(6.6, 0, -18.8, 0, () => {
@@ -263,12 +337,12 @@ function buildFloor(kit: LevelKit): void {
   table(kit, -4.8, -7.9, false);
   table(kit, 5, -8.6, false);
   // In the middle: the fountain that people throw their last coin into
-  kit.at(0, 0, 1, 0, () => {
+  kit.only("ponds", () => kit.at(0, 0, 1, 0, () => {
     fountain(kit, 2.1);
     kit.tube([1.5, 0.22, 1.5], [0, 2.75, 0], GOLD, [Math.PI / 2, 0.4, 0], 24);
     kit.sign("9", 0.8, 0.8, [-0.045, 2.75, -0.13], POSH, [0, 0.4, 0]);
     kit.tube([0.12, 0.7, 0.12], [0, 1.95, 0], GOLD);
-  });
+  }));
   // Chandeliers hang from nothing. It's cheaper.
   for (const [x, z] of [[-8, 0], [8, 3], [0, 13]]) {
     kit.ring(3.4, 0.1, [x, 6.2, z], GOLD);
@@ -434,18 +508,19 @@ function buildCrowd(w: (x: number, z: number) => Vector3): Extra[] {
   const guest = (o: Partial<Look> & Pick<Look, "body" | "hair" | "hairColor" | "skin" | "shirt" | "trousers">): Look => ({ loose: true, build: -0.6, age: 0.2, gloves: null, boots: "#241c22", trim: "#241c22", extras: [], ...o });
   const east = Math.PI / 2, west = -Math.PI / 2;
   return [
-    { at: w(-7.6, 6.4), yaw: west, look: guest({ body: "man", hair: "bald", hairColor: "#444", skin: "#d9a88a", shirt: "#e8c24a", trousers: "#4a5a7a", build: -0.2, extras: ["moustache"] }) },
-    { at: w(-6, 5.4), yaw: west, look: guest({ body: "woman", hair: "long", hairColor: "#7a3a20", skin: "#8a5a3c", shirt: "#3f9f9a", trousers: "#5a3a5a" }) },
-    { at: w(-4.5, 6.3), yaw: west, look: guest({ body: "man", hair: "buzzed", hairColor: "#ddd8cc", skin: "#c98f6b", shirt: "#c26a8a", trousers: "#3a3a44", age: 0.9, extras: ["glasses"] }) },
-    { at: w(-3.2, 5.2), yaw: west - 0.5, look: guest({ body: "woman", hair: "buns", hairColor: "#1d1716", skin: "#5d3a28", shirt: "#e8804a", trousers: "#2f4a5a", age: 0.5, extras: ["backpack"] }) },
-    { at: w(9.4, 0.5), yaw: east, look: guest({ body: "man", hair: "parted", hairColor: "#2a2220", skin: "#e0b090", shirt: "#7a5ac0", trousers: "#2a2a3a" }), dances: true },
-    { at: w(-9.4, -6.5), yaw: west, look: guest({ body: "woman", hair: "long", hairColor: "#c9c6c2", skin: "#e6c3a4", shirt: "#d94a5a", trousers: "#3a2a4a", age: 0.8 }), dances: true },
+    { id: "guest1", at: w(-7.6, 6.4), yaw: west, look: guest({ body: "man", hair: "bald", hairColor: "#444", skin: "#d9a88a", shirt: "#e8c24a", trousers: "#4a5a7a", build: -0.2, extras: ["moustache"] }) },
+    { id: "guest2", at: w(-6, 5.4), yaw: west, look: guest({ body: "woman", hair: "long", hairColor: "#7a3a20", skin: "#8a5a3c", shirt: "#3f9f9a", trousers: "#5a3a5a" }) },
+    { id: "guest3", at: w(-4.5, 6.3), yaw: west, look: guest({ body: "man", hair: "buzzed", hairColor: "#ddd8cc", skin: "#c98f6b", shirt: "#c26a8a", trousers: "#3a3a44", age: 0.9, extras: ["glasses"] }) },
+    { id: "guest4", at: w(-3.2, 5.2), yaw: west - 0.5, look: guest({ body: "woman", hair: "buns", hairColor: "#1d1716", skin: "#5d3a28", shirt: "#e8804a", trousers: "#2f4a5a", age: 0.5, extras: ["backpack"] }) },
+    { id: "guest5", at: w(9.4, 0.5), yaw: east, look: guest({ body: "man", hair: "parted", hairColor: "#2a2220", skin: "#e0b090", shirt: "#7a5ac0", trousers: "#2a2a3a" }), dances: true },
+    { id: "guest6", at: w(-9.4, -6.5), yaw: west, look: guest({ body: "woman", hair: "long", hairColor: "#c9c6c2", skin: "#e6c3a4", shirt: "#d94a5a", trousers: "#3a2a4a", age: 0.8 }), dances: true },
   ];
 }
 
 // ── Things that aren't boxes ────────────────────────────────────────────────
 
-function buildGrounds(scene: Scene): void {
+/** The sand, and on it the floors of today's look: those come back in a list. */
+function buildGrounds(scene: Scene): Mesh[] {
   const flat = (name: string, size: number, kind: Kind, paint: (c: CanvasRenderingContext2D) => void) => {
     const t = new PaintedTexture(name, size, scene, true);
     paint(t.getContext() as CanvasRenderingContext2D);
@@ -502,7 +577,8 @@ function buildGrounds(scene: Scene): void {
   });
   carpet.t.uScale = 9;
   carpet.t.vScale = 10;
-  put(MeshBuilder.CreateGround("carpet", { width: 34.4, height: 38 }, scene), 0, 0.012, 3, carpet.m);
+  const rug = MeshBuilder.CreateGround("carpet", { width: 34.4, height: 38 }, scene);
+  put(rug, 0, 0.012, 3, carpet.m);
 
   // The floor of the Pit is a roulette wheel.
   const wheel = flat("roulette", 1024, "smooth", (c) => {
@@ -538,7 +614,8 @@ function buildGrounds(scene: Scene): void {
     c.arc(512, 512, 164, 0, Math.PI * 2);
     c.fill();
   });
-  put(MeshBuilder.CreateGround("pit", { width: 40, height: 28 }, scene), 0, 0.01, 35.5, flat("pit", 64, "smooth", (c) => {
+  const pit = MeshBuilder.CreateGround("pit", { width: 40, height: 28 }, scene);
+  put(pit, 0, 0.01, 35.5, flat("pit", 64, "smooth", (c) => {
     c.fillStyle = "#2a1a38";
     c.fillRect(0, 0, 64, 64);
   }).m);
@@ -547,13 +624,22 @@ function buildGrounds(scene: Scene): void {
   const disc = MeshBuilder.CreateDisc("roulette", { radius: 11.6, tessellation: 64 }, scene);
   disc.rotation.x = Math.PI / 2;
   put(disc, 0, 0.02, 34, wheel.m);
+  return [rug, pit, disc];
 }
 
-function buildNight(scene: Scene, lighting: Lighting): Mesh[] {
+interface Night {
+  meshes: Mesh[];
+  /** The quieter night of the lifelike look, or back to today's. */
+  calm: (on: boolean) => void;
+}
+
+function buildNight(scene: Scene, lighting: Lighting): Night {
   const rand = random(19);
   const sun = new Vector3(0.7, -0.15, -0.6);
-  const sky = new Sky(scene, { top: "#0c0a26", middle: "#3a1f62", horizon: "#c0587e", below: "#2a1a3a", glow: "#ff7a9a", reach: 1.15, clouds: 0.34, cloudColor: "#e07aa8", cloudShade: "#3a2358", stars: 0.9 }, sun);
-  const far = new Planet(scene, "violet moon", { kind: "stripes", colors: ["#4a3a78", "#7a5aa8", "#b98cd8"], air: "#d8a8ff", ring: "#ffd98a" }, ORIGIN.add(new Vector3(150, 120, 320)), 84, new Vector3(-0.7, -0.3, 0.6), 0.3, "#5a2a70");
+  const look: SkyLook = { top: "#0c0a26", middle: "#3a1f62", horizon: "#c0587e", below: "#2a1a3a", glow: "#ff7a9a", reach: 1.15, clouds: 0.34, cloudColor: "#e07aa8", cloudShade: "#3a2358", stars: 0.9 };
+  const sky = new Sky(scene, look, sun);
+  const stripes: PlanetLook = { kind: "stripes", colors: ["#4a3a78", "#7a5aa8", "#b98cd8"], air: "#d8a8ff", ring: "#ffd98a" };
+  const far = new Planet(scene, "violet moon", stripes, ORIGIN.add(new Vector3(150, 120, 320)), 84, new Vector3(-0.7, -0.3, 0.6), 0.3, "#5a2a70");
   lighting.watch(sky, far);
   // A moon that has been rented as a billboard
   const m = new PaintedTexture("moon ad", { width: 512, height: 256 }, scene, true);
@@ -575,7 +661,20 @@ function buildNight(scene: Scene, lighting: Lighting): Mesh[] {
   moon.position = ORIGIN.add(new Vector3(-95, 120, 300));
   moon.material = mm;
   moon.isPickable = false;
-  return [sky.dome, moon, ...far.meshes];
+  // The same moon without the paint
+  const gray = new Planet(scene, "casino moon (real)", LAKE_LIGHT.moon, moon.position, 70, new Vector3(-0.7, -0.3, 0.6), 0.12, "#3a2450");
+  lighting.watch(gray);
+  for (const m of gray.meshes) m.setEnabled(false);
+  const before = [{ ...look }, { ...stripes }] as const;
+  return {
+    meshes: [sky.dome, moon, ...far.meshes, ...gray.meshes],
+    calm: (on) => {
+      Object.assign(look, on ? LAKE_LIGHT.night : before[0]);
+      Object.assign(stripes, on ? LAKE_LIGHT.planet : before[1]);
+      moon.setEnabled(!on);
+      for (const m of gray.meshes) m.setEnabled(on);
+    },
+  };
 }
 
 function buildWheel(scene: Scene): Mesh {
@@ -649,7 +748,7 @@ function buildFace(scene: Scene): (time: number) => void {
 }
 
 /** Loose dice to throw around. */
-function buildDice(scene: Scene, shadows: ShadowGenerator): PhysicsBody[] {
+function buildDice(scene: Scene, shadows: ShadowGenerator): { crates: PhysicsBody[]; dice: Mesh[] } {
   const t = new PaintedTexture("dice", { width: 384, height: 64 }, scene, true);
   const c = t.getContext() as CanvasRenderingContext2D;
   c.fillStyle = "#f4ecd8";
@@ -665,13 +764,16 @@ function buildDice(scene: Scene, shadows: ShadowGenerator): PhysicsBody[] {
   const mat = surface("dice", scene, { kind: "smooth" });
   mat.albedoTexture = t;
   const faceUV = pips.map((_, i) => new Vector4(i / 6, 0, (i + 1) / 6, 1));
-  return [[-9, 34], [-8, 34.8], [9.4, 41], [10.3, 32], [2.6, 39.4], [-14.5, 33.5]].map(([x, z], i) => {
+  const dice: Mesh[] = [];
+  const crates = [[-9, 34], [-8, 34.8], [9.4, 41], [10.3, 32], [2.6, 39.4], [-14.5, 33.5]].map(([x, z], i) => {
     const m = MeshBuilder.CreateBox("die", { size: 0.95, faceUV }, scene);
     m.material = mat;
     m.receiveShadows = true;
     shadows.addShadowCaster(m);
     m.position = ORIGIN.add(new Vector3(x, 0.5, z));
     m.rotation.y = i * 0.8;
+    dice.push(m);
     return makeCrate(m, scene);
   });
+  return { crates, dice };
 }

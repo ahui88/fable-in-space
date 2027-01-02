@@ -28,6 +28,8 @@ const STYLE = `
   #settings label { display: grid; grid-template-columns: 170px 1fr 48px; gap: 14px; align-items: center; min-height: 40px; }
   #settings label.check { grid-template-columns: 170px auto; justify-content: start; }
   #settings input[type=range] { width: 100%; accent-color: #ffb13d; } #settings select { font: inherit; color: #f4ecd8; background: #241d2e; border: 1px solid #5a4c66; border-radius: 6px; padding: 6px 8px; min-height: 36px; } #settings input[type=checkbox] { width: 20px; height: 20px; accent-color: #ffb13d; }
+  #settings .why { margin: 2px 0 8px; font-size: 15px; color: #e2cfb4; } #settings .why button { padding: 5px 12px; margin-left: 8px; }
+  #settings pre { background: #0d0705; border: 1px solid #6b4a34; border-radius: 8px; padding: 14px; overflow-x: auto; font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; user-select: text; }
   #settings .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 6px 28px; }
   #settings .key { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   #settings .key button { min-width: 128px; padding: 6px 12px; }
@@ -188,10 +190,17 @@ export class Menus {
       <p class="news" role="status">${escape(this.news)}</p>
       ${range("sound", "Sound effects", s.sound, 0, 100)}${range("music", "Music", s.music, 0, 100)}${range("lookSpeed", "Look speed", s.lookSpeed, 20, 300)}
       <label class="check"><span>Flip up and down</span><input type="checkbox" data-set="invertY" ${s.invertY ? "checked" : ""}></label>
+      <h2>Easier to read and play</h2>
+      ${range("textSize", "Text size", s.textSize, 80, 160)}${range("shake", "Camera shake", s.shake, 0, 100)}${range("rumble", "Controller vibration", s.rumble, 0, 100)}
+      <label class="check"><span>Big moments on camera</span><input type="checkbox" data-set="bigMoments" ${s.bigMoments ? "checked" : ""}></label>
+      <label class="check"><span>Signs over attacks</span><input type="checkbox" data-set="warningSigns" ${s.warningSigns ? "checked" : ""}></label>
+      <p class="why">A sign over every robot that's about to hit: round means parry, pointed means get away.</p>
       <h2>Picture</h2>
       <label class="check"><span>Good and evil change how the world looks</span><input type="checkbox" data-set="moralView" ${s.moralView ? "checked" : ""}></label>
       <label><span>Graphics</span><select data-set="graphics">${([["auto", "Automatic"], ["full", "Best looking"], ["light", "Fastest"]] as const).map(([v, name]) => `<option value="${v}" ${s.graphics === v ? "selected" : ""}>${name}</option>`).join("")}</select></label>
+      <p class="why">Runs badly? <button type="button" data-do="speed">Speed report</button></p>
       <h2>Controls</h2>
+      <p class="why">A controller works, too: plug it in and press a button. Its buttons are fixed.</p>
       <div class="keys">${ACTIONS.map((a) => {
         const codes = s.bindings.codes(a);
         const words = this.waiting === a ? "Press a key…" : codes.length ? codes.map(keyLabel).join(" or ") : "Not set";
@@ -202,10 +211,27 @@ export class Menus {
     this.settingsPage.scrollTop = top;
   }
 
+  /** Words about how fast it runs, to copy and send. Filled in by main.ts. */
+  speedReport: () => string = () => "";
+
+  private showSpeed(): void {
+    const words = this.speedReport();
+    this.settingsPage.innerHTML = `<div class="page"><header><h1>Speed report</h1><button type="button" class="main" data-do="close">Done</button></header>
+      <p class="why">How smoothly the game has run since you opened it. Play a few minutes first, and visit the places that feel slow.</p><pre></pre><button type="button" class="copy">Copy</button></div>`;
+    (this.settingsPage.querySelector("pre") as HTMLElement).textContent = words;
+    const copy = this.settingsPage.querySelector(".copy") as HTMLButtonElement;
+    copy.addEventListener("click", (e) => {
+      e.stopPropagation();
+      navigator.clipboard?.writeText(words).then(() => (copy.textContent = "Copied"), () => (copy.textContent = "Select the text above and copy it"));
+    });
+    copy.focus();
+  }
+
   private settingsClick(e: Event): void {
     const b = (e.target as HTMLElement).closest("button");
     if (!b) return;
     if (b.dataset.do === "close") return this.close();
+    if (b.dataset.do === "speed") return this.showSpeed();
     if (b.dataset.do === "reset") {
       this.settings.bindings.reset();
       this.news = "All controls are back to normal.";
@@ -236,12 +262,17 @@ export class Menus {
     const s = this.settings;
     if (el.dataset.set === "invertY") s.invertY = el.checked;
     else if (el.dataset.set === "moralView") s.moralView = el.checked;
+    else if (el.dataset.set === "warningSigns") s.warningSigns = el.checked;
+    else if (el.dataset.set === "bigMoments") s.bigMoments = el.checked;
     else if (el.dataset.set === "graphics") s.graphics = el.value as Settings["graphics"];
     else {
       const v = Number(el.value) / 100;
       if (el.dataset.set === "sound") s.sound = v;
       if (el.dataset.set === "music") s.music = v;
       if (el.dataset.set === "lookSpeed") s.lookSpeed = v;
+      if (el.dataset.set === "textSize") s.textSize = v;
+      if (el.dataset.set === "shake") s.shake = v;
+      if (el.dataset.set === "rumble") s.rumble = v;
       const out = el.nextElementSibling;
       if (out) out.textContent = `${el.value}%`;
     }

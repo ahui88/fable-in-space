@@ -32,8 +32,8 @@ export const PIT_FIGHTS: Fight[] = [
   { title: "LAST ORDERS", detail: "The bar is closing. On you.", robots: ["shield", "shield", "drone"] },
 ];
 export const HOUSE_FINALES: Record<HouseEnding, Fight[]> = {
-  open: [{ title: "THE PIT BOSS", detail: "He's paid per guest. He's just lost 211.", robots: ["boss"], boss: "The Pit Boss" }],
-  swindle: [{ title: "THE PIT BOSS", detail: "The House would like a word. He's the word.", robots: ["boss"], boss: "The Pit Boss" }],
+  open: [{ title: "THE PIT BOSS", detail: "He's paid per guest. He's just lost 211.", robots: ["boss"], boss: "The Pit Boss", look: "toad" }],
+  swindle: [{ title: "THE PIT BOSS", detail: "The House would like a word. He's the word.", robots: ["boss"], boss: "The Pit Boss", look: "toad" }],
   partner: [
     { title: "CHECK-OUT RUSH", detail: "The guests have armed their luggage.", robots: ["rusher", "rusher", "drone", "drone"], paint: "luggage" },
     { title: "GROUP DISCOUNT", detail: "They've brought the big suitcases.", robots: ["shield", "shield", "rusher", "drone"], paint: "luggage" },

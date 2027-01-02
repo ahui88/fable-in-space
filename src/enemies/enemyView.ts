@@ -8,6 +8,7 @@
 
 import {
   Color3,
+  Quaternion,
   MeshBuilder,
   StandardMaterial,
   TransformNode,
@@ -21,12 +22,16 @@ import {
   type ShadowGenerator,
 } from "../core/babylon";
 import type { EnemyData, EnemyKind } from "../config/combatData";
+import { PLAYED_BY, type RealLook } from "../config/realRobotData";
 import type { Material, PBRMaterial } from "../core/babylonModels";
 import { surface, type Kind } from "../look/surface";
 import { buildParts, type Shape } from "../people/parts";
 import type { EnemyModels } from "./enemyModels";
 import type { Stickers } from "./stickers";
 import { enemyPose, type EnemyMood, type Pose } from "./enemyPose";
+import { ground } from "../real/body";
+import { realLook } from "../real/look";
+import { RealRobot } from "../real/robots";
 
 /** What the last boss sits in, stands in, and is. */
 const LEATHER = "#7a2230", WOODEN = "#4a2c1c", BRASS = "#d9a441";
@@ -50,6 +55,8 @@ const CALM_EYE = new Color3(1, 0.75, 0.2);
 const HOT_EYE = new Color3(1, 0.08, 0.04);
 const DANGER_EYE = new Color3(0.75, 0.25, 1);
 const FLASH_TIME = 0.09;
+/** Physics keeps everybody this far above the floor. */
+const HOVER = 0.05;
 /** A label's middle stays this far from the eyes: they are the warning. */
 const EYE_ROOM = 0.13;
 /** Labels on one robot. */
@@ -59,9 +66,12 @@ const STRIDE = 1.5;
 
 export class EnemyView {
   private root: TransformNode;
-  private turner: TransformNode;
+  readonly turner: TransformNode;
   /** 0..1: how much it's tumbling. */
   private tumbling = 0;
+  /** 1: flat on his back. -1: flat on his belly, as a disc. */
+  private lying = 0;
+  private spun = 0;
   private readonly ownTime = Math.random() * 20;
   private parts: Map<string, TransformNode>;
   private rest = new Map<string, Vector3>();
@@ -83,6 +93,12 @@ export class EnemyView {
   private time = Math.random() * 10;
   private step = Math.random();
   private ownMaterials: Material[] = [];
+  /** The lifelike body over this one, once it has arrived. */
+  private real: RealRobot | null = null;
+  private bones: TransformNode | null = null;
+  private wearsPaint: Color3 | null = null;
+  /** What the lifelike body replaces. */
+  private covered = new Set<Mesh>();
 
   private skinOf(kind: Kind): PBRMaterial {
     const m = surface("skin", this.scene, { kind, scale: 1.4 });
@@ -94,6 +110,8 @@ export class EnemyView {
   /** Another coat of paint, over the model's own colors. */
   repaint(color: Color3): void {
     this.skin.albedoColor = color;
+    this.wearsPaint = color;
+    this.real?.dye(color);
   }
 
   constructor(
@@ -104,6 +122,7 @@ export class EnemyView {
     private readonly shadows: ShadowGenerator,
     private readonly glow: GlowLayer,
     size = 1,
+    private readonly look?: RealLook,
   ) {
     this.root = new TransformNode(kind, scene);
     this.root.scaling.setAll(size);
@@ -119,10 +138,12 @@ export class EnemyView {
     if (models.has(model)) {
       const copy = models.copy(model);
       copy.root.parent = this.turner;
+      this.bones = copy.root;
       this.parts = copy.parts;
       for (const [name, part] of this.parts) {
         this.rest.set(name, part.position.clone());
         if (!(part instanceof Mesh)) continue;
+        this.covered.add(part);
         if (name === "eye") {
           part.useVertexColors = false;
           part.material = this.eye;
@@ -138,6 +159,7 @@ export class EnemyView {
       const leather = this.skinOf("leather");
       for (const { mesh } of buildParts(scene, OFFICE_CHAIR)) {
         mesh.parent = this.turner;
+        this.covered.add(mesh);
         this.addBody(mesh, leather);
       }
     }
@@ -169,10 +191,23 @@ export class EnemyView {
       }
     }
 
+    this.dress();
     this.barBack = this.barMesh("barBack", new Color3(0.08, 0.08, 0.12), 0.94, 0.12, false);
     this.bar = this.barMesh("bar", new Color3(1, 0.35, 0.25), 0.9, 0.08, true);
     glow.addExcludedMesh(this.barBack);
     glow.addExcludedMesh(this.bar);
+  }
+
+  /** Puts the lifelike body on, if it is here. */
+  private dress(): void {
+    if (this.real || !this.bones || this.kind === "dummy") return;
+    this.real = RealRobot.dress(this.look ?? PLAYED_BY[this.kind], this.bones, this.parts, this.rest, this.eye, this.scene, this.shadows, this.glow);
+    if (this.real && this.wearsPaint) this.real.dye(this.wearsPaint);
+  }
+
+  /** Everything you see of it right now that a hit turns white. */
+  private get skins(): { mesh: Mesh; paint: Material }[] {
+    return this.real ? [...this.body, ...this.real.body] : this.body;
   }
 
   /** Finds where the shot touches the robot, and sticks a label there. The oldest make room. */
@@ -182,7 +217,8 @@ export class EnemyView {
     for (const way of [velocity, center.subtract(start), belly.subtract(start)]) { // a near miss still counts as a hit: then look at the middle, or below
       const ray = new Ray(start, way.normalizeToNew(), 8);
       let best: PickingInfo | null = null;
-      for (const { mesh } of this.body) {
+      const solid = this.real?.isShown ? this.real.hits : this.body.map((b) => b.mesh);
+      for (const mesh of solid) {
         const hit = mesh.isEnabled() ? ray.intersectsMesh(mesh) : null;
         if (hit?.hit && (!best || hit.distance < best.distance)) best = hit;
       }
@@ -196,24 +232,34 @@ export class EnemyView {
   }
 
   private isByTheEyes(at: Vector3): boolean {
-    const eye = this.parts.get("eye");
+    const eye = this.real?.isShown ? this.real.eyes : this.parts.get("eye");
     if (!(eye instanceof Mesh)) return false;
     const { minimumWorld: a, maximumWorld: b } = eye.getBoundingInfo().boundingBox;
     return Vector3.Distance(at, Vector3.Clamp(at, a, b)) < EYE_ROOM;
   }
 
-  flash(): void {
-    this.flashLeft = FLASH_TIME;
+  flash(seconds = FLASH_TIME): void {
+    this.flashLeft = seconds;
   }
 
   update(dt: number, feet: Vector3, facing: number, m: EnemyMood): void {
     this.time += dt;
     this.root.position.copyFrom(feet);
-    this.tumble(dt, facing, m.tumbles);
+    this.tumble(dt, facing, m);
     this.move(dt, m);
 
     const heat = m.state === "windup" ? 0.4 + 0.6 * m.windup : m.state === "attack" ? 1 : 0;
     this.eye.emissiveColor = Color3.Lerp(m.raging ? HOT_EYE.scale(0.55) : CALM_EYE, m.attack?.canParry === false ? DANGER_EYE : HOT_EYE, heat);
+    this.dress();
+    if (this.real) {
+      this.real.update(dt, { isShown: realLook.on, health: m.health, isStaggered: m.state === "stagger", eyes: this.eye.emissiveColor, warning: heat });
+      // The lifelike street isn't flat: feet on the sand, not above it.
+      if (this.real.isShown && this.kind !== "drone") {
+        this.root.position.y -= HOVER; // these shoes touch the floor
+        if (Math.abs(feet.y) < 0.07) this.root.position.y += ground.height(feet.x, feet.z);
+      }
+      for (const old of this.covered) old.isVisible = !this.real.isShown;
+    }
     if (this.charge) this.charge.scaling.setAll(m.state === "windup" ? 0.1 + m.windup : 0.001);
 
     const slamming = m.state === "windup" && m.attack?.shockwave !== undefined;
@@ -225,7 +271,7 @@ export class EnemyView {
     const white = this.flashLeft > 0;
     if (white !== this.isWhite) {
       this.isWhite = white;
-      for (const { mesh, paint } of this.body) {
+      for (const { mesh, paint } of this.skins) {
         mesh.useVertexColors = !white;
         mesh.material = white ? this.flashSkin : paint;
       }
@@ -239,21 +285,60 @@ export class EnemyView {
   }
 
   /** Helpless in the air. It turns around its middle, not around its feet. */
-  private tumble(dt: number, facing: number, isOn: boolean): void {
-    this.tumbling += ((isOn ? 1 : 0) - this.tumbling) * (1 - Math.exp(-(isOn ? 7 : 14) * dt));
+  private tumble(dt: number, facing: number, { tumbles, act }: EnemyMood): void {
+    this.tumbling += ((tumbles ? 1 : 0) - this.tumbling) * (1 - Math.exp(-(tumbles ? 7 : 14) * dt));
     if (this.tumbling < 0.002) this.tumbling = 0;
+    const flat = act === "onBack" ? 1 : act === "spin" ? -1 : 0;
+    this.lying += (flat - this.lying) * (1 - Math.exp(-11 * dt));
+    if (Math.abs(this.lying) < 0.004 && flat === 0) this.lying = 0;
+    this.spun = act === "spin" ? this.spun + dt * 17 * Math.min(1, -this.lying) : this.lying === 0 ? 0 : this.spun * Math.exp(-4 * dt);
+    if (this.real) this.real.tuck = Math.max(0, -this.lying);
     const t = this.time + this.ownTime;
-    this.turner.rotation.set(Math.sin(t * 3.1) * 1.15 * this.tumbling, facing + Math.sin(t * 1.7) * 0.8 * this.tumbling, Math.cos(t * 2.3) * 0.95 * this.tumbling);
-    if (this.tumbling === 0) {
+    const rock = act === "onBack" ? Math.sin(t * 5) * 0.14 : 0;
+    this.turner.rotation.set(Math.sin(t * 3.1) * 1.15 * this.tumbling - (this.lying * Math.PI) / 2, facing + this.spun + Math.sin(t * 1.7) * 0.8 * this.tumbling, Math.cos(t * 2.3) * 0.95 * this.tumbling + rock);
+    if (this.tumbling === 0 && this.lying === 0) {
       this.turner.position.setAll(0);
       return;
     }
     const middle = new Vector3(0, this.data.height / 2, 0);
     const turned = middle.applyRotationQuaternion(this.turner.rotation.toQuaternion());
     this.turner.position.copyFrom(middle).subtractInPlace(turned);
+    this.turner.position.y -= Math.abs(this.lying) * (this.data.height / 2 - this.data.radius * 0.75); // and down to the floor
+  }
+
+  /** Is the lifelike body on, or isn't there going to be one? */
+  get isDressed(): boolean {
+    return !realLook.on || this.kind === "dummy" || this.real?.isShown === true;
+  }
+  /** Between the eyes. */
+  get face(): Vector3 | null {
+    const eye = this.real?.isShown ? this.real.eyes : this.parts.get("eye");
+    if (!(eye instanceof Mesh)) return null;
+    eye.computeWorldMatrix(true);
+    return eye.getBoundingInfo().boundingBox.centerWorld.clone();
+  }
+
+  /** Falls over, this way, this far. @param lift so that his back ends up on the floor and not in it @param time since it began: his eyes go out */
+  lean(way: Vector3, angle: number, lift: number, time: number): void {
+    const axis = new Vector3(way.z, 0, -way.x).normalize();
+    this.root.rotationQuaternion = Quaternion.RotationAxis(axis, angle);
+    this.root.position.y += lift;
+    const flicker = time < 0.9 ? (Math.sin(time * 47) * Math.sin(time * 29) > -0.1 ? 1 : 0.1) : Math.max(0, 1.3 - time) * 0.5;
+    this.eye.emissiveColor = CALM_EYE.scale(flicker);
+    this.barBack.setEnabled(false);
+    this.bar.setEnabled(false);
+  }
+
+  /** See Enemy.spot. */
+  spot(part: string, x: number, y: number, z: number): Vector3 {
+    const own = this.real?.spot(part, x, y, z);
+    if (own) return own;
+    this.root.computeWorldMatrix(true);
+    return Vector3.TransformCoordinates(new Vector3(x, y, z), this.turner.computeWorldMatrix(true));
   }
 
   dispose(): void {
+    this.real?.dispose();
     for (const { mesh } of this.body) {
       this.shadows.removeShadowCaster(mesh);
       this.glow.removeExcludedMesh(mesh);

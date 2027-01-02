@@ -291,6 +291,62 @@ All numbers live in `src/config/combatData.ts`. One brain runs every enemy: idle
 - He never uses the same attack three times in a row.
 - Beating him sends his helpers home. Knocked out: the wave starts over with a fresh boss.
 
+## Six bounties with a trick each · **approved and built 2026-12-31**, awaiting playtest (lifelike version only, mode: Just build it, all six at once)
+
+Anthony, 2026-12-31: *"The ones not picked should have different abilities, things that need to be done to beat them. Unique."*
+
+**Player fantasy:** you don't beat these by hitting harder. You work out how their job works, and use it against them.
+
+**The rule for all six:** closed, they take no damage at all. One thing opens them, for a few seconds. Three or four openings finish the fight, about a minute and a half once you know the trick. Every trick uses moves everybody has from the start, and no two use the same one.
+
+| Who | Tests | Closed because | What opens them | Open for |
+|---|---|---|---|---|
+| **The Kevins** (crabs) | Where you stand | Each signs off the other's damage: a line of light joins them, hits say APPROVED | Stand between them and step aside: they charge sideways and crash into each other. A Gravity Well does it too | 4 s, both on their backs |
+| **Gary** (tortoise) | Patience and the parry | He's in his shell. Every hit is FILED as a receipt on it | At 5 receipts, or after 10 s, he spins at you, faster the more receipts there are. **Parry** it and he lands on his back | 5 s |
+| **Tiny** (beetle) | Aiming | Armor all round | He opens his wing cases, takes off and dives at his own shadow on the floor. **Shoot his wings** while he hovers (4 bolts) and he falls | 4.5 s |
+| **Former Employee** (deep-sea fish) | Looking closely | He turns off the lights. In the dark, all you see is desk lamps | One lamp is his: it sways with his steps and flickers before he bites. **Hit that one.** A wrong one pops, he bites harder, and hangs up another | 4 s, lights on |
+| **The Pit Boss** (toad) | The roll and the blade | His belly throws everything back, bolts too | His tongue shoots out. **Roll aside** and it sticks to the floor for 1.9 s: **cut it**. Or let him swallow a Gravity Well | 4.5 s |
+| **The Committee** (five heads) | Going for parts | Nothing happens to them without a majority: OVERRULED, 5 to 0 | **Put three heads to sleep**: 3 bolts to a head, or parry their sweep (two at once). With no majority they can't even attack | 6 s |
+
+**Numbers** (all first guesses, to tune by playing)
+
+| Who | Health | Their attacks | Changes at half health |
+|---|---|---|---|
+| The Kevins | 200 each | Sideways charge 14 (purple, 0.85 s warning). It ends if it hits you: TEAMWORK, bash 12 (red) | When one is gone nobody signs for the other: he stays open, and panics |
+| Gary | 330 | Spin 14 + 2 per receipt (red ring around the shell; it flashes and ticks 0.4 s before he arrives: parry now), bash 20 (red) | The spin bounces off one wall first |
+| Tiny | 300 | Dive 24 (purple, shadow for 1.1 s), horn 20 (red) | Two dives in a row |
+| Former Employee | 330 | Bite 22 (red), sweep 16 (red) | Five lamps instead of three |
+| The Pit Boss | 340 | Tongue 18 and pulls you in (purple, 0.9 s), belly flop 26 (purple ring), bolts bounce back for 6 | Tongue twice, the second one quicker |
+| The Committee | 420 | Every attack is put to the vote: you see the heads light up red or purple for 1 s, the majority wins | Sleeping heads wake after 8 s instead of 10 |
+
+**How you find out**
+- A hit on somebody closed shows a word instead of a number (APPROVED, FILED 2/5, NOT ON THE LIST, WHO'S ASKING?, BOUNCED, OVERRULED) and a dull sound. Opening them has its own sound, and a **gold ring** on the floor around them that shrinks as the time runs out. The same for all six.
+- The poster holds the hint already. After 25 s without an opening, Nan calls with a plainer one; after 50 s she just says it.
+- Red and purple keep their meaning everywhere, also in the dark.
+
+**Rules and edge cases**
+- They fight alone. Gary's drone, Tiny's two helpers and the managers' contractors stay home; RESTRUCTURING is for the Regional Manager.
+- Openings can't be chained: they get up safely, and the trick is needed again.
+- Delegation: the interns' hits count while open, and never open anybody themselves.
+- Strong upgrades shorten the fight (bigger openings used better), they never skip the trick.
+- With your back in a corner there's no room for a Kevin on each side. After 7 s they charge anyway, from wherever they can.
+- No "here he is" marker in these fights: it gave away the right lamp.
+- No aim needed on phones beyond today's aim help: it goes to wings, lamps and heads.
+- Knocked out: the fight starts over, and Nan's hints stay known.
+- Pay stays as it is. First wins count toward the Formal Complaint as before.
+- Key B (today's robots): the tricks still work, shown by words and lights only.
+
+- More ways in, for whoever finds them: parrying the Former Employee's bite in the dark finds him, too. A heavy on the Committee while they're bent over from a slam puts one head to sleep. Parrying Gary's stamp files three receipts at once.
+- **Where:** numbers and words in `src/config/trickData.ts`, rules in `src/combat/tricks/` (one file each), looks in `src/fx/trickKit.ts`. **Tests:** `tricks.test.ts`, `scripts/trick-test.py`. In the preview, **K** starts the next of the six for practice.
+
+**Done when**
+1. Each of the six can't be hurt while closed, by anything the player owns, and can be beaten with the starting kit alone.
+2. Each trick works on a phone.
+3. Nobody can get stuck: a closed enemy always offers his opening again within 12 s.
+4. A tester who wasn't told finds each trick with Nan's second hint at the latest.
+
+**Decided:** all six at once (Anthony, 2026-12-31). Claude had suggested two first.
+
 ## Gravity Well (#7, #56) · *built 2026-12-23, new casting and look 2026-12-28, awaiting playtest*
 
 **Player fantasy:** gather everyone in one spot, then decide what to do about it.
@@ -331,6 +387,51 @@ All numbers live in `src/config/combatData.ts`. One brain runs every enemy: idle
 - **XP:** their damage counts as Will. A kill by an intern's blade heals 40% of Asset Liquidation (4.8 instead of 12), like the damage (Anthony, 2026-12-28). Nan's chili only works for your own hits.
 - Robots neither see nor hurt them. They don't copy a Gravity Well or a plunge's damage, and they don't push crates.
 - Never inside a wall. They leave after 6 s, a knockout, when you talk to someone or go somewhere else.
+
+## The town reacts (#58) · *built 2026-12-28 in the lifelike version only (branch `realism-preview`)*
+
+**Decided by Anthony, 2026-12-28:** a mix of four previews. What people do depends on who you are.
+
+Numbers: `src/config/townReactionData.ts`. Rules: `src/people/nerves.ts` (passers-by, tested), `src/real/folkNerves.ts` (people with names). Walking: `src/real/passersby.ts`. Together: `src/real/town.ts`.
+
+| | You're a nobody | Loved (good 40 or more) | Feared (good -40 or less) |
+|---|---|---|---|
+| Afraid of | the nearest robot | the nearest robot | **you** |
+| During a fight | run behind crates or into a shop, crouch, watch through the window | stand behind the crates and cheer, clap, film. A robot down: everybody cheers. Too near (4.5 m): crouch | run from you, indoors if they can |
+| Afterwards | 1.5 to 5 s later: a careful look, then on their way | applause for 4 to 7 s | stay in for 6 to 11 s, and until you're 9 m away |
+| **A fight in the yard** (behind the shut gate: most of the real ones) | 3 in 5 come running to the gate and watch, some film | all of them come, cheer, clap and film, and applaud until you're out | nobody comes |
+| No fight | nothing | nothing | within 3 m: arms up until you're 5.2 m away, or not feared anymore, then they run |
+
+- **Who notices:** whoever is within 22 m of a robot or of you, after 0.12 to 0.7 s. Shots without robots count within 14 m, for 3.5 s.
+- **Places:** six behind three stacks of crates, six behind windows in the three open buildings, five at the gate. One person each. No place left: down where they stand.
+- **Ways:** always worked out from where they stand at that moment: out by the door, back through the square, around the crates. Whatever happens, whenever.
+- **Found:** a robot within 3.2 m, or on their side of the crates, for 0.8 s: they run somewhere else.
+- **People with names stay put**, so quests always find them. They crouch, cheer, clap or put their hands up (3.5 s, then not for 25 s). Dot folds her arms. Nobody reacts in a conversation, on a chair, behind a counter, or while dancing for the Company.
+- **In the evening** they go home when nobody is looking.
+- **Nobody gets hurt.** Robots, shots and powers ignore them, and they block nothing.
+- **ConEv's lunch sign:** rises out of the street 1.6 s after a fight of 6 s or more, with the real time on it. The first fight always, then 3 in 10. It waits up to 12 s until you look down the street, stays for 24 s, and drops when you come within 1.5 m (up to 7 m when you run at it), start a fight or a conversation.
+- **Today's look:** no change.
+
+### Done when
+- [ ] Flinch, run, hide, look, go on: all three moods, in the street and in the yard
+- [ ] Nobody walks through a wall, a crate, a closed door or a robot, or gets stuck
+- [ ] Two never hide in the same place
+- [ ] Everybody goes back to normal after a fight, a knockout, a trip, a conversation, pausing, changing the look (B) or the time
+- [ ] The sign shows the right time, and never stands in your way
+- [ ] Still smooth with five people running
+
+## Controller and comfort · *built 2027-01-01, awaiting playtest* (Anthony: all four parts, mode: Just build it)
+
+**Buttons** (Xbox names; a PlayStation controller sees its own): left stick walks, right stick looks, **A** jump, **B** dodge, **X** or **RT** blade, **LT** aim (then RT fires), **LB** parry, **RB** Gravity Well, **D-pad down** Delegation, **D-pad left/right** blaster, **Y** talk/use, **L3** sprint until you stop, **R3** turn to the nearest robot, **D-pad up** nod (held: pick one of four gestures), **View** upgrades (LB/RB: jobs, your hero), **Menu** pause. In space LB is the boost.
+
+- The first press only switches over. A key or click switches back, and every hint changes along. Unplugged while playing: the game pauses.
+- A thumb gets the same help as a finger on a phone: aiming starts at a robot near the crosshair, and turning slows down on one. Mouse and keys are unchanged.
+- Vibration follows the sounds (`RUMBLE` in `config/padData.ts`): whatever you hear hit, you feel.
+- Buttons can't be changed yet. Keys still can.
+
+**Settings:** text size 80 to 160%, camera shake, vibration, and **signs over attacks**: round with the parry button = parry, pointed with the dodge button = get away. They grow while the robot winds up. For anyone who can't tell red from purple; off by default.
+
+**Speed report** (Settings): average, slowest 1 in 100 and visible hitches for every place you've been, with the graphics card. Made to be copied and sent.
 
 ## Hit feedback & sounds (#10) · *built 2026-12-23, awaiting playtest*
 

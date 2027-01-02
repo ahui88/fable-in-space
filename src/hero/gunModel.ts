@@ -8,10 +8,11 @@
 
 import { BLASTER } from "../config/combatData";
 import { gunOf, type Gun, type GunId, type Light } from "../config/gunData";
-import { Mesh, StandardMaterial, Texture, TransformNode, type Scene, type ShadowGenerator } from "../core/babylon";
+import { Mesh, StandardMaterial, TransformNode, type Scene, type ShadowGenerator } from "../core/babylon";
 import { PBRMaterial, VertexBuffer } from "../core/babylonModels";
 import { unpack } from "../core/packed";
 import { film } from "../look/skies";
+import { smallTexture } from "../look/squeeze/squeeze";
 import type { FighterPose } from "./heroAnimator";
 
 const files = import.meta.glob(["../assets/guns/*.webp", "../assets/guns/*.bin"], { eager: true, query: "?url", import: "default" }) as Record<string, string>;
@@ -181,7 +182,15 @@ export class GunModel {
       m.metadata = { dark: true };
       if (!(part.name in gun.look.lights) && part.name !== "meter") {
         m.material = paint;
-        if (part.name === gun.look.glowing) m.material = this.hotPaint = paint.clone("gun hot metal");
+        if (part.name === gun.look.glowing) {
+          // The same pictures, not copies: copies made before the pictures arrive stay empty
+          const hot = paint.clone("gun hot metal", true);
+          for (const k of ["albedoTexture", "bumpTexture", "metallicTexture"] as const) {
+            if (hot[k] !== paint[k]) hot[k]?.dispose();
+            hot[k] = paint[k];
+          }
+          m.material = this.hotPaint = hot;
+        }
         m.receiveShadows = true;
       } else {
         const lamp = this.lamp(`gun ${part.name}`);
@@ -195,7 +204,7 @@ export class GunModel {
   private paint(name: string): PBRMaterial {
     const p = new PBRMaterial(`gun ${name}`, this.scene);
     const picture = (kind: string, isColor: boolean) => {
-      const t = new Texture(url(`${name}-${kind}.webp`), this.scene);
+      const t = smallTexture(url(`${name}-${kind}.webp`), this.scene);
       t.gammaSpace = isColor;
       t.anisotropicFilteringLevel = 8;
       return t;

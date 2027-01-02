@@ -226,11 +226,10 @@ def ship():
 
 KIND = {"paint": 0, "metal": 1, "wood": 2, "cloth": 6, "rubber": 7}
 
-def pack(path):
-    """Corners as small whole numbers: a tenth of the size of a normal model file."""
-    solid = {"p": [], "n": [], "c": [], "i": []}
+def pack(path, models=None):
+    """Corners as small whole numbers: a tenth of the size of a normal model file. models: several in one file, {name: (groups, steps in a meter)}"""
     parts, blob = [], b""
-    def add(name, meshes, uv=False):
+    def add(name, meshes, uv=False, unit=2000):
         nonlocal blob
         P, NN, C, U, I = [], [], [], [], []
         seen = {}
@@ -241,18 +240,20 @@ def pack(path):
                 for l in t.loops:
                     v = me.vertices[me.loops[l].vertex_index].co; n = corner[l].vector; c = col[l].color
                     g = [round((12.92 * x if x < .0031308 else 1.055 * x ** (1 / 2.4) - .055) * 255) for x in c[:3]]
-                    key = (round(-v.x * 2000), round(v.z * 2000), round(-v.y * 2000), round(-n.x * 127), round(n.z * 127), round(-n.y * 127), *g, KIND.get(mat, 0), *((round(uvs[l].uv.x * 255), round(uvs[l].uv.y * 255)) if uv else (0, 0)))
+                    key = (round(-v.x * unit), round(v.z * unit), round(-v.y * unit), round(-n.x * 127), round(n.z * 127), round(-n.y * 127), *g, KIND.get(mat, 0), *((round(uvs[l].uv.x * 255), round(uvs[l].uv.y * 255)) if uv else (0, 0)))
                     if key not in seen: seen[key] = len(P); P.append(key[:3]); NN.append(key[3:6]); C.append(key[6:10]); U.append(key[10:])
                     tri.append(seen[key])
                 if len(set(tri)) == 3: I += tri
         data = [np.array(P, "<i2").tobytes(), np.array(NN, "i1").tobytes(), np.array(C, "u1").tobytes(), np.array(U, "u1").tobytes() if uv else b"", np.array(I, "<u4" if len(P) > 65535 else "<u2").tobytes()]
-        parts.append({"name": name, "corners": len(P), "indices": len(I), "wide": len(P) > 65535, "uv": uv}); blob += b"".join(d + b"\0" * (-len(d) % 4) for d in data)
-    add("solid", [(m, me) for m, list_ in GROUPS.items() if m in KIND for me in list_])
-    for m, list_ in GROUPS.items():
-        if m not in KIND: add(m, [(m, me) for me in list_], m.startswith("sign"))
+        parts.append({"name": name, "corners": len(P), "indices": len(I), "wide": len(P) > 65535, "uv": uv, **({"unit": unit} if unit != 2000 else {})}); blob += b"".join(d + b"\0" * (-len(d) % 4) for d in data)
+    for model, (groups, unit) in (models or {"": (GROUPS, 2000)}).items():
+        add(f"{model} solid".strip(), [(m, me) for m, list_ in groups.items() if m in KIND for me in list_], unit=unit)
+        for m, list_ in groups.items():
+            if m not in KIND: add(f"{model} {m}".strip(), [(m, me) for me in list_], m.startswith("sign"), unit)
     head = json.dumps(parts).encode(); head += b" " * (-len(head) % 4)
     open(path, "wb").write(struct.pack("<I", len(head)) + head + blob)
     print([(p["name"], p["corners"], p["indices"] // 3) for p in parts], len(blob) // 1024, "KB")
 
-ship()
-pack("src/assets/models/second-notice.bin")
+if __name__ == "__main__":
+    ship()
+    pack("src/assets/models/second-notice.bin")

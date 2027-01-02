@@ -11,11 +11,12 @@
 //
 // Bigger inside than outside. Nan says that's the only thing you've ever got for free.
 // Numbers are meters, relative to the middle of the room.
+import { Space } from "./space";
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Color3, Mesh, MeshBuilder, PointLight, StandardMaterial, Vector3, type AbstractMesh, type Scene } from "../core/babylon";
 import { PaintedTexture } from "../look/painted";
-import { film, Planet, Sky, type PlanetLook } from "../look/skies";
+import { film } from "../look/skies";
 import type { Lighting, Place } from "./place";
 import * as F from "./shipFurniture";
 import { ShipRooms } from "./bakedShip";
@@ -49,7 +50,7 @@ export function buildShipInterior(scene: Scene, lighting: Lighting): Place {
   const still = kit.lightUp();
   // Four lamps, the sun, the sky, and sometimes candles.
   kit.metal.maxSimultaneousLights = 8;
-  const outside = buildSpace(scene, lighting);
+  const outside = new Space(scene, lighting, ORIGIN.add(new Vector3(48, -34, 260)));
   for (const m of outside.all) glow.addExcludedMesh(m);
   const rooms = new ShipRooms(scene, ORIGIN, lighting);
   const lamps = new Lamps(scene, kit.lamps, [...still, ...outside.all]);
@@ -116,7 +117,7 @@ export function buildShipInterior(scene: Scene, lighting: Lighting): Place {
     },
     update: (dt, hero) => {
       time += dt;
-      for (const [ball] of Object.values(outside.planets)) ball.rotation.y = time * 0.012;
+      outside.update(time);
       isDown = hero.y < UPPER - 0.6 && hero.z < BRIDGE + 1;
       lamps.update(dt, hero);
       steam.update(dt);
@@ -440,17 +441,3 @@ function buildTrophies(kit: ShipKit): void {
 }
 
 /** Stars all around, and a planet. @param size 1 = as seen from the ship's window */
-export function buildSpace(scene: Scene, lighting: Lighting, planetAt = ORIGIN.add(new Vector3(48, -34, 260)), size = 1): { all: Mesh[]; planets: Record<string, Mesh[]> } {
-  const sun = new Vector3(0.62, -0.5, 0.55);
-  const sky = new Sky(scene, { top: "#060818", middle: "#0c1230", horizon: "#0b0f28", below: "#05060f", glow: "#000000", stars: 1, nebula: ["#2c5a94", "#8a3f6a", "#d08a58"] }, sun, 1500);
-  const planet = (name: string, look: PlanetLook) => new Planet(scene, name, look, planetAt, 190 * size, sun);
-  const planets = {
-    overtime: planet("Overtime", { kind: "rock", colors: ["#7a3a20", "#c87040", "#f0bd86"], air: "#ffb27a" }),
-    casino: planet("Golden Exit", { kind: "city", colors: ["#2c1a48", "#5c3480", "#8f5aa8"], air: "#d08aff", ring: "#ffd98a" }), // city lights, all of them on
-    painted: planet("Still Life", { kind: "stripes", colors: ["#4f8a5a", "#e8c070", "#7fb0d0"], air: "#fff0d0", ring: "#d9a441" }), // the ring is the frame
-    office: planet("Head Office", { kind: "windows", colors: ["#50647a", "#8fa6b8", "#e8f4ff"], air: "#bfe4ff" }), // windows, and nobody home
-  };
-  lighting.watch(sky, ...Object.values(planets));
-  const parts = Object.fromEntries(Object.entries(planets).map(([id, p]) => [id, p.meshes]));
-  return { all: [sky.dome, ...Object.values(parts).flat()], planets: parts };
-}

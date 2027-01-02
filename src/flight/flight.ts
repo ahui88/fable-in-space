@@ -12,7 +12,10 @@ import type { StoryState } from "../story/story";
 import { FlightHud } from "../ui/flightHud";
 import type { Lighting } from "../world/place";
 import { Dogfight, type Controls } from "./dogfight";
+import { SPACE_AIR } from "../config/spaceData";
+import { realLook } from "../real/look";
 import { FlightView } from "./flightView";
+import { Stationery } from "./stationery";
 import { heading, type V } from "./vec";
 
 /** Seconds of victory lap, and of drifting in silence. */
@@ -35,6 +38,11 @@ export class Flight {
     return this.fight !== null;
   }
 
+  /** Fetch what flies out there. On the ship already, so that it's here when it starts. */
+  prepare(): void {
+    if (realLook.on) void Stationery.load(this.s.scene);
+  }
+
   begin(id: EncounterId, story: StoryState, done: (won: boolean, wave: number) => void): void {
     const { scene, cam, fx, lighting, input } = this.s;
     this.view ??= new FlightView(scene, cam.camera, fx, lighting);
@@ -43,7 +51,8 @@ export class Flight {
     [this.yaw, this.pitch, this.slide, this.after] = [0, 0, 0, 0];
     this.done = done;
     this.crew = new Set([...story.crew, story.love.spouse ?? ""]);
-    lighting.set({
+    this.prepare();
+    lighting.set(realLook.on ? SPACE_AIR : {
       background: [0.01, 0.01, 0.03], fog: { density: 0, color: [0, 0, 0] },
       sky: { strength: 0.75, color: [0.8, 0.84, 1], ground: [0.32, 0.22, 0.4] },
       sun: { strength: 1.7, color: [1, 0.9, 0.76], direction: [-0.4, -0.55, 0.7] },
@@ -136,7 +145,7 @@ export class Flight {
         view.boom(n.at, n.radius);
         sounds.play(n.radius > 8 ? "pop" : "death");
         if (n.radius > 8) view.addShake(1);
-      } else if (n.what === "won") sounds.play("cleared");
+      } else if (n.what === "won") sounds.music.sting("won") || sounds.play("cleared");
       else if (n.what === "lost") {
         view.boom(n.at, 5);
         sounds.play("knockout");

@@ -5,9 +5,12 @@ import { HERO_LOOK, type Extra } from "../config/looks";
 import { Color3, MeshBuilder, type Scene, type ShadowGenerator, type Skeleton } from "../core/babylon";
 
 import { PBRMaterial } from "../core/babylonModels";
+import { surface } from "../look/surface";
 import { Figure } from "../people/crowd";
 import type { PeopleModels } from "../people/peopleModels";
 import type { Transformation } from "../story/transformation";
+import { RealBody } from "../real/body";
+import { realLook } from "../real/look";
 import type { Spot } from "./place";
 
 const SIZE = 1.35;
@@ -80,5 +83,54 @@ export class Statue {
     figure.update(0.5);
     figure.update(((at - 0.5) % figure.length(move) + figure.length(move)) % figure.length(move));
     figure.root.scaling.scaleInPlace(SIZE);
+    this.castReal(figure, t);
   }
+
+  /** The same pose, with the lifelike hero's body: every fold of his suit, in old bronze. */
+  private castReal(figure: Figure, t: Transformation): void {
+    const { scene, shadows } = this;
+    const real = new RealBody(figure.person, "hero", scene, shadows, true);
+    // What was put on his head stays there
+    for (const m of figure.person.meshes) if (/part|halo/.test(m.name)) {
+      real.keep(m);
+      const bone = m.name.split(" ").at(-2) ?? "";
+      m.parent = real.bone(/^(Head|spine_0\d|pelvis|neck_01)$/.test(bone) ? bone : "Head");
+    }
+    this.metal ??= surface("old bronze", scene, { kind: "metal", scale: 1.5, own: { wear: 0.12, dirt: 0.62, shine: 0.42 } });
+    this.metal.albedoColor = new Color3(0.5, 0.33, 0.17);
+    const { metal } = this;
+    const made = new Map<string, PBRMaterial>();
+    real.soon(() => {
+      real.shape("Old", t.old);
+      real.shape("Strong", Math.max(0, t.build));
+      real.shape("Lean", Math.max(0, -t.build));
+      real.setOff(new Set(["mark eye", "mark arm", "mark shoulder", "mark jaw", "mark ear", "glow ear", "tux", "tuxHandL", "tuxHandR", "gold", "goldHandL", "goldHandR", "bow", ...(t.beard ? [] : ["beard"])]));
+      real.recast((part, was) => {
+        if (/^(opacity|beard)/.test(part)) {
+          // Hair is a picture with holes in it. In bronze, too
+          const hair = made.get(part) ?? new PBRMaterial(`old bronze ${part}`, scene);
+          hair.albedoTexture = was.albedoTexture;
+          hair.albedoColor = new Color3(3.2, 2.1, 1.1);
+          hair.useAlphaFromAlbedoTexture = was.useAlphaFromAlbedoTexture;
+          hair.transparencyMode = was.transparencyMode;
+          hair.alphaCutOff = was.alphaCutOff;
+          hair.backFaceCulling = false;
+          hair.metallic = 0.5;
+          hair.roughness = 0.45;
+          made.set(part, hair);
+          return hair;
+        }
+        if (!was.bumpTexture) return metal;
+        const m = made.get(part) ?? surface(`old bronze ${part}`, scene, { kind: "metal", scale: 1.5, own: { wear: 0.12, dirt: 0.62, shine: 0.42 } });
+        m.albedoColor = metal.albedoColor;
+        m.bumpTexture = was.bumpTexture;
+        m.invertNormalMapY = was.invertNormalMapY;
+        made.set(part, m);
+        return m;
+      });
+      for (let i = 0; i < 20; i++) real.update(0.1, { moves: 0, isSeen: false }, null);
+      realLook.listeners.push(() => !figure.root.isDisposed() && real.update(0.1, { moves: 0, isSeen: false }, null));
+    });
+  }
+  private metal: PBRMaterial | null = null;
 }

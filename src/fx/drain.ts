@@ -12,6 +12,8 @@ import { Mesh, MeshBuilder, Vector3, type Scene } from "../core/babylon";
 import { ShaderMaterial, VertexBuffer } from "../core/babylonModels";
 import { LAYER, type WorldRays } from "../core/physics";
 import { COMMON, cloudy, film } from "../look/skies";
+import { ground } from "../real/body";
+import { realLook } from "../real/look";
 
 /** Seconds: how long it takes to open, to gather itself before the geyser, and how long that lasts. */
 const OPENING = 0.3;
@@ -155,7 +157,7 @@ export class DrainKit {
     m.setTexture("cloudy", cloudy(this.scene));
     m.backFaceCulling = false;
     if (!solid) m.disableDepthWrite = true;
-    if (kind === "pool" || kind === "outline") m.zOffset = -2;
+    if (kind === "pool" || kind === "outline") m.zOffset = -6;
     m.onBindObservable.add((mesh) => {
       const e = m.getEffect();
       const s = mesh.metadata?.drain as State | undefined;
@@ -189,7 +191,9 @@ export class DrainKit {
       const hit = this.rays.cast(from, new Vector3(from.x, at.y - STEP - 0.3, from.z), LAYER.world);
       const isPart = hit !== null && Math.abs(hit.point.y - at.y) < STEP && hit.normal.y > 0.4;
       heights.push(isPart ? hit.point.y - at.y : heights[inside] ?? 0); // past an edge it fades out level
-      places.push(x * radius, heights[heights.length - 1] + 0.05, z * radius);
+      // The lifelike street is uneven, and only the eye knows: physics thinks it's flat.
+      const bump = isPart && Math.abs(hit.point.y) < 0.07 ? ground.height(from.x, from.z) + (realLook.on ? 0.05 : 0) : 0;
+      places.push(x * radius, heights[heights.length - 1] + 0.05 + bump, z * radius);
       uvs.push(x, z);
       colors.push(1, 1, 1, isPart ? 1 : 0);
     };

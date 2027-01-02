@@ -6,3 +6,5 @@ dist-single/
 __pycache__/
 scripts/ship-interior/tex/
 scripts/ship-interior/out/
+dist-preview
+p
