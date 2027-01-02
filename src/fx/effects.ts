@@ -3,7 +3,9 @@
 // Everything here runs per drawn frame and can't change the fight.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { Color3, MeshBuilder, StandardMaterial, Vector3, type Mesh, type Scene } from "../core/babylon";
+import { Color3, Mesh, MeshBuilder, StandardMaterial, Vector3, type Scene } from "../core/babylon";
+import { PaintedTexture } from "../look/painted";
+import { realLook } from "../real/look";
 
 interface Piece {
   mesh: Mesh;
@@ -21,8 +23,9 @@ export class Effects {
 
   constructor(private readonly scene: Scene) {}
 
-  /** A burst of glowing cubes. */
+  /** A burst of sparks: streaks along the way they fly. In the old look, glowing cubes. */
   burst(at: Vector3, color: Color3, count: number, speed: number, size = 1): void {
+    const isReal = realLook.on;
     for (let i = 0; i < count; i++) {
       if (this.pieces.length >= MAX_PIECES) return;
       const mesh = MeshBuilder.CreateBox("spark", { size: (0.06 + Math.random() * 0.1) * size }, this.scene);
@@ -34,6 +37,11 @@ export class Effects {
       this.add(mesh, 0.3 + Math.random() * 0.25, (p, t, dt) => {
         v.y -= 9 * dt;
         p.mesh.position.addInPlace(v.scale(dt));
+        if (isReal) {
+          p.mesh.rotation.set(-Math.atan2(v.y, Math.hypot(v.x, v.z)), Math.atan2(v.x, v.z), 0);
+          p.mesh.scaling.set(0.2 * (1 - t * 0.7), 0.2 * (1 - t * 0.7), (0.5 + v.length() * 0.32) * (1 - t));
+          return;
+        }
         p.mesh.rotation.addInPlaceFromFloats(dt * 9, dt * 7, 0);
         p.mesh.scaling.setAll(1 - t);
       });
@@ -60,6 +68,7 @@ export class Effects {
 
   /** A fast, fading bubble. */
   blast(at: Vector3, radius: number, color: Color3): void {
+    if (realLook.on) return this.flare(at, radius, color);
     const mesh = MeshBuilder.CreateSphere("blast", { diameter: 2, segments: 16 }, this.scene);
     mesh.position.copyFrom(at);
     mesh.material = this.glow(color, 0.4);
@@ -67,6 +76,37 @@ export class Effects {
     this.add(mesh, 0.35, (p, t) => {
       p.mesh.scaling.setAll(Math.max(0.1, radius * (1 - (1 - t) * (1 - t))));
       p.mesh.visibility = 1 - t;
+    });
+  }
+
+  /** What a camera sees of a blast: light without an edge. */
+  private flare(at: Vector3, radius: number, color: Color3): void {
+    const key = `flare${color.toHexString()}`;
+    let m = this.materials.get(key);
+    if (!m) {
+      const soft = new PaintedTexture("flare", 128, this.scene, true);
+      const c = soft.getContext() as unknown as CanvasRenderingContext2D;
+      const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+      for (const [x, a] of [[0, 1], [0.12, 0.72], [0.35, 0.24], [0.65, 0.06], [1, 0]]) g.addColorStop(x, `rgba(255,255,255,${a})`);
+      c.fillStyle = g;
+      c.fillRect(0, 0, 128, 128);
+      soft.hasAlpha = true;
+      soft.update();
+      m = this.glow(color, 0.999);
+      this.materials.set(key, (m = m.clone(key)));
+      m.opacityTexture = soft;
+      m.alphaMode = 1; // light adds up
+      m.disableDepthWrite = true;
+      m.fogEnabled = false;
+    }
+    const mesh = MeshBuilder.CreatePlane("blast", { size: 2 }, this.scene);
+    mesh.billboardMode = Mesh.BILLBOARDMODE_ALL;
+    mesh.position.copyFrom(at);
+    mesh.material = m;
+    mesh.scaling.setAll(0.1);
+    this.add(mesh, 0.4, (p, t) => {
+      p.mesh.scaling.setAll(Math.max(0.1, radius * 1.5 * (1 - (1 - t) ** 3)));
+      p.mesh.visibility = (1 - t) ** 1.5;
     });
   }
 

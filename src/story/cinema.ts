@@ -26,6 +26,8 @@ export interface Star {
   name: string;
   detail: string;
   height: number;
+  /** Half his shoulders. */
+  width: number;
   /** His feet, and which way he looks. */
   at: () => Vector3;
   yaw: () => number;
@@ -44,12 +46,14 @@ export class Cinema {
   private takes: Take[] = [];
   private time = 0;
   private isFresh = false;
+  private readonly near: number;
   private loops = false;
   private readonly bars = document.createElement("div");
   private readonly calm = matchMedia("(prefers-reduced-motion: reduce)");
 
   /** @param isClear nothing solid between these two */
   constructor(private readonly cam: ChaseCamera, private readonly isClear: (a: Vector3, b: Vector3) => boolean) {
+    this.near = cam.camera.minZ;
     const style = document.createElement("style");
     style.textContent = `#cinema{position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden;color:#fff6e4;--bar:max(9vh,34px)}#cinema::before,#cinema::after{content:"";position:absolute;left:0;right:0;height:var(--bar);background:#000;transition:transform .28s}#cinema::before{top:0;transform:translateY(-101%)}#cinema::after{bottom:0;transform:translateY(101%)}
       #cinema.on::before,#cinema.on::after{transform:none}#cinema p{position:absolute;left:clamp(20px,6vw,90px);bottom:calc(var(--bar) + 5vh);margin:0;max-width:min(80vw,760px);opacity:0;transform:translateX(-18px);transition:opacity .22s,transform .3s;text-shadow:0 2px 18px #000c,0 0 3px #000}#cinema.names p{opacity:1;transform:none}
@@ -59,6 +63,7 @@ export class Cinema {
     this.bars.id = "cinema";
     this.bars.setAttribute("aria-live", "polite");
     document.body.append(this.bars);
+    window.addEventListener("pointerdown", (e) => (this.tapped = e.pointerType === "touch" && this.isOn), true);
   }
 
   get isOn(): boolean {
@@ -67,6 +72,21 @@ export class Cinema {
   /** An ending, behind its words. */
   get isTour(): boolean {
     return this.loops;
+  }
+  /** The last blow, slowly. */
+  get isBlow(): boolean {
+    return this.isOn && !this.loops && this.pace > 0;
+  }
+  /** Somebody tapped a screen that has no buttons right now. Ask once. */
+  get isTapped(): boolean {
+    const was = this.tapped;
+    this.tapped = false;
+    return was && this.isOn;
+  }
+  private tapped = false;
+  /** The pause menu needs to be seen, scene or not. */
+  set isHeld(yes: boolean) {
+    document.body.classList.toggle("cinema", this.isOn && !yes);
   }
   get pace(): number {
     return this.takes[0]?.pace ?? 1;
@@ -99,25 +119,29 @@ export class Cinema {
         to: (t) => star.at().add(up(top * (0.2 + 0.55 * ease(t)))),
       },
     ];
+    // And past his shoulder at you: higher up behind a broad back, and not at all from inside a wall
+    const wide = star.width;
+    const behind = (t: number) => star.at().subtract(ahead(star.yaw(), h * (0.95 + 0.15 * t) + wide)).add(side(0.55 + h * 0.16 + wide * 0.9)).add(up(top * 1.06 + wide * 0.5));
+    const isOver = [0, 1].every((t) => this.isClear(behind(t), hero().add(up(1))) && this.isClear(behind(t), star.at().add(up(top * 0.9))));
     this.begin([
       ...walk,
       {
-        seconds: face, pace: 0, show: 1, fov: 0.62, start: () => this.title(star.name, star.detail),
+        seconds: Math.max(face, 0.7 + star.detail.length * 0.035), pace: 0, show: 1, fov: 0.62, start: () => this.title(star.name, star.detail),
         from: (t) => eyes.add(ahead(star.yaw(), near * (1.12 - 0.14 * t))).add(side(-0.42 + 0.16 * t)).add(up(-0.16 * h * 0.5)),
         to: () => eyes.add(side(0.12)).add(up(-0.07 * h)),
       },
-      {
+      ...(isOver ? [{
         seconds: back, pace: 0, show: 1, fov: 0.85, start: () => this.title("", ""),
-        from: (t) => star.at().subtract(ahead(star.yaw(), h * (0.95 + 0.15 * t))).add(side(0.55 + h * 0.16)).add(up(top * 1.06)),
+        from: behind,
         to: () => hero().add(up(1)),
-      },
+      }] : []),
     ]);
     if (star.roar) this.cues.push({ at: far === 0 ? 0.15 : ENTRANCE.roarAt, go: star.roar });
     return true;
   }
 
-  /** The last one goes down: seen from the side, slowly. */
-  finish(at: Vector3, height: number, hero: Vector3): boolean {
+  /** The last one goes down: seen from the side, slowly. @param drop how far below him the floor is */
+  finish(at: Vector3, height: number, hero: Vector3, drop = 0): boolean {
     if (this.isOn && !this.loops) this.stop(); // beaten before he was introduced
     if (!this.isWanted || this.calm.matches || this.isOn) return false;
     const way = at.subtract(hero);
@@ -129,7 +153,13 @@ export class Cinema {
     const spot = (s: number, t: number) => middle.add(ahead(yaw + s * (Math.PI / 2 + FINISH.turn * (t - 0.35)), FINISH.distance + height * 0.35)).add(new Vector3(0, 0.05 + 0.35 * t, 0));
     const s = [first, -first].find((x) => this.isClear(middle, spot(x, 0)) && this.isClear(middle, spot(x, 1)));
     if (!s) return false;
-    this.begin([{ seconds: FINISH.seconds, pace: FINISH.pace, show: FINISH.pace, fov: FINISH.fov, from: (t) => spot(s, t), to: () => middle }]);
+    const { hit, falls, fov } = FINISH;
+    const share = hit.seconds / (hit.seconds + falls.seconds);
+    this.begin([
+      { seconds: hit.seconds, pace: hit.pace, show: hit.pace, fov, from: (t) => spot(s, t * share), to: () => middle },
+      // He goes down, and the camera's eye with him
+      { seconds: falls.seconds, pace: falls.pace, show: falls.pace, fov, from: (t) => spot(s, share + t * (1 - share)), to: (t) => middle.add(new Vector3(0, -0.3 * height * ease(t) - drop * t * t, 0)) },
+    ]);
     return true;
   }
 
@@ -141,6 +171,7 @@ export class Cinema {
     const take = (s: TourShot): Take => ({ seconds: s.seconds, pace: 1, show: 1, fov: s.fov ?? 0.9, from: (t) => mix(v(s.from[0]), v(s.from[1]), t), to: (t) => mix(v(s.to[0]), v(s.to[1]), t) });
     this.begin([...shots.slice(startAt % shots.length), ...shots.slice(0, startAt % shots.length)].map(take));
     this.loops = true;
+    this.cam.camera.minZ = 0.3; // nothing is close, and far things are told apart better
   }
   /** On to the next picture: somebody turned the page. */
   next(): void {
@@ -169,11 +200,12 @@ export class Cinema {
   /** Any button, or the last shot is over. */
   stop(): void {
     if (!this.isOn) return;
-    const isBlow = this.pace > 0 && !this.loops;
+    const { isBlow } = this;
     this.takes = [];
     this.loops = false;
     this.cues = [];
     this.bars.className = "";
+    this.cam.camera.minZ = this.near;
     document.body.classList.remove("cinema");
     this.cam.setShot(null, !isBlow); // after a blow it glides back
   }

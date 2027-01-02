@@ -42,14 +42,14 @@ def cabinets(x,y,n,yaw,rows,seed,z0=.12):
             for r in range(rows):
                 hide=q.random(); o=.5 if hide<.02 and r>2 else .28 if hide<.035 else 0
                 with at(X,0,z0+HD*(r+.5)): drawer(o,('pink','teal','sun',None)[min(3,int(q.random()*4.6))])
-        L=n*W_; grid((-L/2,.0,z0-.12),(L,0,0),(0,0,.12),'dark',3); grid((-L/2,-.01,z0),(L,0,0),(0,0,rows*HD),'steel',3); box((L+.1,1.3,.22),(0,.55,z0+rows*HD+.11),'gloss',cut=.05,step=2)
+        L=n*W_; grid((-L/2,.0,z0-.12),(L,0,0),(0,0,.12),'dark',3); grid((-L/2,.09,z0),(L,0,0),(0,0,rows*HD),'steel',3); box((L+.1,1.3,.22),(0,.55,z0+rows*HD+.11),'gloss',cut=.05,step=2)
         top=z0+rows*HD+.22
         if top<H-.3: grid((-L/2,.1,top),(L,0,0),(0,0,H-top),'concrete',1.6) # the strip under the ceiling
-def plant(x,y,h=1.9,n=13,z=0,pot='gloss'):
+def plant(x,y,h=1.9,n=13,z=0,pot='gloss',into='leaves'):
     q=random.Random(int(x*7+y*3)+5)
     with at(x,y,z):
         lathe([(.22,0),(.30,.05),(.42,.62),(.40,.68),(.34,.64),(.33,.56)],(0,0,0),pot,20); lathe([(0,.56),(.33,.56)],(0,0,0),'soil',16,cap=False)
-        with part('leaves'):
+        with part(into):
             for i in range(n):
                 a=i*2.4+q.random(); l=h*(.6+.5*q.random()); w=.085+.05*q.random(); G=[]
                 for k in range(7): t=k/6; r=.10+l*.42*t**1.5; z_=.55+l*.75*t-l*.28*t**3; ww=w*math.sin(PI*min(1,t*.93+.07)); G.append([(r*math.cos(a)-s*ww*math.sin(a),r*math.sin(a)+s*ww*math.cos(a),z_-(.02 if s==0 else 0)) for s in(-1,0,1)])
@@ -245,7 +245,7 @@ def endings():
     with part('end close'):
         banner('end close')
         for i in range(12):
-            with at(-10+q.random()*20,-6+q.random()*18,0,q.random()*3): box((.7,.5,.42),(0,0,.21),'cardboard',cut=.01); box((.72,.06,.43),(0,0,.212),'tape',cut=0); plant(.15,0,.4,5,.40) if i%2 else mug(.1,.05,.42,'mugpink')
+            with at(-10+q.random()*20,-6+q.random()*18,0,q.random()*3): box((.7,.5,.42),(0,0,.21),'cardboard',cut=.01); box((.72,.06,.43),(0,0,.212),'tape',cut=0); plant(.15,0,.4,5,.40,into='end close') if i%2 else mug(.1,.05,.42,'mugpink')
     with part('end chair'):
         banner('end chair')
         for x,y,yaw in((-22.9,5,PI/2),(22.9,7,-PI/2)):

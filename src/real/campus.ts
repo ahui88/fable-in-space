@@ -26,6 +26,7 @@ export class Campus {
   private office: HeadOffice | null = null;
   private isAsked = false;
   private isOn = false;
+  private aboard = 0;
   private readonly mirror: FloorMirror;
   private parts = new Set<AbstractMesh>();
   private detail: Film["graphics"] | null = null;
@@ -50,7 +51,9 @@ export class Campus {
   update(here: Place | null, hero: Vector3): void {
     const isHere = here?.id === "office";
     if (isHere) this.office = here as HeadOffice;
-    if (isHere || here?.id === "ship") void this.load();
+    // On the ship, the ship comes first
+    this.aboard = here?.id === "ship" ? this.aboard + 1 : 0;
+    if (isHere || this.aboard > 600) void this.load();
     const on = isHere && realLook.on && this.isReady;
     if (on !== this.isOn) this.turn(on, isHere);
     if (!on || !this.built) return;

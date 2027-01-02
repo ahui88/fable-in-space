@@ -236,7 +236,7 @@ export class Sounds {
   /** Both 0..1, from the settings. */
   setLevels(sound: number, music: number): void {
     this.levels = { sound, music };
-    if (this.ctx) this.out.gain.value = sound * 0.62;
+    if (this.ctx) this.out.gain.value = this.isMuted ? 0 : sound * 0.62; // the place you're in, too
     this.music.volume = this.isMuted ? 0 : music;
   }
 
@@ -252,6 +252,8 @@ export class Sounds {
       return; // no audio here: the game just stays silent
     }
     this.out = this.ctx.createGain();
+    // Nobody wants a caper from a tab they left, least of all during a phone call
+    document.addEventListener("visibilitychange", () => void (document.hidden ? this.ctx?.suspend() : this.ctx?.resume())?.catch(() => {}));
     const limiter = this.ctx.createDynamicsCompressor(); // keeps big fights from getting harsh
     this.out.connect(limiter).connect(this.ctx.destination);
     this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);

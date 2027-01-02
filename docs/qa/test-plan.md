@@ -1027,6 +1027,38 @@ Try on a phone:
 - Can you reach PARRY and DODGE in time?
 - Switch to another app and back: paused, nothing stuck?
 
+### The rest of it: Head Office, space, sound, big moments · 2027-01-02 · **pass with notes: 2 high and 6 medium findings open, flights not checked by this pass**
+
+Separate QA pass on the live build, cut short by a restart. Code read in full, then the game stepped frame by frame, with pictures.
+
+**Open findings**
+- High: the picture behind the casino's ending is black. The camera starts inside the parked ship.
+- High: M (mute) doesn't silence the background sound of a place.
+- Medium: robots killed in the air fall over in the air and stay there. (Gravity Well, launches.)
+- Medium: the last blow shows a white shape that never falls. The flash and the "last moment on his feet" are slowed down, too.
+- Medium: The Board's last blow is cut off after a moment by The Chair's entrance.
+- Medium: six bunches of leaves float over the office floor. They belong to one ending only.
+- Medium: skipping a scene makes you let go of W. And a power you press during an entrance goes off afterwards.
+- Medium, not sure: a game saved aboard showed the hero in empty space. The ship's rooms weren't there when the curtain opened.
+- Low: see the QA report. Entrance over the shoulder of Gary and The Chair, no "click to continue" when paused in a scene, skipping on a phone, music in a hidden tab, `?playtest` jump during an ending.
+
+**Checked and fine**
+- Head Office: in through the front, round the desk, through the gate, to the founder's desk. All four people, all three digs. All four endings stand where they should.
+- Saved games load on all four planets, with the right light, music and background sound.
+- Entrances: pause, menus, the settings switch, leaving, being knocked out with the last blow. Nothing stays stuck.
+- Five big fights: no leftovers in memory.
+- The private preview isn't in the live build.
+
+**Not checked**
+- Flights, paying and being towed by this pass. Broken or missing sound files. Music over minutes. Every ending picture from start to finish. A phone, a controller, real speed.
+
+**Playtest questions for Anthony**
+- Beat the last robot of a fight while holding W. Do you keep running, and is the slow moment worth it?
+- Finish a fight with a Gravity Well. Where do the robots land?
+- Board the ship, and press M. Is it really quiet?
+- Is 1.5 seconds enough to read a bounty's text?
+- Does Head Office still feel funny after ten minutes, or only bright?
+
 ## Known issues
 
 - Single-file build is 20.3 MB (was ~7.6), so it takes a few seconds to load. It holds the physics engine and the hero model twice each, about 4.9 MB of waste.

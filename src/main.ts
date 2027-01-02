@@ -557,19 +557,21 @@ async function start(): Promise<void> {
   world.onEntrance = (e, name, detail) => {
     sounds.music.sting("boss");
     if (introduced.has(name)) return;
-    introduced.add(name);
     arriving = { e, waited: 0, go: () => {
       e.facing = Math.atan2(hero.feet.x - e.position.x, hero.feet.z - e.position.z);
       e.holdStill();
-      cinema.entrance({ name, detail, height: e.data.height, at: () => e.position, yaw: () => e.facing, face: () => e.face, roar: () => {
+      if (!cinema.entrance({ name, detail, height: e.data.height, width: e.data.radius, at: () => e.position, yaw: () => e.facing, face: () => e.face, roar: () => {
         e.flourish = 1.1;
         sounds.play("rage", 0.7);
-      } }, () => hero.position);
+      } }, () => hero.position)) return;
+      introduced.add(name);
     } };
   };
   /** About to walk on, as soon as he's dressed. */
   let arriving: { e: Enemy; waited: number; go: () => void } | null = null;
-  world.onLastBlow = (e) => void cinema.finish(e.position, e.data.height, hero.position);
+  world.onLastBlow = (e) => {
+    if (cinema.finish(e.position, e.data.height, hero.position, e.drop)) e.flash(0.01); // slowly, one white frame is plenty
+  };
 
   let alpha = 0;
   let wasPlaying = false;
@@ -609,12 +611,14 @@ async function start(): Promise<void> {
     const isWaiting = isPanelOpen() || (input.started && !input.hasMouse);
     const paused = isWaiting || menus.isTitleOpen;
     cinema.isWanted = settings.bigMoments;
-    if (cinema.isOn && !cinema.isTour && (["jump", "attack", "dodge", "interact", "parry"] as const).some((a) => input.wasPressed(a))) {
+    // Somebody still swinging wants to see his last blow land
+    const skips = cinema.isBlow ? (["jump", "dodge", "interact"] as const) : (["jump", "attack", "dodge", "interact", "parry"] as const);
+    const wasWaiting = cinema.isOn && cinema.pace === 0;
+    if (cinema.isOn && !cinema.isTour && !paused && (skips.some((a) => input.wasPressed(a)) || cinema.isTapped)) {
       cinema.stop();
-      input.releaseAll();
       input.endTick();
     }
-    if (arriving && !paused) {
+    if (arriving && !paused && !cinema.isOn) {
       arriving.waited += step;
       if (arriving.e.isDressed || arriving.waited > 1) {
         const { e, go, waited } = arriving;
@@ -623,6 +627,8 @@ async function start(): Promise<void> {
       }
     }
     cinema.update(paused && !cinema.isTour ? 0 : step);
+    cinema.isHeld = paused && !cinema.isTour;
+    if (wasWaiting && cinema.pace > 0) input.endTick(); // what was pressed during the scene was not meant for the fight
     const pace = cinema.pace;
     if (!paused && pace > 0) alpha = loop.advance(frameSeconds * pace);
     const show = cinema.show;

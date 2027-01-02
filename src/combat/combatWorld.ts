@@ -1232,7 +1232,8 @@ export class CombatWorld {
     this.enemies.splice(i, 1);
     if (this.trick?.has(e)) this.trick.gone(e);
     if (!blow || !realLook.on) return e.dispose();
-    e.collapse(blow);
+    const floor = this.rays.cast(e.center, e.center.add(new Vector3(0, -30, 0)), LAYER.world)?.point.y;
+    e.collapse(blow, Math.max(0, floor === undefined ? e.data.hover * 0.9 : e.position.y - floor - 0.03));
     this.wrecks.push(e);
     while (this.wrecks.length > WRECKS) this.wrecks.shift()?.dispose();
   }

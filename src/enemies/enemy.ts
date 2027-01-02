@@ -257,8 +257,8 @@ export class Enemy {
     return above > -1.2 && above < (heroOnGround ? 2.4 : 1.2);
   }
 
-  flash(): void {
-    this.view.flash();
+  flash(seconds?: number): void {
+    this.view.flash(seconds);
   }
 
   renderInterpolated(alpha: number, dt: number): void {
@@ -287,9 +287,15 @@ export class Enemy {
   /** 0 on his feet, 1 on the floor. */
   fallen = 0;
 
-  /** Beaten: nobody bumps into him anymore, he only falls over. */
-  collapse(blow: Vector3): void {
+  /** How far below him the floor was when he was beaten. */
+  drop = 0;
+  private fallsFor = COLLAPSE.falls;
+
+  /** Beaten: nobody bumps into him anymore, he only falls over. @param drop how far below him the floor is */
+  collapse(blow: Vector3, drop: number): void {
     this.down = 0;
+    this.drop = drop;
+    this.fallsFor = Math.max(COLLAPSE.falls, Math.sqrt(drop / 7)); // from high up it takes longer
     this.blow = blow;
     this.controller.dispose();
   }
@@ -297,12 +303,13 @@ export class Enemy {
   get chest(): Vector3 {
     const h = this.data.height * 0.6;
     const a = this.fallen * (Math.PI / 2);
-    return this.position.add(this.blow.normalizeToNew().scale(Math.sin(a) * h)).addInPlaceFromFloats(0, Math.cos(a) * h + 0.1, 0);
+    return this.position.add(this.blow.normalizeToNew().scale(Math.sin(a) * h)).addInPlaceFromFloats(0, Math.cos(a) * h + 0.1 - this.fallen ** 2 * this.drop, 0);
   }
   /** Every drawn frame after that. @returns false: he's gone */
   fall(dt: number): boolean {
     this.down += dt;
-    const { still, falls, lies, sinks } = COLLAPSE;
+    const { still, lies, sinks } = COLLAPSE;
+    const falls = this.fallsFor;
     const t = this.down - still;
     const drops = this.data.hover > 0;
     const share = Math.min(1, Math.max(0, t / falls));
@@ -313,7 +320,7 @@ export class Enemy {
     const sunk = Math.max(0, t - falls - lies) / sinks;
     const slide = this.blow.scale(Math.min(share, 1) * 0.55);
     const feet = this.position.add(slide);
-    if (drops) feet.y -= Math.min(1, share * share) * this.data.hover * 0.9 - bounce * 2;
+    feet.y -= share * share * this.drop - (drops ? bounce * 2 : 0);
     feet.y -= sunk * (this.data.radius * 2 + 0.25);
     const shiver = (1 - share) * 0.05 * Math.sin(this.down * 61);
     this.view.update(dt * (1 - 0.8 * share), feet, this.facing + shiver, { state: "stagger", attack: null, seconds: 9, windup: 0, raging: false, health: 0, speed: 0, act: null, tumbles: false });

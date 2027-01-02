@@ -238,8 +238,8 @@ export class EnemyView {
     return Vector3.Distance(at, Vector3.Clamp(at, a, b)) < EYE_ROOM;
   }
 
-  flash(): void {
-    this.flashLeft = FLASH_TIME;
+  flash(seconds = FLASH_TIME): void {
+    this.flashLeft = seconds;
   }
 
   update(dt: number, feet: Vector3, facing: number, m: EnemyMood): void {

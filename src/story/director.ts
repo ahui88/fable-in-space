@@ -276,6 +276,7 @@ export class Director {
   jump(to: PlaceId | "boss"): boolean {
     const { hud, input, hero, cam, world, fighter, save } = this.s;
     if (this.isMoving || fighter.isDown) return false;
+    this.cinema?.stop();
     this.afterTalk = this.afterCard = this.heading = this.guest = null;
     this.cards = [];
     this.isCardOpen = this.isOut = this.customsTalk = false;
@@ -382,7 +383,7 @@ export class Director {
 
   /** Waits for the ship's rooms, but not forever. */
   private rooms(ready: Promise<unknown>): Promise<unknown> {
-    return Promise.race([ready, new Promise((done) => setTimeout(done, 15000))]);
+    return Promise.race([ready, new Promise((done) => setTimeout(done, 40000))]);
   }
 
   /** The game goes on aboard: nobody should see the furniture before the ship. */
