@@ -118,6 +118,7 @@ export class Cinema {
 
   /** The last one goes down: seen from the side, slowly. */
   finish(at: Vector3, height: number, hero: Vector3): boolean {
+    if (this.isOn && !this.loops) this.stop(); // beaten before he was introduced
     if (!this.isWanted || this.calm.matches || this.isOn) return false;
     const way = at.subtract(hero);
     const yaw = Math.atan2(way.x, way.z);

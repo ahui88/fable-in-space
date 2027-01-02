@@ -106,7 +106,7 @@ async def main():
         async def setting(name, value):
             """Through the real settings page."""
             await ev("game.menus.openSettings()"); await pg.evaluate("([n, v]) => { const el = document.querySelector(`#settings [data-set=${n}]`); if (el.type === 'checkbox') el.checked = v; else el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }", [name, value]); await pg.evaluate("document.querySelector('#settings [data-do=close]').click()"); await ev("T.run(0.1)")
-        await start("Vera", "miners"); check("a nobody sees the world as it is", await mood() == 0)
+        await start("Vera", "miners"); await ev("(() => { if (!game.day) return; game.day.pace = 0; game.day.hour = 12; game.day.refresh(); T.run(0.2); })()"); check("a nobody sees the world as it is", await mood() == 0)
         a = await seen(); await ev("S().good = -40; T.run(0.1)"); jolt = await mood(); await ev("T.run(9)"); later = await mood(); check("a big sin is felt at once, then it settles slowly", jolt < -0.3 and -0.3 < later < -0.1, [jolt, later])
         await ev("S().good = -100; T.run(27)"); news = await pg.text_content("#story .toasts"); await ev("T.run(45)"); b1 = await seen(); check("a wicked hero sees a heavy, faded world", await mood() == -1 and b1["fog"] > a["fog"] and b1["saturation"] < -10, [a, b1]); await shot("wicked")
         check("he notices", "filthy" in news, news)

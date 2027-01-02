@@ -104,7 +104,9 @@ async def main():
         async def pick(words):
             await ev("T.run(6)"); n = await ev("(w) => D().box.choices.findIndex((c) => c.text.includes(w))", words); await key(f"Digit{n + 1}"); await ev("T.run(0.2)"); return n >= 0
         async def hello(who):
-            await pg.wait_for_function("!D().isBusyTalking && game.input.hasMouse", timeout=30000); await ev("(w) => T.near(w)", who); await key("KeyF"); await ev("T.run(5)")
+            await pg.wait_for_function("!D().isBusyTalking && game.input.hasMouse", timeout=30000); await ev("(w) => T.near(w)", who)
+            if "Pet" in ((await ev("D().usable()?.words")) or ""): await key("KeyF"); await ev("T.run(4)"); await ev("(w) => T.near(w)", who) # the dog was closer
+            await key("KeyF"); await ev("T.run(5)")
         async def private(who):
             await hello(who)
             if await ev("D().box.choices.some((c) => c.text.includes('Got a minute'))"): await pick("Got a minute")
