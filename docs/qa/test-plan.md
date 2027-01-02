@@ -854,6 +854,8 @@ With the mirror it draws fewer triangles than the town, without it fewer than to
 
 **Not tested here:** feel, frame rate, flicker while moving (only still pictures), loading time on a real computer, a real phone, a whole fight played by hand in the Pit, the arch in motion. After a crash of the test machine's graphics process (out of memory) the place came back whole, but robots still had their old bodies ten minutes later; the game wasn't running normally then, so this may be the test.
 
+**After the fixes** (aa0a824): 349 unit tests, and casino, story, ship, work, combat, trick and reset tests in the browser all pass. The full last chapter (`final-test`) passed on 2d67d10, before the fixes, and wasn't run again. Finding 1 was only checked by eye on pictures: how many pixels the red warning covers now hasn't been measured. No second separate QA pass.
+
 **Regression checks:** jump at a pool and at the flower bed · both gate wall signs · a die up close · a robot on the cliff side of the Pit · Continue in the casino.
 
 **Playtest questions for Anthony**
