@@ -96,6 +96,7 @@ import { PAD } from "./config/padData";
 import { WarningSigns } from "./ui/warningSigns";
 import { TEXT_SIZE_STYLE } from "./ui/textSize";
 import { SpeedLog } from "./core/speedLog";
+import { IS_PREVIEW } from "./core/preview";
 import { PreviewPanel } from "./real/panel";
 import { trial } from "./real/trial";
 import { loadRobots } from "./real/robots";
@@ -151,7 +152,7 @@ async function start(): Promise<void> {
     }
     ground.height = here && realLook.on ? townHeight : () => 0;
   };
-  const panel = day && new PreviewPanel(day, () => sendRobots(), () => {
+  const panel = !IS_PREVIEW || !day ? null : new PreviewPanel(day, () => sendRobots(), () => {
     if (!flight?.isOn && !isPanelOpen() && input.hasMouse) director?.tryBounty();
   }, () => {
     // The next thing they think of you: a nobody, loved, feared
@@ -661,7 +662,6 @@ async function start(): Promise<void> {
     showHouses(isWaiting ? 0 : step);
     casino?.update(isWaiting ? 0 : step, places && !places.isAsleep ? places.here : null, center, world.isFighting);
     if (places?.here.id === "ship") flight?.prepare();
-    if (director) [director.isIndoors, director.cinema] = [indoors, cinema];
     campus?.update(places && !places.isAsleep ? places.here : null, center);
     if (day) town?.update(isWaiting ? 0 : step, {
       isHere: places?.here.id === "overtime" && !places.isAsleep, isTalking: director?.isBusyTalking ?? false, hour: day.hour,
@@ -849,15 +849,18 @@ async function start(): Promise<void> {
         storyHud.setFlying(false);
         hud.setHidden(false);
       } }, story);
+    [director.isIndoors, director.cinema] = [indoors, cinema];
+    cinema.isWanted = settings.bigMoments;
     if (story.aboard) director.wakeAboard();
     else setTimeout(() => void prefetchShip(story.fleet.condition), 6000);
-    // Only in the private preview: every blaster and both powers, to try them. Take this out before it goes live.
-    for (const id of GUN_IDS) {
-      fighter.arsenal.add(id);
-      void guns.load(id);
+    if (IS_PREVIEW) { // every blaster and both powers, to try them
+      for (const id of GUN_IDS) {
+        fighter.arsenal.add(id);
+        void guns.load(id);
+      }
+      while (fighter.arsenal.held !== FIRST_GUN) fighter.arsenal.turn(1);
+      fighter.upgrades.gifts.add("delegation");
     }
-    while (fighter.arsenal.held !== FIRST_GUN) fighter.arsenal.turn(1);
-    fighter.upgrades.gifts.add("delegation");
     begin();
     showBody();
     if (isNew) director.intro();

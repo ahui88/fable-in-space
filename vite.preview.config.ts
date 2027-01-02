@@ -17,6 +17,7 @@ const dataAsText: Plugin = {
 };
 export default defineConfig({
   base: "./",
+  define: { "import.meta.env.VITE_PREVIEW": JSON.stringify("yes") },
   plugins: [dataAsText],
   optimizeDeps: { exclude: ["@babylonjs/havok"] },
   build: {

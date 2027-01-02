@@ -228,7 +228,7 @@ def board():
         with at(x,y,0,-r): rbox((.78,.74,.18),(0,0,.52),'sofa2',.08); rbox((.76,.18,1.0),(0,.38,1.08),'sofa2',.08,(-.12,0,0)); cyl(.04,.34,(0,0,.28),'chrome',n=10); [box((.36,.05,.045),(.2*math.cos(i*TAU/5),.2*math.sin(i*TAU/5),.07),'chrome',(0,0,i*TAU/5),cut=.01) for i in range(5)]
     for i in range(7): z=.5+i*.45; rbox((.1,.6,z),(-17.95,30+i,1.3+z/2),('teal','pink','sun')[i%3],.045)
     with at(-17.9,33,0,PI/2): rbox((2.5,.05,.6),(0,.02,5.4),'pink',.02); pic('profits',2.4,.5,(0,-.01,5.4),glow=1)
-    for s in(-1,1): rbox((1.5,1.5,H),(s*19.0,47.8,H/2),'white',.1); rbox((1.3,1.3,H),(s*19.3,22.6,H/2),'white',.1)
+    for s in(-1,1): rbox((1.5,1.5,H),(s*19.0,47.8,H/2),'white',.1); rbox((1.3,1.3,H),(s*19.3,23.05,H/2),'white',.1)
     for i,(r,c) in enumerate(((6.6,'smile'),(5.0,'lampwhite'),(3.4,'smile'))):
         z=H-1.0-.55*i
         with part('lit'): ring(r,.10,(0,34.5,z),c,72,8)

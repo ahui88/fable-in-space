@@ -54,6 +54,7 @@ export class Music {
     this.synth.volume = this.level;
     void this.fetch("fight"); // that one can't be late
     for (const s of ["won", "boss", "down"] as const) void this.fetchSting(s);
+    this.change(); // whatever was wanted before there was any sound
   }
 
   /** 0..1 */

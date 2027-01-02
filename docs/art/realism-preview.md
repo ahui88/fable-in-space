@@ -173,7 +173,7 @@ Of three looks Anthony picked **"C: Happy campus"**. White, glossy and pastel, w
 
 - **Same plan, same walls:** `src/world/headOffice.ts` still says where things are. The lifelike look (`src/real/campus.ts`, numbers in `src/config/campusData.ts`) lays itself over it.
 - **What's there:** hedges instead of cabinets around the parking lot, other towers (smiling), a glass front, 25 ceiling lamps the size of rooms, 900 white drawers, tubes with mail under way, Happiness Research, a boardroom with smiles woven into the carpet. The founder's chair, the bought view and all four endings have their own things.
-- **Made in** `scripts/campus/` with the casino's tools: `PLACE=$PWD python3 layers.py`, `python3 ../casino/light.py 34` (half an hour), `python3 ../casino/pack.py`.
+- **Made in** `scripts/campus/` with the casino's tools: `PLACE=$PWD python3 layers.py`, `python3 ../casino/light.py 34` (half an hour), `python3 retouch.py`, `python3 ../casino/pack.py`.
 - **The mirror floor** is shared with the casino now (`src/real/floorMirror.ts`). Key L works in both.
 - **Test:** `scripts/campus-test.py`.
 

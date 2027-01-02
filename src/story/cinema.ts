@@ -82,22 +82,25 @@ export class Cinema {
     const [feet, face, back] = ENTRANCE.shots;
     const side = (d: number) => ahead(star.yaw() + Math.PI / 2, d);
     const up = (y: number) => new Vector3(0, y, 0);
-    const room = (d: number) => {
-      // A wall right in front of him: move closer
-      const eye = star.at().add(up(h * 0.6));
-      for (let k = 1; k > 0.45; k -= 0.12) if (this.isClear(eye, eye.add(ahead(star.yaw(), d * k)))) return d * k;
-      return d * 0.45;
+    /** How far in front of him the camera can stand, at this height, and still see him. 0: nowhere. */
+    const room = (d: number, y: number, x: number) => {
+      const chest = star.at().add(up(h * 0.6));
+      for (let k = 1; k > 0.5; k -= 0.1) if (this.isClear(chest, star.at().add(ahead(star.yaw(), d * k)).add(side(x)).add(up(y)))) return d * k;
+      return 0;
     };
-    const [far, near] = [room(h * 1.75), room(h * 0.62 + 0.45)];
+    const [far, near] = [room(h * 1.75, 0.3, 0.6), room(h * 0.62 + 0.45, h * 0.8, -0.42) || h * 0.5];
     // His face nods and sways. The camera doesn't
     const eyes = star.face();
     const top = eyes.y - star.at().y;
-    this.begin([
+    const walk: Take[] = far === 0 ? [] : [
       {
         seconds: feet, pace: 0, show: 1, fov: 0.85,
         from: (t) => star.at().add(ahead(star.yaw(), far)).add(side(0.6 - 0.6 * t)).add(up(0.3 + 0.25 * t)),
         to: (t) => star.at().add(up(top * (0.2 + 0.55 * ease(t)))),
       },
+    ];
+    this.begin([
+      ...walk,
       {
         seconds: face, pace: 0, show: 1, fov: 0.62, start: () => this.title(star.name, star.detail),
         from: (t) => eyes.add(ahead(star.yaw(), near * (1.12 - 0.14 * t))).add(side(-0.42 + 0.16 * t)).add(up(-0.16 * h * 0.5)),
@@ -109,7 +112,7 @@ export class Cinema {
         to: () => hero().add(up(1)),
       },
     ]);
-    if (star.roar) this.cues.push({ at: ENTRANCE.roarAt, go: star.roar });
+    if (star.roar) this.cues.push({ at: far === 0 ? 0.15 : ENTRANCE.roarAt, go: star.roar });
     return true;
   }
 
