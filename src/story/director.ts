@@ -767,7 +767,7 @@ export class Director {
       hero.lookYaw = Math.atan2(p.at.x - hero.feet.x, p.at.z - hero.feet.z);
     }
     input.listen((code) => this.box.key(code, input.bindings.codes("interact")));
-    this.box.open(new Conversation(line, this.story), isTouch() ? "tap to go on" : `${input.bindings.label("interact")} or click`);
+    this.box.open(new Conversation(line, this.story), isTouch() ? "tap to go on" : input.isPad ? input.bindings.label("jump") : `${input.bindings.label("interact")} or click`);
   }
 
   /** The hero looks at whoever he talks to, or glances at someone close. */
@@ -1548,7 +1548,7 @@ export class Director {
     this.showCards(INTRO.map((text) => ["", text] as [string, string]), () => {
       const { input, isTouch, hud } = this.s;
       const b = input.bindings;
-      hud.hint(isTouch() ? "Left thumb to walk, right thumb to look around. Follow the orange marker" : `${b.label("moveForward")} ${b.label("moveLeft")} ${b.label("moveBack")} ${b.label("moveRight")} to walk, mouse to look, ${b.label("sprint")} to run. Follow the orange marker`, 12);
+      hud.hint(input.isPad ? `Left stick to walk, right stick to look, ${b.label("sprint")} to run. Follow the orange marker` : isTouch() ? "Left thumb to walk, right thumb to look around. Follow the orange marker" : `${b.label("moveForward")} ${b.label("moveLeft")} ${b.label("moveBack")} ${b.label("moveRight")} to walk, mouse to look, ${b.label("sprint")} to run. Follow the orange marker`, 12);
     });
   }
 
@@ -1564,7 +1564,7 @@ export class Director {
       input.listen(null);
       then();
     };
-    hud.card(page[0], page[1], isTouch() ? "Tap to go on" : "Click or press any key");
+    hud.card(page[0], page[1], isTouch() ? "Tap to go on" : this.s.input.isPad ? "Press a button" : "Click or press any key");
     input.listen(() => this.nextCard());
   }
   private afterCard: (() => void) | null = null;

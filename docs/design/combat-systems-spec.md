@@ -420,6 +420,19 @@ Numbers: `src/config/townReactionData.ts`. Rules: `src/people/nerves.ts` (passer
 - [ ] The sign shows the right time, and never stands in your way
 - [ ] Still smooth with five people running
 
+## Controller and comfort · *built 2027-01-01, awaiting playtest* (Anthony: all four parts, mode: Just build it)
+
+**Buttons** (Xbox names; a PlayStation controller sees its own): left stick walks, right stick looks, **A** jump, **B** dodge, **X** or **RT** blade, **LT** aim (then RT fires), **LB** parry, **RB** Gravity Well, **D-pad down** Delegation, **D-pad left/right** blaster, **Y** talk/use, **L3** sprint until you stop, **R3** turn to the nearest robot, **D-pad up** nod (held: pick one of four gestures), **View** upgrades (LB/RB: jobs, your hero), **Menu** pause. In space LB is the boost.
+
+- The first press only switches over. A key or click switches back, and every hint changes along. Unplugged while playing: the game pauses.
+- A thumb gets the same help as a finger on a phone: aiming starts at a robot near the crosshair, and turning slows down on one. Mouse and keys are unchanged.
+- Vibration follows the sounds (`RUMBLE` in `config/padData.ts`): whatever you hear hit, you feel.
+- Buttons can't be changed yet. Keys still can.
+
+**Settings:** text size 80 to 160%, camera shake, vibration, and **signs over attacks**: round with the parry button = parry, pointed with the dodge button = get away. They grow while the robot winds up. For anyone who can't tell red from purple; off by default.
+
+**Speed report** (Settings): average, slowest 1 in 100 and visible hitches for every place you've been, with the graphics card. Made to be copied and sent.
+
 ## Hit feedback & sounds (#10) · *built 2026-12-23, awaiting playtest*
 
 | Hit | Freeze | Shake (0-1) | Extra |

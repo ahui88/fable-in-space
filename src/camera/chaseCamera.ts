@@ -60,6 +60,8 @@ export class ChaseCamera {
   /** 1 = as designed. The player's own choice, from the settings. */
   lookSpeed = 1;
   invertY = false;
+  /** 0..1, from the settings. */
+  shakiness = 1;
 
   constructor(private readonly scene: Scene) {
     this.rays = new WorldRays(scene);
@@ -181,7 +183,7 @@ export class ChaseCamera {
     this.shake = Math.max(0, this.shake - TUNING.camera.shakeFade * dt);
     this.shakeTime += dt;
     // Squared, so small shakes stay subtle; two sine waves that never quite line up look random.
-    const s = this.calm.matches ? 0 : this.shake * this.shake * TUNING.camera.shakeAngle;
+    const s = this.calm.matches ? 0 : this.shake * this.shake * TUNING.camera.shakeAngle * this.shakiness;
     const wobbleX = Math.sin(this.shakeTime * 71) * s;
     const wobbleY = Math.sin(this.shakeTime * 89 + 1) * s;
     this.camera.setTarget(desiredPos.add(direction(this.yaw + wobbleX, this.pitch + wobbleY)));

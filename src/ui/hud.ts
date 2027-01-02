@@ -49,8 +49,10 @@ export class Hud {
   private debugVisible = true;
   private isTouch = false;
   private isStory = false;
+  private isPad = false;
   private powerKey = "Q";
   private secondKey = "V";
+  private backKey = "B";
   private ready = false;
   private numbers: DamageNumber[] = [];
   private gunTimer = 0;
@@ -169,6 +171,8 @@ export class Hud {
 
   /** Every hint on the screen names the player's own keys. */
   setKeys(b: Bindings): void {
+    this.isPad = b.pad !== null;
+    this.backKey = b.label("dodge");
     const move = (["moveForward", "moveLeft", "moveBack", "moveRight"] as const).map((a) => b.label(a)).join("");
     const rows: [string, string][] = [
       [move, "move"], [b.label("sprint"), "sprint"], [b.label("jump"), "jump"], [b.label("dodge"), "dodge"], [b.label("parry"), "parry (red eyes: yes, purple: dodge!)"],
@@ -179,7 +183,7 @@ export class Hud {
     ];
     this.$(".help").textContent = rows.map(([key, what]) => key.padEnd(13) + what).join("\n");
     this.powerKey = b.label("power1");
-    this.secondKey = b.label("power2");
+    this.secondKey = b.label("power2").replace("D-pad ", "");
     this.text(".placing", `${b.label("attack")}: cast  ·  ${b.label("power1")}: put away`);
     this.text(".spend", `Press ${b.label("upgrades")} to upgrade`);
   }
@@ -212,7 +216,7 @@ export class Hud {
   }
 
   setPlaying(playing: boolean, started: boolean): void {
-    if (started) this.$(".prompt").innerHTML = `<div>Paused · ${this.isTouch ? "tap" : "click"} to continue</div>`;
+    if (started) this.$(".prompt").innerHTML = `<div>Paused · ${this.isTouch ? "tap" : this.isPad ? this.backKey : "click"} to continue</div>`;
     this.$(".prompt").style.display = playing ? "none" : "flex";
   }
 

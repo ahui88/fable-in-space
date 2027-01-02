@@ -59,6 +59,8 @@ export const ACTIONS = Object.keys(DEFAULT_KEYS) as Action[];
 const RESERVED = new Set(["Escape", "F5", "F11", "F12", "MetaLeft", "MetaRight", "OSLeft", "OSRight"]);
 
 export class Bindings {
+  /** A controller is in use: these are its names for everything. Null: keys and mouse. */
+  pad: Record<Action, string> | null = null;
   private keys = new Map<Action, string[]>();
 
   constructor(saved: unknown = null) {
@@ -99,6 +101,7 @@ export class Bindings {
 
   /** The key's name for hints: "F", "Left Alt", "Left click". */
   label(action: Action): string {
+    if (this.pad) return this.pad[action];
     const code = this.codes(action)[0];
     return code ? keyLabel(code) : "(no key)";
   }
@@ -130,7 +133,7 @@ export class Bindings {
 }
 
 /** "R or the wheel", or just the wheel for someone who uses R for something else. */
-export const gunKeys = (b: Bindings): string => (b.codes("nextGun").length ? `${b.label("nextGun")} or the wheel` : "The mouse wheel");
+export const gunKeys = (b: Bindings): string => b.pad ? b.pad.nextGun : (b.codes("nextGun").length ? `${b.label("nextGun")} or the wheel` : "The mouse wheel");
 
 const NAMES: Record<string, string> = {
   Mouse0: "Left click", Mouse1: "Middle click", Mouse2: "Right click", Mouse3: "Mouse 4", Mouse4: "Mouse 5",

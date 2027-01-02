@@ -19,6 +19,14 @@ export class Settings {
   /** Good and evil change how the world looks. */
   moralView = true;
   graphics: GraphicsChoice = "auto";
+  /** 1 = as designed. */
+  textSize = 1;
+  /** 0 = the camera never shakes. */
+  shake = 1;
+  /** 0 = the controller never shakes. */
+  rumble = 1;
+  /** A sign over every robot that is about to hit, so nobody has to tell red from purple. */
+  warningSigns = false;
   bindings: Bindings;
 
   constructor(saved: unknown = readNote(NOTE)) {
@@ -27,6 +35,10 @@ export class Settings {
     this.lookSpeed = number("lookSpeed", 1, 0.2, 3);
     this.sound = number("sound", 0.8, 0, 1);
     this.music = number("music", 0.6, 0, 1);
+    this.textSize = number("textSize", 1, 0.8, 1.6);
+    this.shake = number("shake", 1, 0, 1);
+    this.rumble = number("rumble", 1, 0, 1);
+    this.warningSigns = s.warningSigns === true;
     this.invertY = s.invertY === true;
     this.moralView = s.moralView !== false;
     if (s.graphics === "full" || s.graphics === "light") this.graphics = s.graphics;
@@ -34,7 +46,7 @@ export class Settings {
   }
 
   save(): boolean {
-    const { lookSpeed, invertY, sound, music, moralView, graphics, bindings } = this;
-    return writeNote(NOTE, { lookSpeed, invertY, sound, music, moralView, graphics, keys: bindings.toJSON() });
+    const { lookSpeed, invertY, sound, music, moralView, graphics, textSize, shake, rumble, warningSigns, bindings } = this;
+    return writeNote(NOTE, { lookSpeed, invertY, sound, music, moralView, graphics, textSize, shake, rumble, warningSigns, keys: bindings.toJSON() });
   }
 }

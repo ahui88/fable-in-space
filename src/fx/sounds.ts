@@ -209,6 +209,9 @@ export class Sounds {
   private noise!: AudioBuffer;
   private lastPlayed = new Map<SoundName, number>();
 
+  /** Whoever wants to know: a controller shakes along. */
+  onPlay: (name: SoundName, near: number) => void = () => {};
+
   get muted(): boolean {
     return this.isMuted;
   }
@@ -248,6 +251,7 @@ export class Sounds {
 
   /** @param near 0 to 1: how loud, for something far away */
   play(name: SoundName, near = 1): void {
+    this.onPlay(name, near);
     if (!this.ctx || this.isMuted || this.ctx.state !== "running") return;
     const now = this.ctx.currentTime;
     if (now - (this.lastPlayed.get(name) ?? -1) < 0.03) return; // two at once is just louder

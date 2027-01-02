@@ -87,6 +87,11 @@ import { OPEN_HOUSES, toTown, turnOf } from "./config/townData";
 import { House, type Lit } from "./world/house";
 import { buildTownGround, townHeight } from "./real/townGround";
 import { standingOf, Town } from "./real/town";
+import { PadControls } from "./ui/padControls";
+import { PAD } from "./config/padData";
+import { WarningSigns } from "./ui/warningSigns";
+import { TEXT_SIZE_STYLE } from "./ui/textSize";
+import { SpeedLog } from "./core/speedLog";
 import { PreviewPanel } from "./real/panel";
 import { trial } from "./real/trial";
 import { loadRobots } from "./real/robots";
@@ -97,6 +102,7 @@ import { buildTestLevel } from "./world/testLevel";
 const SAVE_EVERY = 20;
 
 async function start(): Promise<void> {
+  let loadSeconds = 0;
   const isRange = new URLSearchParams(location.search).has("range");
   if (isPlaytest()) useTestSave();
   const canvas = document.getElementById("game") as HTMLCanvasElement;
@@ -384,6 +390,8 @@ async function start(): Promise<void> {
   const applySettings = () => {
     cam.lookSpeed = settings.lookSpeed;
     cam.invertY = settings.invertY;
+    cam.shakiness = settings.shake;
+    document.documentElement.style.setProperty("--text", String(settings.textSize));
     sounds.setLevels(settings.sound, settings.music);
     hud.setKeys(settings.bindings);
     viewpoint.on = settings.moralView;
@@ -419,6 +427,35 @@ async function start(): Promise<void> {
     storyHud.setTouch(on);
     quality.setTouch(on);
     applySettings();
+  };
+  // ── A game controller: same actions, and every hint names its buttons ────
+  document.head.append(Object.assign(document.createElement("style"), { textContent: TEXT_SIZE_STYLE }));
+  const PAGES = ["work", "upgrades", "mirror"] as const;
+  const pageNow = () => PAGES.findIndex((p) => (p === "work" ? book : p === "upgrades" ? menu : mirror).isOpen);
+  const pad = new PadControls(input, settings, {
+    switched: () => {
+      applySettings();
+      refreshPrompt();
+    },
+    resume: () => begin(),
+    paused: () => refreshPrompt(),
+    page: (by) => {
+      const pages = PAGES.filter((p) => p !== "work" || director);
+      setPanel(pages[(pages.indexOf(PAGES[pageNow()]) + by + pages.length) % pages.length]);
+    },
+    snap: () => {
+      const target = world.aimHelp(PAD.snap.range, PAD.snap.angle);
+      if (target) cam.turnTo(target, PAD.snap.seconds);
+    },
+  });
+  sounds.onPlay = (name, near) => pad.feel(name, near);
+  const signs = new WarningSigns();
+  const speed = new SpeedLog();
+  menus.speedReport = () => {
+    const gl = engine.getGlInfo();
+    const rows = speed.report().map((r) => `${r.place.padEnd(14)}${r.graphics.padEnd(9)}${`${r.average.toFixed(0)} fps`.padStart(8)}${`${r.low.toFixed(0)} fps`.padStart(14)}${String(r.hitches).padStart(10)}${`${(r.seconds / 60).toFixed(1)} min`.padStart(11)}`);
+    return [`Fable in Space, speed report`, `Graphics card: ${gl.renderer}`, `Picture: ${engine.getRenderWidth()} x ${engine.getRenderHeight()} (window ${innerWidth} x ${innerHeight}, x${devicePixelRatio})`, `Setting: ${settings.graphics}, now ${quality.graphics}`, `Loaded in ${loadSeconds.toFixed(0)} s`, "",
+      `${"Place".padEnd(14)}${"Graphics".padEnd(9)}${"average".padStart(8)}${"slowest 1%".padStart(14)}${"hitches".padStart(10)}${"played".padStart(11)}`, ...(rows.length ? rows : ["Nothing measured yet. Play a little first."])].join("\n");
   };
   if (places) hud.setStory();
   setTouch(wantsTouch());
@@ -513,16 +550,18 @@ async function start(): Promise<void> {
   scene.onBeforeRenderObservable.add(() => {
     const frameSeconds = engine.getDeltaTime() / 1000;
     const step = Math.min(frameSeconds, 1 / 20);
+    pad.update(frameSeconds, { isFlying: flight?.isOn ?? false, hasPages: pageNow() >= 0 });
     if (flight?.isOn) return flyFrame(frameSeconds, step);
 
     // Input and camera look are per-frame, so the mouse always feels instant.
     const { snap, onEnemy } = TUNING.touch;
     const arms = input.wasPressed("power1") && !fighter.isPlacing && fighter.cooldowns.isReady(GRAVITY_WELL_NAME);
-    if (input.isTouch && (input.wasPressed("aim") || arms)) {
+    const isLoose = input.isTouch || input.isPad; // a thumb is no mouse: it gets a little help
+    if (isLoose && (input.wasPressed("aim") || arms)) {
       const target = world.aimHelp(arms ? GRAVITY_WELL.castRange + Vector3.Distance(cam.camera.position, hero.position) : snap.range, snap.angle);
       if (target) cam.turnTo(target, snap.seconds);
     }
-    const nearEnemy = input.isTouch && world.aim(hero.feet).enemy !== null;
+    const nearEnemy = isLoose && world.aim(hero.feet).enemy !== null;
     cam.handleInput(input, step, nearEnemy ? onEnemy : 1);
     if (input.wasPressed("toggleDebug")) hud.toggleDebug();
     if (input.wasPressed("upgrades")) setPanel(menu.isOpen ? null : "upgrades");
@@ -540,7 +579,10 @@ async function start(): Promise<void> {
     const isWaiting = isPanelOpen() || (input.started && !input.hasMouse);
     const paused = isWaiting || menus.isTitleOpen;
     if (!paused) alpha = loop.advance(frameSeconds);
-    if (input.started && !paused) quality.frame(frameSeconds);
+    if (input.started && !paused) {
+      quality.frame(frameSeconds);
+      speed.frame(places?.here.id ?? "range", frameSeconds, quality.graphics);
+    }
     if (input.isTouch) {
       if (wasPlaying !== input.hasMouse) refreshPrompt(); // e.g. back from a phone call
     }
@@ -599,6 +641,7 @@ async function start(): Promise<void> {
     hud.setCrosshair(hero.isAiming, hero.isAiming && world.aim(hero.feet).enemy !== null);
     scene.updateTransformMatrix(true); // the camera just moved: numbers must use its new view
     hud.updateNumbers(frameSeconds, toScreen);
+    signs.update(settings.warningSigns && !isPanelOpen(), world.enemies, settings.bindings, toScreen);
     if (director) {
       const { info } = director;
       storyHud.update({ ...info, hidden: info.hidden || isPanelOpen() }, isWaiting ? 0 : step, toScreen);
@@ -650,7 +693,10 @@ async function start(): Promise<void> {
     input.consumeWheel(); // there's no other blaster out here
     if (!flight?.isOn) return;
     seeWorld(paused ? 0 : step);
-    if (!paused) quality.frame(frameSeconds);
+    if (!paused) {
+      quality.frame(frameSeconds);
+      speed.frame("space", frameSeconds, quality.graphics);
+    }
     if (input.isTouch) {
       if (wasPlaying !== input.hasMouse) refreshPrompt();
       const left = flight.fight?.ship.trashWait ?? 0;
@@ -799,8 +845,10 @@ async function start(): Promise<void> {
     hud.setReady();
   }
 
+  loadSeconds = performance.now() / 1000;
+
   // Handy for poking at things from the browser console: `game.hero`, `game.scene`, ...
-  const game: Record<string, unknown> = { casino, day, houses, town, passersby: town?.passersby, viewpoint, film, brush, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director, playtest };
+  const game: Record<string, unknown> = { casino, day, houses, town, passersby: town?.passersby, viewpoint, film, brush, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director, playtest, pad, speed };
   (window as unknown as { game: unknown }).game = game;
 
   engine.runRenderLoop(() => scene.render());
