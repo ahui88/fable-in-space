@@ -104,7 +104,7 @@ async def main():
         async def pick(words):
             await ev("T.run(6)"); n = await ev("(w) => D().box.choices.findIndex((c) => c.text.includes(w))", words); await key(f"Digit{n + 1}"); await ev("T.run(0.2)"); return n >= 0
         async def hello(who):
-            await pg.wait_for_function("!D().isMoving && !D().isBusyTalking && game.input.hasMouse && !document.querySelector('#story .curtain.on, #story .curtain.show')", timeout=30000); await ev("(w) => T.near(w)", who)
+            await pg.wait_for_function("!D().isMoving && !D().isBusyTalking && game.input.hasMouse && !document.querySelector('#story .curtain.on, #story .curtain.show')", timeout=30000); await pg.wait_for_timeout(300); await ev("(w) => T.near(w)", who) # nobody presses a key in the same blink as the curtain opens
             if "Pet" in ((await ev("D().usable()?.words")) or ""): await key("KeyF"); await ev("T.run(4)"); await ev("(w) => T.near(w)", who) # the dog was closer
             await key("KeyF"); await ev("T.run(5)")
         async def private(who):
@@ -170,7 +170,11 @@ async def main():
         check("a statue the moment you've earned it, and you can improve it", none and ok and await ev("S().scribbled.has('overtime') && D().statue.figure.root.isEnabled()"))
         await ev("S().renown = 100; S().deed('gaveToMiners')"); await ev("T.run(0.5)"); news = await pg.text_content("#story .toasts"); check("fame changes the billboards", "getting famous" in news, news)
         counts = "[game.scene.skeletons.length, game.scene.textures.length, game.scene.materials.length, game.scene.meshes.length, D().s.places.lighting.shadows.getShadowMap().renderList.length]"
-        a = await ev(counts); await ev("for (let i = 0; i < 10; i++) { S().scribbled[i % 2 ? 'add' : 'delete']('overtime'); D().dressPlace(); }"); b2 = await ev(counts); check("statues don't pile up", all(y - x <= 1 for x, y in zip(a, b2)), [a, b2])
+        for _ in range(3): # other things may still be arriving: a pile grows every time
+            a = await ev(counts); await ev("for (let i = 0; i < 10; i++) { S().scribbled[i % 2 ? 'add' : 'delete']('overtime'); D().dressPlace(); }"); b2 = await ev(counts);
+            if all(y - x <= 1 for x, y in zip(a, b2)): break
+            await pg.wait_for_timeout(3000)
+        check("statues don't pile up", all(y - x <= 1 for x, y in zip(a, b2)), [a, b2])
         check("no page errors", not errors, errors[:5])
         await b.close()
     print(f"{failures} failed" if failures else "all passed")

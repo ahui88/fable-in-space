@@ -4,13 +4,18 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
-## 2027-01-01, night — The rest of it (lifelike version only)
+## 2027-01-01, night — The rest of it, and the lifelike version goes live
 
 **Built** (Anthony: "Finish building out the rest of the game"; all four parts; options first for the big choices; mode: Just build it)
 - A game controller works everywhere: playing, flying, menus. Vibration, bigger text, signs over attacks for whoever can't tell the eye colors apart, and a speed report to paste into the chat.
 - Head Office as a happy campus (he picked C), real space (he picked 1), a bronze statue, painted billboards, proper landing gear.
 - Caper, a big-band score for every place (he picked B), a second batch of effects, and background sound for every place.
 - Entrances for bosses, a slow last blow, robots that fall over, endings with a view.
+- Everything lifelike since 2026-12-27 moves from the private preview to the real game (Anthony: "Yes, once all tests pass"). The preview keeps its panel, its keys and its gifts; the real game has none of them.
+
+**Fixed after the QA pass** (a separate agent, as always)
+- The casino's ending was filmed from inside the parked ship. Mute didn't silence the places. Robots beaten in the air stayed up there. The last blow was so slow that nobody saw the fall, and a flash covered the rest. Six plants without pots floated in Head Office.
+- Explosions are light now instead of a yellow ball, and sparks are streaks.
 
 **Learned (concepts)**
 - *Layers instead of songs.* The rhythm, the brass and the solo are separate recordings of the same bars, all started at the same moment. Turning one up changes the music without ever missing a beat. Like a stacked chart where you show or hide a series: the axis never moves.

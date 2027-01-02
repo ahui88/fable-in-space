@@ -67,6 +67,7 @@ async def main():
             await ev("(who) => { game.fighter.isUnhurtable = true; T.begin(who); T.tick(1); }", who)
             full = await ev("T.health"); rounds = []
             for _ in range(9):
+                await ev("T.foes.length === 0 && T.tick(2)") # the last blow goes slowly
                 if await ev("T.won"): break
                 n = await ev(OPEN[who]); dealt = await ev("T.beat(7)"); rounds.append([n, round(dealt)])
                 if n == 0 and dealt == 0: break
