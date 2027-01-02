@@ -17,10 +17,11 @@ import { unpack } from "../core/packed";
 import { afterReset, kindFor, showStack, smallTexture, squeeze, TURN, type Packed } from "../look/squeeze/squeeze";
 
 /** Every planet has its own stack of pictures. */
-export type BuiltSet = "town" | "casino";
+export type BuiltSet = "town" | "casino" | "campus";
 const FILES: Record<BuiltSet, Record<string, string>> = {
   town: import.meta.glob(["../assets/town/*.webp", "../assets/town/*.bin"], { eager: true, query: "?url", import: "default" }) as Record<string, string>,
   casino: import.meta.glob(["../assets/casino/*.webp", "../assets/casino/*.bin"], { eager: true, query: "?url", import: "default" }) as Record<string, string>,
+  campus: import.meta.glob(["../assets/campus/*.webp", "../assets/campus/*.bin"], { eager: true, query: "?url", import: "default" }) as Record<string, string>,
 };
 const url = (set: BuiltSet, name: string): string | undefined => FILES[set][`../assets/${set}/${name}`];
 

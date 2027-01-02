@@ -89,6 +89,8 @@ export class Lighting {
   readonly glow: GlowLayer;
   private sky: HemisphericLight;
   readonly sun: DirectionalLight;
+  /** How strong the sun is here, before anything else changes it. */
+  sunSet = 0;
   private air: Air | null = null;
   private view: View = viewAt(0);
   private seen: Seen[] = [];
@@ -142,7 +144,7 @@ export class Lighting {
     this.sky.intensity = a.sky.strength * SKY;
     this.sky.diffuse = new Color3(...a.sky.color);
     this.sky.groundColor = new Color3(...a.sky.ground);
-    this.sun.intensity = a.sun.strength * SUN;
+    this.sun.intensity = this.sunSet = a.sun.strength * SUN;
     this.sun.diffuse = new Color3(...a.sun.color);
     this.sun.direction = new Vector3(...a.sun.direction).normalize();
     this.reflect(a);

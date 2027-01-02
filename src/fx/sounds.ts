@@ -1,12 +1,15 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// SOUNDS (issue #10) — made from scratch by the browser, no audio files.
+// SOUNDS (issue #10). Recorded effects from soundSheet.ts. Until they're here, or where one is
+// missing, the browser makes its own from scratch:
 //
 // Two ingredients: a tone that slides from one pitch to another, and a burst of
 // filtered noise. A short, falling mix of both makes a surprisingly good hit.
 // Music works the same way, see music.ts.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { AMBIENCE, type AmbienceId } from "../config/ambienceData";
 import { Music } from "./music";
+import { readSound, SoundSheet } from "./soundSheet";
 
 interface Layer {
   /** Tone shape, or "noise". */
@@ -198,7 +201,9 @@ const RECIPES = {
   ],
 } satisfies Record<string, Layer[]>;
 
-export type SoundName = keyof typeof RECIPES;
+/** Only recorded: without the recording you hear nothing. */
+const RECORDED_ONLY = ["servo", "stepWood", "stepStone", "stepMetal"] as const;
+export type SoundName = keyof typeof RECIPES | (typeof RECORDED_ONLY)[number];
 
 export class Sounds {
   readonly music = new Music();
@@ -208,6 +213,11 @@ export class Sounds {
   private out!: GainNode;
   private noise!: AudioBuffer;
   private lastPlayed = new Map<SoundName, number>();
+  private readonly sheet = new SoundSheet();
+  private place: { id: AmbienceId; out: GainNode; nextAt: number } | null = null;
+  private tapes = new Map<AmbienceId, AudioBuffer | null>();
+  private wanted: AmbienceId | null = null;
+  private room!: GainNode;
 
   /** Whoever wants to know: a controller shakes along. */
   onPlay: (name: SoundName, near: number) => void = () => {};
@@ -245,19 +255,63 @@ export class Sounds {
     this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    this.room = this.ctx.createGain();
+    this.room.connect(this.out);
+    void this.sheet.load(this.ctx);
     this.music.start(this.ctx, this.noise);
     this.setLevels(this.levels.sound, this.levels.music);
   }
 
-  /** @param near 0 to 1: how loud, for something far away */
-  play(name: SoundName, near = 1): void {
+  /** What you hear behind everything else. Call every frame. @param quiet a fight or a talk: it steps back */
+  ambience(id: AmbienceId | null, quiet: boolean): void {
+    this.wanted = id;
+    const { ctx } = this;
+    if (!ctx || ctx.state !== "running") return;
+    this.room.gain.setTargetAtTime(quiet ? 0.45 : 1, ctx.currentTime, 0.6);
+    if (this.place && this.place.id !== id) {
+      const { out } = this.place;
+      out.gain.setTargetAtTime(0, ctx.currentTime, 0.5);
+      setTimeout(() => out.disconnect(), 4000);
+      this.place = null;
+    }
+    if (!id) return;
+    if (!this.tapes.has(id)) {
+      this.tapes.set(id, null);
+      void readSound(ctx, `place-${id}`).then((t) => t && this.tapes.set(id, t)).catch(() => {});
+    }
+    const tape = this.tapes.get(id);
+    if (!tape) return;
+    if (!this.place) {
+      const out = ctx.createGain();
+      out.gain.value = AMBIENCE[id].loud;
+      out.connect(this.room);
+      this.place = { id, out, nextAt: ctx.currentTime + 0.05 };
+    }
+    const p = this.place;
+    if (p.nextAt > ctx.currentTime + 0.5) return;
+    // Each round fades in while the last one fades out: the fades are in the recording
+    const s = ctx.createBufferSource();
+    s.buffer = tape;
+    s.connect(p.out);
+    s.start(Math.max(ctx.currentTime, p.nextAt));
+    p.nextAt = Math.max(ctx.currentTime, p.nextAt) + tape.duration - AMBIENCE[id].fade;
+  }
+  /** For tests. */
+  get hears(): { place: AmbienceId | null; recorded: boolean } {
+    return { place: this.place?.id ?? this.wanted, recorded: this.sheet.isReady };
+  }
+
+  /** @param near 0 to 1: how loud, for something far away @param pan -1 left .. 1 right */
+  play(name: SoundName, near = 1, pan = 0): void {
     this.onPlay(name, near);
     if (!this.ctx || this.isMuted || this.ctx.state !== "running") return;
     const now = this.ctx.currentTime;
     if (now - (this.lastPlayed.get(name) ?? -1) < 0.03) return; // two at once is just louder
     this.lastPlayed.set(name, now);
+    if (this.sheet.play(this.ctx, name, this.out, near * 1.5, pan)) return;
+    if (!(name in RECIPES)) return;
     const detune = 0.94 + Math.random() * 0.12; // never quite the same twice
-    for (const layer of RECIPES[name] as Layer[]) this.playLayer(near < 1 ? { ...layer, volume: layer.volume * near } : layer, now + (layer.delay ?? 0), detune);
+    for (const layer of RECIPES[name as keyof typeof RECIPES] as Layer[]) this.playLayer(near < 1 ? { ...layer, volume: layer.volume * near } : layer, now + (layer.delay ?? 0), detune);
   }
 
   /** One syllable of nobody's language, at someone's own pitch. */

@@ -14,6 +14,7 @@ import { LAYER } from "../core/physics";
 import { softBox } from "../look/shapes";
 import { Planet, Sky, type SkyLook } from "../look/skies";
 import { sharedSurface, surface, tint } from "../look/surface";
+import { paintCourier } from "./courierPoster";
 import { LevelKit, makeCrate, makeStatic, type SignStyle } from "./levelKit";
 import { parkedShip } from "./parkedShip";
 import { random, type Lighting, type Place } from "./place";
@@ -31,7 +32,7 @@ const HAPPY: SignStyle = { ink: "#ffffff", paper: "#ff5fa2" };
 
 export function buildMiningTown(scene: Scene, lighting: Lighting): Place {
   const { shadows, glow } = lighting;
-  const kit = new LevelKit(scene, shadows, 16, KINDS);
+  const kit = new LevelKit(scene, shadows, 19, KINDS);
   buildGround(scene);
   kit.solid([140, 1, 140], [0, -0.5, 0]);
   buildCliffs(kit);
@@ -298,23 +299,7 @@ export function billboard(kit: LevelKit, lines: [string, string], style: SignSty
   for (const s of [-1, 1]) kit.box([7.76, 0.14, 0.26], [0, s * 1.5, 0.1], DARK);
   kit.sign(lines[0], 4.9, 1.05, [1.2, 0.62, -0.02], style);
   kit.sign(lines[1], 4.9, 0.72, [1.2, -0.62, -0.02], style);
-  kit.at(-2.55, -0.1, 0, 0, () => {
-    kit.box([1.5, 0.7, 0.06], [0, -1.0, 0], "#e1e4ec");
-    kit.box([0.5, 0.3, 0.08], [0, -0.62, -0.01], "#c98f6b");
-    kit.box([0.95, 1.15, 0.08], [0, 0.05, -0.03], "#c98f6b");
-    kit.box([1.05, 0.34, 0.1], [0, 0.62, -0.04], "#5c3a28");
-    for (const s of [-1, 1]) {
-      kit.box([0.12, 0.5, 0.1], [s * 0.5, 0.36, -0.03], "#5c3a28");
-      kit.box([0.22, 0.13, 0.04], [s * 0.22, 0.12, -0.08], "#ffffff");
-      if (mood === "evil") kit.light([0.12, 0.12, 0.04], [s * 0.2, 0.12, -0.11], "#ff2a1a");
-      else kit.box([0.09, 0.11, 0.04], [s * 0.2, 0.12, -0.11], "#2a1a14");
-      kit.box([0.28, 0.06, 0.04], [s * 0.22, 0.3, -0.09], "#4a2c1c", [0, 0, s * (mood === "evil" ? 0.35 : -0.08)]);
-      if (mood === "evil") kit.tube([0.2, 0.42, 0.02], [s * 0.36, 0.93, -0.02], "#3a1a1a", [0, 0, s * -0.35], 6);
-    }
-    kit.box([0.14, 0.26, 0.08], [0, -0.06, -0.1], "#b97e5b");
-    kit.box([0.44, 0.07, 0.04], [0.03, -0.32, -0.08], "#7a3a30", [0, 0, mood === "plain" ? 0 : 0.12]);
-    if (mood === "good") kit.ring(0.8, 0.07, [0.05, 0.98, -0.05], "#ffe28a", [-0.35, 0, 0.12]);
-  });
+  kit.poster(2.36, 2.76, [-2.55, 0, -0.01], (c, w, h) => paintCourier(c, w, h, mood));
 }
 
 function buildDecor(kit: LevelKit): void {

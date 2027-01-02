@@ -304,7 +304,7 @@ export class Input {
     else this.capture();
   }
 
-  private releaseAll(): void {
+  releaseAll(): void {
     this.held.clear();
     this.pressedForTick.clear();
     this.stick = { x: 0, y: 0 };

@@ -1,8 +1,8 @@
 # KIT: shapes for the casino. X right, Y = the game's z (north), Z up, meters, from the casino's own middle.
 # Everything lands in a PART (what the game can show by itself) as triangles and quads with their corners' normals, their place on a picture, and whether they shine.
 import bpy,math,json,os,random; import numpy as np; from mathutils import Vector,Matrix,Euler
-HERE=os.path.dirname(os.path.abspath(__file__)); W=json.load(open(HERE+'/out/layers.json')); R=random.Random(7); PI,TAU=math.pi,2*math.pi
-SW=W['swatch']['cells']; PC=W['picture']['cells']
+HERE=os.environ.get('PLACE') or os.path.dirname(os.path.abspath(__file__)); W=json.load(open(HERE+'/out/layers.json')); R=random.Random(7); PI,TAU=math.pi,2*math.pi
+SW=W['swatch']['cells']; PC={n:(w['layer'],c['box']) for w in W.values() if 'cells' in w for n,c in w['cells'].items() if 'box' in c}
 class Part:
     def __init__(s): s.P=[];s.N=[];s.U=[];s.size=[];s.L=[];s.G=[]
 PARTS={}; NOW=['hall']; M=[Matrix.Identity(4)]; LAMPS=[]
@@ -21,8 +21,8 @@ def emit(ps,ns,mat,uv=None,glow=None):
     T=M[-1]; n3=T.to_3x3(); P=[T@Vector(p) for p in ps]; Q=[(n3@Vector(n)).normalized() for n in ns]
     if (P[1]-P[0]).cross(P[2]-P[0]).dot(sum(Q,Vector()))<0: P=P[::-1];Q=Q[::-1];uv=uv and list(uv)[::-1] # corners run the way the piece looks
     p=PARTS.setdefault(NOW[-1],Part()); g=GLOW.get(mat,0) if glow is None else glow
-    if mat in SW: l=W['swatch']['layer']; c=SW[mat]['at']; U=[(c[0],1-c[1])]*len(P)
-    elif uv is not None: l=W['picture']['layer']; U=uv
+    if not isinstance(mat,int) and mat in SW: l=W['swatch']['layer']; c=SW[mat]['at']; U=[(c[0],1-c[1])]*len(P)
+    elif uv is not None: l=mat; U=uv
     else:
         w=W[mat]; l=w['layer']; a=sum(Q,Vector()); k=max(range(3),key=lambda i:abs(a[i])); i,j=((1,2),(0,2),(0,1))[k]; mx,my=w.get('size') or (w['meters'],)*2; U=[(q[i]/mx,q[j]/my) for q in P]; b=(math.floor(U[0][0]),math.floor(U[0][1])); U=[(u-b[0],v-b[1]) for u,v in U]
     p.P+=[tuple(q) for q in P]; p.N+=[tuple(q) for q in Q]; p.U+=U; p.size.append(len(P)); p.L.append(l); p.G.append(g)
@@ -89,9 +89,9 @@ def tube(path,r,mat,closed=False,n=6,glow=None,caps=True):
 def ring(R_,r,p,mat,n=40,k=6,glow=None): tube([(p[0]+R_*math.cos(TAU*i/n),p[1]+R_*math.sin(TAU*i/n),p[2]) for i in range(n)],r,mat,True,k,glow)
 def pic(name,w,h,p,yaw=0,glow=0,step=9,tilt=0):
     """A small picture that looks toward -y, turned by yaw."""
-    x,y,cw,ch=PC[name]['box']; e=.002
-    with at(*p,turn=(tilt,0,yaw)): grid((-w/2,0,-h/2),(w,0,0),(0,0,h),'pic',step,(x+e,1-y-ch+e,cw-2*e,ch-2*e),glow)
-def lamp(p,color,power): q=M[-1]@Vector(p); LAMPS.append((*q,color,power))
+    l,(x,y,cw,ch)=PC[name]; e=.002
+    with at(*p,turn=(tilt,0,yaw)): grid((-w/2,0,-h/2),(w,0,0),(0,0,h),l,step,(x+e,1-y-ch+e,cw-2*e,ch-2*e),glow)
+def lamp(p,color,power,r=.18): q=M[-1]@Vector(p); LAMPS.append((*q,color,power,r))
 _font={}
 def letters(text,size,p,mat,yaw=0,depth=.012,ff='Caladea:bold',res=3,glow=None):
     """Letters cut out of gold. The word's middle is at p, looking toward -y."""

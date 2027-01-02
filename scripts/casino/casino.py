@@ -14,8 +14,8 @@ def flowers(pts,seed=0):
 def arch(x,y,z,w,h,win,yaw=0,rim=.08,bars=True):
     """An arched window with somebody's evening behind it. Looks toward -y, turned by yaw."""
     with at(x,y,z,yaw):
-        n=12; P=[(-w/2,0),(w/2,0)]+[(w/2*math.cos(PI*k/n),h-w/2+w/2*math.sin(PI*k/n)) for k in range(n+1)]; bx,by,bw,bh=PC[f'window{win}']['box']; U=[(bx+.004+(a/w+.5)*(bw-.008),1-by-bh+.004+b/h*(bh-.008)) for a,b in P]; c=(0,h*.45); uc=(bx+bw/2,1-by-bh+.45*bh)
-        for i in range(len(P)): j=(i+1)%len(P); emit([(c[0],-.02,c[1]),(P[i][0],-.02,P[i][1]),(P[j][0],-.02,P[j][1])],[(0,-1,0)]*3,'pic',[uc,U[i],U[j]],1)
+        n=12; P=[(-w/2,0),(w/2,0)]+[(w/2*math.cos(PI*k/n),h-w/2+w/2*math.sin(PI*k/n)) for k in range(n+1)]; bx,by,bw,bh=PC[f'window{win}'][1]; U=[(bx+.004+(a/w+.5)*(bw-.008),1-by-bh+.004+b/h*(bh-.008)) for a,b in P]; c=(0,h*.45); uc=(bx+bw/2,1-by-bh+.45*bh)
+        for i in range(len(P)): j=(i+1)%len(P); emit([(c[0],-.02,c[1]),(P[i][0],-.02,P[i][1]),(P[j][0],-.02,P[j][1])],[(0,-1,0)]*3,PC['window0'][0],[uc,U[i],U[j]],1)
         tube([(-w/2,-.05,0)]+[(-w/2*math.cos(PI*k/n),-.05,h-w/2+w/2*math.sin(PI*k/n)) for k in range(n+1)]+[(w/2,-.05,0)],rim,'stone',n=6,caps=False); box((w+.3,.2,.1),(0,-.08,-.04),'stone')
         if bars: [box((.04,.05,h-.12),(k*w*.25,-.06,h/2-.05),'shutter',cut=0,skip=('y+','z-','z+')) for k in(-1,0,1)]; [box((w-.05,.05,.04),(0,-.06,h*.24*(k+1)),'shutter',cut=0,skip=('y+','x-','x+')) for k in range(3)]
 def sign(text,w,h,x,y,z,yaw=0,back='wine',k=1.0,frame=True):

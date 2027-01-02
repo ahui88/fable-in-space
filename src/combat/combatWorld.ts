@@ -25,6 +25,7 @@ import { LABEL_WIDTH, Stickers } from "../enemies/stickers";
 import { Drain, DrainKit } from "../fx/drain";
 import type { Effects } from "../fx/effects";
 import type { SoundName, Sounds } from "../fx/sounds";
+import { realLook } from "../real/look";
 import type { Hud } from "../ui/hud";
 import type { Level } from "../world/levelKit";
 import type { HeroFighter } from "./heroFighter";
@@ -115,6 +116,11 @@ export interface Wanted {
   /** All of them are the target, not only the first. */
   all: boolean;
 }
+
+/** At most this many lie about at once. */
+const WRECKS = 6;
+/** A robot's step, m. */
+const STRIDE = 1.5;
 
 /** Soup cools down on the way: how much of the damage is left after this many meters. */
 export function farShare(gun: Gun | null, meters: number): number {
@@ -244,7 +250,7 @@ export class CombatWorld {
     if (this.isFighting && this.foesLeft === 0) {
       this.isFighting = false;
       if (this.onCleared) {
-        this.sounds.play("cleared");
+        this.won();
         this.hud.clearAnnounce();
         const done = this.onCleared;
         this.onCleared = null;
@@ -254,9 +260,21 @@ export class CombatWorld {
         return done();
       }
       this.wave++;
-      this.sounds.play("cleared");
+      this.won();
       this.hud.announce(`WAVE ${this.wave} CLEARED`, "Ready when you are");
     }
+  }
+
+  /** Somebody important is here: a boss, or a face from a poster. */
+  onEntrance: ((who: Enemy, name: string, detail: string) => void) | null = null;
+  /** The last one of a fight, or the boss, has just been beaten. */
+  onLastBlow: ((who: Enemy) => void) | null = null;
+  /** Beaten, and on their way to the floor. */
+  private wrecks: Enemy[] = [];
+
+  /** The band has recorded something for this. Without the recording: the old tune. */
+  private won(): void {
+    if (!this.sounds.music.sting("won")) this.sounds.play("cleared");
   }
 
   get foesLeft(): number {
@@ -310,6 +328,7 @@ export class CombatWorld {
     this.enter(kinds);
     this.sounds.play("wave");
     this.hud.announce(`WAVE ${this.wave + 1}`, describe(kinds));
+    if (this.boss) this.onEntrance?.(this.boss, this.bossName, describe(kinds));
   }
 
   /** A fight for the story. @param paint makes them look like somebody else's robots */
@@ -323,6 +342,8 @@ export class CombatWorld {
     this.enter(kinds, paint, bossLook);
     this.sounds.play("wave");
     this.hud.announce(title, detail);
+    const star = this.wantedOnes[0] ?? this.boss;
+    if (star) this.onEntrance?.(star, this.wanted?.name ?? this.bossName, detail);
   }
 
   private enter(kinds: EnemyKind[], paint?: Color3, bossLook?: RealLook): void {
@@ -676,6 +697,7 @@ export class CombatWorld {
 
   heroWasKnockedOut(): void {
     this.sounds.play("knockout");
+    this.sounds.music.sting("down");
     this.hud.announce("KNOCKED OUT", "Management has been notified. You'll wake up shortly.");
   }
 
@@ -683,6 +705,7 @@ export class CombatWorld {
 
   render(alpha: number, dt: number): void {
     for (const e of this.enemies) e.renderInterpolated(alpha, this.isFrozen ? 0 : dt);
+    this.tidy(this.isFrozen ? 0 : dt);
     this.trick?.render(this.isFrozen ? 0 : dt);
     const back = this.isFrozen ? 0 : (1 - alpha) / TUNING.loop.tickRate; // draw between ticks, like the hero
     for (const b of this.bolts) {
@@ -748,7 +771,27 @@ export class CombatWorld {
         this.sounds.play("heavyHit");
       }
       if (e.position.y < TUNING.world.killPlaneY) this.remove(e);
+      // Machines have feet, too. You hear them behind you before you see them
+      if (e.kind !== "dummy" && e.data.hover === 0) {
+        const at = this.trod.get(e) ?? e.position.clone();
+        if (flatDistance(at, e.position) > STRIDE) {
+          this.hear("servo", e.position, e.data.heavyweight ? 1.6 : 1);
+          at.copyFrom(e.position);
+        }
+        this.trod.set(e, at);
+      }
     }
+  }
+  /** Where each of them took the last step. */
+  private readonly trod = new WeakMap<Enemy, Vector3>();
+
+  /** A sound from somewhere: fainter far away, and from its own side. @param least it never gets fainter than this */
+  private hear(name: SoundName, at: Vector3, loud = 1, least = 0): void {
+    const away = at.subtract(this.heroFeet);
+    const side = heading(this.cam.yaw + Math.PI / 2);
+    const d = Math.max(1, Math.hypot(away.x, away.z));
+    const near = Math.max(least, Math.min(1, 1.15 - d / 26)) * loud;
+    if (near > 0.04) this.sounds.play(name, near, Math.max(-0.8, Math.min(0.8, ((away.x * side.x + away.z * side.z) / d) * Math.min(1, d / 5))));
   }
 
   private enemyStrikes(e: Enemy, a: AttackData): void {
@@ -791,7 +834,7 @@ export class CombatWorld {
       const aimed = new Vector3(dir.x * Math.cos(turn) + dir.z * Math.sin(turn), dir.y, dir.z * Math.cos(turn) - dir.x * Math.sin(turn));
       this.addBolt(muzzle.clone(), aimed.scale(a.boltSpeed), 40, a.damage, e);
     }
-    this.sounds.play("enemyShot");
+    this.hear("enemyShot", e.position, 1, 0.45);
   }
 
   /** A parried bolt turns around and becomes the hero's. */
@@ -1045,13 +1088,15 @@ export class CombatWorld {
     this.hero.onKill(hit.style === "strength" ? 1 : hit.bladeShare ?? 0);
     this.fx.burst(e.center, ORANGE, 18, 9);
     this.fx.blast(e.center, 1.4, ORANGE);
-    this.sounds.play("death");
-    this.remove(e);
+    this.hear("death", e.position, 1, 0.5);
+    const blow = heading(away).scale(hit.staggers ? 1 : 0.6);
+    this.remove(e, blow);
+    if (this.isFighting && (e.data.heavyweight || this.foesLeft === 0)) this.onLastBlow?.(e);
     if (e.data.heavyweight) {
       // Without a manager, the contractors go home.
       for (const helper of this.enemies.filter((x) => x.kind !== "dummy")) {
         this.fx.burst(helper.center, ORANGE, 12, 8);
-        this.remove(helper);
+        this.remove(helper, heading(Math.random() * Math.PI * 2).scale(0.5));
       }
       this.fx.blast(e.center, 5, GOLD);
       this.fx.burst(e.center, GOLD, 40, 14);
@@ -1180,12 +1225,29 @@ export class CombatWorld {
     return e;
   }
 
-  private remove(e: Enemy): void {
+  /** @param blow which way he was hit: then he falls over. Without it he's simply gone */
+  private remove(e: Enemy, blow?: Vector3): void {
     const i = this.enemies.indexOf(e);
     if (i < 0) return;
     this.enemies.splice(i, 1);
     if (this.trick?.has(e)) this.trick.gone(e);
-    e.dispose();
+    if (!blow || !realLook.on) return e.dispose();
+    e.collapse(blow);
+    this.wrecks.push(e);
+    while (this.wrecks.length > WRECKS) this.wrecks.shift()?.dispose();
+  }
+  /** Falling over, sparking, and gone. */
+  private tidy(dt: number): void {
+    for (const e of [...this.wrecks]) {
+      const was = e.fallen;
+      if (!e.fall(dt)) {
+        this.wrecks.splice(this.wrecks.indexOf(e), 1);
+        e.dispose();
+        continue;
+      }
+      if (was < 1 && e.fallen >= 1) this.hear("clang", e.position, e.data.heavyweight ? 1 : 0.7, 0.2);
+      if (Math.random() < dt * 5) this.fx.burst(e.chest.addInPlaceFromFloats((Math.random() - 0.5) * 0.6, 0.15, (Math.random() - 0.5) * 0.6), Math.random() < 0.5 ? ORANGE : STEEL, 3, 4);
+    }
   }
 
   private glow(name: string, color: Color3): StandardMaterial {

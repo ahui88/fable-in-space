@@ -4,6 +4,20 @@ Newest entries at the top. A few lines per session: what got built, what you lea
 
 ---
 
+## 2027-01-01, night — The rest of it (lifelike version only)
+
+**Built** (Anthony: "Finish building out the rest of the game"; all four parts; options first for the big choices; mode: Just build it)
+- A game controller works everywhere: playing, flying, menus. Vibration, bigger text, signs over attacks for whoever can't tell the eye colors apart, and a speed report to paste into the chat.
+- Head Office as a happy campus (he picked C), real space (he picked 1), a bronze statue, painted billboards, proper landing gear.
+- Caper, a big-band score for every place (he picked B), a second batch of effects, and background sound for every place.
+- Entrances for bosses, a slow last blow, robots that fall over, endings with a view.
+
+**Learned (concepts)**
+- *Layers instead of songs.* The rhythm, the brass and the solo are separate recordings of the same bars, all started at the same moment. Turning one up changes the music without ever missing a beat. Like a stacked chart where you show or hide a series: the axis never moves.
+- *Metal is a list of numbers.* A struck plate rings at many pitches at once, each with its own loudness and its own time to fade. Work those out and you get a clang nobody recorded.
+- *One sun.* Space looks real mostly because of what's missing: no haze, no second light, shadows that are really dark.
+- *Pause the rules, not the picture.* During an entrance the fight's clock stands still, but the robot goes on breathing. Two clocks, and a director who decides which one runs.
+
 ## 2027-01-01 — The Golden Exit gets a lake (lifelike version only)
 
 **Built** (Anthony: "take some influence from the Bellagio", then "make the fountains on both sides be an arch shooting over to each other"; mode: Just build it)

@@ -6,9 +6,13 @@
 // and lets the town look the way your choices made it.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { FLOORS, type AmbienceId } from "../config/ambienceData";
 import { callVisitors } from "../real/robots";
 import { gunOf, type GunId } from "../config/gunData";
 import { gunKeys } from "../core/bindings";
+import type { Cinema } from "./cinema";
+import { CASINO_AT } from "../world/casino";
+import { OFFICE_AT } from "../world/headOffice";
 import type { ChaseCamera, Shot } from "../camera/chaseCamera";
 import type { CombatWorld } from "../combat/combatWorld";
 import type { HeroFighter } from "../combat/heroFighter";
@@ -156,6 +160,11 @@ export class Director {
   private isCardOpen = false;
   private cardShownAt = 0;
   private walked = 0;
+  /** Set by the game: are you in one of the town's houses? */
+  isIndoors: () => boolean = () => false;
+  private get air(): AmbienceId {
+    return this.place.id === "overtime" ? "town" : this.place.id;
+  }
   private lastFeet = new Vector3();
   private sinceFight = Infinity;
   private emoteCooldown = 0;
@@ -544,7 +553,8 @@ export class Director {
     this.passTime(dt);
     this.box.update(dt);
     this.customs.update(dt);
-    sounds.music.play(world.isFighting || this.wheelLeft > 0 ? "fight" : this.mood);
+    sounds.ambience(this.air, world.isFighting || this.isBusyTalking || this.isIndoors());
+    sounds.music.play(world.isFighting && world.headliner ? "boss" : world.isFighting || this.wheelLeft > 0 ? "fight" : this.mood);
     this.untilBark -= dt;
     if (this.untilBark <= 0 && !this.isBusyTalking && !world.isFighting) {
       this.untilBark = 5 + Math.random() * 6;
@@ -1311,7 +1321,7 @@ export class Director {
     this.dressPlace();
     if (stage === "done" && this.story.ending) {
       const end = ENDINGS[this.story.ending];
-      this.cards.push(() => this.showCards([[end.title, end.text]], () => this.unveil()));
+      this.cards.push(() => this.showEnding([[end.title, end.text]], () => this.unveil()));
     }
     if (stage === "yard") hud.hint(this.fightHint, 10);
     this.s.save();
@@ -1324,7 +1334,7 @@ export class Director {
     this.dressPlace();
     if (trip === "done" && this.story.house) {
       const end = HOUSE_CARDS[this.story.house];
-      this.cards.push(() => this.showCards([[end.title, end.text]], () => this.unveil()));
+      this.cards.push(() => this.showEnding([[end.title, end.text]], () => this.unveil()));
     }
     this.s.save();
   }
@@ -1342,7 +1352,7 @@ export class Director {
     if (stage === "done") {
       this.cards.push(() => {
         this.s.sounds.music.play("home");
-        this.showCards([...epilogue(this.story), ...CREDITS]);
+        this.showEnding([...epilogue(this.story), ...CREDITS]);
       });
     }
     this.s.save();
@@ -1545,11 +1555,25 @@ export class Director {
   // ── Cards: a page of text before we go on ─────────────────────────────────
 
   intro(): void {
-    this.showCards(INTRO.map((text) => ["", text] as [string, string]), () => {
+    this.showEnding(INTRO.map((text) => ["", text] as [string, string]), () => {
       const { input, isTouch, hud } = this.s;
       const b = input.bindings;
       hud.hint(input.isPad ? `Left stick to walk, right stick to look, ${b.label("sprint")} to run. Follow the orange marker` : isTouch() ? "Left thumb to walk, right thumb to look around. Follow the orange marker" : `${b.label("moveForward")} ${b.label("moveLeft")} ${b.label("moveBack")} ${b.label("moveRight")} to walk, mouse to look, ${b.label("sprint")} to run. Follow the orange marker`, 12);
     });
+  }
+
+  /** Set by the game. */
+  cinema: Cinema | null = null;
+  /** The same cards, in front of the place they're about. */
+  private showEnding(pages: [string, string][], then: () => void = () => {}): void {
+    this.cinema?.tour(this.place.id, this.middle);
+    this.showCards(pages, () => {
+      this.cinema?.stop();
+      then();
+    });
+  }
+  private get middle(): Vector3 {
+    return this.place.id === "casino" ? CASINO_AT : this.place.id === "office" ? OFFICE_AT : Vector3.Zero();
   }
 
   private showCards(pages: [string, string][], then: () => void = () => {}): void {
@@ -1558,13 +1582,16 @@ export class Director {
     this.isCardOpen = true;
     this.cardShownAt = performance.now();
     this.afterCard = () => {
-      if (rest.length > 0) return this.showCards(rest, then);
+      if (rest.length > 0) {
+        this.cinema?.next();
+        return this.showCards(rest, then);
+      }
       this.isCardOpen = false;
       hud.closeCard();
       input.listen(null);
       then();
     };
-    hud.card(page[0], page[1], isTouch() ? "Tap to go on" : this.s.input.isPad ? "Press a button" : "Click or press any key");
+    hud.card(page[0], page[1], isTouch() ? "Tap to go on" : this.s.input.isPad ? "Press a button" : "Click or press any key", this.cinema?.isTour);
     input.listen(() => this.nextCard());
   }
   private afterCard: (() => void) | null = null;
@@ -1583,7 +1610,7 @@ export class Director {
     this.lastFeet.copyFrom(hero.feet);
     if (this.walked > (hero.isSprinting ? 2.6 : 2.1)) {
       this.walked = 0;
-      if (dt > 0) sounds.play("step");
+      if (dt > 0) sounds.play(this.isIndoors() ? "stepWood" : FLOORS[this.air]);
     }
   }
 

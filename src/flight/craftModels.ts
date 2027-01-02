@@ -7,6 +7,8 @@ import type { PBRMaterial } from "../core/babylonModels";
 import { ShipModel } from "../look/shipModel";
 import { surface } from "../look/surface";
 import { buildParts, type Shape } from "../people/parts";
+import { flameShape, gas } from "../real/space";
+import { Stationery } from "./stationery";
 
 type Three = [number, number, number];
 const box = (size: Three, at: Three, color: string, turn?: Three): Shape => ({ bone: "hull", kind: "box", size, at, color, turn });
@@ -14,6 +16,10 @@ const tube = (size: Three, at: Three, color: string, turn?: Three, taper?: numbe
 const lamp = (size: Three, at: Three, color: string): Shape => ({ bone: `lamp ${color}`, kind: "box", size, at, color });
 const ALONG: Three = [Math.PI / 2, 0, 0];
 
+/** Where flames come out: x, y, z and width. */
+const ENGINES: Record<CraftKind, number[][]> = {
+  reminder: [[-2.2, -0.5, -2.3, 0.72], [2.2, -0.5, -2.3, 0.72]], notice: [[0, -0.25, -2.45, 0.5]], agent: [[-4.15, -1, -3.9, 1.7], [4.15, -1, -3.9, 1.7]], clause: [], contract: [[-15.5, -4, -10.8, 4.4], [15.5, -4, -10.8, 4.4]],
+};
 const DARK = "#4a4f5c", PAPER = "#f4ecd8", FLAP = "#e2d3b2", RED = "#c23b3b", STEEL = "#7a8494";
 
 const MODELS: Record<CraftKind, Shape[]> = {
@@ -78,8 +84,13 @@ export class CraftModels {
     return m;
   }
 
+  /** Lifelike from now on. */
+  isReal = false;
+
   create(kind: CraftKind | "ship"): CraftModel {
     if (kind === "ship") return this.home();
+    const real = this.isReal ? Stationery.copy(this.scene, kind) : null;
+    if (real) return { ...real, flames: this.flames(real.root, "#ff8a4a", ENGINES[kind]) };
     let pattern = this.patterns.get(kind);
     if (!pattern) {
       pattern = buildParts(this.scene, MODELS[kind], "guess").map(({ bone, mesh }) => {
@@ -113,6 +124,7 @@ export class CraftModels {
 
   /** @param at x, y, z and width */
   private flames(root: TransformNode, color: string, at: number[][]): Mesh[] {
+    if (this.isReal) return this.gasFlames(root, color === "#6fd8ff" ? "ship" : "foe", at);
     const flames: Mesh[] = [];
     for (const [x, y, z, s] of at) {
       const f = MeshBuilder.CreateCylinder("flame", { height: 1, diameterBottom: 1, diameterTop: 0.1, tessellation: 8 }, this.scene);
@@ -127,5 +139,24 @@ export class CraftModels {
       flames.push(f);
     }
     return flames;
+  }
+
+  private plume: Mesh | null = null;
+  private gases: Partial<Record<"ship" | "foe", ReturnType<typeof gas>>> = {};
+  private gasFlames(root: TransformNode, whose: "ship" | "foe", at: number[][]): Mesh[] {
+    if (!this.plume) {
+      this.plume = flameShape(this.scene);
+      this.plume.setEnabled(false);
+    }
+    const m = (this.gases[whose] ??= gas(this.scene, whose, true));
+    return at.map(([x, y, z, s]) => {
+      const f = this.plume?.clone("flame", root) as Mesh;
+      f.setEnabled(true);
+      f.material = m;
+      f.rotation.x = -Math.PI / 2;
+      f.position.set(x, y, z - 0.5);
+      f.scaling.set(s, 1, s);
+      return f;
+    });
   }
 }

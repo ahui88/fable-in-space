@@ -8,6 +8,7 @@
 
 import {
   Color3,
+  Quaternion,
   MeshBuilder,
   StandardMaterial,
   TransformNode,
@@ -303,6 +304,29 @@ export class EnemyView {
     const turned = middle.applyRotationQuaternion(this.turner.rotation.toQuaternion());
     this.turner.position.copyFrom(middle).subtractInPlace(turned);
     this.turner.position.y -= Math.abs(this.lying) * (this.data.height / 2 - this.data.radius * 0.75); // and down to the floor
+  }
+
+  /** Is the lifelike body on, or isn't there going to be one? */
+  get isDressed(): boolean {
+    return !realLook.on || this.kind === "dummy" || this.real?.isShown === true;
+  }
+  /** Between the eyes. */
+  get face(): Vector3 | null {
+    const eye = this.real?.isShown ? this.real.eyes : this.parts.get("eye");
+    if (!(eye instanceof Mesh)) return null;
+    eye.computeWorldMatrix(true);
+    return eye.getBoundingInfo().boundingBox.centerWorld.clone();
+  }
+
+  /** Falls over, this way, this far. @param lift so that his back ends up on the floor and not in it @param time since it began: his eyes go out */
+  lean(way: Vector3, angle: number, lift: number, time: number): void {
+    const axis = new Vector3(way.z, 0, -way.x).normalize();
+    this.root.rotationQuaternion = Quaternion.RotationAxis(axis, angle);
+    this.root.position.y += lift;
+    const flicker = time < 0.9 ? (Math.sin(time * 47) * Math.sin(time * 29) > -0.1 ? 1 : 0.1) : Math.max(0, 1.3 - time) * 0.5;
+    this.eye.emissiveColor = CALM_EYE.scale(flicker);
+    this.barBack.setEnabled(false);
+    this.bar.setEnabled(false);
   }
 
   /** See Enemy.spot. */

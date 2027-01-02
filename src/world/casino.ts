@@ -58,7 +58,7 @@ export interface Casino extends Place {
 
 export function buildCasino(scene: Scene, lighting: Lighting): Casino {
   const { shadows, glow } = lighting;
-  const kit = new LevelKit(scene, shadows, 24, KINDS);
+  const kit = new LevelKit(scene, shadows, 27, KINDS);
   const w = (x: number, z: number, y = 0) => ORIGIN.add(new Vector3(x, y, z));
   kit.at(ORIGIN.x, 0, ORIGIN.z, 0, () => {
     kit.solid([140, 1, 140], [0, -0.5, 0]);

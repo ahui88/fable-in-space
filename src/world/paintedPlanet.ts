@@ -53,7 +53,7 @@ export function buildPaintedPlanet(scene: Scene, lighting: Lighting): PaintedPla
   const w = (x: number, z: number, y = 0) => ORIGIN.add(new Vector3(x, y, z));
   kit.at(ORIGIN.x, 0, ORIGIN.z, 0, () => {
     kit.solid([140, 1, 140], [0, -0.5, 0]);
-    parkedShip(kit, -39, "#b8a888", "#a09070");
+    parkedShip(kit, -39, "#b8a888", "#a09070", "nothing");
     buildFrame(kit);
     buildCottage(kit);
     buildGarden(kit);

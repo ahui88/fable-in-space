@@ -62,6 +62,7 @@ import { UpgradeMenu } from "./ui/upgradeMenu";
 import { WorkBook } from "./ui/workBook";
 import type { Level } from "./world/levelKit";
 import { buildCasino } from "./world/casino";
+import { loadLanding } from "./world/parkedShip";
 import { buildPaintedPlanet } from "./world/paintedPlanet";
 import { buildHeadOffice } from "./world/headOffice";
 import { buildMiningTown } from "./world/miningTown";
@@ -81,6 +82,9 @@ import { buildShipInterior } from "./world/shipInterior";
 import { isPlaytest, Playtest, tester } from "./playtest/playtest";
 import { Day } from "./real/day";
 import { ground } from "./real/body";
+import { Campus } from "./real/campus";
+import { Cinema } from "./story/cinema";
+import type { Enemy } from "./enemies/enemy";
 import { GoldenExit } from "./real/goldenExit";
 import { realLook } from "./real/look";
 import { OPEN_HOUSES, toTown, turnOf } from "./config/townData";
@@ -117,7 +121,7 @@ async function start(): Promise<void> {
   scene.preventDefaultOnPointerUp = false;
 
   await enablePhysics(scene);
-  await Promise.all([loadSurfaces(scene), ShipModel.load(scene)]);
+  await Promise.all([loadSurfaces(scene), ShipModel.load(scene), loadLanding(scene)]);
 
   const input = new Input(canvas, settings.bindings);
   const places = isRange ? null : new Places(scene, new Lighting(scene), { overtime: buildMiningTown, casino: buildCasino, office: buildHeadOffice, painted: buildPaintedPlanet, ship: buildShipInterior });
@@ -155,9 +159,13 @@ async function start(): Promise<void> {
     director.story.good = { nobody: 75, loved: -75, feared: 0 }[standingOf(director.story.good)];
     viewpoint.settle(director.story.good);
     showBody();
-  }, () => standingOf(director?.story.good ?? 0), () => showBody(), { isHere: () => casino?.isShown ?? false, says: () => casino?.floor ?? "", flip: () => casino?.setMirror(!casino.wantsMirror) });
+  }, () => standingOf(director?.story.good ?? 0), () => showBody(), { isHere: () => polished() !== null, says: () => polished()?.floor ?? "", flip: () => polished()?.setMirror(!polished()?.wantsMirror) });
   const viewpointColor = () => viewAt(viewpoint.mood).color;
   const casino = places && new GoldenExit(scene, places.lighting, film, viewpointColor);
+  const campus = places && new Campus(scene, places.lighting, film, viewpointColor);
+  const indoors = () => places?.here.id === "overtime" && houses.some((h) => h.isShown && h.holds(hero.position));
+  /** The place with a floor that mirrors, if you're in one. */
+  const polished = () => (campus?.isShown ? campus : casino?.isShown ? casino : null);
   const houses = places ? OPEN_HOUSES.map((h) => new House(h, scene, level.shadows, people, viewpointColor, () => {
     const near = Math.min(1, 4 / Math.max(4, Math.hypot(hero.feet.x - h.at[0], hero.feet.z - h.at[2])));
     if (near > 0.15) sounds.play(({ swing: "hinge", slide: "slide", shop: "bell" } as const)[h.door.kind], near * near);
@@ -542,6 +550,26 @@ async function start(): Promise<void> {
 
   const pool = (style: Style) => ({ available: fighter.xp.available(style), next: fighter.upgrades.nextCost(style) });
 
+  const cinema = new Cinema(cam, (a, b) => rays.isClear(a, b));
+  /** Everybody gets one entrance. The second time you know who he is. */
+  const introduced = new Set<string>();
+  world.onEntrance = (e, name, detail) => {
+    sounds.music.sting("boss");
+    if (introduced.has(name)) return;
+    introduced.add(name);
+    arriving = { e, waited: 0, go: () => {
+      e.facing = Math.atan2(hero.feet.x - e.position.x, hero.feet.z - e.position.z);
+      e.holdStill();
+      cinema.entrance({ name, detail, height: e.data.height, at: () => e.position, yaw: () => e.facing, face: () => e.face, roar: () => {
+        e.flourish = 1.1;
+        sounds.play("rage", 0.7);
+      } }, () => hero.position);
+    } };
+  };
+  /** About to walk on, as soon as he's dressed. */
+  let arriving: { e: Enemy; waited: number; go: () => void } | null = null;
+  world.onLastBlow = (e) => void cinema.finish(e.position, e.data.height, hero.position);
+
   let alpha = 0;
   let wasPlaying = false;
   let titleTime = 0;
@@ -562,7 +590,8 @@ async function start(): Promise<void> {
       if (target) cam.turnTo(target, snap.seconds);
     }
     const nearEnemy = isLoose && world.aim(hero.feet).enemy !== null;
-    cam.handleInput(input, step, nearEnemy ? onEnemy : 1);
+    if (cinema.isOn) input.consumeMouseDelta(step);
+    else cam.handleInput(input, step, nearEnemy ? onEnemy : 1);
     if (input.wasPressed("toggleDebug")) hud.toggleDebug();
     if (input.wasPressed("upgrades")) setPanel(menu.isOpen ? null : "upgrades");
     if (input.wasPressed("mirror")) setPanel(mirror.isOpen ? null : "mirror");
@@ -578,7 +607,24 @@ async function start(): Promise<void> {
     // Without the mouse (Esc, or another window) the game is paused.
     const isWaiting = isPanelOpen() || (input.started && !input.hasMouse);
     const paused = isWaiting || menus.isTitleOpen;
-    if (!paused) alpha = loop.advance(frameSeconds);
+    cinema.isWanted = settings.bigMoments;
+    if (cinema.isOn && !cinema.isTour && (["jump", "attack", "dodge", "interact", "parry"] as const).some((a) => input.wasPressed(a))) {
+      cinema.stop();
+      input.releaseAll();
+      input.endTick();
+    }
+    if (arriving && !paused) {
+      arriving.waited += step;
+      if (arriving.e.isDressed || arriving.waited > 1) {
+        const { e, go, waited } = arriving;
+        arriving = null;
+        if (e.isDressed && waited < 1.2 && world.enemies.includes(e)) go(); // too late: the fight is on
+      }
+    }
+    cinema.update(paused && !cinema.isTour ? 0 : step);
+    const pace = cinema.pace;
+    if (!paused && pace > 0) alpha = loop.advance(frameSeconds * pace);
+    const show = cinema.show;
     if (input.started && !paused) {
       quality.frame(frameSeconds);
       speed.frame(places?.here.id ?? "range", frameSeconds, quality.graphics);
@@ -595,11 +641,11 @@ async function start(): Promise<void> {
       const head = hero.position.add(new Vector3(0, 0.9, 0));
       hero.model.real.change.roof = rays.cast(head, head.add(new Vector3(0, 4, 0)), LAYER.world)?.point.y ?? 99;
     }
-    hero.perform(paused && !mirror.isOpen ? 0 : step, cam.at);
-    world.render(alpha, paused ? 0 : frameSeconds);
+    hero.perform(paused && !mirror.isOpen ? 0 : step * show, cam.at);
+    world.render(alpha, paused ? 0 : frameSeconds * show);
     if (fighter.upgrades.has("delegation")) internView.prepare();
     internView.update(world.interns, alpha, paused ? 0 : step, !mirror.isOpen);
-    fx.update(paused ? 0 : step);
+    fx.update(paused ? 0 : step * show);
 
     heroLook.update(isWaiting ? 0 : step);
     seeWorld(isWaiting ? 0 : step);
@@ -614,6 +660,9 @@ async function start(): Promise<void> {
     showLand();
     showHouses(isWaiting ? 0 : step);
     casino?.update(isWaiting ? 0 : step, places && !places.isAsleep ? places.here : null, center, world.isFighting);
+    if (places?.here.id === "ship") flight?.prepare();
+    if (director) [director.isIndoors, director.cinema] = [indoors, cinema];
+    campus?.update(places && !places.isAsleep ? places.here : null, center);
     if (day) town?.update(isWaiting ? 0 : step, {
       isHere: places?.here.id === "overtime" && !places.isAsleep, isTalking: director?.isBusyTalking ?? false, hour: day.hour,
       hero: hero.position, camera: cam.at, ahead: cam.lookDirection, isFighting: world.isFighting, foes: world.enemies, heat: fighter.heat.heat,
@@ -705,7 +754,8 @@ async function start(): Promise<void> {
     wasPlaying = input.hasMouse;
     fx.update(paused ? 0 : step);
     flight.frame(paused ? 0 : step);
-    sounds.music.play("fight");
+    sounds.ambience(null, false);
+    sounds.music.play(flight.fight?.foes.some((f) => f.kind === "contract") ? "boss" : "fight");
     sounds.music.update();
     if (!paused) played += frameSeconds;
   }
@@ -822,6 +872,7 @@ async function start(): Promise<void> {
     hud.setPlaying(true, false);
     const saved = readSave();
     if ((saved?.story as { planet?: string } | undefined)?.planet === "casino") void casino?.load();
+    if ((saved?.story as { planet?: string } | undefined)?.planet === "office") void campus?.load();
     const old = (saved && StoryState.from(saved.story)) || (playtest && tester());
     menus.showTitle({
       saved: old && { name: old.name, detail: playtest ? "Playtest: your real adventure isn't touched" : `${old.final !== "none" ? FINAL_OBJECTIVES[old.final] : old.trip === "none" ? OBJECTIVES[old.stage].text : TRIP_OBJECTIVES[old.trip]} · ${Math.max(1, Math.round((saved?.played ?? 0) / 60))} min` },
@@ -848,7 +899,7 @@ async function start(): Promise<void> {
   loadSeconds = performance.now() / 1000;
 
   // Handy for poking at things from the browser console: `game.hero`, `game.scene`, ...
-  const game: Record<string, unknown> = { casino, day, houses, town, passersby: town?.passersby, viewpoint, film, brush, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director, playtest, pad, speed };
+  const game: Record<string, unknown> = { casino, campus, cinema, day, houses, town, passersby: town?.passersby, viewpoint, film, brush, engine, scene, hero, cam, input, loop, fighter, world, sounds, menu, touch, menus, mirror, heroLook, showBody, setPanel, settings, places, map, book, shift, garage, flight, storyHud, director, playtest, pad, speed };
   (window as unknown as { game: unknown }).game = game;
 
   engine.runRenderLoop(() => scene.render());

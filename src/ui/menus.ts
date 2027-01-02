@@ -192,6 +192,7 @@ export class Menus {
       <label class="check"><span>Flip up and down</span><input type="checkbox" data-set="invertY" ${s.invertY ? "checked" : ""}></label>
       <h2>Easier to read and play</h2>
       ${range("textSize", "Text size", s.textSize, 80, 160)}${range("shake", "Camera shake", s.shake, 0, 100)}${range("rumble", "Controller vibration", s.rumble, 0, 100)}
+      <label class="check"><span>Big moments on camera</span><input type="checkbox" data-set="bigMoments" ${s.bigMoments ? "checked" : ""}></label>
       <label class="check"><span>Signs over attacks</span><input type="checkbox" data-set="warningSigns" ${s.warningSigns ? "checked" : ""}></label>
       <p class="why">A sign over every robot that's about to hit: round means parry, pointed means get away.</p>
       <h2>Picture</h2>
@@ -262,6 +263,7 @@ export class Menus {
     if (el.dataset.set === "invertY") s.invertY = el.checked;
     else if (el.dataset.set === "moralView") s.moralView = el.checked;
     else if (el.dataset.set === "warningSigns") s.warningSigns = el.checked;
+    else if (el.dataset.set === "bigMoments") s.bigMoments = el.checked;
     else if (el.dataset.set === "graphics") s.graphics = el.value as Settings["graphics"];
     else {
       const v = Number(el.value) / 100;

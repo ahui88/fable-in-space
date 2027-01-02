@@ -8,13 +8,13 @@
 
 import { LAKE_AIR, LAKE_LIGHT } from "../config/lakeData";
 import { VIEWS } from "../config/viewData";
-import { Color3, type Mesh, Plane, PointLight, Vector3, type AbstractMesh, type Scene } from "../core/babylon";
-import { MirrorTexture } from "../core/babylonModels";
+import { Color3, type Mesh, PointLight, Vector3, type AbstractMesh, type Scene } from "../core/babylon";
 import type { Film } from "../look/film";
-import { cloudy, film as shared } from "../look/skies";
-import { loadBuilt, type Built, type Shine } from "../world/built";
+import { film as shared } from "../look/skies";
+import { loadBuilt, type Built } from "../world/built";
 import { CASINO_AT, type Casino } from "../world/casino";
 import type { Lighting, Place } from "../world/place";
+import { FloorMirror } from "./floorMirror";
 import { realLook } from "./look";
 import { setPeopleDetail } from "./skin";
 import { Water, type Mirrored } from "./water";
@@ -29,22 +29,26 @@ export class GoldenExit {
   private isAsked = false;
   private isOn = false;
   private ending = "";
-  private mirror: MirrorTexture | null = null;
   private readonly mirrored: Mirrored = { texture: null, strength: 0 };
-  private readonly shine: Shine;
+  private readonly mirror: FloorMirror;
   private readonly lamps: PointLight[] = [];
   private readonly arena: PointLight;
   private dice: Mesh[] = [];
+  private parts = new Set<AbstractMesh>();
   private detail: Film["graphics"] | null = null;
   /** What the floor does now, for the panel. */
   get floor(): "reflects" | "doesn't reflect" | "can't reflect on Light graphics" {
-    return this.film.graphics === "light" ? "can't reflect on Light graphics" : this.mirror ? "reflects" : "doesn't reflect";
+    return this.film.graphics === "light" ? "can't reflect on Light graphics" : this.mirror.isOn ? "reflects" : "doesn't reflect";
   }
   /** The switch in the preview's panel. */
   wantsMirror = true;
 
   constructor(private readonly scene: Scene, private readonly lighting: Lighting, private readonly film: Film, private readonly tint: () => number) {
-    this.shine = { mirror: cloudy(scene), strength: 0 };
+    const isFar = (name: string) => name === "sky" || name.startsWith("violet moon") || name.startsWith("casino moon");
+    this.mirror = new FloorMirror(scene, "casino mirror", (m, isFull) => !FLAT.has(m.name) && (isFull || this.parts.has(m) || this.water?.mirrored.includes(m as Mesh) === true || isFar(m.name) || m.name === "wheel of rules"), (t) => {
+      this.mirrored.texture = t;
+      this.mirrored.strength = t ? 1 : 0;
+    });
     for (let i = 0; i < 2; i++) {
       const l = new PointLight(`casino lamp ${i}`, new Vector3(0, -50, 0), scene);
       l.diffuse = l.specular = new Color3(...LAKE_LIGHT.lamp);
@@ -94,7 +98,7 @@ export class GoldenExit {
     const { scene } = this;
     try {
       const built = await loadBuilt(scene, "casino", CASINO_AT, LAKE_LIGHT.lamp, () => false, this.film.graphics === "light", this.tint, {
-        set: "casino", isThin: (p) => p === "leaves", isLamp: (p) => p === "lit", shine: this.shine,
+        set: "casino", isThin: (p) => p === "leaves", isLamp: (p) => p === "lit", shine: this.mirror.shine,
       });
       built.glow.outside.lamps = LAKE_LIGHT.lamps;
       built.glow.outside.sky = LAKE_LIGHT.sky;
@@ -111,6 +115,7 @@ export class GoldenExit {
       this.keepDark([...built.parts.values()]);
       this.water = water;
       this.built = built;
+      this.parts = new Set(built.parts.values());
     } catch (e) {
       console.warn("The lifelike casino didn't load", e);
     }
@@ -152,13 +157,12 @@ export class GoldenExit {
       return;
     }
     for (const l of [...this.lamps, this.arena]) l.intensity = 0;
-    this.dropMirror();
+    this.mirror.drop();
     this.detail = null;
     this.film.setHalo();
     this.film.again();
     if (isHere) this.lighting.set(casino.air);
     this.lighting.again();
-
   }
 
   private setDetail(): void {
@@ -167,35 +171,9 @@ export class GoldenExit {
     this.setMirror(this.wantsMirror);
   }
 
-  /** A second look at everything, from under the floor. Full graphics: people too, and sharper. Light: none. */
   setMirror(wanted: boolean): void {
     this.wantsMirror = wanted;
-    this.dropMirror();
-    if (!wanted || !this.isOn || this.film.graphics === "light") return;
-    const { scene } = this;
-    const isFull = this.film.graphics === "full";
-    const m = new MirrorTexture("casino mirror", { ratio: isFull ? 0.6 : 0.4 }, scene, true, 2);
-    m.mirrorPlane = new Plane(0, -1, 0, 0.012);
-    const water = new Set<AbstractMesh>(this.water?.mirrored);
-    const parts = new Set<AbstractMesh>(this.built?.parts.values());
-const isFar = (name: string) => name === "sky" || name.startsWith("violet moon") || name.startsWith("casino moon");
-    m.renderListPredicate = (mesh) => mesh.isVisible && !FLAT.has(mesh.name) && (isFull || parts.has(mesh) || water.has(mesh) || isFar(mesh.name) || mesh.name === "wheel of rules");
-    m.renderParticles = false;
-    scene.customRenderTargets.push(m);
-    this.mirror = m;
-    this.mirrored.texture = this.shine.mirror = m;
-    this.mirrored.strength = this.shine.strength = 1;
-  }
-
-  private dropMirror(): void {
-    if (!this.mirror) return;
-    const list = this.scene.customRenderTargets;
-    list.splice(list.indexOf(this.mirror), 1);
-    this.shine.mirror = cloudy(this.scene);
-    this.mirrored.texture = null;
-    this.mirrored.strength = this.shine.strength = 0;
-    this.mirror.dispose();
-    this.mirror = null;
+    if (this.isOn) this.mirror.set(wanted, this.film.graphics);
   }
 
   private light(hero: Vector3): void {

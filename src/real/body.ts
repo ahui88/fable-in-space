@@ -157,7 +157,8 @@ export class RealBody {
   private hero: boolean;
   private sex: "m" | "f";
 
-  constructor(private readonly person: Person, readonly id: string, scene: Scene, shadows: ShadowGenerator) {
+  /** @param isStatue only his shape: he doesn't change, and nobody paints his skin */
+  constructor(private readonly person: Person, readonly id: string, scene: Scene, shadows: ShadowGenerator, private readonly isStatue = false) {
     this.hero = id === "hero";
     this.sex = REAL_WOMEN.has(id) ? "f" : "m";
     this.old = readJoints(person.bones);
@@ -169,7 +170,7 @@ export class RealBody {
     const [c, clips] = await Promise.all([unpack(models[`../assets/real/${this.id}.bin`]).then((b) => LoadAssetContainerAsync(new Uint8Array(b), scene, { pluginExtension: ".glb" })) as Promise<AssetContainer>, loadMoves()]);
     // All of them or nobody: a body whose head is still on its way is not a nice sight
     const mats = realMaterials(this.id, partLists[`../assets/real/${this.id}.json`], scene);
-    if (this.hero) heroMaterials(mats, scene);
+    if (this.hero && !this.isStatue) heroMaterials(mats, scene);
     const pictures = [...mats.values()].flatMap((m) => m.getActiveTextures());
     for (let waited = 0; waited < 120 && pictures.some((t) => !t.isReady()); waited += 0.1) await new Promise((go) => setTimeout(go, 100));
     if (this.person.root.isDisposed()) return;
@@ -216,7 +217,7 @@ export class RealBody {
     if (this.isAsleep) for (const n of ["AK_09_EyeBlinkLeft", "AK_10_EyeBlinkRight"]) for (const t of this.morphs.get(n) ?? []) t.influence = 1;
     this.mats = mats;
     this.isReady = true;
-    if (this.hero) this.change = new HeroChange(this, mats, scene);
+    if (this.hero && !this.isStatue) this.change = new HeroChange(this, mats, scene);
     for (const f of this.whenReady.splice(0)) f();
     this.update(0.016, { move: "Stand", moves: 1, isSeen: false }, null); // nobody waits with their arms out
   }
@@ -235,6 +236,14 @@ export class RealBody {
   }
   part(name: string): Mesh[] {
     return this.meshes.filter((m) => this.parts.get(m) === name);
+  }
+  /** Made of something else: bronze, say. */
+  recast(of: (part: string, was: PBRMaterial) => PBRMaterial): void {
+    for (const m of this.meshes) {
+      const was = m.material as PBRMaterial;
+      m.material = of(this.parts.get(m) ?? "", was);
+      m.material.sideOrientation = was.sideOrientation;
+    }
   }
   /** Parts that aren't there: a beard at twenty, a suit in the closet. */
   setOff(names: Set<string>): void {

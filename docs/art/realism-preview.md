@@ -166,13 +166,49 @@ Anthony: "Let's start on the casino." Of three looks (neon after rain, faded glo
 - **Loading:** it starts on the ship, or behind the title screen if your saved game is here, so you don't land in today's casino and see it change.
 - **Light for fighting:** one lamp high over the Pit comes up as you walk through the gate. Without it, dark robots disappeared in front of dark cliffs (QA).
 
-**Not yet:** the statue, the billboard with your face and the parked ship are still today's. No sound of water. People and the dog don't get wet.
+**Not yet:** People and the dog don't get wet.
+
+## Head Office: the happy campus (2027-01-01)
+Of three looks Anthony picked **"C: Happy campus"**. White, glossy and pastel, with living walls and a smile on everything. A little too friendly.
+
+- **Same plan, same walls:** `src/world/headOffice.ts` still says where things are. The lifelike look (`src/real/campus.ts`, numbers in `src/config/campusData.ts`) lays itself over it.
+- **What's there:** hedges instead of cabinets around the parking lot, other towers (smiling), a glass front, 25 ceiling lamps the size of rooms, 900 white drawers, tubes with mail under way, Happiness Research, a boardroom with smiles woven into the carpet. The founder's chair, the bought view and all four endings have their own things.
+- **Made in** `scripts/campus/` with the casino's tools: `PLACE=$PWD python3 layers.py`, `python3 ../casino/light.py 34` (half an hour), `python3 ../casino/pack.py`.
+- **The mirror floor** is shared with the casino now (`src/real/floorMirror.ts`). Key L works in both.
+- **Test:** `scripts/campus-test.py`.
+
+## Real space (2027-01-01)
+Anthony picked **"1: Real space"**: black sky, one hard sun, huge planets with air you can see, lit gray rocks.
+
+- **Planets** (`scripts/planets/planets.py`): one picture each with color, relief, clouds and night lights. Overtime has open-pit mines with lamps that never go off. The Golden Exit's night side is a city. Head Office has paved everything, and its clouds smile. **Still Life stays painted.**
+- **Stationery** (`scripts/build-stationery.py`): envelopes with a wax seal, red paper darts, a filing cabinet with open drawers, The Fine Print with real fine print. Same sizes and weak spots as before.
+- **No air, no fireball that hangs around:** bangs are short, and the paper goes on flying.
+- Code: `src/real/space.ts` (drawn by the graphics card), `src/config/spaceData.ts`. The same sky hangs in the ship's windows (`src/world/space.ts`).
+
+## Fame, and how the ship parks (2027-01-01)
+- **The statue** is the lifelike hero in old bronze: his age, build, beard and horns at that moment (`src/world/statue.ts`).
+- **Billboards** have a hand-painted poster of him in three moods (`src/world/courierPoster.ts`). Not made from any photo.
+- **Landing gear, ramp and pad:** `scripts/build-landing.py`, `src/world/parkedShip.ts`.
+
+## Big moments (2027-01-01)
+`src/story/cinema.ts`, numbers in `src/config/cinemaData.ts`. Any button skips them, and a switch in the settings ("Big moments on camera") turns them off. So does the system's "reduce motion".
+- **Entrances:** a boss or a face from a poster gets three shots, 3.6 seconds, once per evening.
+- **Last blow:** the last one of a fight goes down in slow motion, seen from the side.
+- **Robots fall over** now, spark, and sink away. Before, they were simply gone.
+- **Endings and the opening** show the place they're about, behind the words.
+- **Test:** `scripts/moments-test.py`.
+
+## Sound (2027-01-01)
+Music: **"B: Caper"**. Effects: the first three styles were "Need better options"; the second batch (D tight, E wide screen, F back office) is on the sound board. **D is in the game for now, until Anthony has chosen.** Changing it is one command: `python3 scripts/sounds/fx_game.py wide`.
+- **Music in layers** (`src/fx/music.ts`, `src/config/musicData.ts`): rhythm, brass and solos always start together, so a change lands on the beat. Until the recordings are here, the old synth plays (`src/fx/synth.ts`).
+- **Effects** come from one file (`src/fx/soundSheet.ts`), from the side they happen on, never the same one twice in a row. Robots have footsteps.
+- **Places** have a background sound (`src/config/ambienceData.ts`), and boots sound like the floor they're on.
 
 ## Rebuild the people
 `scripts/real-people/`: `cast.py` (who plays whom), `build.py` (Blender), `pack.mjs`, `moves.py`, `ground.py`. Publish build: `npx vite build -c vite.preview.config.ts`.
 
 ## Missing before it could go live
 - **The dog stays a cartoon** (Anthony, 2027-01-01: "I like the dog staying cartoonish"). Not missing: decided.
-- The training dummy is today's. Other places have the new people, but not the new light or ground.
+- The training dummy is today's. The painted planet stays painted.
 - Passers-by can't be bumped into. Smiles are mild while speaking.
 - About 38 MB more files. Speed on real computers and phones not measured yet. The phone format (ASTC) was only checked with a separate decoder, not on a phone.

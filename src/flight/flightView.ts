@@ -10,7 +10,10 @@ import { Color3, MeshBuilder, Quaternion, StandardMaterial, TransformNode, Unive
 import type { PBRMaterial } from "../core/babylonModels";
 import { clamp, lerp } from "../core/math";
 import type { Effects } from "../fx/effects";
-import { buildSpace } from "../world/shipInterior";
+import { ROCKS } from "../config/spaceData";
+import { realLook } from "../real/look";
+import { asteroid, Bangs, gas, shotShape } from "../real/space";
+import { Space } from "../world/space";
 import { random, type Lighting } from "../world/place";
 import { rockMesh } from "../world/levelKit";
 import { surface, tint } from "../look/surface";
@@ -33,18 +36,27 @@ export class FlightView {
   private bolt: { mine: Mesh; theirs: Mesh; junk: Mesh };
   private bolts: { mine: InstancedMesh[]; theirs: InstancedMesh[]; junk: InstancedMesh[] } = { mine: [], theirs: [], junk: [] };
   private dust: InstancedMesh[] = [];
-  private space: ReturnType<typeof buildSpace>;
+  private space: Space;
+  /** Lifelike, for this flight. */
+  private isReal = false;
+  private readonly boulders: Mesh[] = [];
+  private readonly scraps: { mesh: InstancedMesh; move: Vector3; turn: Vector3; left: number }[] = [];
+  private readonly scrap: Mesh;
+  private readonly bangs: Bangs;
+  private readonly lifelike: { mine: Mesh; theirs: Mesh };
   private bank = 0;
   private spin = 0;
   private stone: PBRMaterial;
+  private readonly boulder: PBRMaterial;
   private shake = 0;
   private time = 0;
   private camAt = new Vector3();
   private fresh = true;
   private readonly calm = matchMedia("(prefers-reduced-motion: reduce)");
 
-  constructor(private readonly scene: Scene, private readonly camera: UniversalCamera, private readonly fx: Effects, lighting: Lighting) {
+  constructor(private readonly scene: Scene, private readonly camera: UniversalCamera, private readonly fx: Effects, private readonly lighting: Lighting) {
     this.stone = surface("asteroid", scene, { kind: "rock", scale: 0.22 });
+    this.boulder = surface("boulder", scene, { kind: "rock", scale: 11, own: { wear: 0, dirt: 0.25, shine: 0 } });
     this.root = new TransformNode("flight", scene);
     this.root.position.copyFrom(ORIGIN);
     this.models = new CraftModels(scene);
@@ -77,8 +89,30 @@ export class FlightView {
     }
     const rand = random(77);
     this.dust.forEach((d) => d.position.set(rand() * DUST_BOX, rand() * DUST_BOX, rand() * DUST_BOX));
-    this.space = buildSpace(scene, lighting, ORIGIN.add(new Vector3(380, -330, 900)), 3.4);
+    this.space = new Space(scene, lighting, ORIGIN.add(new Vector3(380, -330, 900)), 3.4);
     for (const m of this.space.all) lighting.glow.addExcludedMesh(m);
+    const shot = (name: string, kind: "mine" | "theirs", radius: number, length: number) => {
+      const m = shotShape(scene, name, radius, length);
+      m.material = gas(scene, kind, false);
+      m.isVisible = false;
+      m.parent = this.root;
+      lighting.glow.addExcludedMesh(m);
+      return m;
+    };
+    this.lifelike = { mine: shot("my bolt", "mine", 0.34, 9), theirs: shot("their bolt", "theirs", 0.62, 6) };
+    this.bangs = new Bangs(scene, this.root);
+    for (const m of this.bangs.meshes) lighting.glow.addExcludedMesh(m);
+    // It was only paper
+    this.scrap = MeshBuilder.CreatePlane("scrap", { width: 0.9, height: 1.25, sideOrientation: 2 }, scene);
+    const sheet = new StandardMaterial("scrap", scene);
+    sheet.diffuseColor = new Color3(0.9, 0.85, 0.74);
+    sheet.specularColor = Color3.Black();
+    sheet.backFaceCulling = false;
+    sheet.fogEnabled = false;
+    this.scrap.material = sheet;
+    this.scrap.isVisible = false;
+    this.scrap.isPickable = false;
+    this.scrap.parent = this.root;
     this.setVisible(false);
   }
 
@@ -92,7 +126,16 @@ export class FlightView {
   begin(d: Dogfight, planet: string): void {
     this.clear();
     this.setVisible(true);
+    this.isReal = realLook.on;
+    this.models.isReal = this.isReal;
+    this.ship.root.dispose();
+    this.bubble.parent = null;
+    this.ship = this.models.create("ship");
+    this.ship.root.parent = this.root;
+    this.bubble.parent = this.ship.root;
+    this.castShadows(this.ship);
     for (const [name, meshes] of Object.entries(this.space.planets) as [string, Mesh[]][]) for (const m of meshes) m.setEnabled(name === planet);
+    if (this.isReal) return this.placeBoulders(d);
     d.rocks.forEach((r, i) => {
       const m = rockMesh(this.scene, [r.radius * 2, r.radius * 1.8, r.radius * 2], i * 3.7, 10, 0);
       tint(m, ["#8c7a76", "#7a6f7c", "#94806a"][i % 3], "rock");
@@ -107,7 +150,36 @@ export class FlightView {
     });
   }
 
+  /** A few shapes, each used many times: turned and stretched, nobody can tell. */
+  private placeBoulders(d: Dogfight): void {
+    const shapes = this.boulders;
+    for (let i = shapes.length; i < ROCKS.shapes; i++) {
+      const m = asteroid(this.scene, i + 1, ROCKS.detail.full);
+      m.material = this.boulder;
+      m.isVisible = false;
+      m.parent = this.root;
+      shapes.push(m);
+    }
+    d.rocks.forEach((r, i) => {
+      const m = shapes[i % shapes.length].clone(`asteroid ${i}`, this.root) as Mesh;
+      m.isVisible = true;
+      m.scaling.set(r.radius, r.radius * 0.86, r.radius * 0.94);
+      m.position.set(r.at.x, r.at.y, r.at.z);
+      m.rotation.set(i * 1.9, i * 0.7, i * 2.6);
+      this.rocks.push(m);
+    });
+  }
+
+  private castShadows(m: CraftModel): void {
+    if (!this.isReal) return;
+    for (const x of m.meshes) {
+      this.lighting.shadows.addShadowCaster(x, false);
+      x.receiveShadows = true;
+    }
+  }
+
   clear(): void {
+    for (const s of this.scraps.splice(0)) s.mesh.dispose();
     for (const f of this.foes.values()) f.root.dispose();
     this.foes.clear();
     for (const r of this.rocks) r.dispose();
@@ -122,10 +194,45 @@ export class FlightView {
 
   boom(at: V, radius: number): void {
     const p = this.inWorld(at);
+    if (this.isReal) {
+      this.bangs.add(at.x, at.y, at.z, radius * 1.6);
+      for (let i = 0; i < (radius > 8 ? 5 : 1); i++) this.bangs.add(at.x + (Math.random() - 0.5) * radius * 1.6, at.y + (Math.random() - 0.5) * radius * 1.6, at.z + (Math.random() - 0.5) * radius, radius * (0.7 + Math.random() * 0.6));
+      this.fx.burst(p, FIRE, radius > 8 ? 30 : 10, 22 + radius * 4, 3 + radius * 0.4);
+      return this.tear(at, radius);
+    }
     this.fx.blast(p, radius * 2.2, FIRE);
     this.fx.blast(p, radius * 1.3, WHITE);
     this.fx.burst(p, FIRE, radius > 8 ? 40 : 12, 16 + radius * 3, 5 + radius);
     this.fx.burst(p, PAPER, radius > 8 ? 40 : 14, 10 + radius * 2, 6 + radius); // it was only paper
+  }
+
+  /** Sheets of paper, turning in the sun. */
+  private tear(at: V, radius: number): void {
+    const any = (n: number) => (Math.random() * 2 - 1) * n;
+    for (let i = 0; i < (radius > 8 ? 110 : 34) && this.scraps.length < 260; i++) {
+      const mesh = this.scrap.createInstance("scrap");
+      mesh.parent = this.root;
+      mesh.isPickable = false;
+      mesh.position.set(at.x + any(radius * 0.5), at.y + any(radius * 0.5), at.z + any(radius * 0.5));
+      mesh.rotation.set(any(3), any(3), any(3));
+      mesh.scaling.setAll(0.5 + Math.random() * (radius > 8 ? 1.6 : 0.7));
+      const way = new Vector3(any(1), any(1), any(1)).normalize().scale((3 + Math.random() * 15) * (1 + radius * 0.06));
+      this.scraps.push({ mesh, move: way, turn: new Vector3(any(5), any(5), any(5)), left: 4 + Math.random() * 5 });
+    }
+  }
+  private drift(dt: number): void {
+    for (let i = this.scraps.length - 1; i >= 0; i--) {
+      const s = this.scraps[i];
+      s.left -= dt;
+      if (s.left <= 0) {
+        s.mesh.dispose();
+        this.scraps.splice(i, 1);
+        continue;
+      }
+      s.mesh.position.addInPlace(s.move.scale(dt));
+      s.mesh.rotation.addInPlace(s.turn.scale(dt));
+      if (s.left < 0.5) s.mesh.scaling.scaleInPlace(Math.max(0.01, 1 - dt * 5)); // nothing to burn with, so they just get smaller
+    }
   }
 
   spark(at: V, mine: boolean): void {
@@ -133,6 +240,7 @@ export class FlightView {
   }
 
   trash(at: V, radius: number): void {
+    if (this.isReal) return this.tear(at, 10);
     this.fx.blast(this.inWorld(at), radius, new Color3(0.6, 0.85, 0.4));
     this.fx.burst(this.inWorld(at), PAPER, 40, 60, 8);
   }
@@ -144,7 +252,11 @@ export class FlightView {
   /** @param yaw,pitch where the player looks */
   draw(d: Dogfight, yaw: number, pitch: number, slide: number, dt: number): void {
     this.time += dt;
+    this.space.update(this.time);
+    this.drift(dt);
+    this.bangs.update(dt);
     const { ship } = d;
+    if (this.isReal) this.lighting.follow(this.inWorld(ship.at));
     const s = this.ship.root;
     const look = heading(yaw, pitch);
     s.position.set(ship.at.x, ship.at.y, ship.at.z);
@@ -166,6 +278,7 @@ export class FlightView {
       if (!m) {
         m = this.models.create(f.kind);
         m.root.parent = this.root;
+        this.castShadows(m);
         this.foes.set(f.id, m);
       }
       this.place(m, f);
@@ -175,18 +288,19 @@ export class FlightView {
       m.root.dispose();
       this.foes.delete(id);
     }
-    this.points(this.bolts.mine, this.bolt.mine, d.shots.filter((x) => x.mine).map((x) => [x.at, x.move]));
-    this.points(this.bolts.theirs, this.bolt.theirs, d.shots.filter((x) => !x.mine).map((x) => [x.at, x.move]));
+    const shots = this.isReal ? this.lifelike : this.bolt;
+    this.points(this.bolts.mine, shots.mine, d.shots.filter((x) => x.mine).map((x) => [x.at, x.move]));
+    this.points(this.bolts.theirs, shots.theirs, d.shots.filter((x) => !x.mine).map((x) => [x.at, x.move]));
     this.points(this.bolts.junk, this.bolt.junk, d.junk.map((x) => [x.at, { x: Math.sin(this.time * 9), y: Math.cos(this.time * 7), z: x.facing.z }]));
 
     // Dust gives a feeling of speed: a box of it travels with you, and whatever leaves on one side comes back on the other.
     const wrap = (v: number, c: number) => c + (((v - c) % DUST_BOX) + DUST_BOX * 1.5) % DUST_BOX - DUST_BOX / 2;
-    const long = 1 + pace * (ship.isBoosting ? 9 : 2.4);
+    const long = (1 + pace * (ship.isBoosting ? 9 : 2.4)) * (this.isReal ? 0.7 : 1);
     const along = facing(ship.move, 0);
     for (const p of this.dust) {
       p.position.set(wrap(p.position.x, ship.at.x), wrap(p.position.y, ship.at.y), wrap(p.position.z, ship.at.z));
       p.rotationQuaternion = along;
-      p.scaling.z = long;
+      p.scaling.set(this.isReal ? 0.4 : 1, this.isReal ? 0.4 : 1, long);
     }
 
     const boost = ship.isBoosting ? 1 : 0;
@@ -205,7 +319,7 @@ export class FlightView {
     const shape = this.scene.getEngine().getAspectRatio(this.camera);
     const fov = lerp(this.camera.fov, 0.95 + boost * 0.18, 1 - Math.exp(-5 * dt));
     this.camera.fov = shape < 1 ? Math.max(fov, 1.25) : fov;
-    if (dt > 0) for (const r of this.rocks) r.rotation.y += dt * 0.02;
+    if (dt > 0) this.rocks.forEach((r, i) => (r.rotation.y += dt * (this.isReal ? 0.05 * Math.sin(i * 2.3) : 0.02)));
   }
 
   private place(m: CraftModel, f: Foe): void {

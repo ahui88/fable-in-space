@@ -53,6 +53,9 @@ export interface Orders {
   drive?: Vector3;
 }
 
+/** Seconds: a last moment on his feet, falling, lying there, sinking away. */
+const COLLAPSE = { still: 0.1, falls: 0.55, lies: 1.7, sinks: 0.7 };
+
 export class Enemy {
   readonly data: EnemyData;
   readonly health: Health;
@@ -259,8 +262,9 @@ export class Enemy {
   }
 
   renderInterpolated(alpha: number, dt: number): void {
+    this.flourish = Math.max(0, this.flourish - dt);
     this.view.update(dt, Vector3.Lerp(this.prev, this.position, alpha), lerpAngle(this.prevFacing, this.facing, alpha), {
-      state: this.brain.state,
+      state: this.flourish > 0 ? "rage" : this.brain.state,
       attack: this.brain.attack,
       seconds: this.brain.seconds,
       windup: this.brain.windupProgress,
@@ -277,8 +281,57 @@ export class Enemy {
     this.prevFacing = this.facing;
   }
 
-  dispose(): void {
+  /** Seconds since he was beaten, and which way he goes. */
+  private down = -1;
+  private blow = Vector3.Zero();
+  /** 0 on his feet, 1 on the floor. */
+  fallen = 0;
+
+  /** Beaten: nobody bumps into him anymore, he only falls over. */
+  collapse(blow: Vector3): void {
+    this.down = 0;
+    this.blow = blow;
     this.controller.dispose();
+  }
+  /** His chest while he falls: where the sparks come from. */
+  get chest(): Vector3 {
+    const h = this.data.height * 0.6;
+    const a = this.fallen * (Math.PI / 2);
+    return this.position.add(this.blow.normalizeToNew().scale(Math.sin(a) * h)).addInPlaceFromFloats(0, Math.cos(a) * h + 0.1, 0);
+  }
+  /** Every drawn frame after that. @returns false: he's gone */
+  fall(dt: number): boolean {
+    this.down += dt;
+    const { still, falls, lies, sinks } = COLLAPSE;
+    const t = this.down - still;
+    const drops = this.data.hover > 0;
+    const share = Math.min(1, Math.max(0, t / falls));
+    // Slowly, then all at once, and a little bounce
+    const after = Math.max(0, t - falls);
+    const bounce = after > 0 ? Math.abs(Math.sin(after * 17)) * 0.07 * Math.exp(-after * 9) : 0;
+    this.fallen = share;
+    const sunk = Math.max(0, t - falls - lies) / sinks;
+    const slide = this.blow.scale(Math.min(share, 1) * 0.55);
+    const feet = this.position.add(slide);
+    if (drops) feet.y -= Math.min(1, share * share) * this.data.hover * 0.9 - bounce * 2;
+    feet.y -= sunk * (this.data.radius * 2 + 0.25);
+    const shiver = (1 - share) * 0.05 * Math.sin(this.down * 61);
+    this.view.update(dt * (1 - 0.8 * share), feet, this.facing + shiver, { state: "stagger", attack: null, seconds: 9, windup: 0, raging: false, health: 0, speed: 0, act: null, tumbles: false });
+    this.view.lean(this.blow, drops ? share * 0.5 : Math.max(0, share ** 2.2 - bounce) * (Math.PI / 2) * 0.97, this.data.radius * 0.62 * share, this.down);
+    return sunk < 1;
+  }
+
+  get isDressed(): boolean {
+    return this.view.isDressed;
+  }
+  get face(): Vector3 {
+    return this.view.face ?? this.position.add(new Vector3(0, this.data.height * 0.9, 0));
+  }
+  /** For a moment he shows who he is. */
+  flourish = 0;
+
+  dispose(): void {
+    if (this.down < 0) this.controller.dispose();
     this.view.dispose();
   }
 
