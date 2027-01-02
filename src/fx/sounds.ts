@@ -203,6 +203,8 @@ const RECIPES = {
 
 /** Only recorded: without the recording you hear nothing. */
 const RECORDED_ONLY = ["servo", "stepWood", "stepStone", "stepMetal"] as const;
+/** For tests. */
+export const SOUND_NAMES: string[] = [...Object.keys(RECIPES), ...RECORDED_ONLY];
 export type SoundName = keyof typeof RECIPES | (typeof RECORDED_ONLY)[number];
 
 export class Sounds {

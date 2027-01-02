@@ -192,7 +192,7 @@ Anthony picked **"1: Real space"**: black sky, one hard sun, huge planets with a
 
 ## Big moments (2027-01-01)
 `src/story/cinema.ts`, numbers in `src/config/cinemaData.ts`. Any button skips them, and a switch in the settings ("Big moments on camera") turns them off. So does the system's "reduce motion".
-- **Entrances:** a boss or a face from a poster gets three shots, 3.6 seconds, once per evening.
+- **Entrances:** a boss or a face from a poster gets three shots, 3.6 seconds, once each time you start the game.
 - **Last blow:** the last one of a fight goes down in slow motion, seen from the side.
 - **Robots fall over** now, spark, and sink away. Before, they were simply gone.
 - **Endings and the opening** show the place they're about, behind the words.
